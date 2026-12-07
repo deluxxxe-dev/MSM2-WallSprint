@@ -1,3 +1,9 @@
+# M21ak result - jump entry right after a face landing (Claude Code on the owner PC, 2026-12-08)
+- Runtime (log 20261208-014653): M21ai-r2 zip (1.04 s air, 6.06 m along the facing, stays on the face) and M21aj (down
+  landing keeps walking at ~3.7 m/s) confirmed with the keyboard; Shift sprint runs ~10 m/s and jumps at that speed.
+  A game jump 14 ms after a sprint landing at the top edge was not taken (landing hold) and slid the hero 7.4 m.
+- Change: the jump edge no longer waits for the landing hold; the takeoff ends it. Checks: mingw syntax,
+  test_face_wr_start.py PASS. Runtime: pending.
 # M21aj result - keyboard landing move down the face (Claude Code on the owner PC, 2026-12-08)
 - Runtime (log 20261208-013121): after a keyboard running jump down the face the hero stood 0.85 s in the landing move with
   A held (fall guard undid the down steps; the pad stick was 0). gfMoveMag() now also counts the MOD-side stick

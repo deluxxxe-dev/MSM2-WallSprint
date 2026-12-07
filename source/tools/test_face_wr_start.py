@@ -278,7 +278,7 @@ assert "killed.load" in tp and "v->magic == kTestPadMagic && v->active == 1" in 
 assert "if (SUCCEEDED(hr) && r) testPadApply(r);\n  if (fromSelf(" in code
 print("PASS: test pad override only with the external mapping (magic+active), read-only view, F8 stops")
 # M21ag: the game's own jump start on the face (keyboard) starts the same face jump; the arc landing sets the hand-off time.
-assert "const bool kbJump = kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.landHold && !gfL.stopHop; kbPrevCs = kbCs;" in code
+assert "const bool kbJump = kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop; kbPrevCs = kbCs;" in code
 assert "(wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses || kbJump)) {" in code and "WS_FACE_JUMP_START trigger=%s" in code
 ag=code.split("gfFaceMaskLatched.store(false);gfFaceMaskUntil.store(GetTickCount64()+100);",1)[1].split("WS_GRAVITY_FORCE_FACE_JUMP_LANDED",1)[0]
 assert "if(!gfL.stopHop)ffLandMs.store(GetTickCount64());" in ag and "writeMemory" not in ag
@@ -321,3 +321,6 @@ print("PASS: M21ai-r2 face-air zip lifts along the face normal like the ground w
 # M21aj: the MOD-side stick (pad, or W/A/S/D when the pad stick is neutral) counts as moving for the face guards.
 assert "float gfMoveMag() { float s = std::fmax(wgiStick.load(std::memory_order_relaxed), std::hypot(wgiLx.load(std::memory_order_relaxed), wgiLy.load(std::memory_order_relaxed)));" in code
 print("PASS: M21aj keyboard stick counts as moving in the landing move (no undone down steps)")
+# M21ak: a new jump entry during the landing hold starts the face jump (the hold is ended by the takeoff).
+assert "gfL.landHold=false;gfL.stop.active=false;gfL.cameraLiveUsed=false;" in code and "&& !gfL.landHold && !gfL.stopHop; kbPrevCs" not in code
+print("PASS: M21ak a jump entry during the landing hold starts the face jump")

@@ -2762,7 +2762,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // below never started; the game's own jump then rose 1.95 m in world y along the face with no input (the slide). The
   // game's own jump start (hero class state entering HeroStateJump 0xB44F0A0) on the face now starts the same face jump.
   static std::uintptr_t kbPrevCs = 0; const std::uintptr_t kbCs = gHeroClassStateRva.load(std::memory_order_relaxed);
-  const bool kbJump = kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.landHold && !gfL.stopHop; kbPrevCs = kbCs;
+  // M21ak (log 20261208-014653 01:51:26.592): 14 ms after a sprint-jump landing at the top edge the game entered its jump
+  // again; the landing hold (0.5 s after the game's air end) blocked this edge and the game's own jump moved the hero 7.4 m
+  // in the world frame. A new entry (the class state left the jump in between) starts the face jump during the hold too.
+  const bool kbJump = kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop; kbPrevCs = kbCs;
   if (gfL.pinned && !gfL.faceAir && !sbBlendQpc.load(std::memory_order_relaxed) && (wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses || kbJump)) {
     { const bool padA = wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses;
       // M21ag-r2 (log 20261207-231325): the game's first jump step (+0.145-0.152 m world y, along the face) came before
@@ -2777,7 +2780,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         const unsigned ri = (e - 1) & 7; const double wt = gfRestWalkT[ri]; gfL.walk.lastWalk = wt; std::memcpy(gfL.walk.velocity, gfRestWalkV[ri], 12);
         for (unsigned j = 0; j < gfL.walk.used; ++j) if (gfL.walk.ring[j].time > wt) gfL.walk.ring[j].time = -1e9; }
       static unsigned kbLogs = 0; if (kbLogs++ < 200) msm2::writeLog("WS_FACE_JUMP_START trigger=%s class_state=0x%llx ticks_since_entry=%u rest_back_m=%.3f", padA ? "pad_a" : "game_jump_state", (unsigned long long)kbCs, cur - e, back); }
-    gfL.stop.active=false;gfL.cameraLiveUsed=false;gfL.cameraReason="takeoff_frozen";
+    gfL.landHold=false;gfL.stop.active=false;gfL.cameraLiveUsed=false;gfL.cameraReason="takeoff_frozen";
     gfL.airSource=gfL.walk.takeoff(qpcSec(now),wgiLx.load(),wgiLy.load(),n0,gfL.airVel);
     // M21w (logs 1/2 of 20261128 14:31-14:34, ids 9-10): a takeoff from standing used the learned stick mapping ("model")
     // and flew toward the ground while the stick pointed to the roof. Without a recent walk the jump goes straight out.

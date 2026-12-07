@@ -290,3 +290,16 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
 
 ## M21aj
 - gfMoveMag() also takes the MOD-side stick magnitude (wgiLx/wgiLy: pad, or W/A/S/D when the pad stick is neutral).
+
+## Runtime M21ai-r2 / M21aj (log 20261208-014653, keyboard test by Claude, VERIFIED-RUNTIME)
+- Standing face jump + Space 0.45 s later: refused + MOD zip (`source=facing`), the air lasted 1.04 s (0.65 s before) and
+  the zip carried the hero 6.06 m along its facing (up the face); it stayed on the face; game landed 24 ms after the arc.
+- Keyboard running jump down (A held): landing move 0xB44FD00 in 14 ms and the hero kept walking down at ~3.7 m/s (the
+  0.85 s stand-still of M21ai is gone).
+- Shift (parkour sprint) on the face: ~10 m/s up the face, the jump took off at 10.1 m/s along the walk. Its landing was at
+  the top edge (y ~56); 14 ms later the game entered its jump 0xB44F0A0 again with no press; the MOD did not start a face
+  jump (landing hold) and the game's own jump moved the hero 7.4 m in world x within 0.55 s before the walk-off fall.
+
+## M21ak
+- The keyboard/game jump edge (class state entering 0xB44F0A0 from another state) no longer waits for the landing hold;
+  the takeoff ends the hold.
