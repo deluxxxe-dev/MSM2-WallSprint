@@ -1121,6 +1121,35 @@ void lcAirEnd(std::uintptr_t to){ if(!lc::haveA.load()||lc::jumps>=12)return; st
     float fe; std::memcpy(&fe,&E,4); if(len<int(sizeof t)-40)len+=std::snprintf(t+len,sizeof t-len,"%s%s+0x%x:%08x>%08x(%.3f)",len?";":"",i<0x800?"h":"m",(i<0x800?i:i-0x800)*4,A,E,fe); }
   if(!face){std::memcpy(lc::cand,local,sizeof local);lc::nc=keep;} lc::haveA.store(false);
   msm2::writeLog("WS_LAND_CHECK event=%s to=0x%llx air_ms=%llu pre_age_ms=%llu candidates=%u list=%s read_only=1",face ? "face_pre_air_end":"street_pre_air_end",(unsigned long long)to,(unsigned long long)(GetTickCount64()-lc::airMs.load()),(unsigned long long)(GetTickCount64()-lc::preMs),n,len?t:"none"); }
+// M21af (VERIFIED-STATIC from the local Spider-Man2.exe, analysis/M21AF_JUMP_LANDING_STATIC_20261207.md): the state
+// descriptors name 0xB44F0A0 "HeroStateJump", 0xB459DD0 "HeroStateJumpLandIdle" and 0xB44E0B0 "HeroStateFall". After
+// 0.2 s in the jump state its update asks the HeroTransitionManager (vtable RVA 0x543AF10, slot 97 = 0x1115180) for the
+// landing every frame. That call returns false unless TM+0x7D4 >= 0.04 and HeroFreeRunTargeting (vtable RVA 0x54371D0,
+// = [[TM+0x658]+0x240]) holds a valid landing record (+0x5B71 != 0, point +0x5B40..+0x5B48, built from the entries
+// counted at +0x3F28). Read-only: find TM, FRT and the jump state object by vtable from the hero/transform/machine
+// pointers (two levels, own thread), then log them on every 20 ms tick of the air state (and one tick after).
+std::uint64_t wrRequestRva(std::uintptr_t p);
+namespace af { constexpr std::uint64_t kTm=0x543AF10, kFrt=0x54371D0, kJumpLocal=0x5453148, kJump=0x5452E08;
+  std::atomic<std::uintptr_t> tm{0}, frt{0}, js{0}; std::atomic<bool> running{false}; std::atomic<unsigned> scans{0}; }
+bool afPtr(std::uintptr_t p){ return p>=0x10000&&p<=0x7FFFFFFFFFFFull&&!(p&7); }
+std::uint64_t afVt(std::uintptr_t p){ std::uintptr_t v=0; return afPtr(p)&&msm2::readMemory(p,&v,8)?wrRequestRva(v):0; }
+DWORD WINAPI afScan(void*){
+  std::uintptr_t roots[3]={gbHero.load(),gbTransform.load(),gHeroMachine.load()}; const char* names[3]={"hero","transform","machine"};
+  static std::uintptr_t q1[0x400], q2[0x100]; unsigned reads=0; std::uintptr_t hit[3]{}; char where[3][48]{};
+  auto take=[&](std::uintptr_t p,std::uint64_t vt,int r,unsigned o1,int o2){
+    int k=vt==af::kTm?0:vt==af::kFrt?1:(vt==af::kJumpLocal||vt==af::kJump)?2:-1; if(k<0||hit[k])return; hit[k]=p;
+    if(o2<0)std::snprintf(where[k],sizeof where[k],"%s+0x%x",names[r],o1); else std::snprintf(where[k],sizeof where[k],"%s+0x%x+0x%x",names[r],o1,unsigned(o2)); };
+  for(int r=0;r<3&&!killed.load()&&!(hit[0]&&hit[1]&&hit[2]);++r){ if(!roots[r]||!msm2::readMemory(roots[r],q1,sizeof q1))continue;
+    for(unsigned i=0;i<0x400&&!killed.load()&&!(hit[0]&&hit[1]&&hit[2]);++i){ auto v=q1[i]; if(!afPtr(v))continue; ++reads;
+      take(v,afVt(v),r,i*8,-1); if(!msm2::readMemory(v,q2,sizeof q2))continue;
+      for(unsigned j=0;j<0x100;++j){ auto u=q2[j]; if(!afPtr(u))continue; if((++reads&1023)==0)Sleep(1); take(u,afVt(u),r,i*8,int(j*8)); } } }
+  std::uintptr_t viaTm=0, p1=0; if(hit[0]&&msm2::readMemory(hit[0]+0x658,&p1,8)&&afPtr(p1))msm2::readMemory(p1+0x240,&viaTm,8);
+  if(!hit[1]&&afVt(viaTm)==af::kFrt){ hit[1]=viaTm; std::snprintf(where[1],sizeof where[1],"tm+0x658+0x240"); }
+  af::tm.store(hit[0]); af::frt.store(hit[1]); af::js.store(hit[2]);
+  msm2::writeLog("WS_LAND_TARGET event=scan n=%u tm=0x%llx@%s frt=0x%llx@%s js=0x%llx@%s js_vt=0x%llx frt_via_tm_match=%u reads=%u image_ok=%u read_only=1",
+    af::scans.load(),(unsigned long long)hit[0],hit[0]?where[0]:"none",(unsigned long long)hit[1],hit[1]?where[1]:"none",(unsigned long long)hit[2],hit[2]?where[2]:"none",
+    (unsigned long long)afVt(hit[2]),unsigned(viaTm&&viaTm==hit[1]),reads,unsigned(afVt(roots[2])!=0));
+  af::running.store(false); return 0; }
 DWORD WINAPI lcThread(void*){ for(;;){ Sleep(20); if(killed.load())return 0; auto now=GetTickCount64();
     auto am=lc::airMs.load(); if(am&&!lc::haveA.load()&&now-am>=250&&now-am<400&&gHeroClassStateRva.load()==0xB44F0A0){ std::lock_guard<std::mutex> g(lc::mu); if(lcSnap(lc::a))lc::haveA.store(true); }
     if(am&&lc::haveA.load()&&now-am>=300&&gHeroClassStateRva.load()==0xB44F0A0){ std::lock_guard<std::mutex> g(lc::mu); if(gHeroClassStateRva.load()==0xB44F0A0&&lcSnap(lc::pre)){lc::havePre.store(true);lc::preMs=GetTickCount64();} }
@@ -1168,6 +1197,27 @@ DWORD WINAPI lcThread(void*){ for(;;){ Sleep(20); if(killed.load())return 0; aut
             for(int i=b;i<e;++i)len+=std::snprintf(t+len,sizeof t-len,"%s%08x",i>b?",":"",sw[i]);
             msm2::writeLog("WS_LAND_CHECK event=hm since_air_ms=%lld since_land_ms=%lld state=0x%llx part=%d first=%s+0x%x words=%s read_only=1",
               (long long)(now-am),landMs,(unsigned long long)gHeroClassStateRva.load(),part,b<0x800?"h":"m",(b<0x800?b:b-0x800)*4,t); } } } }
+    // M21af: landing target of the jump state (see afScan). Scan at an air start until TM and FRT are found (<= 4 scans);
+    // a pointer whose vtable no longer matches is dropped. Every tick of the air state (+1 tick): FRT found/valid bytes,
+    // record point, entry count, TM+0x7D4 and TM+0x710..+0x718 (hero position, HYPOTHESIS), jump state +0x24C/+0x25C
+    // (floats compared with 0 / -2.0 in the update, meaning UNKNOWN), +0x354 (sub-state) and the bytes +0x36D..+0x36F.
+    { static std::uint64_t scanAm=0; static bool wasAirT=false; static unsigned tl=0; bool air=gHeroClassStateRva.load()==0xB44F0A0;
+      if(af::tm.load()&&afVt(af::tm.load())!=af::kTm)af::tm.store(0);
+      if(af::frt.load()&&afVt(af::frt.load())!=af::kFrt)af::frt.store(0);
+      if(af::js.load()){ auto v=afVt(af::js.load()); if(v!=af::kJumpLocal&&v!=af::kJump)af::js.store(0); }
+      if(air&&am&&scanAm!=am&&(!af::tm.load()||!af::frt.load())&&af::scans.load()<4&&!af::running.exchange(true)){ scanAm=am; af::scans.fetch_add(1);
+        HANDLE th=CreateThread(nullptr,0,&afScan,nullptr,0,nullptr); if(th)CloseHandle(th); else af::running.store(false); }
+      if(am&&(air||wasAirT)&&tl<1500&&(af::tm.load()||af::frt.load())){ ++tl;
+        std::uint8_t fb[2]{}; float pt[3]{}, tp[3]{}, t7d4=-1.f, j24c=-99.f, j25c=-99.f; std::uint32_t cnt=0, sub=0xFFFFFFFFu; std::uint8_t jb[3]{};
+        auto f=af::frt.load(), t=af::tm.load(), j=af::js.load();
+        bool okf=f&&msm2::readMemory(f+0x5B70,fb,2)&&msm2::readMemory(f+0x5B40,pt,12)&&msm2::readMemory(f+0x3F28,&cnt,4);
+        bool okt=t&&msm2::readMemory(t+0x7D4,&t7d4,4)&&msm2::readMemory(t+0x710,tp,12);
+        bool okj=j&&msm2::readMemory(j+0x24C,&j24c,4)&&msm2::readMemory(j+0x25C,&j25c,4)&&msm2::readMemory(j+0x354,&sub,4)&&msm2::readMemory(j+0x36D,jb,3);
+        auto lm=lc::x000Ms.load(); long long landMs=(lm&&lm>=am)?(long long)(now-lm):-1LL;
+        msm2::writeLog("WS_LAND_TARGET since_air_ms=%lld since_land_ms=%lld air=%u hold=%u state=0x%llx frt=%u found=%u valid=%u pt=%.2f,%.2f,%.2f n=%u tm=%u t7d4=%.3f tm_pos=%.2f,%.2f,%.2f js=%u j24c=%.3f j25c=%.3f sub=%u jb=%02x%02x%02x read_only=1",
+          (long long)(now-am),landMs,unsigned(air),unsigned(gbHoldA.load()),(unsigned long long)gHeroClassStateRva.load(),unsigned(okf),unsigned(fb[0]),unsigned(fb[1]),pt[0],pt[1],pt[2],cnt,
+          unsigned(okt),t7d4,tp[0],tp[1],tp[2],unsigned(okj),j24c,j25c,sub,jb[0],jb[1],jb[2]); }
+      wasAirT=air; }
     // M21ac (log 20261129-013518): in running-up jumps X+0x438 was 0 (our writes held) in 3 of 5 and the game still stayed
     // airborne 721-734 ms, so another condition blocks B. Capture the whole component X+0x000..+0x5EF at hold +60 ms
     // (standing vs running jumps are compared offline), once per hold.

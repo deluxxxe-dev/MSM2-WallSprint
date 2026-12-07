@@ -1,0 +1,66 @@
+# M21af: what ends the game's jump state (static analysis of the local exe, 2026-12-07)
+
+Source: the owner's installed `Spider-Man2.exe` (same build the mod admits), read on the owner PC with `dumpbin /disasm`
+and the PE/RTTI/.pdata tables. Only derived facts (RVAs, field offsets, constants, control flow) are recorded here; no
+function bodies are committed. No game run was involved; M21ae (6d59b19) is still waiting for its owner run.
+
+## State names (VERIFIED-STATIC + earlier runtime capture)
+M21z-r5 captured descriptor qword 12 at runtime: 0xB44F0A0 -> 0x5461F08, 0xB459DD0 -> 0x546B998, 0xB44E0B0 -> 0x5460F88.
+In the exe these three addresses are the starts of the strings:
+
+| descriptor | name |
+|---|---|
+| 0xB44F0A0 | `HeroStateJump` |
+| 0xB459DD0 | `HeroStateJumpLandIdle` |
+| 0xB44E0B0 | `HeroStateFall` |
+
+Correction: earlier analysis called 0xB44E0B0 "ground locomotion"; it is the fall state. "Face air end into 0xB44E0B0"
+means the jump state handed over to the fall state, not that the game considered the hero grounded.
+The class vtable used in M21z-r6/r7 (RVA 0x5462008, RTTI `HeroStateJumpDismount`) is a neighbouring class, not the jump
+state. RTTI vtables: `HeroStateJump` 0x5452E08, `HeroStateJumpLocal` 0x5453148 (70 slots), `HeroStateFall` 0x5460FB8,
+`HeroStateJumpLandIdle` 0x54566B0, `HeroTransitionManager` 0x543AF10, `HeroFreeRunTargeting` 0x54371D0.
+
+## Jump state update (HeroStateJumpLocal slot 12, RVA 0x12EACC0) (VERIFIED-STATIC)
+- `time_in_state` = game time - double at state+0xE0 (0x367DD60). The threshold from 0xF3E5B0 is 0.2 s (sub-state
+  0x3D: a config value).
+- When `time_in_state > 0.2`, every update calls `[state+0x110]` vfunc +0x308 with (0, Vec3* from the owner, 0.785 rad,
+  1, flag); a true result ends the update (transition taken). Then vfunc +0x4A0 and +0x2B0 (other transitions).
+- `[state+0x110]`'s slot 97 = 0x1115180, inside the HeroTransitionManager vtable's function range; the object is the
+  transition manager (HYPOTHESIS until the runtime scan confirms the vtable).
+- Other inputs seen: state+0x25C compared with 0 and -2.0, state+0x25C / state+0x24C compared with 0.15 and 0.2,
+  sub-state state+0x354 (0x0B/0x0C/0x11/0x12/0x27/0x3B/0x3D), bytes +0x365/+0x36D/+0x36F, mover `[[state+0x128]+0xF8]`
+  +0x461 and +0x448 (< 2.2). Meanings UNKNOWN.
+
+## Landing transition check (TransitionManager slot 97, RVA 0x1115180) (VERIFIED-STATIC)
+1. Returns false if TM+0x7D4 < 0.04.
+2. `rec = FRT_get(FRT)` with `FRT = [[TM+0x658]+0x240]`; false if rec is null. `FRT_get` (0x10A2920) first runs the
+   FreeRun targeting's lazy update (0x10A20F0, consumes asynchronous query results) and returns FRT+0x5B30 only when the
+   byte FRT+0x5B71 is non-zero.
+3. Optional: the record point (rec+0x10..0x18 = FRT+0x5B40..+0x5B48) must be within 45 degrees (horizontal) of the given
+   direction, and a flag = (point.y - TM+0x714 > 0.42) is passed on.
+4. Calls TM vfunc +0x300 (rec, ...) = the landing transition itself.
+FRT is `HeroFreeRunTargeting` (functions 0x109E000-0x10A8000 belong to its vtable). The record is written in one place
+(0x10A13DC..0x10A1403, plus 0x10A1142): it is built from an entry list (count FRT+0x3F28, 0x58-byte entries at
+FRT+0x2328, each with a point, a time-like field +0x50 and a normal-like field +0x48), and +0x5B71 is set only when a
+time-like comparison passes. It is cleared at 0x10A1E9A and 0x10A6954.
+
+## What this means for the face-jump lag (HYPOTHESIS, consistent with all M21t-M21ae runs)
+The jump state does not end because the mover says "grounded" (X+0x45C/X+0x440 were already grounded in the face hold,
+M21z-r9); it ends when the FreeRun targeting has found a landing target from its environment queries. Those queries
+follow the game's own (world-down) jump path, so on a sheer facade nothing qualifies until the jump state times out into
+`HeroStateFall` (~1.3 s), while near the street or a ledge a target exists early (spot dependence 77-741 ms, delay grows
+with height above the street, M21ad).
+
+## M21af diagnostic (read-only, this build)
+- A worker thread scans the hero, transform and machine (0x2000 bytes each) and their pointees (0x800 bytes each) once per
+  air start, at most 4 times, for objects whose vtable is TM, FRT or the jump state, and logs
+  `WS_LAND_TARGET event=scan` with the paths and `frt_via_tm_match` ([[TM+0x658]+0x240] == FRT).
+- Every 20 ms tick of the air state (and one tick after): `WS_LAND_TARGET ... found=<+0x5B70> valid=<+0x5B71>
+  pt=<+0x5B40..48> n=<+0x3F28> t7d4=<TM+0x7D4> tm_pos=<TM+0x710..718> j24c j25c sub jb` (<= 1500 lines).
+
+Decision table for the owner run (street jumps + face A/B jumps):
+| Result | Next |
+|---|---|
+| street: valid 0 -> 1 just before the air end; face hold: valid stays 0 until the ~1.3 s end | the landing target is the blocker: next bounded experiment supplies the landing at our landing (TM landing call or a record at the face) |
+| face hold: valid becomes 1 early but the air still lasts | the check passes but another gate (t7d4, the 45 degree direction, vfunc +0x300) refuses: log those inputs next |
+| scan finds no TM/FRT | extend the scan (component list of the hero) before any experiment |

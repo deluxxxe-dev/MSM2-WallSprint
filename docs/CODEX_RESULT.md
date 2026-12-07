@@ -1,3 +1,15 @@
+# M21af result - jump landing target diagnostic (Claude Code on the owner PC, 2026-12-07)
+
+STATUS: read-only diagnostic added on top of M21ae (6d59b19, whose owner run is still pending). Static analysis of the
+local `Spider-Man2.exe` (dumpbin) found that the jump state (0xB44F0A0 = `HeroStateJump`) ends through the
+HeroTransitionManager landing check, which needs a valid `HeroFreeRunTargeting` landing record (+0x5B71); 0xB44E0B0 is
+`HeroStateFall`. Details and decision table: `analysis/M21AF_JUMP_LANDING_STATIC_20261207.md`.
+Files: `source/src/NativeHooks/camera_ref.cpp` (afScan thread + `WS_LAND_TARGET` per-tick log, no game write),
+analysis files. Checks: camera_ref.cpp -fsyntax-only with the WSL mingw toolchain and -Werror PASS; full build/test/
+package via Update-WS (see the result below once run). Real-game behaviour UNKNOWN until the owner run.
+Owner test: Update-WS -> Install mods -> Run modded game; 3 street jumps, then 3 face A jumps (standing) and 3 face B
+jumps (running up) on a flat facade; return the newest `logs\MSM2-WS-v0.1c48-<timestamp>.log`.
+
 # M20b result — down sprint jitter, WR-start caller capture (Claude Code, 2026-11-26)
 
 STATUS: implemented and pushed. `analysis/M20_OWNER_RESULT_20261126.md`. build + test.sh (84) + package PASS;
