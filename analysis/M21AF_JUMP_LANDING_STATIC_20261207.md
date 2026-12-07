@@ -192,3 +192,16 @@ Change:
 - The arc landing (not the stop hop) sets the r8 hand-off time, so the game lands within a frame of the arc landing.
 Decision table: keyboard standing jump in-plane displacement < 0.05 m and `trigger=game_jump_state` -> slide fixed;
 game air end (JumpLandIdle) within ~20 ms of `WS_GRAVITY_FORCE_FACE_JUMP_LANDED` for pad and keyboard -> lag fixed.
+
+## Runtime M21ag (log 20261207-231325, keyboard test by Claude, VERIFIED-RUNTIME)
+- 3 standing keyboard jumps on the face: `WS_FACE_JUMP_START trigger=game_jump_state` 12-14 ms after the state change;
+  the MOD arc ran (apex 1.8 m along the face normal +Z, landing 0.650-0.658 s, in-plane delta 0.000).
+- Landing: `WS_LAND_HANDOFF` and JumpLandIdle in the same millisecond as `WS_GRAVITY_FORCE_FACE_JUMP_LANDED`
+  (`game_air_end air_after_landing_ms` 13-14, the next tick). Landing lag: gone in this test.
+- Remaining slide: world y rose +0.145 / +0.152 / +0.146 m per jump (43.781 -> 43.926 -> 44.078 -> 44.224): the game's
+  first jump step (along the face) happened before the state edge was seen, and the arc started from it.
+## M21ag-r2
+- The gravity tick keeps the positions it wrote in the last 8 ticks; the state hook records the tick count when the
+  machine enters HeroStateJump; a keyboard takeoff starts the arc from the position of the last tick before that entry
+  (face-standing ticks only, at most 6 ticks back). `WS_FACE_JUMP_START ... ticks_since_entry= rest_back_m=`.
+  Decision: world y unchanged (< 0.01 m) after standing keyboard jumps -> slide fixed.

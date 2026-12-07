@@ -283,3 +283,7 @@ assert "(wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses || kbJump)
 ag=code.split("gfFaceMaskLatched.store(false);gfFaceMaskUntil.store(GetTickCount64()+100);",1)[1].split("WS_GRAVITY_FORCE_FACE_JUMP_LANDED",1)[0]
 assert "if(!gfL.stopHop)ffLandMs.store(GetTickCount64());" in ag and "writeMemory" not in ag
 print("PASS: M21ag keyboard face jump start + arc landing hand-off time")
+assert "if (nr == 0xB44F0A0) { gJumpEntryTick.store(gfTickNo.load()); lcAirStart(machine); }" in code
+assert "gfRestOk[k & 7] = gfL.pinned && !gfL.faceAir; gfTickNo.store(k + 1);" in code
+assert "!padA && e > 0 && cur - e < 6 && gfRestOk[(e - 1) & 7]" in code and "rest_back_m=%.3f" in code
+print("PASS: M21ag-r2 keyboard takeoff starts from the last face-standing position before the game's jump entry")

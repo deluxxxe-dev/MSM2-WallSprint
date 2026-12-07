@@ -4,7 +4,10 @@
   landing did not set the r8 hand-off time. JumpLandIdle length (~1.9 s) is the same on roofs.
 - Change (camera_ref.cpp): the game's own jump start on the face (class state -> 0xB44F0A0) also starts the MOD face
   jump (`WS_FACE_JUMP_START`); the arc landing sets the hand-off time. Checks: mingw syntax, test_face_wr_start.py PASS.
-  Runtime: pending (keyboard + pad standing jumps: displacement and air end vs arc landing).
+- Runtime (log 20261207-231325, 3 keyboard jumps): MOD arc used, game lands in the same ms as the arc landing; but world y
+  still rose 0.145-0.152 m per jump (the game's first jump step before the state edge was seen).
+- r2: a keyboard takeoff starts the arc from the last face-standing position written before the game's jump entry.
+  Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21af-r8 result - face landing hand-off (Claude Code on the owner PC, 2026-12-07)
 - r7 runtime (log 20261207-224131): on the face the mover reports support from 15 ms (M+0x6DC > 0) but the jump's landing
   predicate (slot 26) stays false until 1.09-1.23 s; the MOD's own face landing comes 0.58-0.74 s after take-off, so the

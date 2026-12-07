@@ -674,6 +674,8 @@ std::atomic<std::uint64_t> wgiBTaps{0},wgiBDownMs{0};std::atomic<bool> wgiBDown{
 std::atomic<bool> wgiLbDown{false};constexpr std::uint64_t kBTapMs=300;
 // M21l: game-only A press (the MOD's own A reading happens before it) and the hero machine's current state.
 std::atomic<std::uint64_t> gcInjectUntilMs{0};std::atomic<std::uintptr_t> gHeroStateRva{0},gDetourStateRva{0},gHeroClassStateRva{0};std::atomic<std::uint64_t> gHeroStateMs{0};
+// M21ag-r2: gravity-tick counter and the tick count when the hero class machine entered HeroStateJump (keyboard jump rest).
+std::atomic<unsigned> gfTickNo{0}, gJumpEntryTick{0};
 std::atomic<std::uint64_t> geEntryJumpUntilMs{0},geRtMaskUntilMs{0};std::atomic<std::uintptr_t> gHeroMachine{0};std::atomic<unsigned> geEntryJumpLogs{0},gcCrawlWrLogs{0};
 WgiVibration wgiLastVib{-1, -1, -1, -1};
 // M8j (2026-11-07): WS charge jump, controller only. M8i VERIFIED the game reads the pad through WGI
@@ -2461,6 +2463,7 @@ void faceZipImpulse(const float* n0,std::int64_t now){
       } }
 }
 std::atomic<std::uint64_t> ffLandMs{0};   // M21af-r8: GetTickCount64 of the MOD's last face landing (contact)
+float gfRestRing[8][3]{}; bool gfRestOk[8]{};   // M21ag-r2: positions written by the last 8 gravity ticks (tick thread only)
 bool faceFallContact(const float* actual,const float* desired,float* out,std::int64_t now){
   if(!gfL.walkoff.active||!faceFacingNativeTransform)return false;
   float up[3];for(int i=0;i<3;++i){auto bits=sgSubBits[i].load();std::memcpy(up+i,&bits,4);}
@@ -2713,7 +2716,14 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   static std::uintptr_t kbPrevCs = 0; const std::uintptr_t kbCs = gHeroClassStateRva.load(std::memory_order_relaxed);
   const bool kbJump = kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.landHold && !gfL.stopHop; kbPrevCs = kbCs;
   if (gfL.pinned && !gfL.faceAir && !sbBlendQpc.load(std::memory_order_relaxed) && (wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses || kbJump)) {
-    { static unsigned kbLogs = 0; if (kbLogs++ < 200) msm2::writeLog("WS_FACE_JUMP_START trigger=%s class_state=0x%llx", wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses ? "pad_a" : "game_jump_state", (unsigned long long)kbCs); }
+    { const bool padA = wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses;
+      // M21ag-r2 (log 20261207-231325): the game's first jump step (+0.145-0.152 m world y, along the face) came before
+      // the state edge was seen and the arc started from it. A keyboard takeoff starts from the position the MOD wrote in
+      // the last tick before the game entered HeroStateJump (at most 6 ticks back, only if it was a face-standing tick).
+      unsigned e = gJumpEntryTick.load(), cur = gfTickNo.load(); float back = -1.f;
+      if (!padA && e > 0 && cur - e < 6 && gfRestOk[(e - 1) & 7]) { const float* r = gfRestRing[(e - 1) & 7]; const float* tp = mvA ? mvA : p;
+        back = std::sqrt((tp[0]-r[0])*(tp[0]-r[0])+(tp[1]-r[1])*(tp[1]-r[1])+(tp[2]-r[2])*(tp[2]-r[2])); std::memcpy(gfL.pLast, r, 12); }
+      static unsigned kbLogs = 0; if (kbLogs++ < 200) msm2::writeLog("WS_FACE_JUMP_START trigger=%s class_state=0x%llx ticks_since_entry=%u rest_back_m=%.3f", padA ? "pad_a" : "game_jump_state", (unsigned long long)kbCs, cur - e, back); }
     gfL.stop.active=false;gfL.cameraLiveUsed=false;gfL.cameraReason="takeoff_frozen";
     gfL.airSource=gfL.walk.takeoff(qpcSec(now),wgiLx.load(),wgiLy.load(),n0,gfL.airVel);
     // M21w (logs 1/2 of 20261128 14:31-14:34, ids 9-10): a takeoff from standing used the learned stick mapping ("model")
@@ -2896,6 +2906,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     msm2::writeLog("WS_GRAVITY_FORCE_SAMPLE frame=%u dt_ms=%.1f game_pos=%.3f,%.3f,%.3f dy_game=%.4f set_pos=%.3f,%.3f,%.3f vg=%.2f,%.2f,%.2f vy=%.2f plane_d=%.2f up=%.3f,%.3f,%.3f locked=%u model=%u",
       gfL.frames, dt * 1000.f, p[0], p[1], p[2], dyGame, q[0], q[1], q[2], gfL.vg[0], gfL.vg[1], gfL.vg[2], gfL.vy, d, u[0], u[1], u[2], unsigned(locked), unsigned(gfL.model));
   std::memcpy(gfL.pLast, q, 12);
+  { unsigned k = gfTickNo.load(); std::memcpy(gfRestRing[k & 7], q, 12); gfRestOk[k & 7] = gfL.pinned && !gfL.faceAir; gfTickNo.store(k + 1); }
 }
 // M10u: velocity search (one hold): phase 1 sweeps committed private read-write regions (<= 512 MiB each, <= 3 s) for
 // floats within 0.6 of the game's current vertical speed (< -6 m/s); phase 2 re-reads them 3 times at 100 ms and keeps
@@ -3376,7 +3387,7 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
     // M21u: state of the hero-class machine (the source of WS_FACE_STATE_CHANGE); the owner-filtered gHeroStateRva did not
     // show the air state at the face-jump landing in log 20261128-225853 (no WS_FACE_JUMP_HOLD event in 23 jumps).
     if (now70 != before) { std::uintptr_t nr = wrRequestRva(now70), br = wrRequestRva(before); gHeroClassStateRva.store(nr);
-      if (nr == 0xB44F0A0) lcAirStart(machine); else if (br == 0xB44F0A0) lcAirEnd(nr); }
+      if (nr == 0xB44F0A0) { gJumpEntryTick.store(gfTickNo.load()); lcAirStart(machine); } else if (br == 0xB44F0A0) lcAirEnd(nr); }
     if (now70 != before && scLogs.fetch_add(1) < 400) { std::uintptr_t bv = 0, av = 0; if (before) msm2::readMemory(before, &bv, 8); if (now70) msm2::readMemory(now70, &av, 8);
       unsigned st = gfWalkoffActive.load() ? 1u : stopHopRun.load() ? 3u : gfFaceAirNow.load() ? 2u : gfPinnedNow.load() ? 0u : 4u;
       msm2::writeLog("WS_FACE_STATE_CHANGE from=0x%llx from_vt=0x%llx to=0x%llx to_vt=0x%llx hold=%u face_state=%s lb=%u stick=%.2f,%.2f rt=%.2f read_only=1",
