@@ -341,3 +341,9 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
   M21d-j); they need the real geometry before they can be trusted.
 - VERIFIED-RUNTIME (log 20261208-024559): top edge with right mouse: ledge_request (fall 0xB44E0B0) -> 328 ms upright
   blend -> `world_up_end` -> vanilla. Roof at y 53.25 (face top ~54.7); idle 3 s without the fall/landing flicker.
+- VERIFIED-RUNTIME (log 20261208-025027): side edge with right mouse + W: ledge_request at x=-183.81 (fall
+  0xB44E0B0), n=(-1,0,0); hero walked ~10 m on that face and idled at x=-184.46 (0.65 m from the guessed plane) without
+  drift for 10 s. No WR context on the side face arrived (0 `WS_FACE_WR_SAME_FACE` with that normal).
+- HYPOTHESIS: the guessed plane through the game's edge-fall point is ~0.3 m inside the real side face here; with the
+  game's fall request as the edge signal the error is much smaller than the M21d-j 0.4-3.5 m. A real-geometry check is
+  still missing (no game query; only WR contexts, which need wall contact).

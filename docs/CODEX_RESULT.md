@@ -1,3 +1,10 @@
+# M21an side-edge check (Claude Code on the owner PC, 2026-12-08, no code change)
+- Runtime (log 20261208-025027, right mouse + W to the side edge of the glass face): the game's fall request at the
+  edge started `ledge_request p=-183.81,43.38,116.27 n=-1,0,0` at once (M21am source); 328 ms blend, then the hero
+  walked ~10 m on the side face (y 43 -> 33.4, z 115 -> 106.8) and stood still at x=-184.46 for 10 s without drift.
+- The hero rested 0.65 m from the guessed plane (normal standoff 0.35-0.40), so the real side face is probably ~0.3 m
+  outside the guess (HYPOTHESIS: the game's collision stopped him first). The game sent no WR context on the side face
+  (no real normal/point to correct the guess). Screenshot: hero crouched (face idle) on a gravel-like surface.
 # M21an result - LB wrap onto a roof ends WS (Claude Code on the owner PC, 2026-12-08)
 - Runtime (log 20261208-023139, right mouse + D up the face): M21am worked: at the top edge the game's fall request
   started `ledge_request ... n=0,1,0` at once (no 1.4 s stall) and the hero was rotated upright onto the roof (0.33 s).
