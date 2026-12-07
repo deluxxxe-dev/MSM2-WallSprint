@@ -1,0 +1,36 @@
+# M21ae/M21af test: street jumps, ground entry onto a wall, standing face jumps (A), running-up face jumps (B).
+# Start: hero standing on the street, a flat wall 3-8 m straight ahead, camera behind the hero, game in front.
+!street jumps
+1500
+250 A
+2000
+250 A
+2000
+250 A
+2500
+!entry: run into the wall with RT (WR request -> WS ground entry)
+3500 LY=1 RT=1
+2000
+!face A: standing jumps, stick neutral
+250 A
+2500
+250 A
+2500
+250 A
+2500
+!face B: running up the face, jump while running
+1500 LY=1
+250 LY=1 A
+2500 LY=1
+1000
+1500 LY=1
+250 LY=1 A
+2500 LY=1
+1000
+1500 LY=1
+250 LY=1 A
+2500 LY=1
+1500
+!end: B returns to the street
+250 B
+3000
