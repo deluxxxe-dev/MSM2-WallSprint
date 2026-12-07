@@ -1249,10 +1249,16 @@ DWORD WINAPI lcThread(void*){ for(;;){ Sleep(20); if(killed.load())return 0; aut
         // M21af-r3: the jump update also reads the mover [[state+0x128]+0xF8] +0x461 (byte) and +0x448 (float, < 2.2).
         std::uintptr_t m1=0, mv=0; float m448=-99.f; std::uint8_t m461=0xFF;
         bool okm=j&&msm2::readMemory(j+0x128,&m1,8)&&afPtr(m1)&&msm2::readMemory(m1+0xF8,&mv,8)&&afPtr(mv)&&msm2::readMemory(mv+0x448,&m448,4)&&msm2::readMemory(mv+0x461,&m461,1);
+        // M21af-r4 (VERIFIED-STATIC): TM slot 148 (+0x4A0, also called by the jump update) takes its target from
+        // G = [[TM+0x658]+0x258]: record G+0x14458, valid byte G+0x1446D (refreshed when G+0x1446E is set), point G+0x14460..68,
+        // byte rec+0x19 = G+0x14471. r3 showed ground jumps landing with TM+0x7D4 = 0 and FRT invalid, so this is the candidate.
+        std::uintptr_t g1=0, gg=0; std::uint8_t gb[0x1A]{}; float gp[3]{};
+        bool okg=t&&msm2::readMemory(t+0x658,&g1,8)&&afPtr(g1)&&msm2::readMemory(g1+0x258,&gg,8)&&afPtr(gg)&&msm2::readMemory(gg+0x14458,gb,sizeof gb)&&msm2::readMemory(gg+0x14460,gp,12);
         auto lm=lc::x000Ms.load(); long long landMs=(lm&&lm>=am)?(long long)(now-lm):-1LL;
-        msm2::writeLog("WS_LAND_TARGET since_air_ms=%lld since_land_ms=%lld air=%u hold=%u state=0x%llx frt=%u found=%u valid=%u pt=%.2f,%.2f,%.2f n=%u tm=%u t7d4=%.3f tm_pos=%.2f,%.2f,%.2f js=%u j24c=%.3f j25c=%.3f sub=%u jb=%02x%02x%02x mv=%u m448=%.3f m461=%u read_only=1",
+        msm2::writeLog("WS_LAND_TARGET since_air_ms=%lld since_land_ms=%lld air=%u hold=%u state=0x%llx frt=%u found=%u valid=%u pt=%.2f,%.2f,%.2f n=%u tm=%u t7d4=%.3f tm_pos=%.2f,%.2f,%.2f js=%u j24c=%.3f j25c=%.3f sub=%u jb=%02x%02x%02x mv=%u m448=%.3f m461=%u g=%u gv=%u gd=%u g19=%u gpt=%.2f,%.2f,%.2f read_only=1",
           (long long)(now-am),landMs,unsigned(air),unsigned(gbHoldA.load()),(unsigned long long)gHeroClassStateRva.load(),unsigned(okf),unsigned(fb[0]),unsigned(fb[1]),pt[0],pt[1],pt[2],cnt,
-          unsigned(okt),t7d4,tp[0],tp[1],tp[2],unsigned(okj),j24c,j25c,sub,jb[0],jb[1],jb[2],unsigned(okm),m448,unsigned(m461));
+          unsigned(okt),t7d4,tp[0],tp[1],tp[2],unsigned(okj),j24c,j25c,sub,jb[0],jb[1],jb[2],unsigned(okm),m448,unsigned(m461),
+          unsigned(okg),unsigned(gb[0x15]),unsigned(gb[0x16]),unsigned(gb[0x19]),gp[0],gp[1],gp[2]);
         // The landing transition (TM slot 96, 0x1115320) reads the record point and the bytes rec+0x44..+0x46: dump the
         // whole 0x50-byte record when it becomes valid (<= 40), as the layout reference for a later face-landing record.
         static bool lastValid=false; bool v=okf&&fb[1]; static unsigned rl=0; std::uint32_t rw[20];

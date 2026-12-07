@@ -1,3 +1,9 @@
+# M21af-r4 result - TM+0x7D4 rejected; next candidate is TM slot 148's target (Claude Code on the owner PC, 2026-12-07)
+- r3 runtime (log 20261207-215936): standing roof jumps landed in 718/750 ms with TM+0x7D4 = 0, FRT invalid and the mover
+  fields unchanged, the same values as face jumps (1047-1282 ms). TM+0x7D4 is not what holds the face jump.
+- Static: TM slot 148 (+0x4A0, called by the jump update) uses another target G = [[TM+0x658]+0x258], record G+0x14458
+  valid when G+0x1446D != 0. r4 logs that record every air tick (read-only). Checks: mingw syntax, test_face_wr_start.py PASS.
+
 # M21af-r3 result - FRT landing record is not what ends jumps; jump state re-taken per tick (Claude Code on the owner PC, 2026-12-07)
 - r2 runtime (log 20261207-213651, Claude's keyboard test): TM/FRT found (`frt_via_tm_match=1`). Ground-side jumps ended in
   661-840 ms with FRT `valid=0` throughout; face jumps lasted 518-1310 ms (3 of 5 ~1.3 s) and ended in JumpLandIdle with

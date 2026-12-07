@@ -101,3 +101,17 @@ Decision table for the owner run (street jumps + face A/B jumps):
 - Runtime r2: TM+0x7D4 ground jump 0 -> 0.632 -> 1.0, face 0.000 for the whole air (VERIFIED-RUNTIME).
 - HYPOTHESIS: TM+0x7D4 is the result fraction of that query (1.0 = free); on the face it stays 0, which keeps both
   landing routes closed until the jump state's own ~1.3 s end. Next check: what 0x1450440 queries (direction/length).
+
+## Runtime r3 (log 20261207-215936, keyboard test by Claude, VERIFIED-RUNTIME)
+- Standing roof jumps (2): air 718 / 750 ms -> JumpLandIdle, with TM+0x7D4 = 0.000, FRT invalid, mover +0x448 = 9999999
+  and +0x461 = 0 on every tick. So TM+0x7D4 does NOT gate the ordinary landing: the TM+0x7D4 hypothesis is REJECTED.
+- Face jumps (5): 1047 / 1140 / 1203 / 1282 ms (+1 unmatched), same field values as the roof jumps. js+0x24C/+0x25C follow
+  the same curve on roof and face (+0x25C ~ +11 -> -10 at 0.72 s, -18 at 1.0 s), so they do not tell the two apart.
+- One perch-to-roof jump (sub-state 28) had TM+0x7D4 0 -> 0.685 (203 ms) -> 1.0 and ended in 0xB44FD00 at 844 ms.
+
+## Static r4: TM slot 148 (+0x4A0) target (VERIFIED-STATIC)
+- Slot 148 = 0x11235F0: TM vfunc +0x628 first; TM+0x7A8 through 0x4C1610 compared with two constants; then the target of
+  G = [[TM+0x658]+0x258] through the getter 0x114AAE0: record G+0x14458, returned only when byte G+0x1446D != 0 (recomputed
+  when G+0x1446E is set); rec+0x19 byte (G+0x14471), rec+4 handle, rec+8..+0x10 point; then the point is compared with
+  TM+0x710..0x718 (hero position) along a direction.
+- r4 diagnostic (read-only): log G found, G+0x1446D, G+0x1446E, G+0x14471 and the point every air tick.
