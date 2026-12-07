@@ -205,3 +205,11 @@ game air end (JumpLandIdle) within ~20 ms of `WS_GRAVITY_FORCE_FACE_JUMP_LANDED`
   machine enters HeroStateJump; a keyboard takeoff starts the arc from the position of the last tick before that entry
   (face-standing ticks only, at most 6 ticks back). `WS_FACE_JUMP_START ... ticks_since_entry= rest_back_m=`.
   Decision: world y unchanged (< 0.01 m) after standing keyboard jumps -> slide fixed.
+
+## Runtime M21ag-r2 (log 20261207-232745, keyboard + virtual pad test by Claude, VERIFIED-RUNTIME)
+- 3 standing keyboard jumps: `trigger=game_jump_state ticks_since_entry=0 rest_back_m=0.147/0.149/0.147`; world position
+  before and after all jumps -180.773, 43.637, 116.239 (no change). Slide: fixed in this test.
+- 2 standing pad A jumps: `trigger=pad_a`, world y unchanged. Jump 1: the game used its fall state 0xB44E0B0 (not
+  HeroStateJump) and left it itself 20 ms after the arc landing; jump 2: hand-off, JumpLandIdle 15 ms after.
+- All 5 jumps: JumpLandIdle within 0-20 ms of the arc landing (r7: 0.46-0.66 s late; pad before M21ag: 294 ms late).
+- Not tested: running jumps, other facades, controller hardware (virtual pad only), visual seamlessness by the owner.
