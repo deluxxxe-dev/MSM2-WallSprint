@@ -89,3 +89,15 @@ Decision table for the owner run (street jumps + face A/B jumps):
   vfunc +0x4A0 / +0x2B0) and why TM+0x7D4 stays 0 on the face.
 - r3 (diagnostic only): re-take js every air tick from hero+0x80 -> +0x378 and log the mover `[[js+0x128]+0xF8]` +0x448
   (float, the update compares it with 2.2) and +0x461 (byte).
+
+## Static r3: TM+0x7D4 gates both landing routes (VERIFIED-STATIC, local exe)
+- TM vtable 0x543AF10: slot 86 (+0x2B0) = 0x1112340, slot 96 (+0x300) = 0x1115320 (landing transition), slot 97 (+0x308)
+  = 0x1115180, slot 148 (+0x4A0) = 0x11235F0, slot 170 (+0x550) = 0x1126070.
+- Slot 86 (called by the jump update as +0x2B0) also reaches the landing transition (calls TM vfunc +0x300) and, like
+  slot 97, compares TM+0x7D4 with 0.04 (constant at RVA 0x9BC97DC) before it.
+- TM+0x7D4 is not stored directly in the TM functions; slot 170 passes `&TM+0x7D4` as the third argument (with [TM+0x10])
+  to 0x1450440, a query-like function with two 32-bit tag constants, and uses the returned vector at once. Other writes:
+  zeroing at 0x10EE307 / 0x10F13A6 (qword with +0x7D0) and 0x113F60F.
+- Runtime r2: TM+0x7D4 ground jump 0 -> 0.632 -> 1.0, face 0.000 for the whole air (VERIFIED-RUNTIME).
+- HYPOTHESIS: TM+0x7D4 is the result fraction of that query (1.0 = free); on the face it stays 0, which keeps both
+  landing routes closed until the jump state's own ~1.3 s end. Next check: what 0x1450440 queries (direction/length).
