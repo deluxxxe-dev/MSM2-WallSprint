@@ -224,7 +224,7 @@ print("PASS: M21w landing above the surface for the game's own landing, no model
 
 # M21z: read-only landing-check diff diagnostic (hero 0x2000 + machine 0x1000 at air start+0.25 s vs air end; face hold +0.3 s).
 lc=code.split('namespace lc {',1)[1].split('DWORD WINAPI gbChainFind',1)[0]
-assert 'writeMemory' not in lc and lc.count('read_only=1')==8 and 'lcAirEnd(nr)' in code and 'lc::holdMs.store(GetTickCount64())' in code
+assert 'writeMemory' not in lc and lc.count('read_only=1')==9 and 'lcAirEnd(nr)' in code and 'lc::holdMs.store(GetTickCount64())' in code
 print("PASS: M21z landing-check diff diagnostic is read-only")
 
 # M21z-r4: one-time read-only capture of the air state vtable (0x12E0CD0) slots and bodies.
@@ -255,5 +255,5 @@ print("PASS: M21ae hero/machine air-time snapshots (log only)")
 # M21af: landing-target scan (TM/FRT/jump state by vtable, own thread, <= 4 scans) and per-tick log, read-only.
 af=code.split('namespace af {',1)[1].split('DWORD WINAPI lcThread',1)[0]
 assert 'writeMemory' not in af and 'kTm=0x543AF10, kFrt=0x54371D0, kJumpLocal=0x5453148, kJump=0x5452E08' in af
-assert 'af::scans.load()<4&&!af::running.exchange(true)' in code and 'WS_LAND_TARGET since_air_ms=%lld' in code and 'tl<1500' in code
+assert 'af::scans.load()<4&&!af::running.exchange(true)' in code and 'WS_LAND_TARGET since_air_ms=%lld' in code and 'tl<1500' in code and 'WS_LAND_TARGET event=record' in code
 print("PASS: M21af jump landing-target diagnostic (log only)")
