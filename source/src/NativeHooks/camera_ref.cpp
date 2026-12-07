@@ -2008,6 +2008,11 @@ constexpr std::uint64_t kBCancelBlockMs=1500,kTransferSettleMs=1000;
 // ledge state at a face edge.
 std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gfEdgeValid{false};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
 struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},delay{},dir[3]{},speed{}; } gfWrap; std::atomic<bool> geWrapHold{false},geForceHold{false};std::atomic<std::uint64_t> geWsExitMs{0};std::atomic<float> geFromN[3]{};std::atomic<std::uint64_t> geTransferMs{0}; std::atomic<unsigned> gfWrapLogs{0};
+// M21ap (owner 2026-12-08 R2, log 20261208-072039): during the 0.25 s gravity turn of an LB wrap the hero position was not
+// controlled; the game walked it on past the edge and the new hold started 0.86-1.44 m off the new face (float). While the
+// pivot runs, every hero SetPosition keeps only the game's motion along the edge line and puts the hero at the old
+// standoff above the edge, along the blended up: the hero turns round the edge like on the ground.
+struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
 std::atomic<std::uint64_t> geHoldStartMs{0};std::atomic<float> geRefN[3]{},geRefP[3]{};std::atomic<unsigned> geRefSeq{0},geRefLogs{0};std::atomic<bool> geTransfer{false};std::atomic<unsigned> geTransferRefused{0};constexpr float kSameFaceCos=0.9396926f,kSameFacePlane=0.6f;
 std::atomic<bool> stopEndReady{false};std::atomic<bool> stopHopRun{false};std::atomic<unsigned> stopDebounceLogs{0};
 StopDebounce stopDebounce;
@@ -3082,6 +3087,14 @@ using SetPos2Fn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintpt
 SetPos2Fn sp2Orig{}; std::atomic<std::uint64_t> sp2HeroCalls{0}, sp2Edits{0};
 extern std::atomic<std::int64_t> gmQpc;
 std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r8, std::uintptr_t r9) {
+  if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){std::int64_t q0=gePivot.qpc0.load();float B[3];
+    if(q0&&msm2::readMemory(pos,B,12)&&std::isfinite(B[0])&&std::isfinite(B[1])&&std::isfinite(B[2])){
+      float t=std::fmin(1.f,float(qpcSec(qpcNow())-qpcSec(q0))/0.25f);if(t<0.f)t=0.f;float sm=t*t*(3.f-2.f*t),up[3];
+      for(int i=0;i<3;++i){up[i]=gePivot.from[i]*(1.f-sm)+gePivot.to[i]*sm;}
+      float ul=std::hypot(up[0],up[1],up[2]);
+      if(ul>1e-3f){float a=(B[0]-gePivot.k[0])*gePivot.e[0]+(B[1]-gePivot.k[1])*gePivot.e[1]+(B[2]-gePivot.k[2])*gePivot.e[2];
+        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+a*gePivot.e[i]+gePivot.so*up[i]/ul;Bn[3]=1.f;gePivot.edits.fetch_add(1,std::memory_order_relaxed);
+        return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
   bool force=tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&gfOn.load(std::memory_order_relaxed)&&ws::drive::wsGravitySetPos.load(std::memory_order_relaxed)&&!killed.load();
   bool diagnostic=tr&&pos&&stateDiagOn.load()&&tr==stateHeroTransform.load()&&!killed.load();
   bool stopSample=tr&&pos&&tr==gfTransform.load()&&gbHoldA.load()&&ws::drive::wsGravityForce.load()&&ws::drive::wsGravitySetPos.load()&&!killed.load();
@@ -3268,6 +3281,15 @@ bool ledgeWrap(std::uintptr_t requested) {
   if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
   if (why) { if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=%s", why); return false; }
   for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(d[i]); }
+  if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {
+    float q[3] = {gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()}, no[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
+    float p0[3] = {gfP0[0].load(), gfP0[1].load(), gfP0[2].load()};
+    float so = (q[0] - p0[0]) * no[0] + (q[1] - p0[1]) * no[1] + (q[2] - p0[2]) * no[2]; so = std::fmin(0.6f, std::fmax(0.25f, std::isfinite(so) ? so : 0.37f));
+    float e[3] = {no[1] * d[2] - no[2] * d[1], no[2] * d[0] - no[0] * d[2], no[0] * d[1] - no[1] * d[0]}; float el = std::hypot(e[0], e[1], e[2]);
+    if (el > 0.3f && std::fabs(no[1]) < 0.3f) {
+      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i]); }
+      gePivot.so = so; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
   if (!geTransfer.exchange(true)) { geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
   if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_request state=0x%llx p=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",
@@ -3807,6 +3829,7 @@ void gfSummary(const char* why) {
   gfFrames.store(0); gfWrites.store(0); gfReadFails.store(0); gfClamps.store(0); gfDyGameSum.store(0);
 }
 void gbEnd(const char* why, std::uint64_t now, bool writeVanilla = true) {
+  if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end reason=%s edits=%u", why, gePivot.edits.load());
   gfSummary(why); sbBlendQpc.store(0); gfContact.store(false);
   sgSubActive.store(false); sgAirPhase.store(false); gbAirCam.store(false); bool wasLocked = sgLocked.exchange(false);
   if (gbState >= 2 && writeVanilla) { gbWrite(kGravVanilla); }
@@ -3871,6 +3894,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         if (!transfer) ++gbTests;
         gbSetUp(from);
         sgSubBlock.store(gbAddr); sgSubActive.store(true); sgAirPhase.store(false); gbAirCam.store(false); gbHoldA.store(true); gbActive = true;
+        if (gePivot.on.load()) { gbPlaneStandoff = gePivot.so; gePivot.qpc0.store(qpcNow()); }
         gbState = 4; gbBlendStart = now; gbAPresses = wgiBTaps.load();
         geEntryJumpUntilMs.store(GetTickCount64() + 1000);   // M21l: rotation (0.33 s) + first 0.6 s of the hold
         if (ws::drive::wsEntryNoJump.load() && gHeroStateRva.load() == 0xB454950) { geRtMaskUntilMs.store(GetTickCount64() + 1200);
@@ -3891,6 +3915,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu", (unsigned long long)(now - gbBlendStart));
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
+        if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart));
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");

@@ -49,6 +49,8 @@ inline std::atomic<bool> wsFaceRelevel{false};   // re-level the face normal fro
 // M21l (log 20261126-195525): fixes for the restored baseline.
 // M21ao (owner 2026-12-08, R1): the game's dodge (roll state) during a face hold cancels the face like a B tap.
 inline std::atomic<bool> wsDodgeCancel{false};
+// M21ap (owner 2026-12-08, R2): during an LB wrap between two vertical faces the hero pivots round the edge (no float).
+inline std::atomic<bool> wsWrapPivot{false};
 inline std::atomic<bool> wsCrawlWr{false};       // allow WR in a hold while the game is in its crawl/wall states (no freeze)
 inline std::atomic<bool> wsCrawlStand{false};    // in a hold, crawl idle -> one short game-only A press (stand up)
 inline std::atomic<bool> wsFaceJumpHold{false};

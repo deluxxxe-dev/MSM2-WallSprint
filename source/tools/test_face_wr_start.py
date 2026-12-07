@@ -335,7 +335,7 @@ assert "bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D
 print("PASS: M21am LB wrap uses the walk direction and starts at the game's edge fall")
 assert "if (t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f) {" in code
 assert 'gbEnd("wrap_world_up", now, true);' in code
-assert "} else if (t >= 1.f) {\n        gbState = 2;" in code
+assert "} else if (t >= 1.f) {\n        if (gePivot.on.exchange(false))" in code and "\n        gbState = 2; gbStart = now;" in code   # M21ap: pivot end logged first
 print("PASS: M21an an LB wrap onto a world-up face ends the hold after the up blend")
 # M21ao: the game's dodge (roll state 0xB451430) during a face hold counts as a B tap (keyboard dodge included).
 assert 'if (nr == 0xB451430 && br != 0xB451430 && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {' in code
@@ -343,3 +343,12 @@ assert 'wgiBTaps.fetch_add(1); static std::atomic<unsigned> dcLogs{0};' in code
 assert ini.getint('WallSprint','WALLSPRINT_WS_DODGE_CANCEL')==1
 assert 'L"WALLSPRINT_WS_DODGE_CANCEL",0,' in (root/'src/msm2/telemetry.cpp').read_text()
 print('M21ao PASS')
+# M21ap: LB wrap between vertical faces pivots the hero round the edge during the gravity turn.
+assert 'struct GePivot { std::atomic<bool> on{false};' in code
+assert 'if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {' in code
+assert 'if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){' in code
+assert 'Bn[i]=gePivot.k[i]+a*gePivot.e[i]+gePivot.so*up[i]/ul;' in code
+assert 'if (gePivot.on.load()) { gbPlaneStandoff = gePivot.so; gePivot.qpc0.store(qpcNow()); }' in code
+assert code.count('gePivot.on.exchange(false)')==2
+assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_PIVOT')==1
+print('M21ap PASS')

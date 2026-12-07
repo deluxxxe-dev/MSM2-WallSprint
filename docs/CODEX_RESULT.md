@@ -1,3 +1,15 @@
+# M21ap - R2 step 1: the LB wrap pivots the hero round the edge (Claude Code on the owner PC, 2026-12-08)
+- Owner log 20261208-072039: (a) during the 0.25 s gravity turn of a wrap nothing controlled the position; the game walked
+  the hero on past the edge and the new hold started 0.86-1.44 m off the new face (`hold_no_hop plane_d`), the float the
+  owner saw. (b) "Wrap to the back of the wall" with the right mouse held: on a ~4 m wide pillar the hero kept walking and
+  each next edge wrapped again (+Z -> +X -> -Z -> +X -> -Z, 0.85 s apart). With the owner's new spec (auto wrap at every
+  edge while LB is held) this chaining is expected; the float on each wrap made it look wrong.
+- Change: for a wrap between two vertical faces the new plane goes through the edge at foot level (K = edge position -
+  standoff * old normal) and, until the new hold starts, each hero SetPosition keeps only the game's motion along the edge
+  line and puts the hero at the old standoff above K along the blended up (`WS_FACE_EDGE_WRAP event=pivot_start|pivot_end`).
+  Wraps onto a roof (world up) are unchanged. INI `WALLSPRINT_WS_WRAP_PIVOT` (code default 0, shipped 1), F8 stops it.
+- Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending. Still open in R2: the wrap from the vanilla ground
+  (roof edge -> wall) and the camera on the new face.
 # M21ao - R1: the game's dodge cancels the face (Claude Code on the owner PC, 2026-12-08)
 - Owner log 20261208-072039 (keyboard play, WGI pad reads only, 0 pad presses): no `WS_B_CANCEL` at all; while pinned
   (hold=1) the hero class machine entered 0xB451430 (1.0-1.4 s each) and 0xB458550 repeatedly with the stick neutral.
