@@ -1,3 +1,11 @@
+# M21an result - LB wrap onto a roof ends WS (Claude Code on the owner PC, 2026-12-08)
+- Runtime (log 20261208-023139, right mouse + D up the face): M21am worked: at the top edge the game's fall request
+  started `ledge_request ... n=0,1,0` at once (no 1.4 s stall) and the hero was rotated upright onto the roof (0.33 s).
+  But the WS hold stayed on the roof: a second wrap request 1.3 s later and, standing still, the game flickered fall
+  0xB44E0B0 <-> JumpLandIdle 0xB459DD0 every ~0.2 s for 5+ s.
+- Change: a wrap whose target is world up ends the hold after the up blend (`WS_FACE_EDGE_WRAP event=world_up_end`,
+  restore reason `wrap_world_up`); the game's own ground movement takes over. Checks: mingw syntax,
+  test_face_wr_start.py PASS. Runtime: pending.
 # M21am result - LB wrap at the edge where the game starts its fall (Claude Code on the owner PC, 2026-12-08)
 - Runtime (log 20261208-021527): right mouse is seen (`WS_KEYBOARD_LB down=1`). Walking off the top edge with it held
   stalled ~1.4 s (fall/landing flicker) and ended in `skipped downward`: at release the wrap direction came from the

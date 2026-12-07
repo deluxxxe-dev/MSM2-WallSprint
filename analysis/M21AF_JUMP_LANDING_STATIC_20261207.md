@@ -329,3 +329,13 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
   and the record is <1.5 s old with speed >1 m/s; `ledgeWrap` also accepts 0xB44E0B0. Log `WS_FACE_EDGE_WRAP event=armed`.
 - HYPOTHESIS: with this the existing (M21d-j) wrap transfer runs at the top edge; its guessed plane is still the REJECTED
   part and is the next replacement (real geometry, not travel direction).
+
+## M21an: wrap onto a world-up face (Claude Code, 2026-12-08)
+- VERIFIED-RUNTIME (log 20261208-023139, right mouse + D): `ledge_request state=0xb44e0b0 p=-182.8,53.85,116.3
+  n=0,1,0` at the top edge; the upright blend took 328 ms and the hero walked onto the roof (z 116 -> 104.7, y ~53.2).
+  The WS hold on n=(0,1,0) then saw a walk-off (plane_d -0.12 m) and re-requested the same face; standing still, the
+  game alternated 0xB44E0B0 and 0xB459DD0 every ~0.2 s (fall/landing flicker) until the log end.
+- Change: a wrap target with n.y > 0.99 is not held; after the 250 ms up blend `gbEnd("wrap_world_up")` restores the
+  vanilla gravity and clears the wrap veto.
+- HYPOTHESIS: side edges (building corners, horizontal normal) still use the guessed travel-direction plane (REJECTED in
+  M21d-j); they need the real geometry before they can be trusted.

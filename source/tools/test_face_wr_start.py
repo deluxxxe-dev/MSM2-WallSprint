@@ -333,3 +333,7 @@ assert "const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLast
 assert "gfLastWalk.dir[i]=d[i]/l;}gfLastWalk.speed=mv;gfLastWalk.t=qpcSec(now);" in code
 assert "bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;" in code
 print("PASS: M21am LB wrap uses the walk direction and starts at the game's edge fall")
+assert "if (t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f) {" in code
+assert 'gbEnd("wrap_world_up", now, true);' in code
+assert "} else if (t >= 1.f) {\n        gbState = 2;" in code
+print("PASS: M21an an LB wrap onto a world-up face ends the hold after the up blend")

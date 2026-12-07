@@ -3877,7 +3877,14 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       float up[3] = {gbFrom[0] * (1.f - s) + gbN[0] * s, gbFrom[1] * (1.f - s) + gbN[1] * s, gbFrom[2] * (1.f - s) + gbN[2] * s}; float l = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
       if (l > 1e-3f) { for (float& c : up) c /= l; gbSetUp(up); }
       geVetoUntilMs.store(GetTickCount64() + 500);
-      if (t >= 1.f) {
+      // M21an (log 20261208-023139 02:33:55-34:03): an LB wrap onto a world-up face (roof) kept a WS hold there; the game
+      // then flickered fall 0xB44E0B0 <-> JumpLandIdle 0xB459DD0 every ~0.2 s while standing. A world-up target is plain
+      // ground: after the up blend the hold ends and the game's own ground movement takes over.
+      if (t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f) {
+        geWrapHold.store(false); geVetoUntilMs.store(0); geLedgeWrapMs.store(0);
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu", (unsigned long long)(now - gbBlendStart));
+        gbEnd("wrap_world_up", now, true);
+      } else if (t >= 1.f) {
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");
