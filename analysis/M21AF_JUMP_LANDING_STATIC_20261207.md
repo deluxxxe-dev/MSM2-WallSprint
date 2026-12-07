@@ -347,3 +347,5 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
 - HYPOTHESIS: the guessed plane through the game's edge-fall point is ~0.3 m inside the real side face here; with the
   game's fall request as the edge signal the error is much smaller than the M21d-j 0.4-3.5 m. A real-geometry check is
   still missing (no game query; only WR contexts, which need wall contact).
+- VERIFIED-RUNTIME (log 20261208-025440): no right mouse at the side edge -> `lb_not_held`, fall along the face gravity
+  (unchanged spec). Air-reversal jump landings: JumpLandIdle 12-13 ms, 0/2 stalls.

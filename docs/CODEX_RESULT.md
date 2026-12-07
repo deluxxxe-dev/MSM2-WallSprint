@@ -1,3 +1,8 @@
+# M21an no-LB and air-reversal checks (Claude Code on the owner PC, 2026-12-08, no code change)
+- Runtime (log 20261208-025440): W off the side edge without the right mouse: `skipped reason=lb_not_held`, the hero
+  fell along the face gravity (z 116 -> 96.5 -> 28.2, lower faces) as before (spec kept).
+- Two keyboard jumps (D + Space, then A in the air): JumpLandIdle lasted 12-13 ms and walking resumed; the earlier
+  0.5 s stall after an air reversal did not reproduce (0/2).
 # M21an side-edge check (Claude Code on the owner PC, 2026-12-08, no code change)
 - Runtime (log 20261208-025027, right mouse + W to the side edge of the glass face): the game's fall request at the
   edge started `ledge_request p=-183.81,43.38,116.27 n=-1,0,0` at once (M21am source); 328 ms blend, then the hero
