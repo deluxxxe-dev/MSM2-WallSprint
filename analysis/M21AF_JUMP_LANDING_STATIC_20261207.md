@@ -320,3 +320,12 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
 - Known from M21d-j (REJECTED approach): the wrap plane was guessed (travel direction as the new normal, release point as
   the plane point) and put the hero 0.4-3.5 m off the real face; this step only makes the existing wrap reachable with the
   mouse so its current behaviour at the test edge can be measured before it is replaced.
+
+## M21am: LB wrap source direction and the edge fall request (Claude Code, 2026-12-08)
+- VERIFIED-RUNTIME (log 20261208-021527): right mouse held, walking up off the top edge: ~1.4 s of fall/landing state
+  flicker, then `WS_FACE_EDGE_WRAP ... skipped downward`. The game's request at that edge was the fall 0xB44E0B0 (not
+  0xB45E2B0/0xB454950/0xB45D6B0), and the carry-based wrap direction already pointed down the face.
+- Change: a `GfLastWalk` record (direction/speed of the last face walk step) is used as the wrap direction when LB is held
+  and the record is <1.5 s old with speed >1 m/s; `ledgeWrap` also accepts 0xB44E0B0. Log `WS_FACE_EDGE_WRAP event=armed`.
+- HYPOTHESIS: with this the existing (M21d-j) wrap transfer runs at the top edge; its guessed plane is still the REJECTED
+  part and is the next replacement (real geometry, not travel direction).

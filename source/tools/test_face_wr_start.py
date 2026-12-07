@@ -125,7 +125,7 @@ print("PASS: M21i wrap jump refusal, crawl refusal in holds, face re-levelling f
 
 # M21j: jump/air/ledge with LB in a hold start the wrap from the edge; LB refuses the sprint jump in holds; the WR exit
 # 0xB465AB0 forces the hold start and crawl is refused only 0.5 s after it; LB walk-off wrap after 0.05 s / 0.08 m.
-assert 'bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0;' in code
+assert 'bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;' in code
 assert 'if (exitOn && r == 0xB465AB0 && gbHoldA.load() && !gfOn.load())' in code and 'bool forceHold = gbState == 1 && geForceHold.exchange(false);' in code
 assert '(wgiLbDown.load()&&since>=0.05&&dist<-0.08f)' in code
 print("PASS: M21j edge-state wrap, LB jump refusal, bounded crawl refusal with forced hold at WR exit, early LB walk-off wrap")
@@ -328,3 +328,8 @@ print("PASS: M21ak a jump entry during the landing hold starts the face jump")
 assert 'rmb = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;' in code
 assert 'wgiLbDown.store(lb || kbLbDown.load());' in code and 'wgiLbDown.store(kbLbDown.load());' in code
 print("PASS: M21al right mouse button holds the edge wrap like LB (keyboard/mouse play)")
+# M21am: with LB held the walk-off wrap takes the last walking direction (1.5 s) and the game's fall request starts it.
+assert "const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f;" in code
+assert "gfLastWalk.dir[i]=d[i]/l;}gfLastWalk.speed=mv;gfLastWalk.t=qpcSec(now);" in code
+assert "bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;" in code
+print("PASS: M21am LB wrap uses the walk direction and starts at the game's edge fall")

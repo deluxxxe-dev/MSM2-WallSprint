@@ -2518,7 +2518,9 @@ void faceZipImpulse(const float* n0,std::int64_t now){
 }
 std::atomic<std::uint64_t> ffLandMs{0};   // M21af-r8: GetTickCount64 of the MOD's last face landing (contact)
 float gfRestRing[8][3]{}; bool gfRestOk[8]{};   // M21ag-r2: positions written by the last 8 gravity ticks (tick thread only)
-double gfRestWalkT[8]{}; float gfRestWalkV[8][3]{};   // M21ah-r2: the walk model's last sample time/velocity at those ticks
+double gfRestWalkT[8]{}; float gfRestWalkV[8][3]{};
+// M21am: the last in-plane walking direction/speed while pinned (tick thread), for the LB wrap direction at a walk-off.
+struct GfLastWalk { float dir[3]{}; float speed{}; double t{-1e9}; } gfLastWalk;   // M21ah-r2: the walk model's last sample time/velocity at those ticks
 bool faceFallContact(const float* actual,const float* desired,float* out,std::int64_t now){
   if(!gfL.walkoff.active||!faceFacingNativeTransform)return false;
   float up[3];for(int i=0;i<3;++i){auto bits=sgSubBits[i].load();std::memcpy(up+i,&bits,4);}
@@ -2643,7 +2645,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     { float c[3]={gfL.walkoff.carry[0],gfL.walkoff.carry[1],gfL.walkoff.carry[2]};float cn=c[0]*n0[0]+c[1]*n0[1]+c[2]*n0[2];
       for(int i=0;i<3;++i)c[i]-=cn*n0[i];
       gfWrap.speed=std::hypot(c[0],c[1],c[2]);
-      if(gfWrap.speed>1e-3f&&std::isfinite(gfWrap.speed))for(int i=0;i<3;++i)gfWrap.dir[i]=c[i]/gfWrap.speed; }
+      if(gfWrap.speed>1e-3f&&std::isfinite(gfWrap.speed))for(int i=0;i<3;++i)gfWrap.dir[i]=c[i]/gfWrap.speed;
+      // M21am (log 20261208-021527 02:17:48-49, right mouse held, walking up to the top edge): the carry at the release was
+      // the game's own fall step (v_plane 0, later dir -0.41,-0.91: "downward"), so the wrap never fired. With LB held the
+      // wrap takes the walk direction/speed of the last 1.5 s on the face instead.
+      const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f;
+      if(lbWalk){for(int i=0;i<3;++i)gfWrap.dir[i]=gfLastWalk.dir[i];gfWrap.speed=gfLastWalk.speed;}
+      static unsigned armedLogs=0;if(armedLogs++<60)msm2::writeLog("WS_FACE_EDGE_WRAP event=armed source=%s lb=%u speed=%.2f dir=%.3f,%.3f,%.3f walk_age_s=%.2f",lbWalk ? "walk":"carry",unsigned(wgiLbDown.load()),gfWrap.speed,gfWrap.dir[0],gfWrap.dir[1],gfWrap.dir[2],qpcSec(now)-gfLastWalk.t); }
     msm2::writeLog("WS_FACE_FALL_DETECT window_speed=%.3f previous_window_speed=%.3f detect_delay_s=%.3f native_window_s=0.1",gfL.walkoff.detector.speed,gfL.walkoff.detector.previous,gfL.walkoff.detector.delay);
     gfL.pinned=false;gfL.vy=0;gfL.model=false;gfL.airSource="walkoff";gfL.stop={};gfL.fallGuard.resetMotion();
     for(int i=0;i<3;++i){gfL.vg[i]=gfL.walkoff.carry[i];gfL.dash[i]=0;}
@@ -2959,7 +2967,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   gfPinnedNow.store(gfL.pinned,std::memory_order_relaxed);
   { float mv=std::hypot(gfL.moveVel[0],gfL.moveVel[1],gfL.moveVel[2]);bool ok=gfL.pinned&&!gfL.faceAir&&gfL.moveDirT<0.3f&&mv>1.f&&std::isfinite(mv);
     if(ok){float d[3]={gfL.moveDir[0],gfL.moveDir[1],gfL.moveDir[2]};float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];for(int i=0;i<3;++i)d[i]-=dn*n0[i];
-      float l=std::hypot(d[0],d[1],d[2]);if(l>0.5f){for(int i=0;i<3;++i){gfEdgeP[i].store(q[i]);gfEdgeDir[i].store(d[i]/l);gfEdgeN[i].store(n0[i]);}}else ok=false;}
+      float l=std::hypot(d[0],d[1],d[2]);if(l>0.5f){for(int i=0;i<3;++i){gfEdgeP[i].store(q[i]);gfEdgeDir[i].store(d[i]/l);gfEdgeN[i].store(n0[i]);gfLastWalk.dir[i]=d[i]/l;}gfLastWalk.speed=mv;gfLastWalk.t=qpcSec(now);}else ok=false;}
     gfEdgeValid.store(ok,std::memory_order_relaxed); }
   gfFaceAirNow.store(gfL.faceAir,std::memory_order_relaxed);
   gfAir.store(!gfL.pinned || gfL.faceAir,std::memory_order_relaxed);
@@ -3249,7 +3257,9 @@ bool ledgeWrap(std::uintptr_t requested) {
   // M21j (log 20261126-185442): with RT the game asked for its sprint jump 0xB454950 at the edge before the MOD walk-off
   // (09:58:31.851 jump -> 31.937 release); the jump, the air state and the ledge take-off all start the wrap with LB held.
   std::uintptr_t rr = requested - wrRequestImage;
-  bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0;
+  // M21am (log 20261208-021527 02:17:48.144): walking up to the top edge with the right mouse held, the game's first edge
+  // reaction was its fall 0xB44E0B0 (then 1.2 s of fall/landing flicker at the edge); the fall request also starts the wrap.
+  bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;
   if (!edgeState || !wgiLbDown.load() || !ws::drive::wsEdgeWrap.load(std::memory_order_relaxed) || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) return false;
   auto ms = GetTickCount64();
   if (ms < geVetoUntilMs.load() && ms - geLedgeWrapMs.load() < 1500) return true;   // wrap already running: keep refusing

@@ -1,3 +1,9 @@
+# M21am result - LB wrap at the edge where the game starts its fall (Claude Code on the owner PC, 2026-12-08)
+- Runtime (log 20261208-021527): right mouse is seen (`WS_KEYBOARD_LB down=1`). Walking off the top edge with it held
+  stalled ~1.4 s (fall/landing flicker) and ended in `skipped downward`: at release the wrap direction came from the
+  carry (already pointing down the face) and the game's edge request was the fall 0xB44E0B0, which the wrap did not take.
+- Change: the LB wrap uses the last walk direction/speed on the face (<1.5 s old) and also takes the game's fall request
+  0xB44E0B0 at the edge. Without LB nothing changes. Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21al result - LB edge wrap reachable with keyboard/mouse (Claude Code on the owner PC, 2026-12-08)
 - Runtime (log 20261208-020214): M21ak confirmed (a game jump right after a sprint landing became a face jump, no slide).
 - Change: right mouse button (= the game's ability modifier, the pad LB action) counts as LB; `WALLSPRINT_WS_EDGE_WRAP=1`.
