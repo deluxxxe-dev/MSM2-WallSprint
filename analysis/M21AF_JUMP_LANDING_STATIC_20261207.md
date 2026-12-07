@@ -115,3 +115,21 @@ Decision table for the owner run (street jumps + face A/B jumps):
   when G+0x1446E is set); rec+0x19 byte (G+0x14471), rec+4 handle, rec+8..+0x10 point; then the point is compared with
   TM+0x710..0x718 (hero position) along a direction.
 - r4 diagnostic (read-only): log G found, G+0x1446D, G+0x1446E, G+0x14471 and the point every air tick.
+
+## Runtime r4 (log 20261207-221315, keyboard test by Claude, VERIFIED-RUNTIME)
+- Roof standing jumps 734 / 735 ms, face jumps 797 / 1000 / 1109 / 1203 ms. Slot-148 target G = [[TM+0x658]+0x258] was
+  found but its record stayed invalid (G+0x1446D = 0, G+0x1446E = 0, point 0) in every jump, roof included.
+- So none of the TM landing routes (slot 97 FRT record, slot 86 / 97 TM+0x7D4 gate, slot 148 G record) ends an ordinary
+  standing jump: REJECTED as the face-lag explanation.
+
+## Static r5: the jump state's own landing method (VERIFIED-STATIC)
+- RIP-relative references to the `HeroStateJumpLandIdle` descriptor 0xB459DD0 include `HeroStateJumpLocal` vtable slot 28
+  (+0xE0) = 0x12EC470 (slot 12 is the update 0x12EACC0).
+- Slot 28 first asks `[state+0x110]` (TM) vfunc +0x6D0; then runs the same query 0x1450440 as TM slot 170 with
+  `[state+0x10]` and its own output, requires that output >= 0.04 and TM+0x7C0 bit 4 clear, a positive dot product of the
+  query vector with `[[state+0x10]]` +0x20/+0x28 (horizontal), `state+0x278 <= 0`, a mover check through
+  `[state+0x128]` (0x144E450 / 0x144E3E0 vs a height difference from state+0x300), and then reads the mover
+  `[[state+0x128]+0xF8]+0x2BC` - the vector that M21ae saw growing world-down during the face hold.
+- HYPOTHESIS: slot 28 is the event-style "landed" handler; who calls it (and whether it is called at all on the face) is
+  UNKNOWN. Next diagnostic: a log-only hook on 0x12EC470 (entry count, the decision inputs above, which branch is taken),
+  street vs face, under the existing exact-build/AOB guards.

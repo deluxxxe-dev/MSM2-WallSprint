@@ -1,3 +1,10 @@
+# M21af-r5 result - all TM landing routes rejected; jump state slot 28 found (Claude Code on the owner PC, 2026-12-07)
+- r4 runtime (log 20261207-221315): the slot-148 target record (G = [[TM+0x658]+0x258]) stayed invalid in roof jumps that
+  landed in 734 ms, like FRT and TM+0x7D4 before. None of the TM landing routes ends an ordinary jump.
+- Static: `HeroStateJumpLocal` slot 28 (0x12EC470) references `HeroStateJumpLandIdle` and gates on a query result,
+  TM+0x7C0, state+0x278 and the mover vector X+0x2BC (world-down during the face hold, M21ae). Its caller is UNKNOWN.
+- No code change in this step (docs only). Proposed next: log-only hook on 0x12EC470, street vs face.
+
 # M21af-r4 result - TM+0x7D4 rejected; next candidate is TM slot 148's target (Claude Code on the owner PC, 2026-12-07)
 - r3 runtime (log 20261207-215936): standing roof jumps landed in 718/750 ms with TM+0x7D4 = 0, FRT invalid and the mover
   fields unchanged, the same values as face jumps (1047-1282 ms). TM+0x7D4 is not what holds the face jump.
