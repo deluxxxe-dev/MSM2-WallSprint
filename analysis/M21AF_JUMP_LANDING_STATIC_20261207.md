@@ -175,3 +175,20 @@ the MOD's contact instead of 0.5-0.7 s later. Risk to watch: the land animation/
 - Screenshots 0.6 s and 1.1 s after a take-off: crouched landing, then standing, still on the face. Face gravity kept.
 - Remaining: JumpLandIdle lasts ~1.9 s with no input before the face idle 0xB4595E0 returns (same as M21v). Whether the
   hero walks on at once with the stick held after a running (B) jump is the next check.
+
+## M21ag (Claude Code, 2026-12-07)
+Runtime (same log 20261207-225543, VERIFIED-RUNTIME):
+- Keyboard face jumps (Space) never started the MOD face jump: its trigger is the pad (WGI) A press only. The game's own
+  jump ran instead: jump 1 rose from y 43.415 to 45.369 in world y (= along the face, face normal +Z) with no input, then
+  fell back onto the plane: a 1.95 m slide per standing jump. No `WS_GRAVITY_FORCE_FACE_JUMP` line in these jumps.
+- Virtual pad A jump (14:00:46, MOD arc): arc landing at 0.658 s, game air end 294 ms later; no `WS_LAND_HANDOFF`, because
+  only the walk-off fall landing (`WS_FACE_FALL event=land`) set the r8 hand-off time.
+- Roof jumps (log 20261207-215936): JumpLandIdle 0xB459DD0 lasts ~1.91 s with no input, the same as after face jumps,
+  so its length is not a face-specific lag.
+Change:
+- The face jump also starts when the hero class state enters HeroStateJump 0xB44F0A0 while pinned on the face (not in
+  the landing hold or stop hop). `WS_FACE_JUMP_START trigger=pad_a|game_jump_state`. The arc integrates from the last
+  position the MOD set, so the game's first jump step along the face is not kept.
+- The arc landing (not the stop hop) sets the r8 hand-off time, so the game lands within a frame of the arc landing.
+Decision table: keyboard standing jump in-plane displacement < 0.05 m and `trigger=game_jump_state` -> slide fixed;
+game air end (JumpLandIdle) within ~20 ms of `WS_GRAVITY_FORCE_FACE_JUMP_LANDED` for pad and keyboard -> lag fixed.

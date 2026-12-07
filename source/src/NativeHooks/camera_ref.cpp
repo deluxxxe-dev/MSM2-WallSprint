@@ -2707,7 +2707,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // the pin and launches along the normal like the WS jump (1.8 m); the landing check restarts.
   // M10z-r15: a press in the air (dash) re-triggered the face jump (log 20261109-154640 06:48:44): only from the face.
   if (gfL.faceAir) gfL.pinPresses = wgiPresses.load(std::memory_order_relaxed);
-  if (gfL.pinned && !gfL.faceAir && !sbBlendQpc.load(std::memory_order_relaxed) && wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses) {
+  // M21ag (log 20261207-225543, VERIFIED-RUNTIME): a keyboard jump does not pass the pad (WGI) A press, so the face jump
+  // below never started; the game's own jump then rose 1.95 m in world y along the face with no input (the slide). The
+  // game's own jump start (hero class state entering HeroStateJump 0xB44F0A0) on the face now starts the same face jump.
+  static std::uintptr_t kbPrevCs = 0; const std::uintptr_t kbCs = gHeroClassStateRva.load(std::memory_order_relaxed);
+  const bool kbJump = kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.landHold && !gfL.stopHop; kbPrevCs = kbCs;
+  if (gfL.pinned && !gfL.faceAir && !sbBlendQpc.load(std::memory_order_relaxed) && (wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses || kbJump)) {
+    { static unsigned kbLogs = 0; if (kbLogs++ < 200) msm2::writeLog("WS_FACE_JUMP_START trigger=%s class_state=0x%llx", wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses ? "pad_a" : "game_jump_state", (unsigned long long)kbCs); }
     gfL.stop.active=false;gfL.cameraLiveUsed=false;gfL.cameraReason="takeoff_frozen";
     gfL.airSource=gfL.walk.takeoff(qpcSec(now),wgiLx.load(),wgiLy.load(),n0,gfL.airVel);
     // M21w (logs 1/2 of 20261128 14:31-14:34, ids 9-10): a takeoff from standing used the learned stick mapping ("model")
@@ -2791,6 +2797,9 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if(gfL.stopHop) { gfL.stopEpisode.landing=qpcSec(now);gfL.stopRotation.landing=qpcSec(now);gfL.stop.landed(qpcSec(now));gfL.stopHop=false;stopHopRun.store(false);gfL.standProbe.begin(qpcSec(now));
         msm2::writeLog("WS_GRAVITY_FORCE_STOP_HOP event=landing apex_m=0.8 airtime_s=%.3f d0=%.3f v=%.3f g_hop=%.3f in_plane_distance=%.4f",qpcSec(now)-gfL.stopHopTakeoff,gfL.hopArc.d0,gfL.hopArc.v,gfL.hopArc.gravity,gfL.stopDecel.distance); }
       gfFaceMaskLatched.store(false);gfFaceMaskUntil.store(GetTickCount64()+100);
+      // M21ag (log 20261207-225543 14:00:46, pad A jump): this arc landing did not set the r8 hand-off time, so the game
+      // stayed airborne 294 ms longer. The arc landing is the MOD's face landing as well.
+      if(!gfL.stopHop)ffLandMs.store(GetTickCount64());
       // M21t (log 20261128-224113): after this landing the game stayed in its air state 0xB44F0A0 for ~0.30 s (6/6 jumps)
       // and moved the hero world-down (B: 1.6 m slide in 0.2 s, then a growing fall until the walk-off release).
       {std::uintptr_t cs=gHeroClassStateRva.load(),hs=gHeroStateRva.load();

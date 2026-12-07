@@ -277,3 +277,9 @@ tp=code.split("void testPadApply(WgiReading* r) {",1)[1].split("HRESULT STDMETHO
 assert "killed.load" in tp and "v->magic == kTestPadMagic && v->active == 1" in tp and "FILE_MAP_READ" in tp and "MSM2WS_TestPad" in tp
 assert "if (SUCCEEDED(hr) && r) testPadApply(r);\n  if (fromSelf(" in code
 print("PASS: test pad override only with the external mapping (magic+active), read-only view, F8 stops")
+# M21ag: the game's own jump start on the face (keyboard) starts the same face jump; the arc landing sets the hand-off time.
+assert "const bool kbJump = kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.landHold && !gfL.stopHop; kbPrevCs = kbCs;" in code
+assert "(wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses || kbJump)) {" in code and "WS_FACE_JUMP_START trigger=%s" in code
+ag=code.split("gfFaceMaskLatched.store(false);gfFaceMaskUntil.store(GetTickCount64()+100);",1)[1].split("WS_GRAVITY_FORCE_FACE_JUMP_LANDED",1)[0]
+assert "if(!gfL.stopHop)ffLandMs.store(GetTickCount64());" in ag and "writeMemory" not in ag
+print("PASS: M21ag keyboard face jump start + arc landing hand-off time")
