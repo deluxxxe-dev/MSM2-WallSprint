@@ -303,3 +303,20 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
 ## M21ak
 - The keyboard/game jump edge (class state entering 0xB44F0A0 from another state) no longer waits for the landing hold;
   the takeoff ends the hold.
+
+## Runtime M21ak (log 20261208-020214, keyboard test by Claude, VERIFIED-RUNTIME)
+- Shift sprint jump up to the top edge: landing 0xB44F0A0 -> 0xB44FD00 (9 ms) -> 0xB44F0A0 again 14 ms later; the MOD
+  started a face jump at once (`WS_FACE_JUMP_START trigger=game_jump_state`, takeoff along the walk 4.9 m/s). No
+  world-frame slide (x moved 0.9 m with the walk's side part); after that landing the hero walked past the top edge and
+  fell along the face gravity (no LB: current spec).
+
+## M21al: LB edge wrap with keyboard/mouse (Claude Code, 2026-12-08)
+- Owner (2026-12-08): the wrap around a face edge only while LB (or its keyboard/mouse equivalent) is held; without it
+  the hero falls in the modified direction as now.
+- The game's key map (in-game settings, read by Claude): the ability modifier (pad LB action) is the right mouse button.
+- Right mouse button (game window in front) is OR-ed into `wgiLbDown` (WGI read path, and the keyboard thread when there
+  is no pad read); `WS_KEYBOARD_LB down=`. `WALLSPRINT_WS_EDGE_WRAP=1` again (M21k had switched it off).
+- Without LB/right mouse the M21d-j wrap paths only log (`skipped reason=lb_not_held`); behaviour unchanged.
+- Known from M21d-j (REJECTED approach): the wrap plane was guessed (travel direction as the new normal, release point as
+  the plane point) and put the hero 0.4-3.5 m off the real face; this step only makes the existing wrap reachable with the
+  mouse so its current behaviour at the test edge can be measured before it is replaced.

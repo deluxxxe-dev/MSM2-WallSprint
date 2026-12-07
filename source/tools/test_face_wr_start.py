@@ -88,7 +88,7 @@ print("PASS: M21d B tap cancel, B-held outer-edge wrap request (plane at earlies
 # M21e: LB (0x400) is the wrap button; LB at the release stops the in-plane carry; the wrap normal is snapped (roof up,
 # no downward wrap, otherwise horizontal travel); a wrap hold accepts the real face from WR at once; no WR back to the
 # face just left for 1 s.
-assert 'bool lb = (r->buttons & 0x400u) != 0; wgiLbDown.store(lb);' in code and 'gfWrap.stopped=true;' in code
+assert 'bool lb = (r->buttons & 0x400u) != 0; wgiLbDown.store(lb || kbLbDown.load());' in code and 'gfWrap.stopped=true;' in code
 assert 'if(d[1]>0.7f){d[0]=0;d[1]=1;d[2]=0;}else if(d[1]<-0.7f)why="downward";' in code
 assert 'geHoldStartMs.store(geWrapHold.exchange(false) ? 0 : GetTickCount64())' in code and 'cb >= kSameFaceCos && GetTickCount64() - geTransferMs.load() < kTransferSettleMs' in code
 print("PASS: M21e LB wrap button, carry stop, snapped wrap normal, immediate real-face correction, no ping-pong")
@@ -135,7 +135,7 @@ print("PASS: M21j edge-state wrap, LB jump refusal, bounded crawl refusal with f
 tel=(root/'src/msm2/telemetry.cpp').read_text()
 for k in ['WALLSPRINT_WS_EDGE_WRAP','WALLSPRINT_WS_WR_EXIT_ASSIST','WALLSPRINT_WS_FACE_RELEVEL']:
     assert 'L"'+k+'",0,' in tel, k
-    assert ini.getint('WallSprint',k)==0, k
+    assert ini.getint('WallSprint',k)==(1 if k=='WALLSPRINT_WS_EDGE_WRAP' else 0), k   # M21al: the LB wrap is back on
 assert 'gfWrap.armed&&!gfWrap.requested&&ws::drive::wsEdgeWrap.load' in code and 'wgiLbDown.load()&&ws::drive::wsEdgeWrap.load' in code
 assert 'bool lbJump = wrapOn && r == 0xB454950' in code and 'ws::drive::wsFaceRelevel.load(std::memory_order_relaxed) && same &&' in code
 assert '(ws::drive::wsEdgeWrap.load(std::memory_order_relaxed) || ws::drive::wsWrExitAssist.load(std::memory_order_relaxed))' in code
@@ -324,3 +324,7 @@ print("PASS: M21aj keyboard stick counts as moving in the landing move (no undon
 # M21ak: a new jump entry during the landing hold starts the face jump (the hold is ended by the takeoff).
 assert "gfL.landHold=false;gfL.stop.active=false;gfL.cameraLiveUsed=false;" in code and "&& !gfL.landHold && !gfL.stopHop; kbPrevCs" not in code
 print("PASS: M21ak a jump entry during the landing hold starts the face jump")
+# M21al: the right mouse button (game ability modifier = pad LB action) is the wrap button too; shipped EDGE_WRAP=1.
+assert 'rmb = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;' in code
+assert 'wgiLbDown.store(lb || kbLbDown.load());' in code and 'wgiLbDown.store(kbLbDown.load());' in code
+print("PASS: M21al right mouse button holds the edge wrap like LB (keyboard/mouse play)")

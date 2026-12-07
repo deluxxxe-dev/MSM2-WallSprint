@@ -834,15 +834,22 @@ void kbStickLog(float x, float y, const char* src) {
   if (last.exchange(code) != code && logs.fetch_add(1) < 200) msm2::writeLog("WS_KEYBOARD_STICK x=%.2f y=%.2f src=%s", x, y, src);
 }
 // M21ai: time of the last keyboard jump (Space) press with the game in front; the face air action refusal uses it.
-std::atomic<std::uint64_t> kbJumpMs{0};
+std::atomic<std::uint64_t> kbJumpMs{0}; std::atomic<bool> kbLbDown{false}; std::atomic<unsigned> kbLbLogs{0};
 DWORD WINAPI kbThread(void*) {
   for (;;) { Sleep(8); if (killed.load()) { wgiLx.store(0); wgiLy.store(0); return 0; }
     { static bool prevSpace = false; bool sp = false;
       if (ws::drive::wsKeyboardStick.load(std::memory_order_relaxed)) { HWND w = GetForegroundWindow(); DWORD pid = 0; if (w) GetWindowThreadProcessId(w, &pid);
         sp = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0; }
       if (sp && !prevSpace) { kbJumpMs.store(GetTickCount64()); }
-      prevSpace = sp; }
-    if (GetTickCount64() - wgiLastReadMs.load() < 100) continue;   // the pad reading path stores the stick
+      prevSpace = sp;
+      // M21al: the right mouse button is the keyboard/mouse binding of the game's ability modifier, the action of the pad LB
+      // (owner key map 2026-12-08); held, it is the edge wrap button like LB.
+      bool rmb = false;
+      if (ws::drive::wsKeyboardStick.load(std::memory_order_relaxed)) { HWND w = GetForegroundWindow(); DWORD pid = 0; if (w) GetWindowThreadProcessId(w, &pid);
+        rmb = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0; }
+      if (kbLbDown.exchange(rmb) != rmb && kbLbLogs.fetch_add(1) < 100) msm2::writeLog("WS_KEYBOARD_LB down=%u", unsigned(rmb)); }
+    if (GetTickCount64() - wgiLastReadMs.load() < 100) { continue; }   // the pad reading path stores the stick and LB
+    wgiLbDown.store(kbLbDown.load());
     float x, y; kbStick(x, y); wgiLx.store(x); wgiLy.store(y); kbStickLog(x, y, "poll"); }
 }
 HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
@@ -900,7 +907,7 @@ HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
     wgiRt.store(r->rt, std::memory_order_relaxed);
     { bool b = (r->buttons & 0x8u) != 0; static std::atomic<bool> prevB{false}; bool was = prevB.exchange(b); if (b && !was) { wgiBPresses.fetch_add(1); wgiBDownMs.store(GetTickCount64()); }
       if (!b && was && GetTickCount64() - wgiBDownMs.load() < kBTapMs) wgiBTaps.fetch_add(1);
-      wgiBDown.store(b); bool lb = (r->buttons & 0x400u) != 0; wgiLbDown.store(lb);
+      wgiBDown.store(b); bool lb = (r->buttons & 0x400u) != 0; wgiLbDown.store(lb || kbLbDown.load());
       // M21f (log 20261126-172006 08:23:24): the game froze at an LB press while the hero walked on a face (no MOD event
       // ran; HYPOTHESIS: the game's own LB action under the rotated gravity). While a face hold/entry is active LB is the
       // MOD's wrap button only and is hidden from the game.

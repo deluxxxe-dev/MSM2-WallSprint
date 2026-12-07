@@ -1,3 +1,7 @@
+# M21al result - LB edge wrap reachable with keyboard/mouse (Claude Code on the owner PC, 2026-12-08)
+- Runtime (log 20261208-020214): M21ak confirmed (a game jump right after a sprint landing became a face jump, no slide).
+- Change: right mouse button (= the game's ability modifier, the pad LB action) counts as LB; `WALLSPRINT_WS_EDGE_WRAP=1`.
+  Without LB/right mouse nothing changes. Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21ak result - jump entry right after a face landing (Claude Code on the owner PC, 2026-12-08)
 - Runtime (log 20261208-014653): M21ai-r2 zip (1.04 s air, 6.06 m along the facing, stays on the face) and M21aj (down
   landing keeps walking at ~3.7 m/s) confirmed with the keyboard; Shift sprint runs ~10 m/s and jumps at that speed.
