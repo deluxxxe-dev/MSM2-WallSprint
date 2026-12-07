@@ -314,3 +314,7 @@ assert 'if (entryJumpRefuse(requested) || ledgeWrap(requested) || faceAirActionR
 assert 'if (sp && !prevSpace) { kbJumpMs.store(GetTickCount64()); }' in code and 'GetAsyncKeyState(VK_SPACE)' in code
 assert 'impulse=true;source="facing";' in code
 print("PASS: M21ai face air jump press refuses the game's air action and zips along the face (pad/keyboard, facing fallback)")
+# M21ai-r2: the face-air zip also lifts 0.8 m along the face normal (the arc landing ended it after 1.4 m).
+assert 'if(impulse&&gfL.faceAir&&!gfL.walkoff.active){float vn=0,lift=std::sqrt(2.f*kGfG*0.8f);' in code
+assert 'if(vn<lift)for(int i=0;i<3;++i)gfL.vg[i]+=(lift-vn)*n0[i];}' in code
+print("PASS: M21ai-r2 face-air zip lifts along the face normal like the ground web zip")

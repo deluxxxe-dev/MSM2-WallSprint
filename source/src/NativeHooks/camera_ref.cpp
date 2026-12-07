@@ -2495,6 +2495,10 @@ void faceZipImpulse(const float* n0,std::int64_t now){
         // nothing; like the ground web zip it now goes where the hero faces (Transform+0x20 in the face plane).
         if(!impulse){float fw[2]{},wk[2]{},none[3]{},up[3],side[3];bool ok=false;facingComponents(none,fw,wk,ok);float h=std::hypot(fw[0],fw[1]);
           if(ok&&h>0.3f&&faceBasis(n0,up,side)){for(int i=0;i<3;++i)z[i]=(up[i]*fw[0]+side[i]*fw[1])/h;impulse=true;source="facing";}}
+        // M21ai-r2 (log 20261208-013121 01:33:42.214): the zip 80 ms before the arc landing moved the hero only 1.4 m because
+        // the landing ended the air; like the ground web zip it also lifts (0.8 m along the face normal) in the face-jump air.
+        if(impulse&&gfL.faceAir&&!gfL.walkoff.active){float vn=0,lift=std::sqrt(2.f*kGfG*0.8f);for(int i=0;i<3;++i)vn+=gfL.vg[i]*n0[i];
+          if(vn<lift)for(int i=0;i<3;++i)gfL.vg[i]+=(lift-vn)*n0[i];}
         if(impulse){for(int i=0;i<3;++i)gfL.dash[i]=z[i]*18.f;
           if(airFacingRun.load())gfL.airFacing.target(z,n0);else airFacingBegin(z,n0);}
         faceFacingLog("zip");

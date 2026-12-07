@@ -265,3 +265,19 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
   in the face-jump air already counted at its edge). Without a recent press the game's decision is unchanged.
 - The MOD zip without stick / model direction uses the hero facing (Transform+0x20 in the face plane), `source=facing`.
 - HYPOTHESIS to verify in game: the refused request does not leave the game in a bad state and the arc landing works.
+
+## Runtime M21ai (log 20261208-013121, keyboard test by Claude, VERIFIED-RUNTIME)
+- Standing face jump + Space 0.56 s later: `WS_FACE_AIR_ACTION event=refused_zip input=keyboard press_age_ms=78`, then
+  `WS_FACE_ZIP source=facing speed=18`; the hero stayed on the face (no world-frame slide, no fall). The arc landed 80 ms
+  after the zip, so the zip moved it only 1.4 m. After the landing the game took the buffered press as 0xB45E2B0 for 2 ms
+  and went to JumpLandIdle (no motion).
+- M21ah-r2 confirmed: keyboard running jump with D held took off along the walk (`takeoff_v_up=5.36`, source=walk) and
+  landed moving (0xB44F0A0 -> 0xB44FD00 in 11 ms).
+- Air steering with the keyboard works: D at takeoff, A in the air -> landing 2.1 m down the face (takeoff up 5.4 m/s).
+  That jump's game state went 0xB44F0A0 -> fall 0xB44E0B0 in the air and the landing went to JumpLandIdle for 0.5 s with
+  A held before walking (open).
+- Running up past the top of the glass face (y ~56) fell along the face gravity to the face 16 m lower (current spec).
+
+## M21ai-r2
+- The face-air zip adds a lift to 0.8 m along the face normal (vn raised to sqrt(2 g 0.8)) so the zip is not cut by the
+  arc landing; the fall zip is unchanged.

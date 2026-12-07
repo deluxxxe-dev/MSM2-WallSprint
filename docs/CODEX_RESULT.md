@@ -4,7 +4,10 @@
   no direction with a neutral stick.
 - Change (camera_ref.cpp): during the face air / face fall a recent jump press refuses 0xB45E2B0 and becomes the MOD zip
   (keyboard Space included); a neutral-stick zip goes where the hero faces. Checks: mingw syntax, test_face_wr_start.py
-  PASS. Runtime: pending.
+  PASS.
+- Runtime (log 20261208-013121): keyboard air Space refused + MOD zip `source=facing`, hero stayed on the face, but the
+  arc landed 80 ms later (1.4 m zip). M21ah-r2 running jump and keyboard air steering confirmed.
+- r2: the face-air zip also lifts 0.8 m along the normal. Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21ah result - keyboard movement on the face (Claude Code on the owner PC, 2026-12-07)
 - Runtime (log 20261207-234112): with the keyboard the hero could not walk down the face (A: 0.17 m in 1.5 s; other keys
   4.5-5 m/s) and a running jump took off without its run speed. The face logic only read the pad stick.
