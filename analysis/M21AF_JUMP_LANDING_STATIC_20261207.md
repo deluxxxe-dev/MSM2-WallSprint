@@ -213,3 +213,8 @@ game air end (JumpLandIdle) within ~20 ms of `WS_GRAVITY_FORCE_FACE_JUMP_LANDED`
   HeroStateJump) and left it itself 20 ms after the arc landing; jump 2: hand-off, JumpLandIdle 15 ms after.
 - All 5 jumps: JumpLandIdle within 0-20 ms of the arc landing (r7: 0.46-0.66 s late; pad before M21ag: 294 ms late).
 - Not tested: running jumps, other facades, controller hardware (virtual pad only), visual seamlessness by the owner.
+- Running pad jump with the stick held (LX=-1, the owner's "B jump stops after landing" case, M21v): takeoff source walk
+  (side -5.0 m/s), arc landing 0.675 s, hand-off, JumpLandIdle 2 ms later and back in the walk state 0xB4519A0 114 ms
+  after the landing; the hero walked on until the stick was released. The ~1.9 s stall did not reproduce with M21ag-r2
+  (HYPOTHESIS: the stall came from the late game landing). Owner confirmation with the real controller still needed.
+- The run-and-release attempt ran off the face edge before the jump (walk-off release); not a valid jump sample.

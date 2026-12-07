@@ -9,7 +9,8 @@
 - r2: a keyboard takeoff starts the arc from the last face-standing position written before the game's jump entry.
   Checks: mingw syntax, test_face_wr_start.py PASS.
 - r2 runtime (log 20261207-232745): 3 keyboard + 2 pad standing jumps, world position unchanged (slide fixed); game
-  landing 0-20 ms after the arc landing in all 5. Running jumps / real controller / owner visual check not done.
+  landing 0-20 ms after the arc landing in all 5. A running pad jump with the stick held walked on 114 ms after the
+  landing (the M21v ~1.9 s stall did not reproduce). Real controller / owner visual check not done.
 # M21af-r8 result - face landing hand-off (Claude Code on the owner PC, 2026-12-07)
 - r7 runtime (log 20261207-224131): on the face the mover reports support from 15 ms (M+0x6DC > 0) but the jump's landing
   predicate (slot 26) stays false until 1.09-1.23 s; the MOD's own face landing comes 0.58-0.74 s after take-off, so the
