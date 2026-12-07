@@ -111,7 +111,7 @@ print("PASS: M21g fast-travel/hero-change reset and read-only face state-change 
 # (request refused); no new entry from a running vanilla wall state.
 lw=code.split('bool ledgeWrap(std::uintptr_t requested) {',1)[1].split('\n}',1)[0]
 assert 'if (!edgeState || !wgiLbDown.load() || !ws::drive::wsEdgeWrap' in lw and 'if (!gfEdgeValid.load() || !gfOn.load()) return false;' in lw
-assert code.count('ledgeWrap(requested) || holdRefuse(requested))')==4 and 'kLedgeStateRva = 0xB45E2B0' in code
+assert code.count('ledgeWrap(requested) || holdRefuse(requested))')+code.count('ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested))')==4 and 'kLedgeStateRva = 0xB45E2B0' in code
 assert 'bool inWallState = curRva == 0xB465FB0 || curRva == kWrStateRva;' in code and '(geArmedNow.load() && !inWallState)' in code
 print("PASS: M21h ledge-state wrap with LB and no entry from a running vanilla wall state")
 
@@ -305,3 +305,12 @@ assert "gfRestWalkT[k & 7] = gfL.walk.lastWalk; std::memcpy(gfRestWalkV[k & 7], 
 assert "gfL.walk.lastWalk = wt; std::memcpy(gfL.walk.velocity, gfRestWalkV[ri], 12);" in code and "if (gfL.walk.ring[j].time > wt) gfL.walk.ring[j].time = -1e9;" in code
 assert code.index("gfL.walk.lastWalk = wt;") < code.index("gfL.airSource=gfL.walk.takeoff(")
 print("PASS: M21ah-r2 keyboard takeoff uses the walk velocity from before the game's jump step")
+# M21ai: a jump press in the face air refuses the game's air action 0xB45E2B0 and becomes the MOD zip (keyboard too).
+fa=code.split('bool faceAirActionRefuse(std::uintptr_t requested) {',1)[1].split('\n}\n',1)[0]
+assert 'requested - wrRequestImage != kLedgeStateRva' in fa and 'if (!air && !fall) return false;' in fa and 'ms - press > 600' in fa
+assert 'if (fromKb || !air) gfZipReq.fetch_add(1);' in fa and 'writeMemory' not in fa
+assert 'if (ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }' in code
+assert 'if (entryJumpRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;' in code
+assert 'if (sp && !prevSpace) { kbJumpMs.store(GetTickCount64()); }' in code and 'GetAsyncKeyState(VK_SPACE)' in code
+assert 'impulse=true;source="facing";' in code
+print("PASS: M21ai face air jump press refuses the game's air action and zips along the face (pad/keyboard, facing fallback)")

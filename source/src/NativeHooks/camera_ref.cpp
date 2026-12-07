@@ -829,8 +829,15 @@ void kbStickLog(float x, float y, const char* src) {
   static std::atomic<unsigned> logs{0}; static std::atomic<int> last{-1}; int code = int(x + 1.5f) * 3 + int(y + 1.5f);
   if (last.exchange(code) != code && logs.fetch_add(1) < 200) msm2::writeLog("WS_KEYBOARD_STICK x=%.2f y=%.2f src=%s", x, y, src);
 }
+// M21ai: time of the last keyboard jump (Space) press with the game in front; the face air action refusal uses it.
+std::atomic<std::uint64_t> kbJumpMs{0};
 DWORD WINAPI kbThread(void*) {
   for (;;) { Sleep(8); if (killed.load()) { wgiLx.store(0); wgiLy.store(0); return 0; }
+    { static bool prevSpace = false; bool sp = false;
+      if (ws::drive::wsKeyboardStick.load(std::memory_order_relaxed)) { HWND w = GetForegroundWindow(); DWORD pid = 0; if (w) GetWindowThreadProcessId(w, &pid);
+        sp = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0; }
+      if (sp && !prevSpace) { kbJumpMs.store(GetTickCount64()); }
+      prevSpace = sp; }
     if (GetTickCount64() - wgiLastReadMs.load() < 100) continue;   // the pad reading path stores the stick
     float x, y; kbStick(x, y); wgiLx.store(x); wgiLy.store(y); kbStickLog(x, y, "poll"); }
 }
@@ -2484,6 +2491,10 @@ void faceZipImpulse(const float* n0,std::int64_t now){
         bool live=cameraLiveDirection(n0,wgiLx.load(),wgiLy.load(),z);
         bool impulse=live||faceZipDirection(gfL.airMapping,wgiLx.load(),wgiLy.load(),n0,velocity,z,fallback);
         const char* source=impulse ? (live ? "camera_live" : fallback ? gfL.airSource : "model") : "none";
+        // M21ai (log 01:17:35 WS_FACE_ZIP source=none): a standing jump with a neutral stick had no direction and the zip did
+        // nothing; like the ground web zip it now goes where the hero faces (Transform+0x20 in the face plane).
+        if(!impulse){float fw[2]{},wk[2]{},none[3]{},up[3],side[3];bool ok=false;facingComponents(none,fw,wk,ok);float h=std::hypot(fw[0],fw[1]);
+          if(ok&&h>0.3f&&faceBasis(n0,up,side)){for(int i=0;i<3;++i)z[i]=(up[i]*fw[0]+side[i]*fw[1])/h;impulse=true;source="facing";}}
         if(impulse){for(int i=0;i<3;++i)gfL.dash[i]=z[i]*18.f;
           if(airFacingRun.load())gfL.airFacing.target(z,n0);else airFacingBegin(z,n0);}
         faceFacingLog("zip");
@@ -3267,8 +3278,9 @@ bool entryJumpRefuse(std::uintptr_t requested) {
   if (geEntryJumpLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=jump_refused rva=0x%llx", (unsigned long long)r);
   return true;
 }
+bool faceAirActionRefuse(std::uintptr_t requested);
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
-  if (entryJumpRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
+  if (entryJumpRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
 }
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
@@ -3300,9 +3312,25 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
 // M21b: during a hold that is not pinned (fall release, face air, stop hop), a WR request on the face of the hold
 // (context normal within 20 deg of the hold normal and contact point within 0.6 m of its plane) is refused: the hold
 // lands the hero again with the face gravity. A request on another face keeps the game's own decision.
+// M21ai (runtime 2026-12-08 01:15/01:17, keyboard Space and pad A): a jump press in the air of a face jump (or a face
+// fall) made the game request 0xB45E2B0 (its air action); that state moved the hero in the world frame (~5-12 m within
+// 1 s after our landing) and walked it off the face. The keyboard press never reached the MOD zip (pad A only). While the
+// face hold is in the air and a jump press is <= 600 ms old, the request is refused and the press becomes the MOD zip
+// (along the face); without a recent press (e.g. the ledge take-off at an edge) the game's decision is unchanged.
+std::atomic<std::uint64_t> faZipPressMs{0}; std::atomic<unsigned> faRefuseLogs{0};
+bool faceAirActionRefuse(std::uintptr_t requested) {
+  if (!requested || requested - wrRequestImage != kLedgeStateRva || !gfOn.load() || killed.load()) return false;
+  const bool air = gfFaceAirNow.load(), fall = gfWalkoffActive.load(); if (!air && !fall) return false;
+  const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
+  if (!press || ms - press > 600) return false;
+  if (faZipPressMs.exchange(press) != press) { const bool fromKb = kb >= pad;
+    if (fromKb || !air) gfZipReq.fetch_add(1);   // a pad A in the face-jump air already counted at its edge
+    if (faRefuseLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_AIR_ACTION event=refused_zip input=%s phase=%s press_age_ms=%llu", fromKb ? "keyboard" : "pad", air ? "face_air" : "face_fall", (unsigned long long)(ms - press)); }
+  return true;
+}
 bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   if (entryJumpRefuse(requested)) return false;
-  if (ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
+  if (ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested != wrRequestImage + kWrStateRva || !context) return allow;
   if (!wrCtxCaptured) wrCaptureContext(owner, context);
   float pn[6]; if (!msm2::readMemory(context + 0x2C, pn, sizeof pn)) return allow;

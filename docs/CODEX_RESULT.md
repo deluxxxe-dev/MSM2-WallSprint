@@ -1,3 +1,10 @@
+# M21ai result - web zip on the face (Claude Code on the owner PC, 2026-12-08)
+- Runtime (log 20261208-011237): a second jump press in the face-jump air made the game enter 0xB45E2B0, which then moved
+  the hero 5-12 m in the world frame and off the face; the keyboard press never reached the MOD zip and the pad zip had
+  no direction with a neutral stick.
+- Change (camera_ref.cpp): during the face air / face fall a recent jump press refuses 0xB45E2B0 and becomes the MOD zip
+  (keyboard Space included); a neutral-stick zip goes where the hero faces. Checks: mingw syntax, test_face_wr_start.py
+  PASS. Runtime: pending.
 # M21ah result - keyboard movement on the face (Claude Code on the owner PC, 2026-12-07)
 - Runtime (log 20261207-234112): with the keyboard the hero could not walk down the face (A: 0.17 m in 1.5 s; other keys
   4.5-5 m/s) and a running jump took off without its run speed. The face logic only read the pad stick.

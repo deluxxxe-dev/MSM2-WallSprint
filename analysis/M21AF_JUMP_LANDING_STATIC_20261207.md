@@ -247,3 +247,21 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
 - The gravity tick also keeps the walk model's last sample time/velocity per tick; a keyboard takeoff restores them from
   the tick before the game's jump entry and drops newer samples. Decision: keyboard running jump direction = walk
   direction before the jump.
+
+## Runtime M21ah-r2 / zip (log 20261208-011237, keyboard + virtual pad test by Claude)
+- VERIFIED-RUNTIME: a second jump press in the air of a face jump (keyboard Space 01:15:47, pad A 01:17:35) made the game
+  enter 0xB45E2B0 50-70 ms later (the state M21h saw as the ledge take-off; also entered from the fall 0xB44E0B0 with Space).
+  The game's requested up then turned from the face normal to world up over ~0.25 s (the MOD kept substituting the face
+  up). After the MOD arc landing the game went 0xB45D6B0 and moved the hero in the world frame (keyboard: 5 m in 0.5 s;
+  pad: 12 m in ~1 s), the walk-off detector released it and it fell along the face gravity past the face edge.
+- VERIFIED-RUNTIME: the keyboard press never reached the MOD zip (no `WS_FACE_ZIP`); the pad zip logged
+  `WS_FACE_ZIP source=none` (neutral stick, no walk model) and gave no impulse.
+- The keyboard running jump (D held) was not reached in this run (the hero had fallen to a lower face first).
+
+## M21ai: face air jump press = MOD zip (Claude Code, 2026-12-08)
+- `faceAirActionRefuse` (same-face and hold callbacks, after the LB ledge wrap): while the face hold is in the face-jump
+  air or the face fall and a jump press (pad A edge or keyboard Space edge, game in front) is <= 600 ms old, the game's
+  request for 0xB45E2B0 is refused; the press becomes the MOD zip (keyboard always, pad only in the fall since a pad A
+  in the face-jump air already counted at its edge). Without a recent press the game's decision is unchanged.
+- The MOD zip without stick / model direction uses the hero facing (Transform+0x20 in the face plane), `source=facing`.
+- HYPOTHESIS to verify in game: the refused request does not leave the game in a bad state and the arc landing works.
