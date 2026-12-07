@@ -799,6 +799,11 @@ void testPadApply(WgiReading* r) {
   static bool wasActive = false; bool on = v->magic == kTestPadMagic && v->active == 1;
   if (on != wasActive) { wasActive = on; if (tpLogs.fetch_add(1) < 400) msm2::writeLog("WS_TEST_PAD event=%s seq=%u", on ? "override_on" : "override_off", v->seq); }
   if (!on) return;
+  // VERIFIED-RUNTIME 2026-12-07: with the idle pad's timestamp kept, the MOD saw the override but the game ignored it
+  // (HYPOTHESIS: the game skips readings whose timestamp did not change). The timestamp now advances (microseconds).
+  { static std::uint64_t lastTs = 0; LARGE_INTEGER c, f; QueryPerformanceCounter(&c); QueryPerformanceFrequency(&f);
+    std::uint64_t t = std::uint64_t(c.QuadPart / f.QuadPart) * 1000000ull + std::uint64_t(c.QuadPart % f.QuadPart) * 1000000ull / std::uint64_t(f.QuadPart);
+    t = std::max({t, r->ts + 1, lastTs + 1}); lastTs = t; r->ts = t; }
   r->buttons = v->buttons; r->lt = v->lt; r->rt = v->rt; r->lx = v->lx; r->ly = v->ly; r->rx = v->rx; r->ry = v->ry;
 }
 HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
