@@ -2012,7 +2012,8 @@ struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},d
 // controlled; the game walked it on past the edge and the new hold started 0.86-1.44 m off the new face (float). While the
 // pivot runs, every hero SetPosition keeps only the game's motion along the edge line and puts the hero at the old
 // standoff above the edge, along the blended up: the hero turns round the edge like on the ground.
-struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
+struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}, so0{}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
+struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0}; } geGroundWalk; std::atomic<unsigned> geGroundWrapLogs{0};
 std::atomic<std::uint64_t> geHoldStartMs{0};std::atomic<float> geRefN[3]{},geRefP[3]{};std::atomic<unsigned> geRefSeq{0},geRefLogs{0};std::atomic<bool> geTransfer{false};std::atomic<unsigned> geTransferRefused{0};constexpr float kSameFaceCos=0.9396926f,kSameFacePlane=0.6f;
 std::atomic<bool> stopEndReady{false};std::atomic<bool> stopHopRun{false};std::atomic<unsigned> stopDebounceLogs{0};
 StopDebounce stopDebounce;
@@ -3093,7 +3094,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       for(int i=0;i<3;++i){up[i]=gePivot.from[i]*(1.f-sm)+gePivot.to[i]*sm;}
       float ul=std::hypot(up[0],up[1],up[2]);
       if(ul>1e-3f){float a=(B[0]-gePivot.k[0])*gePivot.e[0]+(B[1]-gePivot.k[1])*gePivot.e[1]+(B[2]-gePivot.k[2])*gePivot.e[2];
-        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+a*gePivot.e[i]+gePivot.so*up[i]/ul;Bn[3]=1.f;gePivot.edits.fetch_add(1,std::memory_order_relaxed);
+        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;Bn[3]=1.f;gePivot.edits.fetch_add(1,std::memory_order_relaxed);
         return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
   bool force=tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&gfOn.load(std::memory_order_relaxed)&&ws::drive::wsGravitySetPos.load(std::memory_order_relaxed)&&!killed.load();
   bool diagnostic=tr&&pos&&stateDiagOn.load()&&tr==stateHeroTransform.load()&&!killed.load();
@@ -3276,6 +3277,24 @@ bool ledgeWrap(std::uintptr_t requested) {
   if (!edgeState || !wgiLbDown.load() || !ws::drive::wsEdgeWrap.load(std::memory_order_relaxed) || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) return false;
   auto ms = GetTickCount64();
   if (ms < geVetoUntilMs.load() && ms - geLedgeWrapMs.load() < 1500) return true;   // wrap already running: keep refusing
+  // M21aq (owner 2026-12-08 R2): the LB wrap also starts on the vanilla ground: walking off a roof edge (ledge take-off or
+  // fall request) with LB held turns the gravity onto the wall below, pivoting round the edge from the feet (standoff 0 ->
+  // 0.4). The wall normal is the last horizontal walk direction (no game raycast: HYPOTHESIS that the wall is square to it).
+  if (!gfOn.load() && !gbHoldA.load() && geArmedNow.load() && ws::drive::wsWrapGround.load(std::memory_order_relaxed) && (rr == kLedgeStateRva || rr == 0xB44E0B0)) {
+    double age = qpcSec(qpcNow()) - geGroundWalk.t.load();
+    if (age > 0.5) { if (geGroundWrapLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_EDGE_WRAP event=ground_skipped reason=no_recent_walk age_s=%.2f state=0x%llx", age, (unsigned long long)rr); return false; }
+    float g[3] = {geGroundWalk.d[0].load(), 0.f, geGroundWalk.d[1].load()}, q[3] = {geGroundWalk.p[0].load(), geGroundWalk.p[1].load(), geGroundWalk.p[2].load()};
+    for (int i = 0; i < 3; ++i) { geP[i].store(q[i]); geN[i].store(g[i]); }
+    if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load()) {
+      float el = std::hypot(g[2], g[0]);   // e = world up x g = (g.z, 0, -g.x)
+      if (el > 0.3f) { gePivot.e[0] = g[2] / el; gePivot.e[1] = 0.f; gePivot.e[2] = -g[0] / el;
+        for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i]; gePivot.from[i] = i == 1 ? 1.f : 0.f; gePivot.to[i] = g[i]; }
+        gePivot.so0 = 0.f; gePivot.so = 0.4f; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release); } }
+    geWrapHold.store(true); geLedgeWrapMs.store(ms); geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1);
+    if (geGroundWrapLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_EDGE_WRAP event=ground_request state=0x%llx p=%.3f,%.3f,%.3f n=%.3f,0,%.3f walk_age_s=%.2f pivot=%u",
+      (unsigned long long)rr, q[0], q[1], q[2], g[0], g[2], age, unsigned(gePivot.on.load()));
+    return true;
+  }
   if (!gfEdgeValid.load() || !gfOn.load()) return false;
   float d[3] = {gfEdgeDir[0].load(), gfEdgeDir[1].load(), gfEdgeDir[2].load()}; const char* why = nullptr;
   if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
@@ -3288,7 +3307,7 @@ bool ledgeWrap(std::uintptr_t requested) {
     float e[3] = {no[1] * d[2] - no[2] * d[1], no[2] * d[0] - no[0] * d[2], no[0] * d[1] - no[1] * d[0]}; float el = std::hypot(e[0], e[1], e[2]);
     if (el > 0.3f && std::fabs(no[1]) < 0.3f) {
       for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i]); }
-      gePivot.so = so; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      gePivot.so = so; gePivot.so0 = so; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
   if (!geTransfer.exchange(true)) { geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
@@ -3868,6 +3887,11 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
   static float prevVy = 0; static bool prevOk = false; float vy = motion.velocity.y; bool vOk = motion.valid; sgLastVy.store(vOk ? vy : 99.f);
   unsigned l3 = wgiL3Edges.load(); bool l3Press = l3 != gbL3Seen; gbL3Seen = l3;
   gfTransform.store(hero.transform);
+  // M21aq: last horizontal walk on the vanilla ground (no hold), for the LB wrap from a roof edge onto the wall below.
+  if (gbState == 0 && vOk && !wsNow) { float hs = std::hypot(motion.velocity.x, motion.velocity.z);
+    if (hs > 1.f && std::fabs(motion.velocity.y) < 3.f) { geGroundWalk.d[0].store(motion.velocity.x / hs); geGroundWalk.d[1].store(motion.velocity.z / hs);
+      for (int i = 0; i < 3; ++i) { geGroundWalk.p[i].store(hero.position[i]); }
+      geGroundWalk.t.store(qpcSec(qpcNow())); } }
   { static std::uint64_t maskStart = 0; bool m = ws::drive::stickMask.load();
     if (m && !maskStart) { maskStart = now; }
     if (!m && maskStart) { msm2::writeLog("WS_L3_STAND off reason=stick_repressed held_ms=%llu", (unsigned long long)(now - maskStart)); maskStart = 0; }

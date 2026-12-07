@@ -1,3 +1,13 @@
+# M21aq - R2 step 2: LB wrap from the vanilla ground; M21ao runtime confirmed (Claude Code on the owner PC, 2026-12-08)
+- M21ao runtime (log 20261208-085339, keyboard): standing on the glass face, Left Alt (the game's dodge) -> class state
+  0xB451430 -> `WS_DODGE_CANCEL event=b_tap` in the same ms -> `cancel_by_B` -> `cancel_done` 1.1 s later; the hero fell,
+  landed (JumpLandIdle) and stood upright on the street with the normal camera. R1 fixed (VERIFIED-RUNTIME, 1 try).
+  0xB451430 = the dodge state (VERIFIED-RUNTIME by key; class name HeroStateRoll still HYPOTHESIS).
+- Change M21aq: on the vanilla ground (no hold) with LB / right mouse held, the game's ledge take-off or fall request at a
+  roof edge starts an entry onto the wall below: normal = last horizontal walk direction (< 0.5 s old), plane through the
+  feet at the edge, pivot from world up with standoff 0 -> 0.4 (`WS_FACE_EDGE_WRAP event=ground_request|ground_skipped`).
+  The pivot standoff now blends (so0 -> so). INI `WALLSPRINT_WS_WRAP_GROUND` (code default 0, shipped 1).
+  Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending (M21ap face -> face pivot also pending).
 # M21ap - R2 step 1: the LB wrap pivots the hero round the edge (Claude Code on the owner PC, 2026-12-08)
 - Owner log 20261208-072039: (a) during the 0.25 s gravity turn of a wrap nothing controlled the position; the game walked
   the hero on past the edge and the new hold started 0.86-1.44 m off the new face (`hold_no_hop plane_d`), the float the

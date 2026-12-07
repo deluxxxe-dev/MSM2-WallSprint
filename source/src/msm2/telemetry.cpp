@@ -117,6 +117,8 @@ Settings settings(){
  ws::drive::wsEntryNoJump.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_WS_ENTRY_NO_JUMP",0,path.c_str())==1);
  ws::drive::wsFaceJumpHold.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_WS_FACE_JUMP_HOLD",0,path.c_str())==1);
  ws::drive::wsFaceLandAssist.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_WS_FACE_LAND_ASSIST",0,path.c_str())==1);
+ ws::drive::wsWrapGround.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_WS_WRAP_GROUND",0,path.c_str())==1);
+ msm2::writeLog("WS_WRAP_GROUND_CONFIG enabled=%u key=WALLSPRINT_WS_WRAP_GROUND default=0",unsigned(ws::drive::wsWrapGround.load()));
  ws::drive::wsWrapPivot.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_WS_WRAP_PIVOT",0,path.c_str())==1);
  msm2::writeLog("WS_WRAP_PIVOT_CONFIG enabled=%u key=WALLSPRINT_WS_WRAP_PIVOT default=0",unsigned(ws::drive::wsWrapPivot.load()));
  ws::drive::wsDodgeCancel.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_WS_DODGE_CANCEL",0,path.c_str())==1);

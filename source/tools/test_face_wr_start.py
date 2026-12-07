@@ -347,8 +347,14 @@ print('M21ao PASS')
 assert 'struct GePivot { std::atomic<bool> on{false};' in code
 assert 'if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {' in code
 assert 'if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){' in code
-assert 'Bn[i]=gePivot.k[i]+a*gePivot.e[i]+gePivot.so*up[i]/ul;' in code
+assert 'Bn[i]=gePivot.k[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;' in code
 assert 'if (gePivot.on.load()) { gbPlaneStandoff = gePivot.so; gePivot.qpc0.store(qpcNow()); }' in code
 assert code.count('gePivot.on.exchange(false)')==2
 assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_PIVOT')==1
 print('M21ap PASS')
+# M21aq: LB wrap from the vanilla ground (roof edge -> wall below).
+assert 'if (!gfOn.load() && !gbHoldA.load() && geArmedNow.load() && ws::drive::wsWrapGround.load(std::memory_order_relaxed) && (rr == kLedgeStateRva || rr == 0xB44E0B0)) {' in code
+assert 'gePivot.so0 = 0.f; gePivot.so = 0.4f;' in code
+assert 'if (gbState == 0 && vOk && !wsNow) { float hs = std::hypot(motion.velocity.x, motion.velocity.z);' in code
+assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_GROUND')==1
+print('M21aq PASS')

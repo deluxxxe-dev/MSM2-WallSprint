@@ -51,6 +51,8 @@ inline std::atomic<bool> wsFaceRelevel{false};   // re-level the face normal fro
 inline std::atomic<bool> wsDodgeCancel{false};
 // M21ap (owner 2026-12-08, R2): during an LB wrap between two vertical faces the hero pivots round the edge (no float).
 inline std::atomic<bool> wsWrapPivot{false};
+// M21aq (owner 2026-12-08, R2): the LB wrap also starts from the vanilla ground (roof edge -> wall below).
+inline std::atomic<bool> wsWrapGround{false};
 inline std::atomic<bool> wsCrawlWr{false};       // allow WR in a hold while the game is in its crawl/wall states (no freeze)
 inline std::atomic<bool> wsCrawlStand{false};    // in a hold, crawl idle -> one short game-only A press (stand up)
 inline std::atomic<bool> wsFaceJumpHold{false};
