@@ -781,8 +781,29 @@ void wsChargeStep(WgiReading* r, bool a) {
       break;
   }
 }
+// Test pad (2026-12-07, test tooling only): Windows input injection pads are not visible to the game's WGI on the owner
+// PC, so automated tests replace the reading of the real (idle) pad instead. Only when an external test tool has created
+// the named mapping below with the magic and active=1 are the buttons/axes of every WGI reading replaced (before any MOD
+// logic reads them, so the MOD and the game see the same input). No mapping = no change. F8 stops it.
+struct TestPadShm { std::uint32_t magic, active, seq, buttons; double lt, rt, lx, ly, rx, ry; };
+constexpr std::uint32_t kTestPadMagic = 0x44505354u;   // "TSPD"
+std::atomic<TestPadShm*> tpView{nullptr}; std::atomic<std::uint64_t> tpNextOpenMs{0}; std::atomic<unsigned> tpLogs{0};
+void testPadApply(WgiReading* r) {
+  if (killed.load(std::memory_order_relaxed)) return;
+  auto* v = tpView.load(std::memory_order_acquire);
+  if (!v) { auto now = GetTickCount64(); if (now < tpNextOpenMs.load(std::memory_order_relaxed)) return; tpNextOpenMs.store(now + 2000);
+    HANDLE m = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\MSM2WS_TestPad"); if (!m) return;
+    void* p = MapViewOfFile(m, FILE_MAP_READ, 0, 0, sizeof(TestPadShm)); CloseHandle(m); if (!p) return;
+    TestPadShm* expected = nullptr; if (!tpView.compare_exchange_strong(expected, static_cast<TestPadShm*>(p))) { UnmapViewOfFile(p); return; }
+    v = static_cast<TestPadShm*>(p); msm2::writeLog("WS_TEST_PAD event=mapped magic_ok=%u", unsigned(v->magic == kTestPadMagic)); }
+  static bool wasActive = false; bool on = v->magic == kTestPadMagic && v->active == 1;
+  if (on != wasActive) { wasActive = on; if (tpLogs.fetch_add(1) < 400) msm2::writeLog("WS_TEST_PAD event=%s seq=%u", on ? "override_on" : "override_off", v->seq); }
+  if (!on) return;
+  r->buttons = v->buttons; r->lt = v->lt; r->rt = v->rt; r->lx = v->lx; r->ly = v->ly; r->rx = v->rx; r->ry = v->ry;
+}
 HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
   HRESULT hr = wgiReadOrig(self, r);
+  if (SUCCEEDED(hr) && r) testPadApply(r);
   if (fromSelf(__builtin_return_address(0))) return hr;
   wgiReads.fetch_add(1, std::memory_order_relaxed);
   if (SUCCEEDED(hr) && r) {

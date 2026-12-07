@@ -257,3 +257,7 @@ af=code.split('namespace af {',1)[1].split('DWORD WINAPI lcThread',1)[0]
 assert 'writeMemory' not in af and 'kTm=0x543AF10, kFrt=0x54371D0, kJumpLocal=0x5453148, kJump=0x5452E08' in af
 assert 'af::scans.load()<4&&!af::running.exchange(true)' in code and 'WS_LAND_TARGET since_air_ms=%lld' in code and 'tl<1500' in code and 'WS_LAND_TARGET event=record' in code
 print("PASS: M21af jump landing-target diagnostic (log only)")
+tp=code.split("void testPadApply(WgiReading* r) {",1)[1].split("HRESULT STDMETHODCALLTYPE wgiReadDetour",1)[0]
+assert "killed.load" in tp and "v->magic == kTestPadMagic && v->active == 1" in tp and "FILE_MAP_READ" in tp and "MSM2WS_TestPad" in tp
+assert "if (SUCCEEDED(hr) && r) testPadApply(r);\n  if (fromSelf(" in code
+print("PASS: test pad override only with the external mapping (magic+active), read-only view, F8 stops")

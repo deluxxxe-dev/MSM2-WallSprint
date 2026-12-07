@@ -1,3 +1,16 @@
+# Test pad result - scripted pad input for automated in-game tests (Claude Code on the owner PC, 2026-12-07)
+
+STATUS: test tooling only. VERIFIED-RUNTIME on the owner PC: the Windows InputInjector gamepad (`XBOX Synthetic Gamepad
+Bus`, device `SWD\XBOXGIPSYNTHETIC`) is created, but Windows.Gaming.Input lists 0 gamepads, in our own process and in
+the game (`WS_WGI_HOOK waiting gamepads=0`), so the game never sees it. With the real Xbox pad connected, the game read
+only that pad (0 A presses counted during injection). New route: `camera_ref.cpp testPadApply` replaces the WGI reading of
+the real pad with the state in the shared memory `Local\MSM2WS_TestPad` (magic `TSPD`, active=1), before any MOD logic.
+No mapping = no change; read-only view; F8 stops it. `source/tools/windows/virtual-pad.ps1` now defaults to this
+`-Backend Shm` and has `-Serve <dir>` (plays `next.seq` when it appears). Checked: mingw -fsyntax-only -Werror PASS,
+test_face_wr_start.py PASS, shared-memory write/read between two processes PASS. In-game effect: UNKNOWN until the next run.
+Also found: a second Overstrike started with WorkingDirectory=`Overstrike\` uses the stale `Overstrike\Mods Library`
+(old WS c38); only the instance with WorkingDirectory=`<game>` installs the current WS.
+
 # M21af result - jump landing target diagnostic (Claude Code on the owner PC, 2026-12-07)
 
 STATUS: read-only diagnostic added on top of M21ae (6d59b19, whose owner run is still pending). Static analysis of the
