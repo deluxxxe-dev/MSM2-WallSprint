@@ -721,6 +721,11 @@ DWORD WINAPI m9Launch(void* arg) {
   return 0;
 }
 std::atomic<double> wgiRt{0}; std::atomic<unsigned> wgiL3Edges{0}; std::atomic<float> wgiStick{0}; std::atomic<std::uint64_t> wsStopHops{0};
+// M21ah (log 20261207-234112, VERIFIED-RUNTIME): keyboard movement leaves the pad stick at 0, so the face fall guard
+// undid every world-down step (A on the face: 0.17 m in 1.5 s; S/D/W 4.5-5 m/s). The hero class machine is in its
+// locomotion state 0xB4519A0 exactly while a movement key is held; that state counts as the stick held.
+float gfMoveMag() { float s = wgiStick.load(std::memory_order_relaxed);
+  return gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB4519A0 ? std::fmax(s, 1.f) : s; }
 // M10z-r11: air dash. While a wall-gravity hold is in the air (gfAir), A is not given to the game (its air action
 // direction is world-horizontal and failed facing up/down the face); the force adds a dash along the camera forward
 // projected on the face instead (15 m/s, decays with 0.4 s).
@@ -808,6 +813,27 @@ void testPadApply(WgiReading* r) {
     t = std::max({t, r->ts + 1, lastTs + 1}); lastTs = t; r->ts = t; }
   r->buttons = v->buttons; r->lt = v->lt; r->rt = v->rt; r->lx = v->lx; r->ly = v->ly; r->rx = v->rx; r->ry = v->ry;
 }
+// M21ah (owner 2026-12-07: on a face the hero could not move in one direction with the keyboard): the face logic (locomotion-
+// down exemption stick > 0.5, walk-off "stick neutral", takeoff/air/zip direction, walk mapping) read only the pad stick, so
+// keyboard play looked like a neutral stick. W/A/S/D (game window in front) now give the MOD-side stick when the pad stick is
+// neutral; the game's own input is unchanged. Read-only (GetAsyncKeyState), INI WALLSPRINT_WS_KEYBOARD_STICK, F8 stops it.
+std::atomic<std::uint64_t> wgiLastReadMs{0};
+bool kbStick(float& x, float& y) {
+  x = 0; y = 0; if (!ws::drive::wsKeyboardStick.load(std::memory_order_relaxed) || killed.load()) return false;
+  HWND w = GetForegroundWindow(); DWORD pid = 0; if (w) GetWindowThreadProcessId(w, &pid); if (pid != GetCurrentProcessId()) return false;
+  auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+  x = float(down('D')) - float(down('A')); y = float(down('W')) - float(down('S'));
+  float m = std::hypot(x, y); if (m > 1.f) { x /= m; y /= m; } return m > 0.f;
+}
+void kbStickLog(float x, float y, const char* src) {
+  static std::atomic<unsigned> logs{0}; static std::atomic<int> last{-1}; int code = int(x + 1.5f) * 3 + int(y + 1.5f);
+  if (last.exchange(code) != code && logs.fetch_add(1) < 200) msm2::writeLog("WS_KEYBOARD_STICK x=%.2f y=%.2f src=%s", x, y, src);
+}
+DWORD WINAPI kbThread(void*) {
+  for (;;) { Sleep(8); if (killed.load()) { wgiLx.store(0); wgiLy.store(0); return 0; }
+    if (GetTickCount64() - wgiLastReadMs.load() < 100) continue;   // the pad reading path stores the stick
+    float x, y; kbStick(x, y); wgiLx.store(x); wgiLy.store(y); kbStickLog(x, y, "poll"); }
+}
 HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
   HRESULT hr = wgiReadOrig(self, r);
   if (SUCCEEDED(hr) && r) testPadApply(r);
@@ -815,7 +841,9 @@ HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
   wgiReads.fetch_add(1, std::memory_order_relaxed);
   if (SUCCEEDED(hr) && r) {
     bool a = (r->buttons & 0x4u) != 0;
-    wgiLx.store(float(r->lx),std::memory_order_relaxed);wgiLy.store(float(r->ly),std::memory_order_relaxed);
+    { float px = float(r->lx), py = float(r->ly), kx, ky; bool kb = std::hypot(px, py) <= 0.2f && kbStick(kx, ky);
+      wgiLx.store(kb ? kx : px,std::memory_order_relaxed);wgiLy.store(kb ? ky : py,std::memory_order_relaxed); wgiLastReadMs.store(GetTickCount64());
+      if (kb) kbStickLog(kx, ky, "wgi"); else kbStickLog(0, 0, "wgi"); }
     if (a && !wgiA.exchange(true)) { auto now = GetTickCount64();
       if(gfOn.load() && gfPinnedNow.load() && !gfFaceAirNow.load() && !wsActiveNow(now) && !killed.load()) {
         gfFaceMaskLatched.store(true);faceFacingPress(float(r->lx),float(r->ly));
@@ -2420,7 +2448,7 @@ std::atomic<unsigned> gfFallUndoLogs{0};
 std::atomic<bool> gfLocoDownNow{false};std::atomic<unsigned> gfLocoDownLogs{0},gfLocoDownFrames{0};
 float faceGuardY(float current, float desired) {
   bool locoDown=gfLocoDownNow.load(std::memory_order_relaxed);
-  bool walking=wgiStick.load(std::memory_order_relaxed)>0.25f||locoDown;
+  bool walking=gfMoveMag()>0.25f||locoDown;
   float result=gfL.fallGuard.apply(current,desired,walking,locoDown ? FaceLocomotionDown::kFrameLimit : -1.f);
   if(result!=desired) {
     gfPinDrops.fetch_add(1,std::memory_order_relaxed);
@@ -2431,7 +2459,7 @@ float faceGuardY(float current, float desired) {
 }
 // Both first and later SetPosition calls expose allowed downward steps in the existing bounded sample stream.
 void faceMoveSample(const float* current, const float* desired, const float* corrected, const char* call) {
-  if (wgiStick.load(std::memory_order_relaxed) <= 0.25f || gfL.frames % 10 != 0 || gfMoveLogs.fetch_add(1) >= 200) return;
+  if (gfMoveMag() <= 0.25f || gfL.frames % 10 != 0 || gfMoveLogs.fetch_add(1) >= 200) return;
   float n[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
   float g[3] = {desired[0]-current[0], desired[1]-current[1], desired[2]-current[2]};
   float wu[3] = {-n[0]*n[1], 1.f-n[1]*n[1], -n[2]*n[1]};
@@ -2534,7 +2562,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   gfMinFrameMs.store(gfL.frameClock.minDt*1000.0,std::memory_order_relaxed);
   float dt=float(gfL.frameClock.dt);
   if (newFrame) gfL.stopPushFrame = gfL.pushT > 0.f;
-  if (newFrame) gfL.fallGuard.begin(dt, gfL.pinned && !gfL.faceAir && wgiStick.load(std::memory_order_relaxed) > 0.25f);
+  if (newFrame) gfL.fallGuard.begin(dt, gfL.pinned && !gfL.faceAir && gfMoveMag() > 0.25f);
   if(mvA&&mvB&&faceFacingNativeTransform==tr&&faceFallContact(mvA,p,mvB,now))return;
   if (!newFrame) {
     if (mvB && mvA && gfL.pinned && !gfL.faceAir) {
@@ -2575,13 +2603,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   bool stopBlocked=gfL.stopReleaseBlocked=gfL.stopEpisode.block(qpcSec(now),std::hypot(wgiLx.load(),wgiLy.load()),wgiPresses.load());
   if(gfL.stopEpisode.report(qpcSec(now)))msm2::writeLog("WS_STOP_TRACE event=release_blocked blocked_frames=%u",gfL.stopEpisode.blocked);
   { bool wasDown=gfL.locoDown.active;
-    bool locoDown=gfL.locoDown.update(gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!gfL.walkoff.active,gfL.walkFrame.gameValid,wgiStick.load(),gfL.walkFrame.gameStep,dt,u,qpcSec(now));
+    bool locoDown=gfL.locoDown.update(gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!gfL.walkoff.active,gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,qpcSec(now));
     gfLocoDownNow.store(locoDown,std::memory_order_relaxed);
     if(locoDown)gfLocoDownFrames.fetch_add(1,std::memory_order_relaxed);
     if(locoDown!=wasDown&&gfLocoDownLogs.fetch_add(1)<60)
       msm2::writeLog("WS_FACE_LOCOMOTION_DOWN event=%s speed=%.3f dir_cos=%.3f stick=%.2f limit=%.1f",locoDown ? "start":"end",gfL.locoDown.lastSpeed,gfL.locoDown.lastCos,gfL.locoDown.lastStick,FaceLocomotionDown::kLimit); }
   int walkoffEvent=gfL.walkoff.step(!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
-    gfL.walkFrame.gameValid,wgiStick.load(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
+    gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   if(walkoffEvent==1){
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
     gfWrap={};gfWrap.armed=true;gfWrap.t=qpcSec(now);gfWrap.delay=gfL.walkoff.detector.delay;for(int i=0;i<3;++i)gfWrap.p[i]=(mvA ? mvA : p)[i];
@@ -3428,7 +3456,8 @@ void gmInstall(std::uintptr_t image, std::size_t imageSize) {
   if (ok) ok = MH_CreateHook(reinterpret_cast<void*>(t), reinterpret_cast<void*>(&gmDetour), reinterpret_cast<void**>(&gmOrig)) == MH_OK && MH_EnableHook(reinterpret_cast<void*>(t)) == MH_OK;
   msm2::writeLog("WS_MOVER_HOOK installed=%u rva=0x3519e10 sha256=%s enabled=%u", unsigned(ok), hash[0] ? hash : "none", unsigned(ws::drive::wsGravityMover.load()));
 }
-void gfStartThread() { if (!gfThreadRunning.exchange(true)) { if (HANDLE h = CreateThread(nullptr, 0, gfThread, nullptr, 0, nullptr)) CloseHandle(h); else gfThreadRunning.store(false); } }
+void gfStartThread() { if (!gfThreadRunning.exchange(true)) { if (HANDLE h = CreateThread(nullptr, 0, gfThread, nullptr, 0, nullptr)) CloseHandle(h); else gfThreadRunning.store(false);
+    if (ws::drive::wsKeyboardStick.load()) { if (HANDLE k = CreateThread(nullptr, 0, kbThread, nullptr, 0, nullptr)) CloseHandle(k); } } }
 // M20c: read-only scan for direct calls/jumps to the state-transition helper RVA 0x367E5B0 (the function whose calls
 // start WR Init/Entry, analysis/M20B_OWNER_RESULT_20261126.md). Logs every E8/E9 rel32 site in executable sections with
 // its pdata function, and dumps up to 0x200 bytes before each of the first 12 sites. Background thread, once. Log only.

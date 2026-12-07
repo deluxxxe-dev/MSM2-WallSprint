@@ -218,3 +218,20 @@ game air end (JumpLandIdle) within ~20 ms of `WS_GRAVITY_FORCE_FACE_JUMP_LANDED`
   after the landing; the hero walked on until the stick was released. The ~1.9 s stall did not reproduce with M21ag-r2
   (HYPOTHESIS: the stall came from the late game landing). Owner confirmation with the real controller still needed.
 - The run-and-release attempt ran off the face edge before the jump (walk-off release); not a valid jump sample.
+
+## M21ah: keyboard movement on the face (Claude Code, 2026-12-07)
+Runtime (log 20261207-234112, keyboard via SendInput scan codes, VERIFIED-RUNTIME):
+- On the glass face (normal +Z) S/D/W moved 4.5-5 m/s, but A (world-down along the face) moved 0.17 m in 1.5 s.
+- A keyboard running jump took off with `source=none` (no in-plane velocity) after 1.3 s of running.
+- The hero class machine is in 0xB4519A0 exactly while a movement key is held (enter <= 6 ms after key down, leave ~80 ms
+  after key up).
+Static: faceGuardY()/fallGuard.begin() count the hero as walking only when the pad stick magnitude `wgiStick` > 0.25;
+otherwise every world-down step is undone. FaceLocomotionDown and the walk-off velocity cache also need stick > 0.5.
+The takeoff/air direction logic reads the pad stick `wgiLx/wgiLy`, which stays 0 with a keyboard.
+Change (two parts, combined with the owner's OK):
+- gfMoveMag(): pad stick magnitude, or 1 while the class state is the locomotion state 0xB4519A0; used by the fall guard,
+  down-walk exemption, walk-off cache and the move sample log.
+- Keyboard stick (written by another local session, adopted here): W/A/S/D (GetAsyncKeyState, game window in front) are
+  the MOD-side stick `wgiLx/wgiLy` when the pad stick is neutral; INI WALLSPRINT_WS_KEYBOARD_STICK=1, code default 0;
+  the game's own input is unchanged. `WS_KEYBOARD_STICK` / `WS_KEYBOARD_STICK_CONFIG` logs.
+Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes off with source walk -> fixed.

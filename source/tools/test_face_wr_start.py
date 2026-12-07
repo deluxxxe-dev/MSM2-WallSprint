@@ -287,3 +287,16 @@ assert "if (nr == 0xB44F0A0) { gJumpEntryTick.store(gfTickNo.load()); lcAirStart
 assert "gfRestOk[k & 7] = gfL.pinned && !gfL.faceAir; gfTickNo.store(k + 1);" in code
 assert "!padA && e > 0 && cur - e < 6 && gfRestOk[(e - 1) & 7]" in code and "rest_back_m=%.3f" in code
 print("PASS: M21ag-r2 keyboard takeoff starts from the last face-standing position before the game's jump entry")
+
+# M21ah: keyboard W/A/S/D as the MOD-side face stick when the pad stick is neutral (INI, code default 0, shipped 1; read-only).
+tel=(root/'src/msm2/telemetry.cpp').read_text()
+assert ini.getint('WallSprint','WALLSPRINT_WS_KEYBOARD_STICK')==1 and 'L"WALLSPRINT_WS_KEYBOARD_STICK",0,' in tel
+kb=code.split('// M21ah (owner 2026-12-07',1)[1].split('HRESULT STDMETHODCALLTYPE wgiReadDetour',1)[0]
+assert 'GetAsyncKeyState' in kb and 'GetCurrentProcessId' in kb and 'writeMemory' not in kb and 'SendInput' not in kb
+assert 'bool kb = std::hypot(px, py) <= 0.2f && kbStick(kx, ky);' in code and 'CreateThread(nullptr, 0, kbThread' in code
+print("PASS: M21ah keyboard stick for the face logic (read-only, pad stick wins)")
+# M21ah: keyboard movement (game locomotion state) counts as the stick held for the face fall guard / down-walk / walk-off cache.
+assert "return gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB4519A0 ? std::fmax(s, 1.f) : s; }" in code
+assert "bool walking=gfMoveMag()>0.25f||locoDown;" in code and "gfL.fallGuard.begin(dt, gfL.pinned && !gfL.faceAir && gfMoveMag() > 0.25f);" in code
+assert code.count("gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep") == 2
+print("PASS: M21ah keyboard locomotion counts as stick held (fall guard, down-walk, walk-off cache)")
