@@ -74,3 +74,18 @@ Decision table for the owner run (street jumps + face A/B jumps):
   were not within two levels of hero/transform/machine, so no per-tick `WS_LAND_TARGET` line was written.
 - Decision row "scan finds no TM/FRT" -> r2: take TM from `[js+0x110]` (the pointer the jump update calls, VERIFIED-STATIC)
   with a vtable check, then FRT = `[[TM+0x658]+0x240]` as before. Still read-only.
+
+## Runtime r2 (log 20261207-213651, keyboard test by Claude, VERIFIED-RUNTIME)
+- Scan: `tm=js+0x110`, `frt=tm+0x658+0x240`, `frt_via_tm_match=1` (vtables HeroTransitionManager / HeroFreeRunTargeting).
+- Ground-side jumps (2 from a perch -> 0xB456390 after 664/661 ms; 1 perch-to-roof -> 0xB44FD00 after 840 ms):
+  FRT `found=0 valid=0` on every tick, entry count n=1..3, TM+0x7D4 0 -> 0.632 (203 ms) -> 1.0.
+- Face jumps on a WS face (5): air 1291/1307/1310/518/1048 ms, all ending in `HeroStateJumpLandIdle` 0xB459DD0 (not Fall).
+  FRT `found=0 valid=0`, n=0, TM+0x7D4 stays 0.000 for the whole air. TM+0x710..718 follows the hero position (HYPOTHESIS
+  strengthened: it moved up the face jump by jump).
+- First perch jump: js+0x25C +9.92 -> -11.67 over 0.59 s (looks like the jump's own vertical speed under world gravity,
+  HYPOTHESIS); js+0x24C 33.3 -> 45.6. From the 2nd jump the stored js no longer matched its vtable (state object changes).
+- Decision: none of the table rows. The FRT record (slot 97 route) did not end the ground jumps either, so "the face lacks
+  a FRT landing record" is REJECTED as the explanation. Open: what ends the ground jump (jump update's other transitions,
+  vfunc +0x4A0 / +0x2B0) and why TM+0x7D4 stays 0 on the face.
+- r3 (diagnostic only): re-take js every air tick from hero+0x80 -> +0x378 and log the mover `[[js+0x128]+0xF8]` +0x448
+  (float, the update compares it with 2.2) and +0x461 (byte).

@@ -1,3 +1,13 @@
+# M21af-r3 result - FRT landing record is not what ends jumps; jump state re-taken per tick (Claude Code on the owner PC, 2026-12-07)
+- r2 runtime (log 20261207-213651, Claude's keyboard test): TM/FRT found (`frt_via_tm_match=1`). Ground-side jumps ended in
+  661-840 ms with FRT `valid=0` throughout; face jumps lasted 518-1310 ms (3 of 5 ~1.3 s) and ended in JumpLandIdle with
+  FRT `valid=0`, n=0 and TM+0x7D4 = 0 for the whole air (ground: 0 -> 1.0). The "missing FRT landing record" hypothesis is
+  rejected; details in analysis/M21AF_JUMP_LANDING_STATIC_20261207.md.
+- r3 change (read-only): jump state re-taken every air tick (hero+0x80 -> +0x378, vtable-checked); the per-tick line adds
+  the mover `[[js+0x128]+0xF8]` +0x448/+0x461. Checks: mingw syntax check, test_face_wr_start.py PASS.
+- Next: a ground (street/roof, not perch) jump vs face jumps with r3; plus static look at the jump update's +0x4A0/+0x2B0
+  transitions and the writer of TM+0x7D4.
+
 # M21af-r2 result - landing-target scan also takes TM from the jump state (Claude Code on the owner PC, 2026-12-07)
 - Runtime r1 (Claude's own keyboard test, log 20261207-212239): the scan found the jump state but no TM/FRT, so the
   per-tick landing log stayed empty. One face jump lasted 847 ms (jump -> land idle).

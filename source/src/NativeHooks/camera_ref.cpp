@@ -1234,6 +1234,10 @@ DWORD WINAPI lcThread(void*){ for(;;){ Sleep(20); if(killed.load())return 0; aut
       if(af::tm.load()&&afVt(af::tm.load())!=af::kTm)af::tm.store(0);
       if(af::frt.load()&&afVt(af::frt.load())!=af::kFrt)af::frt.store(0);
       if(af::js.load()){ auto v=afVt(af::js.load()); if(v!=af::kJumpLocal&&v!=af::kJump)af::js.store(0); }
+      // M21af-r3 (log 20261207-213651): the jump state object changes between jumps (reads failed from the 2nd jump on).
+      // Re-take it every tick from the path the scan found (hero+0x80 -> +0x378), vtable-checked.
+      if(air&&!af::js.load()){ std::uintptr_t p=0, s=0; auto h=gbHero.load();
+        if(h&&msm2::readMemory(h+0x80,&p,8)&&afPtr(p)&&msm2::readMemory(p+0x378,&s,8)){ auto v=afVt(s); if(v==af::kJumpLocal||v==af::kJump)af::js.store(s); } }
       if(air&&am&&scanAm!=am&&(!af::tm.load()||!af::frt.load())&&af::scans.load()<4&&!af::running.exchange(true)){ scanAm=am; af::scans.fetch_add(1);
         HANDLE th=CreateThread(nullptr,0,&afScan,nullptr,0,nullptr); if(th)CloseHandle(th); else af::running.store(false); }
       if(am&&(air||wasAirT)&&tl<1500&&(af::tm.load()||af::frt.load())){ ++tl;
@@ -1242,10 +1246,13 @@ DWORD WINAPI lcThread(void*){ for(;;){ Sleep(20); if(killed.load())return 0; aut
         bool okf=f&&msm2::readMemory(f+0x5B70,fb,2)&&msm2::readMemory(f+0x5B40,pt,12)&&msm2::readMemory(f+0x3F28,&cnt,4);
         bool okt=t&&msm2::readMemory(t+0x7D4,&t7d4,4)&&msm2::readMemory(t+0x710,tp,12);
         bool okj=j&&msm2::readMemory(j+0x24C,&j24c,4)&&msm2::readMemory(j+0x25C,&j25c,4)&&msm2::readMemory(j+0x354,&sub,4)&&msm2::readMemory(j+0x36D,jb,3);
+        // M21af-r3: the jump update also reads the mover [[state+0x128]+0xF8] +0x461 (byte) and +0x448 (float, < 2.2).
+        std::uintptr_t m1=0, mv=0; float m448=-99.f; std::uint8_t m461=0xFF;
+        bool okm=j&&msm2::readMemory(j+0x128,&m1,8)&&afPtr(m1)&&msm2::readMemory(m1+0xF8,&mv,8)&&afPtr(mv)&&msm2::readMemory(mv+0x448,&m448,4)&&msm2::readMemory(mv+0x461,&m461,1);
         auto lm=lc::x000Ms.load(); long long landMs=(lm&&lm>=am)?(long long)(now-lm):-1LL;
-        msm2::writeLog("WS_LAND_TARGET since_air_ms=%lld since_land_ms=%lld air=%u hold=%u state=0x%llx frt=%u found=%u valid=%u pt=%.2f,%.2f,%.2f n=%u tm=%u t7d4=%.3f tm_pos=%.2f,%.2f,%.2f js=%u j24c=%.3f j25c=%.3f sub=%u jb=%02x%02x%02x read_only=1",
+        msm2::writeLog("WS_LAND_TARGET since_air_ms=%lld since_land_ms=%lld air=%u hold=%u state=0x%llx frt=%u found=%u valid=%u pt=%.2f,%.2f,%.2f n=%u tm=%u t7d4=%.3f tm_pos=%.2f,%.2f,%.2f js=%u j24c=%.3f j25c=%.3f sub=%u jb=%02x%02x%02x mv=%u m448=%.3f m461=%u read_only=1",
           (long long)(now-am),landMs,unsigned(air),unsigned(gbHoldA.load()),(unsigned long long)gHeroClassStateRva.load(),unsigned(okf),unsigned(fb[0]),unsigned(fb[1]),pt[0],pt[1],pt[2],cnt,
-          unsigned(okt),t7d4,tp[0],tp[1],tp[2],unsigned(okj),j24c,j25c,sub,jb[0],jb[1],jb[2]);
+          unsigned(okt),t7d4,tp[0],tp[1],tp[2],unsigned(okj),j24c,j25c,sub,jb[0],jb[1],jb[2],unsigned(okm),m448,unsigned(m461));
         // The landing transition (TM slot 96, 0x1115320) reads the record point and the bytes rec+0x44..+0x46: dump the
         // whole 0x50-byte record when it becomes valid (<= 40), as the layout reference for a later face-landing record.
         static bool lastValid=false; bool v=okf&&fb[1]; static unsigned rl=0; std::uint32_t rw[20];
