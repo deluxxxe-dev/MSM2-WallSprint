@@ -149,3 +149,19 @@ Decision table for the owner run (street jumps + face A/B jumps):
 - Result on the accepted paths: M+0x6DC >= 0.
 - HYPOTHESIS: M+0x604 is the mover's vertical velocity and M+0x6DC a support/ground value; on the face (hero held, world-down
   contact absent) they flip late. r7 logs them per slot-26 call.
+
+## Runtime r7 (log 20261207-224131, keyboard test by Claude, VERIFIED-RUNTIME)
+- `WS_LAND_PRED_HOOK installed=1`. Roof standing jump: M+0x600 = (0, 1); M+0x6DC = -0.013 per 16 ms frame from the take-off
+  (-0.628 at 640 ms) and +0.013 at the contact frame, when slot 26 turned true (734 ms). M+0x6DC behaves like a signed
+  air(-)/support(+) time in seconds (HYPOTHESIS on the meaning, the values are measured).
+- Face jumps (hold=1): M+0x600 = (0, 0); M+0x6DC positive from 15 ms (+1.19 at 1187 ms): the mover reports support the
+  whole time. Slot 26 still false until 1094 / 1187 / 1234 ms; the other inputs logged (state+0x24C 26.3, +0x278 -1, sub 3)
+  do not change, so the late true comes from the unlogged component flag path (+0x474 bit 0x40 / record threshold).
+- The MOD's own face landing (`WS_FACE_FALL event=land reason=contact_abort`) came 0.58-0.74 s after take-off, the game's
+  landing 0.46-0.66 s after it: this gap is the face landing lag.
+
+## r8: landing hand-off (bounded behaviour change)
+In the slot-26 hook, during our face hold (gbHoldA), in `HeroStateJump`, after the MOD's face landing of the same air, a
+false result is returned as true; slot 28 (the game's landing method, with its own checks) then runs. No memory write,
+F8 stops it, each override logs `WS_LAND_HANDOFF event=override` (<= 200). Expected: face landing ends the jump state at
+the MOD's contact instead of 0.5-0.7 s later. Risk to watch: the land animation/transition from a face pose.

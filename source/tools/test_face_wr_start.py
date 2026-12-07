@@ -265,6 +265,11 @@ assert "fe->BeginAddress == kJumpLandRva" in jl and "!std::strcmp(hash, kJumpLan
 assert "jlInstall(image, imageSize);" in code
 lp=code.split("std::uintptr_t lpDetour(",1)[1].split("void jlInstall(",1)[0]
 assert "writeMemory" not in lp and "auto r = lpOrig(s, a2, a3, a4);" in lp and "lpLogs.load(std::memory_order_relaxed) >= 1500" in lp
+# M21af-r8 landing hand-off: only false->true, only in the face hold, in the jump state, after the MOD's face landing of this air; F8 first.
+assert lp.index("killed.load") < lp.index("r = (r & ~std::uintptr_t(0xFF)) | 1u;")
+assert "(r & 0xFF) == 0 && am && gbHoldA.load() && gHeroClassStateRva.load() == 0xB44F0A0" in lp and "if (fl >= am)" in lp
+assert "ffLandMs.store(GetTickCount64());\n  msm2::writeLog(\"WS_FACE_FALL event=land" in code
+print("PASS: M21af-r8 landing hand-off (face hold + jump state + MOD face landing this air; no memory write; F8)")
 assert "fe->BeginAddress == kLandPredRva" in code and "!std::strcmp(hash, kLandPredSha)" in code
 print("PASS: M21af-r6 log-only hook on the jump state's landing method (exact-build guard, original always called, capped)")
 print("PASS: M21af jump landing-target diagnostic (log only; TM also from [jump state+0x110], vtable-checked, before the FRT lookup; r3 re-takes the jump state each tick and logs the mover)")

@@ -2460,6 +2460,7 @@ void faceZipImpulse(const float* n0,std::int64_t now){
         faceInputLog("WS_FACE_ZIP",n0,impulse ? gfL.dash : z,source,qpcSec(now),fallback);
       } }
 }
+std::atomic<std::uint64_t> ffLandMs{0};   // M21af-r8: GetTickCount64 of the MOD's last face landing (contact)
 bool faceFallContact(const float* actual,const float* desired,float* out,std::int64_t now){
   if(!gfL.walkoff.active||!faceFacingNativeTransform)return false;
   float up[3];for(int i=0;i<3;++i){auto bits=sgSubBits[i].load();std::memcpy(up+i,&bits,4);}
@@ -2473,6 +2474,7 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   gfL.walkoff.active=false;gfL.walkoff.historyReset();gfL.pinned=true;gfL.vy=0;gfL.pinPresses=wgiPresses.load();gfL.walkFrame={};gfL.follow={};gfL.reapproach={};gfL.fallGuard.resetMotion();gfL.last=now;
   if(contact==1)gfL.fallIgnoreUntil=qpcSec(now)+1.0;
   gfWalkoffActive.store(false);gfPinnedNow.store(true);gfFaceAirNow.store(false);gfAir.store(false);gfPlaneFromWall.store(false);gfStandoff.store(-1);
+  ffLandMs.store(GetTickCount64());
   msm2::writeLog("WS_FACE_FALL event=land reason=%s t=%.3f v_u=0 v_plane=0 plane_d=0 original_plane_d=%.4f game_push_u=%.4f probe_used_m=%.4f",contact==1 ? "contact_abort":"contact",qpcSec(now)-gfL.probe.start,distance,along,gfL.probe.used);
   gfLogPlane(contact==1 ? "contact_abort_original_plane":"contact_before_penetration");return true;
 }
@@ -3055,10 +3057,23 @@ std::uintptr_t jlDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, 
 constexpr std::uintptr_t kLandPredRva = 0x12EC130;
 constexpr char kLandPredSha[] = "57ad052dfa68cb683d6e91164a035641656b59508f6308a8119b1bcddc2888b1";   // first 64 bytes
 JumpLandFn lpOrig{}; std::atomic<unsigned> lpLogs{0}, lpAirCalls{0}; std::atomic<std::uint64_t> lpAir{0}; std::atomic<unsigned> lpLast{2};
+// M21af-r8 (log 20261207-224131, VERIFIED-RUNTIME): on the face the mover already reports support (M+0x6DC > 0 from 15 ms)
+// and M+0x604 = 0, and slot 26 stays false until 1.09-1.23 s, while the MOD's own face landing (WS_FACE_FALL event=land,
+// contact) came at 0.58-0.74 s: the 0.46-0.66 s gap is the landing lag. Landing hand-off: during our face hold (gbHoldA), in
+// the game's jump state, after the MOD's face landing of this air, a false result becomes true; the game's own landing
+// method (slot 28) then runs with its own checks. No memory write; F8 stops it; every override is logged (<= 200 lines).
+std::atomic<unsigned> lpOverrides{0};
 std::uintptr_t lpDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, std::uintptr_t a4) {
   auto r = lpOrig(s, a2, a3, a4);
-  if (killed.load(std::memory_order_relaxed) || lpLogs.load(std::memory_order_relaxed) >= 1500) return r;
-  auto am = lc::airMs.load(); if (lpAir.exchange(am) != am) { lpAirCalls.store(0); lpLast.store(2); }
+  if (killed.load(std::memory_order_relaxed)) return r;
+  auto am = lc::airMs.load();
+  if ((r & 0xFF) == 0 && am && gbHoldA.load() && gHeroClassStateRva.load() == 0xB44F0A0) {
+    auto fl = ffLandMs.load();
+    if (fl >= am) { r = (r & ~std::uintptr_t(0xFF)) | 1u;
+      if (lpOverrides.fetch_add(1) < 200) { auto now = GetTickCount64();
+        msm2::writeLog("WS_LAND_HANDOFF event=override since_air_ms=%lld since_face_land_ms=%lld write=0", (long long)(now - am), (long long)(now - fl)); } } }
+  if (lpLogs.load(std::memory_order_relaxed) >= 1500) return r;
+  if (lpAir.exchange(am) != am) { lpAirCalls.store(0); lpLast.store(2); }
   unsigned n = lpAirCalls.fetch_add(1) + 1; unsigned res = unsigned(r & 0xFF) ? 1u : 0u;
   if (!(n <= 3 || lpLast.exchange(res) != res || n % 10 == 0)) return r;
   lpLogs.fetch_add(1);

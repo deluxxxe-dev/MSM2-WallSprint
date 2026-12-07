@@ -1,3 +1,11 @@
+# M21af-r8 result - face landing hand-off (Claude Code on the owner PC, 2026-12-07)
+- r7 runtime (log 20261207-224131): on the face the mover reports support from 15 ms (M+0x6DC > 0) but the jump's landing
+  predicate (slot 26) stays false until 1.09-1.23 s; the MOD's own face landing comes 0.58-0.74 s after take-off, so the
+  game lands 0.46-0.66 s late.
+- r8 change: slot-26 hook returns true instead of false only during the face hold, in HeroStateJump, after the MOD's face
+  landing of this air; the game's own landing method then runs. No memory write, F8 stops it, `WS_LAND_HANDOFF` logs.
+  Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending (face jump air time vs MOD landing, visual check).
+
 # M21af-r7 result - the face delay is in the jump's landing predicate (Claude Code on the owner PC, 2026-12-07)
 - r6 runtime (log 20261207-222734): slot 28 runs once per jump at the landing, called from the jump update after slot 26
   returns true; roof 718 ms, face 938-1234 ms. Static: slot 26 (0x12EC130) compares the jump's vertical-speed sign with the
