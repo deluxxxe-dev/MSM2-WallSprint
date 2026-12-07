@@ -1,3 +1,9 @@
+# Roadmap update and knowledge sync (Claude Code, 2026-12-08, docs only, no code change)
+- `docs/FEATURE_ROADMAP.md`: phase table brought to 2026-12-08; owner-reported issues R1-R6 recorded (dodge stuck on the
+  wall, edge wrap float/repeat/new-face behaviour, running jump landing lag/slide, zip distance by direction, charge jump
+  height, camera follow) with proposed order. Not implemented; no log of those runs inspected yet.
+- `analysis/ENGINE_INTERNALS_REFERENCE.md`: hero state machine / jump landing / input findings M20-M21an.
+- Wisdoms: same findings on branch `claude/ws-m20-m21an-findings`, PR deluxxxe-dev/MSM2-Wisdoms#1 (merge pending).
 # M21an no-LB and air-reversal checks (Claude Code on the owner PC, 2026-12-08, no code change)
 - Runtime (log 20261208-025440): W off the side edge without the right mouse: `skipped reason=lb_not_held`, the hero
   fell along the face gravity (z 116 -> 96.5 -> 28.2, lower faces) as before (spec kept).

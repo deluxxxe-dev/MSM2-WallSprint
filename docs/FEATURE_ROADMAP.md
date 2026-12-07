@@ -22,16 +22,40 @@ Owner requirements:
   (falls go along it).
 
 Phases:
-| Phase | Scope | State 2026-11-26 |
+| Phase | Scope | State 2026-12-08 |
 |---|---|---|
-| A | Face-as-ground locomotion on one face: walk/sprint/stop in all directions, no false fall handling | Done (M20/M20b, owner OK up/down/side) |
+| A | Face-as-ground locomotion on one face: walk/sprint/stop in all directions, no false fall handling | Done (M20/M20b, owner OK up/down/side; keyboard M21ah) |
 | B | Keep the game from starting a vanilla WR while the hero stands on the face (intermittent at an up-sprint start) | Done (M20e/f veto, M21b same-face refusal) |
-| C | Entry from the air: reaching a wall while airborne lands on the face standing (gravity set before contact or WR start replaced), no hop | Mostly done (M21/M21b; owner OK for ground/swing entry). Open: shallow-angle entry, camera distance jump, landing animation slide |
-| D | Smooth gravity/body rotation while grounded: convex corner wrap to the adjacent face and concave entry ground -> wall (and wall -> other faces) without a hop | CURRENT. Concave/other-face transfer M21c (accepted). Convex wrap experiments M21d-j failed (guessed geometry) and are OFF since M21k; next: real adjacent-face geometry from the vanilla crawl corner (0xB4633E0) |
-| E | Air behaviour on the rotated gravity: falls with the camera following (P4), no pass-through on other buildings (P5) | Later |
-| F | Jumps and web zip on the face (P2/P3/P6), then parkour, swing, combat per the older stages | Later |
+| C | Entry from the air: reaching a wall while airborne lands on the face standing (gravity set before contact or WR start replaced), no hop | Mostly done (M21/M21b/M21n; owner OK for ground/swing entry). Open: shallow-angle entry, camera distance jump, landing animation slide |
+| D | Smooth gravity/body rotation while grounded: convex corner wrap to the adjacent face and concave entry ground -> wall (and wall -> other faces) without a hop | Partly done. Concave/other-face transfer M21c (accepted). LB (keyboard: right mouse) edge wrap M21al-an: top edge -> roof and side edge -> side face confirmed by Claude's keyboard runs. Owner 2026-12-08 found float, repeated wraps and wrong behaviour on the new face (R2 below) |
+| E | Air behaviour on the rotated gravity: falls with the camera following (P4), no pass-through on other buildings (P5) | Later; the camera part is now R6 below |
+| F | Jumps and web zip on the face (P2/P3/P6), then parkour, swing, combat per the older stages | Partly done: face jump (M21t-ak, landing hand-off M21af-r8), face web zip (M21ai), keyboard input (M21ah-aj). Owner 2026-12-08 issues R3-R5 below |
 The stop hop (M15-M18) stays only as a fallback until C/D replace the WR-based WS.
 Owner decision 2026-11-26: only a short press of the cancel button (B, released within 0.3 s) cancels the face; a long press and release does not. LB held at a face edge wraps onto the adjacent face (LB replaced B as the wrap button the same day).
+Owner decision 2026-12-08: the wrap happens only while LB (keyboard: right mouse = the game's ability modifier) is held;
+without LB, leaving a face edge falls along the changed gravity (current behaviour, kept).
+
+## Owner-reported issues 2026-12-08 (build 5ac3584, owner play test; not implemented yet)
+Owner report, recorded as reported. No log/video of these runs has been inspected yet, so causes below are HYPOTHESIS
+only and each item first needs a log (and a short video where the look matters) before a change.
+
+| Id | Area (phase) | Owner report | Known related evidence / HYPOTHESIS | Done when |
+|---|---|---|---|---|
+| R1 | Cancel (B/D) | After a dodge (回避) on a wall the hero cannot leave the standing-on-the-wall state | HYPOTHESIS: the dodge enters a hero state that the cancel / walk-off / B return does not cover (no dodge state is in the M21h state map) | Dodge on the face, then B: gravity and body return to world up every time; no stuck face state |
+| R2 | Edge wrap (D) | During the wrap the hero floats; holding the right mouse wraps again round to the back of the wall; on the new face the behaviour is wrong | Known: the side face plane is guessed (M21an side check: hero rested 0.65 m from the guessed plane, HYPOTHESIS real face ~0.3 m outside); a wrap request is accepted again while LB stays held (no per-press/per-edge limit); no game raycast, no WR context on the new face | One wrap per LB press (or per edge, owner to choose); no float during the 250-330 ms blend; walk/stop/jump on the new face like on the first face |
+| R3 | Face jump (F) | Moving jump: with the direction key held at the landing, sometimes a landing lag and a slide of the landing point | Known: earlier landing lag fixed for standing jumps by the slot-26 hand-off (M21af-r8) and keyboard takeoff fixes (M21ag-ak); the held-key running case is intermittent (M21v/M21t world-down steps after the MOD arc landing) | 10 running jumps with the key held: walking continues at the landing, no lag pose, no slide |
+| R4 | Face web zip (F) | Besides the camera, the zip distance becomes too large in some directions | Known: the face-air zip is the MOD zip (M21ai, +0.8 m lift along the normal); the game's own air action is world-horizontal (M10z) and may add its own motion in some directions (HYPOTHESIS) | Same zip distance (within a set tolerance) up, down, sideways and diagonally on the face |
+| R5 | Charge jump (F, owner requirement 2026-11-07 items 1-2) | The charge jump on the face does not gain height | Known: on the face the MOD arc replaces the game's jump (fixed ~1.8 m apex); vanilla charge is ~15 m at 0.5 s hold to ~39 m at ~1.1 s | Charge jump on the face reaches the vanilla charge heights along the face normal and lands back on the face (or falls along the face gravity) |
+| R6 | Camera (E, P4) | Camera follow is wrong during moving face jumps and face web zips | Known (OBSERVED M11/M16): the game camera does not follow positions that the MOD writes while it overrides the hero position; it catches up when the game regains control | Camera follows jumps, zips and falls on the face smoothly with no catch-up jump |
+
+Proposed order (one problem at a time, each with its own log run):
+1. R1 dodge stuck state: it can trap the player, so it goes first.
+2. R2 edge wrap: finish phase D (one wrap per press, no float, the new face behaves like the first one).
+3. R3 running jump landing with the key held.
+4. R4 zip distance by direction.
+5. R5 charge jump height.
+6. R6 camera follow for face jumps / zips / falls (together with the rest of phase E).
+Owner checks with a real pad (LB) stay pending for R2; the keyboard/mouse route is the current test route.
 
 ## Owner requirements 2026-11-07 (authoritative, methods free)
 Concept: the wall is treated as the ground; WS should perform like ground movement.

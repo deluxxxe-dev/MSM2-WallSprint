@@ -455,3 +455,75 @@ follows. C25 separates structure/finite600000entry+8MiB budgets and validates
 all rows before any lookup, preserving strict c24 identity and all old effect/
 ownership gates. Implementation/owned-fixture scope only; actual c25 UNKNOWN.
 See V01C24_RUNTIME_RESULT.md and V01C25_RUNTIME_TABLE_BUDGET.md.
+
+## Hero state machine and face traversal findings M20-M21an (2026-11-26..12-08, MSM2 v2.810, EXE as pinned by WS exact-build guards)
+Proof (MSM2-WallSprint, branch `codex/v01c20-edi-value-provenance`): `analysis/M20C_WR_TRANSITION_20261126.md`,
+`analysis/M20D_OWNER_RESULT_20261126.md`, `analysis/M20E_OWNER_RESULT_20261126.md`, `analysis/M21_GROUND_ENTRY_20261126.md`,
+`analysis/M21H_STATES_20261126.md`, `analysis/M21N_OWNER_RESULT_20261128.md`, `analysis/M21P_FIRST_ENTRY_20261128.md`,
+`analysis/M21T_FACE_JUMP_20261128.md`, `analysis/M21AF_JUMP_LANDING_STATIC_20261207.md`, `docs/CODEX_RESULT.md` (M21af-M21an).
+RVAs are module-relative for that build only.
+
+### Hero traversal state machine
+- VERIFIED-STATIC + VERIFIED-RUNTIME: 0x36825E0 is a generic "request a state change" routine of the traversal state
+  machine framework (both direct calls of the transition helper 0x367E5B0 are in it, at 0x36827AC and 0x3682A56). The hero
+  machine has vtable RVA 0x85EA4A8; machine+0x70 = current state descriptor, machine+0x10 = owner.
+- On the path to site 0x36827AC, a callback stored at machine+0xE30 is called as
+  (owner, current, requested, context, allow) and a false result skips the transition. The hero machine's slot is empty (0).
+  VERIFIED-RUNTIME (WS M20e/f): a temporary callback placed for one call and restored afterwards refuses the vanilla WR
+  start reliably; the game re-requests WR up to ~180 times/s while the refusal holds (cap per session, not per process).
+  Site 0x3682A56 is NOT proven to honour the callback.
+- VERIFIED-RUNTIME: the 4th callback argument (WR request context) carries a wall contact point at +0x2C..+0x34 and the
+  wall normal at +0x38..+0x40. The game does not send a WR context on every face (none on a side face in WS M21an).
+- State descriptor RVAs (read from machine+0x70). Class names VERIFIED-STATIC from RTTI where named; others are
+  OBSERVED-CORRELATION labels:
+  | RVA | Meaning |
+  |---|---|
+  | 0xB44F0A0 | `HeroStateJump` |
+  | 0xB459DD0 | `HeroStateJumpLandIdle` (lasts ~1.9 s with no input, roof and face alike) |
+  | 0xB44E0B0 | `HeroStateFall` (CORRECTION: earlier WS notes called it "ground locomotion") |
+  | 0xB467FD0 | WallRun (VERIFIED-RUNTIME as the WR request) |
+  | 0xB4519A0 | locomotion; the hero is in it exactly while a movement key/stick is held, and it is also the ordinary street idle |
+  | 0xB4595E0 | idle on a face (face-as-ground) |
+  | 0xB44FD00 | landing move (landing while moving) |
+  | 0xB454950 | web swing (RT held, 2-4 s) (CORRECTION: earlier labelled "jump/launch") |
+  | 0xB45E2B0 | ledge take-off; also what the game requests for a jump press in the air |
+  | 0xB45D6B0 | air |
+  | 0xB465FB0 | vanilla wall standing state |
+  | 0xB455050 -> 0xB4635E0 -> 0xB463E40 | wall contact -> crawl entry -> crawl locomotion; 0xB4633E0 crawl corner turn (0.8-1.1 s), 0xB463C10 crawl idle, 0xB4650B0/0xB4652B0 crawl exits |
+- RTTI vtables: `HeroStateJump` 0x5452E08, `HeroStateJumpLocal` 0x5453148 (70 slots), `HeroStateFall` 0x5460FB8,
+  `HeroStateJumpLandIdle` 0x54566B0, `HeroTransitionManager` 0x543AF10, `HeroFreeRunTargeting` 0x54371D0.
+  The live jump state object is at hero+0x80 -> +0x378 (vtable `HeroStateJumpLocal`); its TM is [js+0x110].
+
+### Jump landing decision
+- VERIFIED-STATIC: `HeroStateJumpLocal` slot 12 (0x12EACC0) is the update; it calls slot 26 (+0xD0, 0x12EC130, landing
+  predicate) and only when that returns true slot 28 (+0xE0, 0x12EC470, landing method -> `HeroStateJumpLandIdle`).
+  Slot 26 compares the jump's vertical-speed sign with the mover M+0x604 and returns M+0x6DC >= 0 on the accepted paths
+  (mover M = [[js+0x128]+0xF8]).
+- VERIFIED-RUNTIME: on a roof M+0x6DC behaves like a signed vertical distance (-0.013 per 16 ms frame after take-off,
+  positive at contact). On a face under a rotated gravity it is positive from 15 ms but the predicate stays false until
+  1.1-1.2 s. Returning true from slot 26 only after a mod's own face landing makes the game land in 0-16 ms.
+- REJECTED as the end-of-jump gate: the `HeroFreeRunTargeting` landing record (+0x5B71), TM+0x7D4 and the TM slot 148
+  target record (all invalid/0 in ordinary roof jumps that land normally).
+
+### Gravity block lookup
+- OBSERVED-CORRELATION 23/23: hero+0x80 -> +0x378 -> (+0xF0 -> +0xF8) -> +0x5F4 gives the same hero gravity block as the
+  SetGravityVector caller identification. A per-tick fast lookup finds it ~0.1 s after a load/reload; a slow scan could
+  still be running > 10 s after a reload.
+
+### Face-as-ground behaviour (WS)
+- VERIFIED-RUNTIME: walking off the TOP edge of a face during a WS hold, the game requests `HeroStateFall` 0xB44E0B0, not
+  the ledge take-off 0xB45E2B0.
+- VERIFIED-RUNTIME: if a face hold is kept after rotating onto a world-up surface (roof), the game flickers
+  `HeroStateFall` <-> `HeroStateJumpLandIdle` every ~0.2 s; ending the hold after the upright blend gives normal walking.
+- VERIFIED-RUNTIME: a jump press in the face air makes the game request 0xB45E2B0, which then moves the hero 5-12 m in the
+  world frame and off the face.
+- VERIFIED-RUNTIME: the game's own jump start on a face moves the hero ~0.15 m along world up in its first step, before
+  the state edge to `HeroStateJump` is visible.
+
+### Input and test tooling (owner PC)
+- VERIFIED-RUNTIME (game key map read in-game): the keyboard ability modifier (pad LB action) is the right mouse button.
+- VERIFIED-RUNTIME: synthetic key taps shorter than ~0.2 s are ignored by the game; hold keys >= 0.2 s in scripted tests.
+- VERIFIED-RUNTIME: a Windows InputInjector gamepad (`XBOX Synthetic Gamepad Bus`) is not listed by
+  Windows.Gaming.Input (0 gamepads), so the game never sees it; WS tests use a MOD-side shared-memory pad override instead.
+- VERIFIED-RUNTIME: a second Overstrike started with WorkingDirectory=`Overstrike\` uses the stale
+  `Overstrike\Mods Library`; only the instance with WorkingDirectory=`<game>` installs the current mods.
