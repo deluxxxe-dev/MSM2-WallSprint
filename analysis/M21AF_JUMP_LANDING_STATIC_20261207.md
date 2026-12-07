@@ -57,6 +57,9 @@ with height above the street, M21ad).
   `WS_LAND_TARGET event=scan` with the paths and `frt_via_tm_match` ([[TM+0x658]+0x240] == FRT).
 - Every 20 ms tick of the air state (and one tick after): `WS_LAND_TARGET ... found=<+0x5B70> valid=<+0x5B71>
   pt=<+0x5B40..48> n=<+0x3F28> t7d4=<TM+0x7D4> tm_pos=<TM+0x710..718> j24c j25c sub jb` (<= 1500 lines).
+- When the record becomes valid: `WS_LAND_TARGET event=record words=` (the whole 0x50-byte record, <= 40). The landing
+  transition (TM slot 96, 0x1115320) reads the point rec+0x10..0x18 and the bytes rec+0x44..+0x46; this dump is the layout
+  reference for a possible face-landing record.
 
 Decision table for the owner run (street jumps + face A/B jumps):
 | Result | Next |
