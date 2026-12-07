@@ -165,3 +165,13 @@ In the slot-26 hook, during our face hold (gbHoldA), in `HeroStateJump`, after t
 false result is returned as true; slot 28 (the game's landing method, with its own checks) then runs. No memory write,
 F8 stops it, each override logs `WS_LAND_HANDOFF event=override` (<= 200). Expected: face landing ends the jump state at
 the MOD's contact instead of 0.5-0.7 s later. Risk to watch: the land animation/transition from a face pose.
+
+## Runtime r8 (log 20261207-225543, keyboard test by Claude, VERIFIED-RUNTIME)
+- Standing face jumps (4) on a glass facade during WS. Air time from HeroStateJump to JumpLandIdle 0xB459DD0:
+  594 / 750 / 531 / 578 ms (r7 same kind of jump: 1.09-1.23 s).
+- Jumps 1, 2 and 4: `WS_LAND_HANDOFF` 0-16 ms after `WS_FACE_FALL event=land`; slot 28 then ran once and the hero entered
+  JumpLandIdle in the same frame (e.g. MOD contact 09.385, hand-off 09.396, state change 09.398).
+- Jump 3: the game's own predicate turned true at 531 ms, 28 ms before the MOD contact (no override needed).
+- Screenshots 0.6 s and 1.1 s after a take-off: crouched landing, then standing, still on the face. Face gravity kept.
+- Remaining: JumpLandIdle lasts ~1.9 s with no input before the face idle 0xB4595E0 returns (same as M21v). Whether the
+  hero walks on at once with the stick held after a running (B) jump is the next check.

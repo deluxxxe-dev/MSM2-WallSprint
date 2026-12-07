@@ -4,7 +4,10 @@
   game lands 0.46-0.66 s late.
 - r8 change: slot-26 hook returns true instead of false only during the face hold, in HeroStateJump, after the MOD's face
   landing of this air; the game's own landing method then runs. No memory write, F8 stops it, `WS_LAND_HANDOFF` logs.
-  Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending (face jump air time vs MOD landing, visual check).
+  Checks: mingw syntax, test_face_wr_start.py PASS.
+- r8 runtime (log 20261207-225543, Claude keyboard test): 4 standing face jumps, air 594/750/531/578 ms (before 1.09-1.23 s);
+  hand-off 0-16 ms after the MOD contact, JumpLandIdle in the same frame. Landing lag on the face: fixed in this test.
+  Remaining: after a running (B) jump the hero may not walk on with the stick held (M21v); checked next.
 
 # M21af-r7 result - the face delay is in the jump's landing predicate (Claude Code on the owner PC, 2026-12-07)
 - r6 runtime (log 20261207-222734): slot 28 runs once per jump at the landing, called from the jump update after slot 26
