@@ -3047,7 +3047,34 @@ std::uintptr_t jlDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, 
     unsigned(r & 0xFF), unsigned(gbHoldA.load()), s278, unsigned(okt), c0);
   return r;
 }
+// M21af-r7 (log 20261207-222734, VERIFIED-RUNTIME): slot 28 runs exactly once per jump, at the landing, called from the jump
+// update (0x12EBA3B) only after slot 26 (+0xD0, 0x12EC130) returned true; on the face that happens 220-520 ms later than on
+// the roof. Slot 26 (VERIFIED-STATIC) compares the sign of state+0x25C with the sign of mover M+0x604 (M = [[state+0x128]+0xF8]),
+// then reads state+0x278, a component flag (+0x474 bit 0x40), sub-state +0x354, state+0x24C and finally returns M+0x6DC >= 0.
+// Log-only hook: per call in the air, its inputs and result; first 3 calls, every result change, every 10th call; <= 1500.
+constexpr std::uintptr_t kLandPredRva = 0x12EC130;
+constexpr char kLandPredSha[] = "57ad052dfa68cb683d6e91164a035641656b59508f6308a8119b1bcddc2888b1";   // first 64 bytes
+JumpLandFn lpOrig{}; std::atomic<unsigned> lpLogs{0}, lpAirCalls{0}; std::atomic<std::uint64_t> lpAir{0}; std::atomic<unsigned> lpLast{2};
+std::uintptr_t lpDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, std::uintptr_t a4) {
+  auto r = lpOrig(s, a2, a3, a4);
+  if (killed.load(std::memory_order_relaxed) || lpLogs.load(std::memory_order_relaxed) >= 1500) return r;
+  auto am = lc::airMs.load(); if (lpAir.exchange(am) != am) { lpAirCalls.store(0); lpLast.store(2); }
+  unsigned n = lpAirCalls.fetch_add(1) + 1; unsigned res = unsigned(r & 0xFF) ? 1u : 0u;
+  if (!(n <= 3 || lpLast.exchange(res) != res || n % 10 == 0)) return r;
+  lpLogs.fetch_add(1);
+  float j24c = -99.f, j25c = -99.f, s278 = -99.f, m6[2]{-99.f, -99.f}, m6dc = -99.f; std::uint32_t sub = 0xFFFFFFFFu; std::uintptr_t m1 = 0, mv = 0;
+  msm2::readMemory(s + 0x24C, &j24c, 4); msm2::readMemory(s + 0x25C, &j25c, 4); msm2::readMemory(s + 0x278, &s278, 4); msm2::readMemory(s + 0x354, &sub, 4);
+  bool okm = msm2::readMemory(s + 0x128, &m1, 8) && afPtr(m1) && msm2::readMemory(m1 + 0xF8, &mv, 8) && afPtr(mv) && msm2::readMemory(mv + 0x600, m6, 8) && msm2::readMemory(mv + 0x6DC, &m6dc, 4);
+  msm2::writeLog("WS_LAND_PRED n=%u since_air_ms=%lld ret=%u hold=%u state=0x%llx j24c=%.3f j25c=%.3f s278=%.3f sub=%u mv=%u m600=%.3f,%.3f m6dc=%.3f read_only=1",
+    n, am ? (long long)(GetTickCount64() - am) : -1LL, res, unsigned(gbHoldA.load()), (unsigned long long)gHeroClassStateRva.load(), j24c, j25c, s278, sub, unsigned(okm), m6[0], m6[1], m6dc);
+  return r;
+}
 void jlInstall(std::uintptr_t image, std::size_t imageSize) {
+  if (image && imageSize > kLandPredRva + 64) {
+    auto t = image + kLandPredRva; unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(t, &fb, nullptr);
+    bool ok = fe && fb == image && fe->BeginAddress == kLandPredRva && msm2::readMemory(t, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, kLandPredSha);
+    if (ok) ok = MH_CreateHook(reinterpret_cast<void*>(t), reinterpret_cast<void*>(&lpDetour), reinterpret_cast<void**>(&lpOrig)) == MH_OK && MH_EnableHook(reinterpret_cast<void*>(t)) == MH_OK;
+    msm2::writeLog("WS_LAND_PRED_HOOK installed=%u rva=0x12ec130 sha256=%s read_only=1", unsigned(ok), hash[0] ? hash : "none"); }
   if (!image || imageSize <= kJumpLandRva + 64) return;
   auto t = image + kJumpLandRva; unsigned char code[64]{}; char hash[65]{};
   DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(t, &fb, nullptr);

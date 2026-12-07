@@ -263,6 +263,9 @@ jl=code.split("std::uintptr_t jlDetour(",1)[1].split("constexpr std::uintptr_t k
 assert "writeMemory" not in jl and "auto r = jlOrig(s, a2, a3, a4);" in jl and jl.count("return r;") >= 3
 assert "fe->BeginAddress == kJumpLandRva" in jl and "!std::strcmp(hash, kJumpLandSha)" in jl and "jlLogs.load(std::memory_order_relaxed) >= 600" in jl
 assert "jlInstall(image, imageSize);" in code
+lp=code.split("std::uintptr_t lpDetour(",1)[1].split("void jlInstall(",1)[0]
+assert "writeMemory" not in lp and "auto r = lpOrig(s, a2, a3, a4);" in lp and "lpLogs.load(std::memory_order_relaxed) >= 1500" in lp
+assert "fe->BeginAddress == kLandPredRva" in code and "!std::strcmp(hash, kLandPredSha)" in code
 print("PASS: M21af-r6 log-only hook on the jump state's landing method (exact-build guard, original always called, capped)")
 print("PASS: M21af jump landing-target diagnostic (log only; TM also from [jump state+0x110], vtable-checked, before the FRT lookup; r3 re-takes the jump state each tick and logs the mover)")
 tp=code.split("void testPadApply(WgiReading* r) {",1)[1].split("HRESULT STDMETHODCALLTYPE wgiReadDetour",1)[0]

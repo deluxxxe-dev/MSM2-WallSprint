@@ -1,3 +1,10 @@
+# M21af-r7 result - the face delay is in the jump's landing predicate (Claude Code on the owner PC, 2026-12-07)
+- r6 runtime (log 20261207-222734): slot 28 runs once per jump at the landing, called from the jump update after slot 26
+  returns true; roof 718 ms, face 938-1234 ms. Static: slot 26 (0x12EC130) compares the jump's vertical-speed sign with the
+  mover M+0x604 sign and returns M+0x6DC >= 0 on the accepted paths.
+- r7: log-only hook on slot 26 (`WS_LAND_PRED`, inputs + result, exact-build guarded, original always called, <= 1500).
+  Checks: mingw syntax, test_face_wr_start.py PASS. Runtime pending.
+
 # M21af-r6 result - log-only hook on the jump state's landing method (Claude Code on the owner PC, 2026-12-07)
 - `jlInstall`/`jlDetour` in camera_ref.cpp hook `HeroStateJumpLocal` slot 28 (RVA 0x12EC470, pdata begin + SHA-256 of the
   first 64 bytes 934c8324...). The original always runs; the hook only logs `WS_JUMP_LAND_CALL` (caller RVA, hero state

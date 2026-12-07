@@ -133,3 +133,19 @@ Decision table for the owner run (street jumps + face A/B jumps):
 - HYPOTHESIS: slot 28 is the event-style "landed" handler; who calls it (and whether it is called at all on the face) is
   UNKNOWN. Next diagnostic: a log-only hook on 0x12EC470 (entry count, the decision inputs above, which branch is taken),
   street vs face, under the existing exact-build/AOB guards.
+
+## Runtime r6 (log 20261207-222734, keyboard test by Claude, VERIFIED-RUNTIME)
+- `WS_JUMP_LAND_HOOK installed=1`. Slot 28 ran exactly once per jump, at the landing, always returning 1, always called
+  from 0x12EBA3B (inside the jump update), state+0x278 = -1, TM+0x7C0 = 0:
+  roof/perch 813 / 718 / 718 ms; face 938 / 1063 / 1156 / 1234 ms.
+- So the delay is in deciding to call it. Static (jump update 0x12EBA1B): slot 26 (+0xD0, 0x12EC130) is called first; only
+  when it returns true is slot 28 called.
+
+## Static r7: slot 26 = the landing predicate (VERIFIED-STATIC)
+- M = [[state+0x128]+0xF8] (the mover). al = sign(state+0x25C) != sign(M+0x604) (signs as +-1 with 0 counted as +).
+- state+0x278 >= 0 and below a config product (+0x400 * +0x3F4 of a looked-up record) -> false.
+- If al: needs bit 0x40 of +0x474 in a component found by type from [state+0x48] (0x11A1690), state+0x278 < 0, and a
+  config threshold; otherwise the sub-state (+0x354 in 0x0B/0x0C or 0x38), a record flag, or state+0x24C == 0 decide.
+- Result on the accepted paths: M+0x6DC >= 0.
+- HYPOTHESIS: M+0x604 is the mover's vertical velocity and M+0x6DC a support/ground value; on the face (hero held, world-down
+  contact absent) they flip late. r7 logs them per slot-26 call.
