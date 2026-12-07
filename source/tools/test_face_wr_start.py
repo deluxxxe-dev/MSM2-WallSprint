@@ -284,7 +284,7 @@ ag=code.split("gfFaceMaskLatched.store(false);gfFaceMaskUntil.store(GetTickCount
 assert "if(!gfL.stopHop)ffLandMs.store(GetTickCount64());" in ag and "writeMemory" not in ag
 print("PASS: M21ag keyboard face jump start + arc landing hand-off time")
 assert "if (nr == 0xB44F0A0) { gJumpEntryTick.store(gfTickNo.load()); lcAirStart(machine); }" in code
-assert "gfRestOk[k & 7] = gfL.pinned && !gfL.faceAir; gfTickNo.store(k + 1);" in code
+assert "gfRestOk[k & 7] = gfL.pinned && !gfL.faceAir;" in code and "gfTickNo.store(k + 1); }" in code
 assert "!padA && e > 0 && cur - e < 6 && gfRestOk[(e - 1) & 7]" in code and "rest_back_m=%.3f" in code
 print("PASS: M21ag-r2 keyboard takeoff starts from the last face-standing position before the game's jump entry")
 
@@ -300,3 +300,8 @@ assert "return gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB4519A0 ?
 assert "bool walking=gfMoveMag()>0.25f||locoDown;" in code and "gfL.fallGuard.begin(dt, gfL.pinned && !gfL.faceAir && gfMoveMag() > 0.25f);" in code
 assert code.count("gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep") == 2
 print("PASS: M21ah keyboard locomotion counts as stick held (fall guard, down-walk, walk-off cache)")
+# M21ah-r2: a keyboard takeoff also restores the walk model to the tick before the game's jump entry.
+assert "gfRestWalkT[k & 7] = gfL.walk.lastWalk; std::memcpy(gfRestWalkV[k & 7], gfL.walk.velocity, 12);" in code
+assert "gfL.walk.lastWalk = wt; std::memcpy(gfL.walk.velocity, gfRestWalkV[ri], 12);" in code and "if (gfL.walk.ring[j].time > wt) gfL.walk.ring[j].time = -1e9;" in code
+assert code.index("gfL.walk.lastWalk = wt;") < code.index("gfL.airSource=gfL.walk.takeoff(")
+print("PASS: M21ah-r2 keyboard takeoff uses the walk velocity from before the game's jump step")

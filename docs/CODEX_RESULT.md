@@ -3,7 +3,10 @@
   4.5-5 m/s) and a running jump took off without its run speed. The face logic only read the pad stick.
 - Change: gfMoveMag() (game locomotion state 0xB4519A0 counts as stick held) for the fall guard / down-walk / walk-off
   cache, plus W/A/S/D as the MOD-side stick when the pad stick is neutral (INI WALLSPRINT_WS_KEYBOARD_STICK=1).
-  Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
+- Runtime (log 20261208-000246): A walks down the face at ~4.5 m/s (fixed). A keyboard running jump down the face took
+  off up the face: the game's first jump step was the newest walk sample.
+- r2: a keyboard takeoff restores the walk model to the tick before the jump entry. Checks: mingw syntax,
+  test_face_wr_start.py PASS. Runtime: pending.
 # M21ag result - keyboard face jump slide and pad arc landing lag (Claude Code on the owner PC, 2026-12-07)
 - Runtime (log 20261207-225543): keyboard jumps on the face bypassed the MOD face jump (pad A only) and the game's own
   jump slid the hero 1.95 m along the face with no input; pad A jumps (MOD arc) still landed 294 ms late because the arc

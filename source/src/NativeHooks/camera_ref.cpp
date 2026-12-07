@@ -2492,6 +2492,7 @@ void faceZipImpulse(const float* n0,std::int64_t now){
 }
 std::atomic<std::uint64_t> ffLandMs{0};   // M21af-r8: GetTickCount64 of the MOD's last face landing (contact)
 float gfRestRing[8][3]{}; bool gfRestOk[8]{};   // M21ag-r2: positions written by the last 8 gravity ticks (tick thread only)
+double gfRestWalkT[8]{}; float gfRestWalkV[8][3]{};   // M21ah-r2: the walk model's last sample time/velocity at those ticks
 bool faceFallContact(const float* actual,const float* desired,float* out,std::int64_t now){
   if(!gfL.walkoff.active||!faceFacingNativeTransform)return false;
   float up[3];for(int i=0;i<3;++i){auto bits=sgSubBits[i].load();std::memcpy(up+i,&bits,4);}
@@ -2750,7 +2751,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // the last tick before the game entered HeroStateJump (at most 6 ticks back, only if it was a face-standing tick).
       unsigned e = gJumpEntryTick.load(), cur = gfTickNo.load(); float back = -1.f;
       if (!padA && e > 0 && cur - e < 6 && gfRestOk[(e - 1) & 7]) { const float* r = gfRestRing[(e - 1) & 7]; const float* tp = mvA ? mvA : p;
-        back = std::sqrt((tp[0]-r[0])*(tp[0]-r[0])+(tp[1]-r[1])*(tp[1]-r[1])+(tp[2]-r[2])*(tp[2]-r[2])); std::memcpy(gfL.pLast, r, 12); }
+        back = std::sqrt((tp[0]-r[0])*(tp[0]-r[0])+(tp[1]-r[1])*(tp[1]-r[1])+(tp[2]-r[2])*(tp[2]-r[2])); std::memcpy(gfL.pLast, r, 12);
+        // M21ah-r2 (log 20261208-000246 15:06:12.544): a running keyboard jump down the face took off up the face
+        // (dir_up 0.905): the game's first jump step had already been recorded as the newest walk sample. The walk model
+        // goes back to that same tick: its velocity/time are restored and later samples are dropped.
+        const unsigned ri = (e - 1) & 7; const double wt = gfRestWalkT[ri]; gfL.walk.lastWalk = wt; std::memcpy(gfL.walk.velocity, gfRestWalkV[ri], 12);
+        for (unsigned j = 0; j < gfL.walk.used; ++j) if (gfL.walk.ring[j].time > wt) gfL.walk.ring[j].time = -1e9; }
       static unsigned kbLogs = 0; if (kbLogs++ < 200) msm2::writeLog("WS_FACE_JUMP_START trigger=%s class_state=0x%llx ticks_since_entry=%u rest_back_m=%.3f", padA ? "pad_a" : "game_jump_state", (unsigned long long)kbCs, cur - e, back); }
     gfL.stop.active=false;gfL.cameraLiveUsed=false;gfL.cameraReason="takeoff_frozen";
     gfL.airSource=gfL.walk.takeoff(qpcSec(now),wgiLx.load(),wgiLy.load(),n0,gfL.airVel);
@@ -2934,7 +2940,8 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     msm2::writeLog("WS_GRAVITY_FORCE_SAMPLE frame=%u dt_ms=%.1f game_pos=%.3f,%.3f,%.3f dy_game=%.4f set_pos=%.3f,%.3f,%.3f vg=%.2f,%.2f,%.2f vy=%.2f plane_d=%.2f up=%.3f,%.3f,%.3f locked=%u model=%u",
       gfL.frames, dt * 1000.f, p[0], p[1], p[2], dyGame, q[0], q[1], q[2], gfL.vg[0], gfL.vg[1], gfL.vg[2], gfL.vy, d, u[0], u[1], u[2], unsigned(locked), unsigned(gfL.model));
   std::memcpy(gfL.pLast, q, 12);
-  { unsigned k = gfTickNo.load(); std::memcpy(gfRestRing[k & 7], q, 12); gfRestOk[k & 7] = gfL.pinned && !gfL.faceAir; gfTickNo.store(k + 1); }
+  { unsigned k = gfTickNo.load(); std::memcpy(gfRestRing[k & 7], q, 12); gfRestOk[k & 7] = gfL.pinned && !gfL.faceAir;
+    gfRestWalkT[k & 7] = gfL.walk.lastWalk; std::memcpy(gfRestWalkV[k & 7], gfL.walk.velocity, 12); gfTickNo.store(k + 1); }
 }
 // M10u: velocity search (one hold): phase 1 sweeps committed private read-write regions (<= 512 MiB each, <= 3 s) for
 // floats within 0.6 of the game's current vertical speed (< -6 m/s); phase 2 re-reads them 3 times at 100 ms and keeps

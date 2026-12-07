@@ -235,3 +235,15 @@ Change (two parts, combined with the owner's OK):
   the MOD-side stick `wgiLx/wgiLy` when the pad stick is neutral; INI WALLSPRINT_WS_KEYBOARD_STICK=1, code default 0;
   the game's own input is unchanged. `WS_KEYBOARD_STICK` / `WS_KEYBOARD_STICK_CONFIG` logs.
 Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes off with source walk -> fixed.
+
+## Runtime M21ah (log 20261208-000246, keyboard test by Claude, VERIFIED-RUNTIME)
+- `WS_KEYBOARD_STICK_CONFIG enabled=1`; A/D give x=-1/+1 (`src=wgi`).
+- A on the face (world-down): y 44.97 -> 38.23 in 1.5 s (~4.5 m/s), `WS_FACE_LOCOMOTION_DOWN event=start`; D back up
+  38.23 -> 44.93. Down-walk with the keyboard: fixed.
+- Keyboard running jump while walking down (A held): `source=walk` now, but `dir_up=0.905` (up the face): the hero went
+  42.3 -> 44.6 in y. The move samples before takeoff all step down (-0.067 m/frame); the newest walk sample was the
+  game's first jump step (+0.168 m `rest_back_m`), recorded before the state edge was seen. Landing: hand-off, 24 ms.
+## M21ah-r2
+- The gravity tick also keeps the walk model's last sample time/velocity per tick; a keyboard takeoff restores them from
+  the tick before the game's jump entry and drops newer samples. Decision: keyboard running jump direction = walk
+  direction before the jump.
