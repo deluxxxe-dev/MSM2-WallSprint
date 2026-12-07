@@ -1,3 +1,7 @@
+# M21aj result - keyboard landing move down the face (Claude Code on the owner PC, 2026-12-08)
+- Runtime (log 20261208-013121): after a keyboard running jump down the face the hero stood 0.85 s in the landing move with
+  A held (fall guard undid the down steps; the pad stick was 0). gfMoveMag() now also counts the MOD-side stick
+  (W/A/S/D). Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21ai result - web zip on the face (Claude Code on the owner PC, 2026-12-08)
 - Runtime (log 20261208-011237): a second jump press in the face-jump air made the game enter 0xB45E2B0, which then moved
   the hero 5-12 m in the world frame and off the face; the keyboard press never reached the MOD zip and the pad zip had

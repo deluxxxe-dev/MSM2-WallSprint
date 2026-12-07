@@ -318,3 +318,6 @@ print("PASS: M21ai face air jump press refuses the game's air action and zips al
 assert 'if(impulse&&gfL.faceAir&&!gfL.walkoff.active){float vn=0,lift=std::sqrt(2.f*kGfG*0.8f);' in code
 assert 'if(vn<lift)for(int i=0;i<3;++i)gfL.vg[i]+=(lift-vn)*n0[i];}' in code
 print("PASS: M21ai-r2 face-air zip lifts along the face normal like the ground web zip")
+# M21aj: the MOD-side stick (pad, or W/A/S/D when the pad stick is neutral) counts as moving for the face guards.
+assert "float gfMoveMag() { float s = std::fmax(wgiStick.load(std::memory_order_relaxed), std::hypot(wgiLx.load(std::memory_order_relaxed), wgiLy.load(std::memory_order_relaxed)));" in code
+print("PASS: M21aj keyboard stick counts as moving in the landing move (no undone down steps)")

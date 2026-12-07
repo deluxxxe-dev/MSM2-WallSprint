@@ -281,3 +281,12 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
 ## M21ai-r2
 - The face-air zip adds a lift to 0.8 m along the face normal (vn raised to sqrt(2 g 0.8)) so the zip is not cut by the
   arc landing; the fall zip is unchanged.
+
+## Runtime M21ai (cont., log 20261208-013121 01:35:55-01:36:07)
+- Keyboard running jump down (A held): took off down (`takeoff_v_up=-5.26`, source=walk), landed into the landing move
+  0xB44FD00 in 9 ms, but the game's own position kept y fixed (56.834) for 0.85 s with A held: the fall guard undid the
+  down steps because the keyboard left the pad stick at 0 and 0xB44FD00 is not the locomotion state.
+- Sideways (W) run went past the face side edge before the jump and fell along the face gravity (current spec).
+
+## M21aj
+- gfMoveMag() also takes the MOD-side stick magnitude (wgiLx/wgiLy: pad, or W/A/S/D when the pad stick is neutral).

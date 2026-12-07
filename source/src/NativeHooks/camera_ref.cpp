@@ -724,7 +724,11 @@ std::atomic<double> wgiRt{0}; std::atomic<unsigned> wgiL3Edges{0}; std::atomic<f
 // M21ah (log 20261207-234112, VERIFIED-RUNTIME): keyboard movement leaves the pad stick at 0, so the face fall guard
 // undid every world-down step (A on the face: 0.17 m in 1.5 s; S/D/W 4.5-5 m/s). The hero class machine is in its
 // locomotion state 0xB4519A0 exactly while a movement key is held; that state counts as the stick held.
-float gfMoveMag() { float s = wgiStick.load(std::memory_order_relaxed);
+// M21aj (log 20261208-013121 01:35:58): after a keyboard running jump down the face the game stayed 0.85 s in its landing
+// move 0xB44FD00 with A held and its y step was undone (pad stick 0, not the locomotion state). The MOD-side stick (pad, or
+// W/A/S/D when the pad stick is neutral) also counts.
+extern std::atomic<float> wgiLx, wgiLy;
+float gfMoveMag() { float s = std::fmax(wgiStick.load(std::memory_order_relaxed), std::hypot(wgiLx.load(std::memory_order_relaxed), wgiLy.load(std::memory_order_relaxed)));
   return gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB4519A0 ? std::fmax(s, 1.f) : s; }
 // M10z-r11: air dash. While a wall-gravity hold is in the air (gfAir), A is not given to the game (its air action
 // direction is world-horizontal and failed facing up/down the face); the force adds a dash along the camera forward
