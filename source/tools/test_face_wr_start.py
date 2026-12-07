@@ -337,3 +337,9 @@ assert "if (t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f) {" in code
 assert 'gbEnd("wrap_world_up", now, true);' in code
 assert "} else if (t >= 1.f) {\n        gbState = 2;" in code
 print("PASS: M21an an LB wrap onto a world-up face ends the hold after the up blend")
+# M21ao: the game's dodge (roll state 0xB451430) during a face hold counts as a B tap (keyboard dodge included).
+assert 'if (nr == 0xB451430 && br != 0xB451430 && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {' in code
+assert 'wgiBTaps.fetch_add(1); static std::atomic<unsigned> dcLogs{0};' in code
+assert ini.getint('WallSprint','WALLSPRINT_WS_DODGE_CANCEL')==1
+assert 'L"WALLSPRINT_WS_DODGE_CANCEL",0,' in (root/'src/msm2/telemetry.cpp').read_text()
+print('M21ao PASS')

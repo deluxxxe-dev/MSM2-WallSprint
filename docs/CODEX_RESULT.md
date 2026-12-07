@@ -1,3 +1,12 @@
+# M21ao - R1: the game's dodge cancels the face (Claude Code on the owner PC, 2026-12-08)
+- Owner log 20261208-072039 (keyboard play, WGI pad reads only, 0 pad presses): no `WS_B_CANCEL` at all; while pinned
+  (hold=1) the hero class machine entered 0xB451430 (1.0-1.4 s each) and 0xB458550 repeatedly with the stick neutral.
+  Static: 0xB451430's descriptor function 0x12FD330 sits among the `HeroStateRoll` methods (HYPOTHESIS: roll = dodge);
+  0xB458550 (0x135AFF0) among `HeroStateAlertedIdle`/AimMode methods. The MOD cancel only read pad B, so a keyboard dodge
+  could never cancel the face (R1).
+- Change: during a face hold the class-state edge into 0xB451430 counts as a short B tap (`WS_DODGE_CANCEL event=b_tap`).
+  INI `WALLSPRINT_WS_DODGE_CANCEL` (code default 0, shipped 1), F8 stops it. Checks: mingw syntax, test_face_wr_start.py
+  PASS. Runtime: pending (dodge key on the face -> gravity and body return to world up).
 # Roadmap update and knowledge sync (Claude Code, 2026-12-08, docs only, no code change)
 - `docs/FEATURE_ROADMAP.md`: phase table brought to 2026-12-08; owner-reported issues R1-R6 recorded (dodge stuck on the
   wall, edge wrap float/repeat/new-face behaviour, running jump landing lag/slide, zip distance by direction, charge jump

@@ -48,6 +48,12 @@ only and each item first needs a log (and a short video where the look matters) 
 | R5 | Charge jump (F, owner requirement 2026-11-07 items 1-2) | The charge jump on the face does not gain height | Known: on the face the MOD arc replaces the game's jump (fixed ~1.8 m apex); vanilla charge is ~15 m at 0.5 s hold to ~39 m at ~1.1 s | Charge jump on the face reaches the vanilla charge heights along the face normal and lands back on the face (or falls along the face gravity) |
 | R6 | Camera (E, P4) | Camera follow is wrong during moving face jumps and face web zips | Known (OBSERVED M11/M16): the game camera does not follow positions that the MOD writes while it overrides the hero position; it catches up when the game regains control | Camera follows jumps, zips and falls on the face smoothly with no catch-up jump |
 
+Owner decision 2026-12-08 (R2 spec, supersedes "one wrap per press"): while LB is held the wrap runs automatically at
+every edge reached; each wrap ends by itself once gravity and camera are correct on the new face (no extra press per
+wrap). The wrap must also start from the vanilla ground (ground -> wall), not only wall -> wall. During the wrap the hero
+keeps the walk/sprint motion and moves seamlessly: no float, no position offset or jump.
+Owner 2026-12-08: clear R1-R6 in this order; implementation authorized, continue until the owner stops it.
+
 Proposed order (one problem at a time, each with its own log run):
 1. R1 dodge stuck state: it can trap the player, so it goes first.
 2. R2 edge wrap: finish phase D (one wrap per press, no float, the new face behaves like the first one).
