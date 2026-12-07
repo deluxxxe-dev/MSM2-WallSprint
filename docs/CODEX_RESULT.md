@@ -1,3 +1,9 @@
+# M21af-r6 result - log-only hook on the jump state's landing method (Claude Code on the owner PC, 2026-12-07)
+- `jlInstall`/`jlDetour` in camera_ref.cpp hook `HeroStateJumpLocal` slot 28 (RVA 0x12EC470, pdata begin + SHA-256 of the
+  first 64 bytes 934c8324...). The original always runs; the hook only logs `WS_JUMP_LAND_CALL` (caller RVA, hero state
+  before/after, hold, state+0x278, TM+0x7C0), first 6 calls per air plus state changes, <= 600 lines; `WS_JUMP_LAND_HOOK`
+  reports the install. Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending (roof vs face jumps).
+
 # M21af-r5 result - all TM landing routes rejected; jump state slot 28 found (Claude Code on the owner PC, 2026-12-07)
 - r4 runtime (log 20261207-221315): the slot-148 target record (G = [[TM+0x658]+0x258]) stayed invalid in roof jumps that
   landed in 734 ms, like FRT and TM+0x7D4 before. None of the TM landing routes ends an ordinary jump.

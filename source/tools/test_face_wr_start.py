@@ -259,6 +259,11 @@ assert 'af::scans.load()<4&&!af::running.exchange(true)' in code and 'WS_LAND_TA
 assert 'readMemory(hit[2]+0x110,&t,8)&&afVt(t)==af::kTm' in af and af.index('hit[2]+0x110') < af.index('hit[0]+0x658')
 assert "readMemory(h+0x80,&p,8)&&afPtr(p)&&msm2::readMemory(p+0x378,&s,8)" in code and "m448=%.3f m461=%u g=%u gv=%u gd=%u g19=%u gpt=" in code
 assert "readMemory(g1+0x258,&gg,8)" in code and "readMemory(gg+0x14458,gb,sizeof gb)" in code
+jl=code.split("std::uintptr_t jlDetour(",1)[1].split("constexpr std::uintptr_t kMoverRva",1)[0]
+assert "writeMemory" not in jl and "auto r = jlOrig(s, a2, a3, a4);" in jl and jl.count("return r;") >= 3
+assert "fe->BeginAddress == kJumpLandRva" in jl and "!std::strcmp(hash, kJumpLandSha)" in jl and "jlLogs.load(std::memory_order_relaxed) >= 600" in jl
+assert "jlInstall(image, imageSize);" in code
+print("PASS: M21af-r6 log-only hook on the jump state's landing method (exact-build guard, original always called, capped)")
 print("PASS: M21af jump landing-target diagnostic (log only; TM also from [jump state+0x110], vtable-checked, before the FRT lookup; r3 re-takes the jump state each tick and logs the mover)")
 tp=code.split("void testPadApply(WgiReading* r) {",1)[1].split("HRESULT STDMETHODCALLTYPE wgiReadDetour",1)[0]
 assert "killed.load" in tp and "v->magic == kTestPadMagic && v->active == 1" in tp and "FILE_MAP_READ" in tp and "MSM2WS_TestPad" in tp

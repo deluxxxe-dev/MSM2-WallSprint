@@ -3022,6 +3022,40 @@ void sp2Install(std::uintptr_t image, std::size_t imageSize) {
   if (ok) ok = MH_CreateHook(reinterpret_cast<void*>(t), reinterpret_cast<void*>(&sp2Detour), reinterpret_cast<void**>(&sp2Orig)) == MH_OK && MH_EnableHook(reinterpret_cast<void*>(t)) == MH_OK;
   msm2::writeLog("WS_SETPOS_HOOK installed=%u rva=0x2cfc900 sha256=%s enabled=%u", unsigned(ok), hash[0] ? hash : "none", unsigned(ws::drive::wsGravitySetPos.load()));
 }
+// M21af-r6 (VERIFIED-STATIC r5, analysis/M21AF_JUMP_LANDING_STATIC_20261207.md): HeroStateJumpLocal slot 28 (0x12EC470)
+// references HeroStateJumpLandIdle. Log-only hook (it only takes `this`): the caller, the hero state before/after the call,
+// the hold flag, state+0x278 and TM+0x7C0 (both read by the function). Per air: first 6 calls, any call that changes the
+// state or returns a non-zero low byte; at most 600 lines. Exact-build guard as the other hooks (pdata begin + SHA-256).
+constexpr std::uintptr_t kJumpLandRva = 0x12EC470;
+constexpr char kJumpLandSha[] = "934c83240afd79ecee21a1e7b521f69b7a6369650a3a5720a13f6ea4ae4c08e4";   // first 64 bytes
+using JumpLandFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
+JumpLandFn jlOrig{}; std::atomic<std::uintptr_t> jlImage{0}; std::atomic<unsigned> jlLogs{0}, jlAirCalls{0}; std::atomic<std::uint64_t> jlAir{0};
+std::uintptr_t jlDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, std::uintptr_t a4) {
+  auto before = gHeroClassStateRva.load();
+  auto r = jlOrig(s, a2, a3, a4);
+  if (killed.load(std::memory_order_relaxed) || jlLogs.load(std::memory_order_relaxed) >= 600) return r;
+  auto after = gHeroClassStateRva.load(); auto am = lc::airMs.load();
+  if (jlAir.exchange(am) != am) jlAirCalls.store(0);
+  unsigned n = jlAirCalls.fetch_add(1) + 1;
+  if (n > 6 && before == after && (r & 0xFF) == 0) return r;
+  jlLogs.fetch_add(1);
+  auto ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)); auto img = jlImage.load();
+  float s278 = -99.f; std::uintptr_t tm = 0; std::uint32_t c0 = 0xFFFFFFFFu;
+  msm2::readMemory(s + 0x278, &s278, 4); bool okt = msm2::readMemory(s + 0x110, &tm, 8) && afPtr(tm) && msm2::readMemory(tm + 0x7C0, &c0, 4);
+  msm2::writeLog("WS_JUMP_LAND_CALL n=%u since_air_ms=%lld caller_rva=0x%llx before=0x%llx after=0x%llx ret_lo=%u hold=%u s278=%.3f tm=%u tm7c0=0x%08x read_only=1",
+    n, am ? (long long)(GetTickCount64() - am) : -1LL, (unsigned long long)(img && ret > img ? ret - img : 0), (unsigned long long)before, (unsigned long long)after,
+    unsigned(r & 0xFF), unsigned(gbHoldA.load()), s278, unsigned(okt), c0);
+  return r;
+}
+void jlInstall(std::uintptr_t image, std::size_t imageSize) {
+  if (!image || imageSize <= kJumpLandRva + 64) return;
+  auto t = image + kJumpLandRva; unsigned char code[64]{}; char hash[65]{};
+  DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(t, &fb, nullptr);
+  bool ok = fe && fb == image && fe->BeginAddress == kJumpLandRva && msm2::readMemory(t, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, kJumpLandSha);
+  jlImage.store(image);
+  if (ok) ok = MH_CreateHook(reinterpret_cast<void*>(t), reinterpret_cast<void*>(&jlDetour), reinterpret_cast<void**>(&jlOrig)) == MH_OK && MH_EnableHook(reinterpret_cast<void*>(t)) == MH_OK;
+  msm2::writeLog("WS_JUMP_LAND_HOOK installed=%u rva=0x12ec470 sha256=%s read_only=1", unsigned(ok), hash[0] ? hash : "none");
+}
 constexpr std::uintptr_t kMoverRva = 0x3519E10;
 constexpr char kMoverSha[] = "c6b4e9c1adfdb3701a9dcb1a33507ae1e2a06a9fce7312fcf4ca713498ffc34e";   // first 64 bytes
 using MoverFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
@@ -3891,6 +3925,7 @@ void configure(bool verified, std::uintptr_t image, std::size_t imageSize) {
   gmInstall(image, imageSize);   // M10z-r9 hero mover
   if (ws::drive::wsWrRequestDiag.load()) wrRequestInstall(image, imageSize);   // M20d read-only WR request diagnostic
   sp2Install(image, imageSize);  // M10z-r15 hero SetPosition
+  jlInstall(image, imageSize);   // M21af-r6 jump state slot 28 (log only)
   if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&ws_camref_thunk), &ws_camref_original) != MH_OK) return;
   installed = MH_EnableHook(reinterpret_cast<void*>(target)) == MH_OK;
   if (installed.load()) {ws_wallsprint_update_listener.store(&onWallSprintUpdate, std::memory_order_release);
