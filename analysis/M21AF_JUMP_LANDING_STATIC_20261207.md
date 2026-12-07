@@ -339,3 +339,5 @@ Decision: A walks down the face at ~4-5 m/s and a keyboard running jump takes of
   vanilla gravity and clears the wrap veto.
 - HYPOTHESIS: side edges (building corners, horizontal normal) still use the guessed travel-direction plane (REJECTED in
   M21d-j); they need the real geometry before they can be trusted.
+- VERIFIED-RUNTIME (log 20261208-024559): top edge with right mouse: ledge_request (fall 0xB44E0B0) -> 328 ms upright
+  blend -> `world_up_end` -> vanilla. Roof at y 53.25 (face top ~54.7); idle 3 s without the fall/landing flicker.

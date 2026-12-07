@@ -5,7 +5,10 @@
   0xB44E0B0 <-> JumpLandIdle 0xB459DD0 every ~0.2 s for 5+ s.
 - Change: a wrap whose target is world up ends the hold after the up blend (`WS_FACE_EDGE_WRAP event=world_up_end`,
   restore reason `wrap_world_up`); the game's own ground movement takes over. Checks: mingw syntax,
-  test_face_wr_start.py PASS. Runtime: pending.
+  test_face_wr_start.py PASS.
+- Runtime (log 20261208-024559, right mouse + D up the face): `ledge_request` at the top edge (y 53.8), upright blend
+  328 ms, `world_up_end` and restore `wrap_world_up`; the hero walked onto the roof (y 53.25) and then stood still 3 s
+  with no state flicker; W afterwards walked normally (vanilla). Top-edge wrap: confirmed.
 # M21am result - LB wrap at the edge where the game starts its fall (Claude Code on the owner PC, 2026-12-08)
 - Runtime (log 20261208-021527): right mouse is seen (`WS_KEYBOARD_LB down=1`). Walking off the top edge with it held
   stalled ~1.4 s (fall/landing flicker) and ended in `skipped downward`: at release the wrap direction came from the
