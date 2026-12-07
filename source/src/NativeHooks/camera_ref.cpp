@@ -1169,6 +1169,9 @@ DWORD WINAPI afScan(void*){
     for(unsigned i=0;i<0x400&&!killed.load()&&!(hit[0]&&hit[1]&&hit[2]);++i){ auto v=q1[i]; if(!afPtr(v))continue; ++reads;
       take(v,afVt(v),r,i*8,-1); if(!msm2::readMemory(v,q2,sizeof q2))continue;
       for(unsigned j=0;j<0x100;++j){ auto u=q2[j]; if(!afPtr(u))continue; if((++reads&1023)==0)Sleep(1); take(u,afVt(u),r,i*8,int(j*8)); } } }
+  // M21af-r2 (log 20261207-212239, VERIFIED-RUNTIME): the two-level scan found the jump state (hero+0x80+0x378) but no
+  // TM/FRT. VERIFIED-STATIC: the jump update calls the transition manager as [state+0x110]; take it from there (vtable checked).
+  if(!hit[0]&&hit[2]){ std::uintptr_t t=0; if(msm2::readMemory(hit[2]+0x110,&t,8)&&afVt(t)==af::kTm){ hit[0]=t; std::snprintf(where[0],sizeof where[0],"js+0x110"); } }
   std::uintptr_t viaTm=0, p1=0; if(hit[0]&&msm2::readMemory(hit[0]+0x658,&p1,8)&&afPtr(p1))msm2::readMemory(p1+0x240,&viaTm,8);
   if(!hit[1]&&afVt(viaTm)==af::kFrt){ hit[1]=viaTm; std::snprintf(where[1],sizeof where[1],"tm+0x658+0x240"); }
   af::tm.store(hit[0]); af::frt.store(hit[1]); af::js.store(hit[2]);

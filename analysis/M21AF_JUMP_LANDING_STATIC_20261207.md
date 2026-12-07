@@ -67,3 +67,10 @@ Decision table for the owner run (street jumps + face A/B jumps):
 | street: valid 0 -> 1 just before the air end; face hold: valid stays 0 until the ~1.3 s end | the landing target is the blocker: next bounded experiment supplies the landing at our landing (TM landing call or a record at the face) |
 | face hold: valid becomes 1 early but the air still lasts | the check passes but another gate (t7d4, the 45 degree direction, vfunc +0x300) refuses: log those inputs next |
 | scan finds no TM/FRT | extend the scan (component list of the hero) before any experiment |
+
+## Runtime r1 (log 20261207-212239, keyboard-driven test by Claude, VERIFIED-RUNTIME)
+- One face jump (Space on a WS face): `HeroStateJump` 0xB44F0A0 -> `HeroStateJumpLandIdle` 0xB459DD0 after 847 ms.
+- The scan (n=1) found only the jump state `js` at hero+0x80+0x378 (vtable 0x5453148 `HeroStateJumpLocal`); TM and FRT
+  were not within two levels of hero/transform/machine, so no per-tick `WS_LAND_TARGET` line was written.
+- Decision row "scan finds no TM/FRT" -> r2: take TM from `[js+0x110]` (the pointer the jump update calls, VERIFIED-STATIC)
+  with a vtable check, then FRT = `[[TM+0x658]+0x240]` as before. Still read-only.

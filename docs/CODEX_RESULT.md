@@ -54,6 +54,15 @@ repository/CLAUDE rules. No raw attachments/game execution/owner-PC deployment.
 Both seamless motion and retained changed gravity remain mandatory. No main
 merge, force push or cross-repo edit. Existing M18b stop behavior is untouched.
 
+## M21af-r2 (2026-12-07): landing-target scan also takes TM from the jump state
+- Runtime r1 (Claude's own keyboard test, log 20261207-212239): the scan found the jump state but no TM/FRT, so the
+  per-tick landing log stayed empty. One face jump lasted 847 ms (jump -> land idle).
+- Change: `afScan` reads `[js+0x110]` and accepts it as TM only if its vtable is `HeroTransitionManager`; FRT lookup unchanged.
+  Read-only, no new writes. Checks: mingw syntax check, `test_face_wr_start.py` PASS.
+- Testing note: the game ignores very short synthetic key taps; hold keys >= 0.2 s. Keyboard (WASD/Space/Shift) is enough
+  for WS tests; the shared-memory test pad is kept but is not needed.
+- Next: rerun face jumps and read `WS_LAND_TARGET` against the decision table in analysis/M21AF_JUMP_LANDING_STATIC_20261207.md.
+
 ## Changed
 Native Init/Entry queue capture tags the latest admitted native face frame in
 reserved slot payload, preserving Slot size/offsets and original tail jumps.
