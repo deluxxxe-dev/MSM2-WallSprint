@@ -1,3 +1,15 @@
+# M21bi-r1 - ground wrap: the forward input is world Z projected onto the wall, not rotated (2026-12-08)
+- M21bi runtime (log 20261208-164622 07:49:17-56, VERIFIED-RUNTIME): ground wrap onto n=(-0.532,0,0.847); arm at the
+  camera re-engage with base fwd=(0,0,1). The rotated forward equalled the game's own (world Z turned down the wall,
+  0.451,-0.847,0.283; ~5 deg apart), and the mapping was unchanged: view looking down the wall, but W walked sideways
+  (-t 0.83 m), A down (4.7 m), D up (5.4 m); map candidates 1/2 at 0 deg as before. M21bi had no effect.
+- Test note: earlier sequences left the right mouse held (no `up:RMB`), so the save-start hop ran with LB held; that
+  explains the parapet/pillar landings in the M21bi first runtime. The quit dialog of the title menu was cancelled once.
+- Change: a ground wrap arms the forward override in projection mode: the base forward (world Z on flat ground) is kept
+  and only projected onto the plane of the current camera up (sideways along the wall at the end). Face pivots keep
+  the M21bf rotation. HYPOTHESIS: view and walk agree afterwards. A wall facing +-Z gets no override (projection < 0.2).
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21bi - the ground wrap also turns the camera forward input (M21bf) (2026-12-08)
 - Evidence (logs 20261208-160933 07:11:42-45 and 20261208-161447 07:16:15-07:17:15, VERIFIED-RUNTIME): after a ground
   wrap the screen showed the wall as the floor, looking down it toward the street, with the roof edge running across

@@ -448,5 +448,8 @@ assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if (sf == 0
 assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=0' in code and '      restD = 0.f;\n    }\n  }\n  if (gfL.reapproach.step(' in code
 print("M21bh PASS")
 # M21bi: the ground wrap arms the M21bf forward rotation; the arm waits for the engaged WS camera
-assert 'if (engagedManager.load() && camFwdArm.exchange(false)) {' in code and 'fixes it here too; the ground wrap now arms it as well.' + chr(10) + '    camFwdArm.store(true);' in code
+assert 'if (engagedManager.load() && camFwdArm.exchange(false)) {' in code and 'fixes it here too; the ground wrap now arms it as well.' + chr(10) + '    camFwdArmProject.store(true); camFwdArm.store(true);' in code
 print("M21bi PASS")
+# M21bi-r1: a ground wrap keeps the base forward projected onto the wall instead of rotating it
+assert 'if (camFwdProject.load(std::memory_order_relaxed)) for(int i=0;i<3;++i) f[i]=camFwd0[i]; else rotateMinimal(camFwdFrom, camUp, camFwd0, f);' in code and 'camFwdProject.store(camFwdArmProject.exchange(false));' in code
+print("M21bi-r1 PASS")

@@ -268,7 +268,7 @@ std::atomic<std::uint64_t> exitBlendWrites{0}; std::atomic<bool> gbAirCam{false}
 // M21bc: GetTickCount64 until which the camera turns with its reference (no preserve flags) after an edge wrap starts.
 std::atomic<std::uint64_t> camWrapTurnUntilMs{0}; std::atomic<std::uint64_t> camWrapTurnCalls{0};
 // M21bf: camera forward input (setter rdx block +0x00) turned rigidly with the camera up from an edge wrap on.
-std::atomic<bool> camFwdArm{false}, camFwdOn{false}; float camFwd0[3]{}, camFwdFrom[3]{}; std::atomic<unsigned> camFwdWrites{0}, camFwdLogs{0};
+std::atomic<bool> camFwdArm{false}, camFwdOn{false}, camFwdArmProject{false}, camFwdProject{false}; float camFwd0[3]{}, camFwdFrom[3]{}; std::atomic<unsigned> camFwdWrites{0}, camFwdLogs{0};
 std::atomic<std::uint64_t> setCalls{0}; std::atomic<std::uintptr_t> setRcx{0}, setRdx{0}, setR8{0};
 std::atomic<float> setM[2][16]{}; std::atomic<unsigned> setMOk{0}; std::atomic<bool> setInstalled{false}; std::uintptr_t setTarget{};
 std::atomic<unsigned> setMatrixSeq{0};std::atomic<std::uint64_t> setMatrixMs{0};std::atomic<std::uintptr_t> setMatrixOwner{0};std::atomic_flag setMatrixWriter=ATOMIC_FLAG_INIT;
@@ -382,11 +382,14 @@ void wrapForward(std::uintptr_t rdx) noexcept {
     float base[3]={v[0],v[1],v[2]}; const bool had=camFwdOn.load();
     if (had) rotateMinimal(camFwdFrom, camUp, camFwd0, base);   // chained wrap: start from the current override
     for(int i=0;i<3;++i){camFwd0[i]=base[i];camFwdFrom[i]=camUp[i];}
-    camFwdOn.store(true); camFwdWrites.store(0);
+    camFwdProject.store(camFwdArmProject.exchange(false)); camFwdOn.store(true); camFwdWrites.store(0);
     if (camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=arm base=%s fwd=%.3f,%.3f,%.3f block_up=%.3f,%.3f,%.3f block_right=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f",
       had ? "override":"block", base[0], base[1], base[2], v[4], v[5], v[6], v[8], v[9], v[10], camUp[0], camUp[1], camUp[2]); }
   if (!camFwdOn.load(std::memory_order_relaxed)) return;
-  float f[3]; rotateMinimal(camFwdFrom, camUp, camFwd0, f);
+  // M21bi-r1 (log 20261208-164622 07:49:30-56, VERIFIED-RUNTIME): with the rotation the ground-wrap forward equalled the
+  // game's own (world Z turned down the wall) and the walk stayed 90 deg off the view (W sideways, A down, D up). A ground
+  // wrap now keeps the base (world Z) projected flat onto the wall instead (HYPOTHESIS: view and walk then agree).
+  float f[3]; if (camFwdProject.load(std::memory_order_relaxed)) for(int i=0;i<3;++i) f[i]=camFwd0[i]; else rotateMinimal(camFwdFrom, camUp, camFwd0, f);
   float d=f[0]*camUp[0]+f[1]*camUp[1]+f[2]*camUp[2]; for(int i=0;i<3;++i)f[i]-=d*camUp[i];
   float l=std::sqrt(f[0]*f[0]+f[1]*f[1]+f[2]*f[2]); if(!(l>0.2f)) return; for(float& x:f) x/=l;
   unsigned w=camFwdWrites.fetch_add(1);
@@ -3528,7 +3531,7 @@ bool ledgeWrap(std::uintptr_t requested) {
     // wall as the floor looking down it, but A (screen left) walked the hero down the wall to the street: the walk matched
     // row2 x up of the setter block (~0-10 deg), i.e. the game's stick frame was 90 deg off the visible view, as at face
     // pivots before M21bf. HYPOTHESIS: the M21bf forward rotation fixes it here too; the ground wrap now arms it as well.
-    camFwdArm.store(true);
+    camFwdArmProject.store(true); camFwdArm.store(true);
     geWrapHold.store(true); geLedgeWrapMs.store(ms); geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1);
     if (geGroundWrapLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_EDGE_WRAP event=ground_request state=0x%llx p=%.3f,%.3f,%.3f n=%.3f,0,%.3f walk_age_s=%.2f pivot=%u",
       (unsigned long long)rr, q[0], q[1], q[2], g[0], g[2], age, unsigned(gePivot.on.load()));
