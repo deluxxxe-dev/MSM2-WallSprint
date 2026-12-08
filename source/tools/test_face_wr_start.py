@@ -492,3 +492,6 @@ print("M21bs PASS")
 # M21bt: keyboard stick source diagnostic
 assert '"wgi_pad" : "wgi_kb_off"' in code and 'WS_KEYBOARD_STICK_PAD px=%.3f py=%.3f' in code
 print("M21bt PASS")
+# M21bu: standing face jump air steering unlocks after a neutral stick in the air
+assert 'if (gfL.airNoSteer && !takeoffFrame && gfMoveMag() < 0.2f) { gfL.airNoSteer = false;' in code
+print("M21bu PASS")

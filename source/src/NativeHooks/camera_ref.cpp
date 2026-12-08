@@ -3072,6 +3072,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     float airDt=gfL.stopHop ? std::fmax(0.f,std::fmin(dt,0.35f-gfL.faceAirT)) : dt;
     gfL.faceAirT += dt;
     float st[3]{}; bool mapped=!gfL.stopHop && faceAirDir(n0, st);
+    // M21bu (owner item: air input; log 13:19:31, VERIFIED-RUNTIME): a standing face jump (airNoSteer, M21ab) ignored an A
+    // pressed only in the air (0.5 s held, 0 m in the plane). M21ab's case was a stick held from the takeoff; once the stick
+    // has been neutral in this air, a new input steers like a walking jump.
+    if (gfL.airNoSteer && !takeoffFrame && gfMoveMag() < 0.2f) { gfL.airNoSteer = false; static unsigned ul = 0; if (ul++ < 40) msm2::writeLog("WS_FACE_AIR_STEER event=unlocked reason=stick_neutral t=%.3f", gfL.faceAirT); }
     if (mapped && !takeoffFrame && !gfL.airNoSteer) { gfL.airSource=gfL.cameraLiveUsed ? "camera_live":"model"; steerFaceVelocity(gfL.airVel,st,dt,n0); }
     faceZipImpulse(n0,now);
     faceAirStep(q,gfL.pLast,gfL.vg,n0,gfL.airVel,gfL.dash,gfL.stopHop ? gfL.hopArc.gravity : kGfG,airDt);

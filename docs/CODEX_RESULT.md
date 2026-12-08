@@ -1,3 +1,12 @@
+# M21bu - air input steers a standing face jump
+
+- Runtime (13:19:30-32, VERIFIED-RUNTIME, build 722c5d5): standing face jump (source none -> airNoSteer), A pressed only
+  in the air for 0.5 s (`WS_KEYBOARD_STICK x=-1` at t=0.16 s): in-plane travel 0 (delta_up -0.15, side 0).
+  `wgi_kb_off` at the key release = no key (the label also covers "not in front").
+- Change (one): `airNoSteer` (M21ab, stick held from the takeoff) is lifted once the stick has been neutral (< 0.2) in that
+  air; a new input then steers like a walking jump. Log `WS_FACE_AIR_STEER event=unlocked`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bu PASS.
+
 # M21bt - sprint jump check and keyboard stick source diagnostic
 
 - Runtime (13:03:52-57, VERIFIED-RUNTIME, D+Shift held, then Space): on the face Shift does not sprint (y 19.3 -> 30.8 in
