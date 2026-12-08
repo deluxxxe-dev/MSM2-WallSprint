@@ -265,6 +265,8 @@ std::atomic<bool> setYawLock{false}; std::atomic<std::uint64_t> lockWrites{0}, l
 std::atomic<std::uint64_t> flagWrites{0}; std::atomic<std::uintptr_t> setR9{0};
 std::atomic<std::uint64_t> angleHoldWrites{0}, angleManual{0};
 std::atomic<std::uint64_t> exitBlendWrites{0}; std::atomic<bool> gbAirCam{false};
+// M21bc: GetTickCount64 until which the camera turns with its reference (no preserve flags) after an edge wrap starts.
+std::atomic<std::uint64_t> camWrapTurnUntilMs{0}; std::atomic<std::uint64_t> camWrapTurnCalls{0};
 std::atomic<std::uint64_t> setCalls{0}; std::atomic<std::uintptr_t> setRcx{0}, setRdx{0}, setR8{0};
 std::atomic<float> setM[2][16]{}; std::atomic<unsigned> setMOk{0}; std::atomic<bool> setInstalled{false}; std::uintptr_t setTarget{};
 std::atomic<unsigned> setMatrixSeq{0};std::atomic<std::uint64_t> setMatrixMs{0};std::atomic<std::uintptr_t> setMatrixOwner{0};std::atomic_flag setMatrixWriter=ATOMIC_FLAG_INIT;
@@ -360,7 +362,14 @@ extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rd
   if (!exitBlendStart.load(std::memory_order_relaxed) && !camUpTurning.load(std::memory_order_relaxed) && !gbAirCam.load(std::memory_order_relaxed)) angleHold(rcx); // the hold would undo the re-expressed angles while the up turns; M10p: off while airborne in wall gravity (re-centering)
   setR9.store(r9, std::memory_order_relaxed);
   std::uintptr_t outR9 = r9;
-  if (kSetterPreserveFlags && setYawLock.load(std::memory_order_relaxed) && !ws::drive::cameraAutoCenter.load(std::memory_order_relaxed) && engagedManager.load() && !killed.load()) {
+  // M21bc (owner log 20261208-112636 02:28:12-18, VERIFIED-RUNTIME): every setter call during the face hold had the preserve
+  // flags (flag_writes == calls), so the world view stayed put while the reference turned 90 deg at an edge wrap: after the
+  // wrap the camera looked along the old travel (= the new face normal; framing off-centre 79 deg, view vs travel 117 deg).
+  // The vanilla crawl turns its camera round the corner with the hero (owner video 11-41-49). From the wrap start for 2 s
+  // the flags are not added, so the view stays relative to the reference while the rate-limited up turns it.
+  const bool wrapTurn = GetTickCount64() < camWrapTurnUntilMs.load(std::memory_order_relaxed);
+  if (wrapTurn) camWrapTurnCalls.fetch_add(1, std::memory_order_relaxed);
+  if (!wrapTurn && kSetterPreserveFlags && setYawLock.load(std::memory_order_relaxed) && !ws::drive::cameraAutoCenter.load(std::memory_order_relaxed) && engagedManager.load() && !killed.load()) {
     outR9 = r9 | 3; if (outR9 != r9) flagWrites.fetch_add(1, std::memory_order_relaxed); }
   setCalls.fetch_add(1, std::memory_order_relaxed); setRcx.store(rcx, std::memory_order_relaxed); setRdx.store(rdx, std::memory_order_relaxed); setR8.store(r8, std::memory_order_relaxed);
   if(setMatrixWriter.test_and_set(std::memory_order_acquire))return outR9;
@@ -3439,7 +3448,8 @@ bool ledgeWrap(std::uintptr_t requested) {
       // edge fall request, along the new normal; the plane is moved out by 0.3 m and the hero ends at the usual 0.4 standoff.
       for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + 0.3f * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + 0.4f * d[i]); }
       gePivot.so = 0.4f; gePivot.so0 = so; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
-      msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so); } }
+      camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0);
+      msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f camera_turn_ms=2000", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
   if (!geTransfer.exchange(true)) { geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
   if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_request state=0x%llx p=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",
@@ -4078,7 +4088,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu", (unsigned long long)(now - gbBlendStart));
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
-        if (gePivot.on.exchange(false)) { msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart));
+        if (gePivot.on.exchange(false)) { msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu camera_turn_calls=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart), (unsigned long long)camWrapTurnCalls.load());
           geSettleRefusals.store(0); geSettleShift.store(0.f); geSettleStartMs.store(GetTickCount64()); geSettleUntilMs.store(GetTickCount64() + 20000); }
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }

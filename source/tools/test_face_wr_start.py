@@ -409,3 +409,6 @@ assert 'if (zr != gfL.zipSeen && gfL.zipUsedAir)' in code and 'gfL.zipUsedAir = 
 assert code.count('gfL.zipUsedAir=false;faAirZipMs.store(0);') == 2
 assert 'event=refused_late' in code and 'if (air && !faAirZipMs.load()) faAirZipMs.store(press);' in code
 print('M21bb PASS')
+# M21bc: the camera turns with its reference for 2 s from an edge wrap start (no preserve flags).
+assert 'if (!wrapTurn && kSetterPreserveFlags' in code and 'camWrapTurnUntilMs.store(GetTickCount64() + 2000);' in code
+print('M21bc PASS')

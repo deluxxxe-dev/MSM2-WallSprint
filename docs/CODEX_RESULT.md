@@ -1,3 +1,14 @@
+# M21bc - R2/R6: the camera turns round the corner at an edge wrap (Claude Code on the owner PC, 2026-12-08)
+- Owner log 20261208-112636 02:28:12-18 (VERIFIED-RUNTIME): during the face hold every camera setter call carried the
+  preserve flags (`flag_writes` == `calls`), which keep the world view when the reference changes. At the edge wrap the
+  reference turned 90 deg but the view did not: the camera kept looking along the old travel = the new face normal
+  (`WS_CAMERA_FRAMING` off-centre 79 deg mean / 161 max, view vs travel 117 deg). The vanilla crawl turns its camera round
+  the corner with the hero (owner video 11-41-49, 7 s, 0.5 s frames).
+- Change: from the wrap start, for 2 s, the setter gets the game's own flags (no preserve), so the view stays relative to
+  the reference while the rate-limited camera up (150 deg/s, M6z) turns it. `pivot_start ... camera_turn_ms=2000`,
+  `pivot_end ... camera_turn_calls=N`.
+- Checks: mingw syntax, test PASS. Runtime: pending (camera eye check needed).
+
 # M21bb - R4: one face zip per air, no late game zip pose (Claude Code on the owner PC, 2026-12-08)
 - Owner log 20261208-112636 (VERIFIED-RUNTIME): each "jump in the jump" had two Space presses 160 ms apart; both became
   MOD zips (`refused_zip` press_age 78 and 0 ms, two `WS_FACE_ZIP` 18 m/s), so the jump covered 12.7-13.2 m in ~1 s.
