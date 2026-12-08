@@ -3277,6 +3277,37 @@ DWORD WINAPI gvSearch(void*) {
 // so the force never ran from the detour. It now runs on its own thread (~500 Hz high-resolution waitable timer, only
 // while a hold has the force on). Each tick re-bases on the current position, so a tick lost to the game's own write
 // only drops that tick's correction.
+// M21bl (R6, M21bj scan in log , VERIFIED-RUNTIME): three copies of one follow point in the camera manager
+// (+0x88, +0xDC, +0x1F0) stay within 0.17 m of the hero on the ground, lag 0.6-1.1 m in a face jump (3-5 m travel) and up
+// to 7.9 m in the face zip (10.9 m at 18 m/s): the camera follows that point with a speed-dependent lag, so the zip and fast
+// MOD air leave the hero behind / out of view. During MOD air (face air, released fall) the point is pulled to at most
+// 1.0 m from the final hero position of each SetPosition frame (the face-jump lag is kept). F8 stops it.
+namespace m21bl { constexpr float kLag = 1.0f; constexpr unsigned kOffs[3] = {0x88, 0xDC, 0x1F0};
+std::atomic<unsigned> frames{0}, writes{0}; std::atomic<float> maxLag{0.f}; std::uintptr_t okMgr{}; }
+void camFollowClamp(const float* hp) {
+  using namespace m21bl;
+  if (!(gfFaceAirNow.load(std::memory_order_relaxed) || gfAir.load(std::memory_order_relaxed)) || killed.load(std::memory_order_relaxed)) return;
+  if (!std::isfinite(hp[0] + hp[1] + hp[2])) return;
+  const std::uintptr_t m = ws_camref_this; if (!m || m > UINTPTR_MAX - 0x400) return;
+  if (m != okMgr) { MEMORY_BASIC_INFORMATION mb{};
+    if (!VirtualQuery(reinterpret_cast<void*>(m), &mb, sizeof mb) || mb.State != MEM_COMMIT || (mb.Protect & 0xff) != PAGE_READWRITE || (mb.Protect & PAGE_GUARD) ||
+        reinterpret_cast<std::uintptr_t>(mb.BaseAddress) + mb.RegionSize < m + 0x200) return;
+    okMgr = m; }
+  frames.fetch_add(1, std::memory_order_relaxed);
+  for (unsigned o : kOffs) { float t[3]; if (!msm2::readMemory(m + o, t, 12) || !std::isfinite(t[0] + t[1] + t[2])) continue;
+    const float d[3] = {t[0] - hp[0], t[1] - hp[1], t[2] - hp[2]}; const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (l > maxLag.load(std::memory_order_relaxed)) maxLag.store(l, std::memory_order_relaxed);
+    if (l <= kLag || l > 30.f) continue;   // > 30 m: not the follow point (other use of the field), leave it
+    const float s = kLag / l; volatile float* w = reinterpret_cast<volatile float*>(m + o);
+    for (int i = 0; i < 3; ++i) w[i] = hp[i] + d[i] * s;
+    writes.fetch_add(1, std::memory_order_relaxed); }
+}
+void camFollowLog() {   // worker: one line per MOD air
+  static bool was = false; const bool air = gfFaceAirNow.load() || gfAir.load();
+  if (was && !air) { static unsigned n = 0; const unsigned f = m21bl::frames.exchange(0), w = m21bl::writes.exchange(0); const float ml = m21bl::maxLag.exchange(0.f);
+    if (f && n++ < 60) msm2::writeLog("WS_CAM_FOLLOW event=air_end frames=%u writes=%u max_lag_m=%.2f clamp_m=%.1f", f, w, ml, m21bl::kLag); }
+  was = air;
+}
 std::atomic<bool> gfThreadRunning{false};
 DWORD WINAPI gfThread(void*) {
   HANDLE t = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /*CREATE_WAITABLE_TIMER_HIGH_RESOLUTION*/, TIMER_ALL_ACCESS);
@@ -3326,7 +3357,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       if(force){FaceFacingCallScope facingScope(tr);sp2HeroCalls.fetch_add(1,std::memory_order_relaxed);gmQpc.store(qpcNow(),std::memory_order_relaxed);static thread_local HeroFrameClock traceClock;static thread_local std::uintptr_t traceOwner=0;
         double traceNow=qpcSec(qpcNow());if(traceOwner!=tr){traceClock={};traceOwner=tr;}
         bool traceFrame=traceClock.step(traceNow,true);float gameRows[12]{};bool gameValid=msm2::readMemory(tr,gameRows,48);auto beforeWrites=airFacingWrites.load();
-        gfStep(A,Bn);airFacingStep();if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
+        gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
       if(captured){stateFrames.applied(B,Bn);frameLock.unlock();}
       if(force&&(Bn[0]!=B[0]||Bn[1]!=B[1]||Bn[2]!=B[2])){sp2Edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}
     }
@@ -4547,6 +4578,7 @@ void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool a
   m5eDistance(snapshot, now);
   m5ePitch(snapshot, now);
   m21CamTarget(snapshot, now);
+  camFollowLog();
   if (now - statusLastMs >= 5000 && statusLogs < 40) { statusLastMs = now; ++statusLogs;
     float f[3]{}; bool fOk = ws_camref_this && ws_camref_this <= UINTPTR_MAX - 0x1000 && msm2::readMemory(ws_camref_this + 0xD34, f, sizeof f);
     msm2::writeLog("WS_CAMERA_DIAG_STATUS installed=%u killed=%u manager=0x%llx raw=0x%llx callers_seq=%llu hero=0x%llx pos=%.1f,%.1f,%.1f cam_f_read=%u cam_f=%.3f,%.3f,%.3f dist_slots=%u pitch_samples=%u pitch_range=%.2f..%.2f pitch_logs=%u engaged=%u",

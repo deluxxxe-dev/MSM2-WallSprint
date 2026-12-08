@@ -1,3 +1,17 @@
+# M21bl - R6 camera follow: the follow point is kept within 1 m of the hero during MOD air (2026-12-08)
+- M21bj runtime (log , 4 reports, VERIFIED-RUNTIME): only one point qualified, stored three times in the camera
+  manager (+0x88, +0xDC, +0x1F0, identical values). Ground: within 0.12-0.17 m of the hero (714/719 samples). Face jump
+  (3-5 m travel): A_mean 0.55-0.86 m, max 0.9-1.15 m. Face zip (10.9 m at 18 m/s): A_mean 2.76 m, max 7.92 m. The point
+  stays behind with the air travel -> per the M21bj table it is the follow source; the lag grows with speed (smoothed
+  follower, HYPOTHESIS), so the zip leaves the hero behind / out of view.
+- Change (one): after gfStep in the hero SetPosition hook, during MOD air (face air or released fall) each of the three
+  copies farther than 1.0 m from the final hero position (and < 30 m) is moved onto the 1.0 m sphere toward it. The
+  face-jump lag (<= 1 m) is untouched. F8 stops it. Log per air: `WS_CAM_FOLLOW event=air_end frames writes max_lag_m`.
+- Expected: the camera keeps up with the face zip and fast face falls (owner items: no camera follow in the zip, hero
+  leaves the view on a downward face jump). UNKNOWN: whether the game reads the point after our write in the same frame
+  (if it overwrites first, max_lag_m stays high and the view does not change); whether the camera then jerks.
+- Checks: mingw syntax, tests PASS (M21bl).
+
 # M21bk - fast-fall entry keeps the vanilla WR when the street is inside the slide (crash guard, 2026-12-08)
 - Owner report: the game crashed at a landing on the ground. No Spider-Man2.exe WER event or dump exists (Windows only
   lists the separate crs-video.exe / WINMM.dll launch crash). Evidence is the WS log 20261208-170051 (VERIFIED-RUNTIME):
