@@ -1,3 +1,9 @@
+# M21cm - diagnostic: game ground at each ground-entry hold
+
+- For the chained-wrap finding (log 20261209-053727): `WS_GROUND_ENTRY event=hold_no_hop` adds the game ground X+0x440
+  (along the new face gravity), airborne flag X+0x45C and hero-class state at the hold after each face transfer.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cm PASS (old adjacency assertion updated).
+
 # Runtime finding: WS dropped after chained vertical-edge wraps (no code change)
 
 - Log 20261209-053727 20:39:41.6-47.4 (VERIFIED-RUNTIME): spawn face, RMB (LB) + S held 7 s. Four pivots in 3.6 s round a

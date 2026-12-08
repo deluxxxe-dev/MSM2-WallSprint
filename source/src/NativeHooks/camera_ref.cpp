@@ -2721,7 +2721,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // every hold that starts without a jump release while the hero is near the face (< 0.8 m) gets the push.
     { bool jumped = jm && ms >= jm && ms - jm < 600; float n0i[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
       float di = (p[0] - gfP0[0].load()) * n0i[0] + (p[1] - gfP0[1].load()) * n0i[1] + (p[2] - gfP0[2].load()) * n0i[2];
-      if (!gfL.launched && gfEntryNoHop.exchange(false)) { gfL.launched = true; gfL.fallIgnoreUntil = qpcSec(now) + 0.5; msm2::writeLog("WS_GROUND_ENTRY event=hold_no_hop plane_d=%.3f fall_ignore_s=0.5", di); }
+      if (!gfL.launched && gfEntryNoHop.exchange(false)) { gfL.launched = true; gfL.fallIgnoreUntil = qpcSec(now) + 0.5; { float gh = -1.f; std::uint8_t gfl = 0xFF; if (gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1); }
+        // M21cm diagnostic (log 20261209-053727 20:39:41-45, VERIFIED-RUNTIME): chained wraps round a thin body; the game ground
+        // along the new face gravity at the hold decides whether a wall was there.
+        msm2::writeLog("WS_GROUND_ENTRY event=hold_no_hop plane_d=%.3f fall_ignore_s=0.5 ground_h=%.3f air_flag=%u state=0x%llx", di, gh, unsigned(gfl), (unsigned long long)gHeroClassStateRva.load()); } }
       if (!gfL.launched && !jumped && di < 0.8f && gfL.hopArc.solve(di)) {
         gfL.launched=true;gfL.stop.start();gfL.stopHop=true;stopHopRun.store(true);gfL.stopHopTakeoff=qpcSec(now);gfL.stopEpisode.begin(qpcSec(now)-double(ms>=lastWsMs.load() ? ms-lastWsMs.load():0)/1000.0,wgiPresses.load());++gfL.stopTraceId;stopTraceStarted.store(true);gfL.stopTrace={};
         gfL.pinned=true;gfL.faceAir=true;gfL.faceAirT=0.f;gfL.pinPresses=wgiPresses.load();

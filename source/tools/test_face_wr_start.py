@@ -67,7 +67,7 @@ assert 'if (requested != wrRequestImage + kWrStateRva || !context) return allow;
 assert 'if (sameFace) { if (*slotE30 == reinterpret_cast<std::uintptr_t>(&wrSameFaceCallback)) *slotE30 = 0;' in det
 assert 'bool bBlock = !veto && *slotE30 == 0 && heroMachine' in det and 'GetTickCount64() < geBUntilMs.load()' in det
 assert code.count('geBUntilMs.store(GetTickCount64() + kBCancelBlockMs)')==2 and code.count('wgiBTaps.load() != gbAPresses')==2 and 'wgiBPresses.load() != gbAPresses' not in code and 'if (b && wsNow) wsNow = false;' in code
-assert 'gfL.fallIgnoreUntil = qpcSec(now) + 0.5; msm2::writeLog("WS_GROUND_ENTRY event=hold_no_hop' in code
+assert 'gfL.fallIgnoreUntil = qpcSec(now) + 0.5; { float gh = -1.f;' in code and 'msm2::writeLog("WS_GROUND_ENTRY event=hold_no_hop' in code
 print("PASS: M21b B-cancel WR/WS block, same-face WR refusal in unpinned hold (slot restored), 0.5 s fall ignore after no-hop entry")
 
 # M21c: another face is refused while the hold settles (1 s), later converted into a no-hop face-to-face transfer that
@@ -542,3 +542,6 @@ print('M21cj PASS')
 
 assert 'if (std::isfinite(lpGround) && lpGround > 1.f)' in code and 'WS_LAND_HANDOFF event=skipped_far_ground' in code
 print('M21cl PASS')
+
+assert 'WS_GROUND_ENTRY event=hold_no_hop plane_d=%.3f fall_ignore_s=0.5 ground_h=%.3f air_flag=%u state=0x%llx' in code
+print('M21cm PASS')
