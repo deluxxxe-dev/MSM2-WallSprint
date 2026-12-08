@@ -3277,6 +3277,12 @@ bool ledgeWrap(std::uintptr_t requested) {
   if (!edgeState || !wgiLbDown.load() || !ws::drive::wsEdgeWrap.load(std::memory_order_relaxed) || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) return false;
   auto ms = GetTickCount64();
   if (ms < geVetoUntilMs.load() && ms - geLedgeWrapMs.load() < 1500) return true;   // wrap already running: keep refusing
+  // M21ar (log 20261208-090715 00:09:34.53): 0.5 s after a wrap onto a side face the game requested its fall on that face
+  // (hero placed too close / inside the guessed plane) and the fall became a second wrap round to the back. For 1.2 s
+  // after a wrap request a fall request is refused (the hero keeps walking) instead of starting another wrap.
+  if (rr == 0xB44E0B0 && gfOn.load() && ms - geLedgeWrapMs.load() < 1200) { static std::atomic<unsigned> settleLogs{0};
+    if (settleLogs.fetch_add(1) < 40) { msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_refused since_ms=%llu", (unsigned long long)(ms - geLedgeWrapMs.load())); }
+    return true; }
   // M21aq (owner 2026-12-08 R2): the LB wrap also starts on the vanilla ground: walking off a roof edge (ledge take-off or
   // fall request) with LB held turns the gravity onto the wall below, pivoting round the edge from the feet (standoff 0 ->
   // 0.4). The wall normal is the last horizontal walk direction (no game raycast: HYPOTHESIS that the wall is square to it).
@@ -3306,8 +3312,10 @@ bool ledgeWrap(std::uintptr_t requested) {
     float so = (q[0] - p0[0]) * no[0] + (q[1] - p0[1]) * no[1] + (q[2] - p0[2]) * no[2]; so = std::fmin(0.6f, std::fmax(0.25f, std::isfinite(so) ? so : 0.37f));
     float e[3] = {no[1] * d[2] - no[2] * d[1], no[2] * d[0] - no[0] * d[2], no[0] * d[1] - no[1] * d[0]}; float el = std::hypot(e[0], e[1], e[2]);
     if (el > 0.3f && std::fabs(no[1]) < 0.3f) {
-      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i]); }
-      gePivot.so = so; gePivot.so0 = so; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      // M21ar (logs 20261208-025027 / -090715): the real side face lay 0.28 / 0.31 m outside the hero position of the game's
+      // edge fall request, along the new normal; the plane is moved out by 0.3 m and the hero ends at the usual 0.4 standoff.
+      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + 0.3f * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i]); }
+      gePivot.so = 0.4f; gePivot.so0 = so; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
   if (!geTransfer.exchange(true)) { geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }

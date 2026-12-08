@@ -358,3 +358,7 @@ assert 'gePivot.so0 = 0.f; gePivot.so = 0.4f;' in code
 assert 'if (gbState == 0 && vOk && !wsNow) { float hs = std::hypot(motion.velocity.x, motion.velocity.z);' in code
 assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_GROUND')==1
 print('M21aq PASS')
+# M21ar: plane 0.3 m out along the new normal, end standoff 0.4, fall refused for 1.2 s after a wrap.
+assert 'gePivot.k[i] = q[i] - so * no[i] + 0.3f * d[i];' in code and 'gePivot.so = 0.4f; gePivot.so0 = so;' in code
+assert 'if (rr == 0xB44E0B0 && gfOn.load() && ms - geLedgeWrapMs.load() < 1200) {' in code
+print('M21ar PASS')

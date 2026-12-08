@@ -1,3 +1,13 @@
+# M21ar - R2: wrap plane offset and settle guard (Claude Code on the owner PC, 2026-12-08)
+- M21ap runtime (log 20261208-090715, right mouse + W on the glass face): `pivot_start` at the side edge, the game stayed in
+  its walk state through the turn (no fall pose), and the hold started at plane_d 0.25 (before M21ap: 0.86-1.44, float
+  fixed). But 0.5 s later the game requested its fall on the side face; it became a second wrap round to the back
+  (n=0,0,-1) and the hero ended inside the corner with the camera against the body. The side face is long (10 m walked
+  in the M21an run), so that edge was false: the guessed plane lay 0.31 m inside the real face (0.28 m in log -025027)
+  and the pivot standoff was the clamped 0.25.
+- Change: the pivot plane is moved 0.3 m out along the new normal and the pivot ends at the 0.4 standoff; for 1.2 s after
+  a wrap request a fall request is refused (`WS_FACE_EDGE_WRAP event=settle_refused`). Checks: mingw syntax,
+  test_face_wr_start.py PASS. Runtime: pending.
 # M21aq - R2 step 2: LB wrap from the vanilla ground; M21ao runtime confirmed (Claude Code on the owner PC, 2026-12-08)
 - M21ao runtime (log 20261208-085339, keyboard): standing on the glass face, Left Alt (the game's dodge) -> class state
   0xB451430 -> `WS_DODGE_CANCEL event=b_tap` in the same ms -> `cancel_by_B` -> `cancel_done` 1.1 s later; the hero fell,
