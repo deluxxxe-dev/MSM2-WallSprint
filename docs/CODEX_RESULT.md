@@ -16,6 +16,11 @@
 - r2 (log 20261208-121816, S-held jump on a street facade): the carry was still checked in the landing frame while the
   hold waited 25 ms for the game's air end and ended (`land_hold`). It now waits (no motion added) while the hold waits,
   then starts; `land_hold` only as the 0.8 s end reason.
+- r3 (log 20261208-123208, D-held side jump on the x~-217 facade): the carry ran 63 frames / 4.0 m and ended by timeout
+  with `game_speed=0`, while the move samples show the game's own step ramping 0.007 -> 0.066 m per frame (~5 m/s): the
+  step was read as p - pLast on the call where the game had not moved yet, so the carry was added on top of the game's
+  run (too far). It now uses the walk-frame game step (corrections excluded), adds nothing on calls without it, and its
+  target speed fades to 0 over the last 0.25 s.
 
 # R3 check - running face jump landing with the key held (Claude Code on the owner PC, 2026-12-08, no code change)
 - Log 20261208-110707, keyboard, build M21ay. 4 face jumps with D or A held (walk ~5 m/s): every landing went

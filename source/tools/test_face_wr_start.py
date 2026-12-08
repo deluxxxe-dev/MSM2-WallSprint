@@ -390,9 +390,12 @@ assert 'event=settle_end reason=edge' in code
 print('M21ay PASS')
 # M21az: a face-jump landing carries the MOD's in-plane air speed until the game's own run catches up.
 assert 'landCarryArm(n0,qpcSec(now));\n      if(gfL.stopHop) { gfL.stopEpisode' in code
-assert 'landCarryStep(q,p,n0,dt,qpcSec(now));\n    float dq =' in code
+assert 'landCarryStep(q,n0,dt,qpcSec(now));\n    float dq =' in code
 assert 'gfL.cameraLiveUsed=false;gfL.landCarryOn=false;' in code
 assert 'else if(g>=0.9f*sp*dt)why="caught_up";' in code and 'else if(t>0.8)why=gfL.landHold&&!gfL.landAirEnd ? "land_hold":"timeout";' in code
 print('M21az PASS')
 assert 'if(gfL.landHold&&!gfL.landAirEnd&&t<=0.8)return;' in code
 print('M21az-r1 PASS')
+assert 'float g=gv ? gs[0]*d[0]+gs[1]*d[1]+gs[2]*d[2] : 0.f;' in code and 'if(!gv)return; // no measured game step' in code
+assert 'float target=sp*std::fmin(1.f,float(0.8-t)/0.25f);' in code
+print('M21az-r3 PASS')

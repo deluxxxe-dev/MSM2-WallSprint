@@ -2482,11 +2482,14 @@ void landCarryArm(const float* n,double now){
   float sp=std::hypot(v[0],v[1],v[2]); if(!std::isfinite(sp)||sp<1.f||sp>12.f)return;
   std::memcpy(gfL.landCarry,v,12); gfL.landCarryOn=true; gfL.landCarryStart=now; gfL.landCarryAdded=0.f; gfL.landCarryFrames=0;
   msm2::writeLog("WS_FACE_LAND_CARRY event=start speed=%.3f dir=%.3f,%.3f,%.3f",sp,v[0]/sp,v[1]/sp,v[2]/sp); }
-void landCarryStep(float* q,const float* p,const float* n,float dt,double now){
+void landCarryStep(float* q,const float* n,float dt,double now){
   if(!gfL.landCarryOn)return;
   float sp=std::hypot(gfL.landCarry[0],gfL.landCarry[1],gfL.landCarry[2]),d[3],st[3];
   for(int i=0;i<3;++i)d[i]=gfL.landCarry[i]/sp;
-  float g=(p[0]-gfL.pLast[0])*d[0]+(p[1]-gfL.pLast[1])*d[1]+(p[2]-gfL.pLast[2])*d[2];
+  // r3 (log 20261208-123208): p - pLast was 0 on the call that runs this step (the game's step arrives on a later call of
+  // the frame), so the carry was added on top of the game's own run. The game's own step is the walk-frame measurement.
+  const float* gs=gfL.walkFrame.gameStep; bool gv=gfL.walkFrame.gameValid;
+  float g=gv ? gs[0]*d[0]+gs[1]*d[1]+gs[2]*d[2] : 0.f;
   std::uintptr_t c=gHeroClassStateRva.load(); double t=now-gfL.landCarryStart; const char* why=nullptr;
   if(gfL.landHold&&!gfL.landAirEnd&&t<=0.8)return; // the hold keeps the landing point while the game is still airborne
   if(!(dt>0.004f&&dt<0.1f)||!std::isfinite(g))why="invalid";
@@ -2496,7 +2499,9 @@ void landCarryStep(float* q,const float* p,const float* n,float dt,double now){
   else if(g>=0.9f*sp*dt)why="caught_up";
   else if(t>0.8)why=gfL.landHold&&!gfL.landAirEnd ? "land_hold":"timeout";
   if(why){gfL.landCarryOn=false;msm2::writeLog("WS_FACE_LAND_CARRY event=end reason=%s t=%.3f frames=%u added_m=%.3f game_speed=%.3f state=0x%llx",why,t,gfL.landCarryFrames,gfL.landCarryAdded,dt>0?g/dt:0.f,(unsigned long long)c);return;}
-  float add=std::fmin(sp*dt-std::fmax(g,0.f),sp*dt); if(add<=0.f)return;
+  if(!gv)return; // no measured game step this call: add nothing
+  float target=sp*std::fmin(1.f,float(0.8-t)/0.25f); // fades out over the last 0.25 s
+  float add=std::fmin(target*dt-std::fmax(g,0.f),target*dt); if(add<=0.f)return;
   for(int i=0;i<3;++i){q[i]+=add*d[i];}
   gfL.landCarryAdded+=add; ++gfL.landCarryFrames; }
 float faceGuardY(float current, float desired) {
@@ -2990,7 +2995,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           faceJumpGravityLog("game_air_end",tn-gfL.landHoldStart);}
         if(tn-gfL.landAirEnd<0.5){if(q[1]<gfL.pLast[1])q[1]=gfL.pLast[1];}
         else{gfL.landHold=false;msm2::writeLog("WS_FACE_JUMP_HOLD event=end state=0x%llx",(unsigned long long)gHeroClassStateRva.load());}}}
-    landCarryStep(q,p,n0,dt,qpcSec(now));
+    landCarryStep(q,n0,dt,qpcSec(now));
     float dq = (q[0] - p0[0]) * n0[0] + (q[1] - p0[1]) * n0[1] + (q[2] - p0[2]) * n0[2];
     // M10z-r13: no 0.6 m cap (game-native face jump)
     float want = dq < -0.05f ? -0.05f : dq > 40.f ? 40.f : dq; for (int i = 0; i < 3; ++i) q[i] += (want - dq) * n0[i];
