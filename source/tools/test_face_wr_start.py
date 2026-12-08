@@ -537,3 +537,6 @@ print("M21ch PASS")
 
 assert 'reason=auto_jump_no_press n=%u press_age_ms=%lld stick=%.2f,%.2f episode=%u state=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u' in code
 print('M21ci PASS')
+
+assert 'if (!wgiLbDown.load() && std::isfinite(gh) && gh >= 1.5f)' in code and 'WS_FACE_EDGE_LEAP event=allowed' in code
+print('M21cj PASS')

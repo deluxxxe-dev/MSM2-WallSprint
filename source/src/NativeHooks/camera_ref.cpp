@@ -3732,6 +3732,14 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
   if (!requested || (rva != 0xB44F0A0 && rva != 0xB44F4C0) || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
+  // M21cj (owner item: ground-equivalent controls; log 20261209-033227, VERIFIED-RUNTIME): the game's height above its ground
+  // (X+0x440, along the face gravity) at the first refusal was 0.52 m at a mid-face step, ~0.77 m at a step on the upper face
+  // and 3.04 m at the top edge. On the roof a sprint off a ledge is the game's own leap: with a drop >= 1.5 m and LB up (LB
+  // keeps the edge wrap) the request passes.
+  { float gh = -1.f; if (gbAddr > 0x5F4) msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4);
+    if (!wgiLbDown.load() && std::isfinite(gh) && gh >= 1.5f) { static std::atomic<unsigned> leapLogs{0};
+      if (leapLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_LEAP event=allowed rva=0x%llx ground_h=%.3f plane_d=%.3f stick=%.2f,%.2f", (unsigned long long)rva, gh, gfPlaneDNow.load(), wgiLx.load(), wgiLy.load());
+      return false; } }
   const unsigned n = faAutoJumpRefused.fetch_add(1);
   // M21ci diagnostic (log 20261209-031953 18:22:22.7-24.1, VERIFIED-RUNTIME): an S+Shift sprint on the upper face got 300+
   // refusals in 1.3 s ending at a real 4.5 m drop. Game ground (X+0x440, face-gravity height, M21ch runtime) at each refusal

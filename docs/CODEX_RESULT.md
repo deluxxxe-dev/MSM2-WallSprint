@@ -1,3 +1,13 @@
+# M21cj - the game's edge leap passes at a real drop
+
+- Runtime M21ci (log 20261209-033227, VERIFIED-RUNTIME): game ground X+0x440 at the first auto-jump refusal: 0.52 m at a
+  mid-face step (S+Shift down the face; the hero then went 5.8 m on in 0.6 s and landed on the face), ~0.77 m at a step on
+  the upper face, 3.04 m at the top edge (D+Shift; walk-off release, 3.1 m fall, contact landing).
+- Change: in faceAutoJumpRefuse, with ground_h >= 1.5 m and LB up the request passes (the roof's own sprint leap off a
+  ledge); LB held keeps the edge wrap. `WS_FACE_EDGE_LEAP event=allowed` (<= 40).
+- Note: WSL hung while the game ran with 0.4 GB free RAM; the owner restarted WSLService.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cj PASS.
+
 # M21ci - diagnostic: game ground at auto-jump refusals
 
 - Open item: mid-face false auto jumps vs real edge leaps. Log 20261209-031953 (VERIFIED-RUNTIME): 18 refusals of 0xB44F4C0
