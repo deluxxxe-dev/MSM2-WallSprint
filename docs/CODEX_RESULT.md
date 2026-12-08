@@ -8,6 +8,9 @@
 - Earlier sample in the same log: an A-held walk next to the side edge of the spawn face walked off the edge (walk-off
   fall, 35 m along the next face, landed by contact) - expected walk-off behaviour, not a jump.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bs PASS.
+- Runtime (log of build 7b1192b, 13:03:21, VERIFIED-RUNTIME, A-held walking jump down the spawn face, 4.9 m/s in the
+  air): carry `caught_up` after 0.136 s (game 4.67 m/s, state 0xB44FD00); speed after the landing 5.4, 5.0, 4.4, 4.9,
+  4.8, 4.8 m/s per ~0.14 s (before: 3.1 rising to 5 over 0.6 s). No fall release.
 
 # M21br - zip pose at the press (experiment)
 
