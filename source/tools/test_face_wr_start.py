@@ -534,3 +534,6 @@ print('M21cg PASS')
 
 assert "am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0" in code
 print("M21ch PASS")
+
+assert 'reason=auto_jump_no_press n=%u press_age_ms=%lld stick=%.2f,%.2f episode=%u state=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u' in code
+print('M21ci PASS')

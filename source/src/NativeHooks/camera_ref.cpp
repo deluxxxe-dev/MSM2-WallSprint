@@ -3733,7 +3733,13 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
   const unsigned n = faAutoJumpRefused.fetch_add(1);
-  if (n < 40 || n % 100 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0x%llx reason=auto_jump_no_press n=%u press_age_ms=%lld stick=%.2f,%.2f", (unsigned long long)rva, n + 1, press ? (long long)(ms - press) : -1LL, wgiLx.load(), wgiLy.load());
+  // M21ci diagnostic (log 20261209-031953 18:22:22.7-24.1, VERIFIED-RUNTIME): an S+Shift sprint on the upper face got 300+
+  // refusals in 1.3 s ending at a real 4.5 m drop. Game ground (X+0x440, face-gravity height, M21ch runtime) at each refusal
+  // episode start and every 25th refusal separates mid-face false requests from real edge leaps.
+  static std::atomic<std::uint64_t> lastMs{0}; const bool episode = ms - lastMs.exchange(ms) > 500;
+  if (n < 40 || n % 25 == 0 || episode) { float gh = -1.f; std::uint8_t gfl = 0xFF;
+    if (gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1); }
+    msm2::writeLog("WS_FACE_STATE_REFUSED rva=0x%llx reason=auto_jump_no_press n=%u press_age_ms=%lld stick=%.2f,%.2f episode=%u state=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u", (unsigned long long)rva, n + 1, press ? (long long)(ms - press) : -1LL, wgiLx.load(), wgiLy.load(), unsigned(episode), (unsigned long long)gHeroClassStateRva.load(), gfPlaneDNow.load(), gh, unsigned(gfl)); }
   return true;
 }
 // M21by (owner item: ground-equivalent controls; logs 20261208-225643 13:59:08.5 and 20261208-231031 14:13:00.0,

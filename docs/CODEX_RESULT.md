@@ -1,3 +1,12 @@
+# M21ci - diagnostic: game ground at auto-jump refusals
+
+- Open item: mid-face false auto jumps vs real edge leaps. Log 20261209-031953 (VERIFIED-RUNTIME): 18 refusals of 0xB44F4C0
+  at the top edge (18:22:10.4, followed by a fall with ground_h 1.648) and 300+ refusals of 0xB44F0A0 in 1.3 s during an
+  S+Shift sprint on the upper face that ended at a real 4.5 m drop.
+- Change (diagnostic only): the refusal line adds episode start (> 500 ms since the last refusal), hero-class state,
+  plane_d, game ground height X+0x440 and airborne flag X+0x45C; logged for n < 40, every 25th and every episode start.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ci PASS.
+
 # Runtime M21ch (no code change)
 
 - Log 20261209-031953 18:22:22-27 (VERIFIED-RUNTIME), same route (hop, wrap, D+Shift over the top edge, S+Shift on the
