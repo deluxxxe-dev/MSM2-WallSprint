@@ -3752,6 +3752,13 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
   if (!requested || (rva != 0xB44F0A0 && rva != 0xB44F4C0) || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
+  // M21co (owner item R5 charge jump; log 20261209-060932 21:11:44.5-46.2, VERIFIED-RUNTIME): Shift+Space held 1.2 s on the
+  // face put the game in 0xB4596D0 (on the street the same input is the 40 m charge jump); at the release its jump requests
+  // came 1.4-1.7 s after the press and were refused here as auto jumps (101 refusals, no jump). A jump requested from that
+  // charge state is the release of a held jump, not an auto jump.
+  if (gHeroClassStateRva.load() == 0xB4596D0) { static std::atomic<unsigned> chargeLogs{0};
+    if (chargeLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_CHARGE_JUMP event=allowed rva=0x%llx press_age_ms=%lld", (unsigned long long)rva, press ? (long long)(ms - press) : -1LL);
+    return false; }
   // M21cj (owner item: ground-equivalent controls; log 20261209-033227, VERIFIED-RUNTIME): the game's height above its ground
   // (X+0x440, along the face gravity) at the first refusal was 0.52 m at a mid-face step, ~0.77 m at a step on the upper face
   // and 3.04 m at the top edge. On the roof a sprint off a ledge is the game's own leap: with a drop >= 1.5 m and LB up (LB

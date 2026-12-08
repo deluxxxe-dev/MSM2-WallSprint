@@ -548,3 +548,6 @@ print('M21cm PASS')
 
 assert 'if (tms && nowMs - tms < 1000 && gfl != 0xFF && !wallSeen) { wgiBTaps.fetch_add(1);' in code and 'event=transfer_no_wall' in code
 print('M21cn PASS')
+
+assert 'if (gHeroClassStateRva.load() == 0xB4596D0) { static std::atomic<unsigned> chargeLogs{0};' in code and 'WS_FACE_CHARGE_JUMP event=allowed' in code
+print('M21co PASS')

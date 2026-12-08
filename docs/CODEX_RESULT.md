@@ -1,3 +1,14 @@
+# M21co - R5: the charge-jump release passes the auto-jump refusal
+
+- Keyboard reference (log 20261209-060210, street, VERIFIED-RUNTIME): Space held 0.15/0.6/1.2 s standing = plain jumps
+  (max y ~1.5 m above the street); Shift held + Space held 1.2 s standing = charge jump, max y 40.3 (vanilla pad ~39 m).
+- Face (log 20261209-060932 21:11:44.5-46.2, VERIFIED-RUNTIME): the same Shift+Space hold put the game in 0xB4596D0; at the
+  release its jump 0xB44F0A0 requests (press age 1.4-1.7 s) were refused by M21bw/M21bx as auto jumps (101 refusals); no
+  jump, the hero stayed within 0.15 m of the face.
+- Change: a jump request while the hero-class state is 0xB4596D0 passes (`WS_FACE_CHARGE_JUMP event=allowed`, <= 20).
+- HYPOTHESIS: 0xB4596D0 is the charge crouch state (seen only for this input here).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21co PASS.
+
 # Runtime M21cn (no code change)
 
 - Log 20261209-060210 21:04:27-33 (VERIFIED-RUNTIME), LB+S route (this run reached the corner at x -178.7, not -180.5):
