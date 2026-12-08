@@ -1,3 +1,13 @@
+# M21at - R2: fall request refused while pinned after a pivot wrap (Claude Code on the owner PC, 2026-12-08)
+- M21as runtime (log 20261208-093159, right mouse + W on the glass face): one wrap onto the side face, `pivot_end`
+  edits=71 blend 328 ms, hold plane at the pivot end point, no `REAPPROACH` any more (M21as fixed that cause). But from
+  0.5 s after the pivot end the game itself kept requesting its fall 0xB44E0B0 while the hero walked pinned on the side
+  face (`settle_refused` 18.38-18.60); when the 1.2 s guard ran out it played a 46 ms fall and a 0.87 s landing move
+  0xB44FD00. The same fall came 0.77 s after the pivot end in log -091949. HYPOTHESIS: the game's ground contact still
+  belongs to the old face until it lands once.
+- Change: for 3 s after a pivot end the fall request is refused while the face hold is pinned (not air, not walk-off,
+  no stop hop), with or without LB (`WS_FACE_EDGE_WRAP event=settle_hold_refused n=.. left_ms=..`, first and every
+  30th). Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending (does the game stop asking within 3 s?).
 # M21as - R2: hold plane at the pivot end point (Claude Code on the owner PC, 2026-12-08)
 - M21ar runtime (log 20261208-091949, right mouse + W on the glass face): one wrap onto the side face (no second wrap to
   the back), the hero walked ~10 m on the side face and stood still at x=-184.46 (the real face); the camera showed the

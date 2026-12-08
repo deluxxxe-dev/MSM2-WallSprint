@@ -309,8 +309,8 @@ print("PASS: M21ah-r2 keyboard takeoff uses the walk velocity from before the ga
 fa=code.split('bool faceAirActionRefuse(std::uintptr_t requested) {',1)[1].split('\n}\n',1)[0]
 assert 'requested - wrRequestImage != kLedgeStateRva' in fa and 'if (!air && !fall) return false;' in fa and 'ms - press > 600' in fa
 assert 'if (fromKb || !air) gfZipReq.fetch_add(1);' in fa and 'writeMemory' not in fa
-assert 'if (ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }' in code
-assert 'if (entryJumpRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;' in code
+assert 'if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }' in code
+assert 'if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;' in code
 assert 'if (sp && !prevSpace) { kbJumpMs.store(GetTickCount64()); }' in code and 'GetAsyncKeyState(VK_SPACE)' in code
 assert 'impulse=true;source="facing";' in code
 print("PASS: M21ai face air jump press refuses the game's air action and zips along the face (pad/keyboard, facing fallback)")
@@ -365,3 +365,9 @@ print('M21ar PASS')
 # M21as: the hold plane after a pivot wrap is the hero's end point (rest distance ~0, no re-approach fall).
 assert 'geP[i].store(gePivot.k[i] + 0.4f * d[i]); }' in code and 'geP[i].store(q[i] + 0.4f * g[i]); }' in code
 print('M21as PASS')
+# M21at: after a pivot end the game's fall request is refused for 3 s while the face hold is pinned (any LB state).
+assert 'bool wrapSettleRefuse(std::uintptr_t requested) {' in code
+assert 'if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;' in code
+assert code.count('wrapSettleRefuse(requested) || ledgeWrap(requested)')==4
+assert 'geSettleRefusals.store(0); geSettleUntilMs.store(GetTickCount64() + 3000); }' in code
+print('M21at PASS')

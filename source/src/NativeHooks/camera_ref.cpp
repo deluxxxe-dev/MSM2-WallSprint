@@ -3267,6 +3267,20 @@ void wrCaptureContext(std::uintptr_t owner, std::uintptr_t context) {
 // 0xB45D6B0 air) at a face edge, before the walk-off detector (OBSERVED-CORRELATION, also seen on vanilla ground).
 // With LB held that request is refused and the wrap starts at once from the last pinned position at the edge.
 constexpr std::uintptr_t kLedgeStateRva = 0xB45E2B0;
+// M21at (log 20261208-093159 00:36:18.38-18.71, also 091949 00:22:06.57): after a pivot wrap onto a side face the game
+// kept requesting its fall 0xB44E0B0 from ~0.5 s after the pivot end while the hero walked pinned on the new face
+// (HYPOTHESIS: its ground contact still belongs to the old face); once allowed it played a 46 ms fall and a 0.87 s
+// landing move 0xB44FD00. For 3 s after a pivot end the fall request is refused while the face hold is pinned (not in
+// the air, not walking off, no stop hop), with or without LB; a real walk-off unpins first and is not affected.
+std::atomic<std::uint64_t> geSettleUntilMs{0}; std::atomic<unsigned> geSettleRefusals{0};
+bool wrapSettleRefuse(std::uintptr_t requested) {
+  if (!requested || requested - wrRequestImage != 0xB44E0B0 || !ws::drive::wsWrapPivot.load(std::memory_order_relaxed) || killed.load()) return false;
+  const std::uint64_t ms = GetTickCount64(), until = geSettleUntilMs.load(); if (ms >= until) return false;
+  if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;
+  unsigned n = geSettleRefusals.fetch_add(1);
+  if (n == 0 || n % 30 == 0) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_hold_refused n=%u left_ms=%llu lb=%u", n + 1, (unsigned long long)(until - ms), unsigned(wgiLbDown.load()));
+  return true;
+}
 bool ledgeWrap(std::uintptr_t requested) {
   // M21j (log 20261126-185442): with RT the game asked for its sprint jump 0xB454950 at the edge before the MOD walk-off
   // (09:58:31.851 jump -> 31.937 release); the jump, the air state and the ledge take-off all start the wrap with LB held.
@@ -3360,19 +3374,19 @@ bool entryJumpRefuse(std::uintptr_t requested) {
 }
 bool faceAirActionRefuse(std::uintptr_t requested);
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
-  if (entryJumpRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
+  if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
 }
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   if (entryJumpRefuse(requested)) return false;
-  if (ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
+  if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested == wrRequestImage + kWrStateRva) { wrVetoFired = true; if (!wrCtxCaptured) wrCaptureContext(owner, context); return false; }
   return allow;
 }
 // M21 entry callback (hero machine, no hold): converts a WR request into a no-hop wall entry request and vetoes it; keeps
 // vetoing WR while the entry is in progress. Every other request returns the game's own decision.
 bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
-  if (entryJumpRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
+  if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
   if (requested != wrRequestImage + kWrStateRva) return allow;
   if (!wrCtxCaptured) wrCaptureContext(owner, context);
   auto ms = GetTickCount64();
@@ -3410,7 +3424,7 @@ bool faceAirActionRefuse(std::uintptr_t requested) {
 }
 bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   if (entryJumpRefuse(requested)) return false;
-  if (ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
+  if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested != wrRequestImage + kWrStateRva || !context) return allow;
   if (!wrCtxCaptured) wrCaptureContext(owner, context);
   float pn[6]; if (!msm2::readMemory(context + 0x2C, pn, sizeof pn)) return allow;
@@ -3950,7 +3964,8 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu", (unsigned long long)(now - gbBlendStart));
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
-        if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart));
+        if (gePivot.on.exchange(false)) { msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart));
+          geSettleRefusals.store(0); geSettleUntilMs.store(GetTickCount64() + 3000); }
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");
