@@ -576,3 +576,6 @@ print('M21cs PASS')
 
 assert 'if (c < 0.6428f) { if (landing) {' in code and 'if (c < 0.7071f)' not in code
 print('M21ct PASS')
+
+assert 'if (std::isfinite(c) && c < 0.6428f && !wgiLbDown.load()) { static std::atomic<unsigned> cuLogs{0};' in code
+print('M21cu PASS')

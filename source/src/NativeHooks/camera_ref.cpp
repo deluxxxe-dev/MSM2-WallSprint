@@ -3962,6 +3962,11 @@ bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t req
   if (ws::drive::wsFaceRelevel.load(std::memory_order_relaxed) && same && c < 0.99966f && std::fabs(d) <= kSameFacePlane) { for (int i = 0; i < 3; ++i) { geRefN[i].store(pn[3 + i] / nl); geRefP[i].store(pn[i]); } geRefSeq.fetch_add(1); }
   if (same || early) { wrVetoFired = true; return false; }
   if (!horizontal) return allow;
+  // M21cu (owner spec 2026-12-09): a concave corner steeper than 50 deg is a wrap only while LB is held; without LB the
+  // game's WR onto the other face is refused and gravity and camera stay (the hero stands against it like a wall).
+  if (std::isfinite(c) && c < 0.6428f && !wgiLbDown.load()) { static std::atomic<unsigned> cuLogs{0};
+    if (cuLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_REPIN event=concave_lb_not_held angle_deg=%.1f n=%.3f,%.3f,%.3f", std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, pn[3] / nl, pn[4] / nl, pn[5] / nl);
+    wrVetoFired = true; return false; }
   if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(pn[i]); geN[i].store(pn[3 + i] / nl); } geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1); }
   wrVetoFired = true; return false;
 }

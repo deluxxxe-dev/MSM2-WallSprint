@@ -1,3 +1,13 @@
+# M21cu - concave corners steeper than 50 deg wrap only with LB (owner spec 2026-12-09, step 3)
+
+- Change (one): in `wrSameFaceCallback` the M21c no-hop concave transfer onto another horizontal-normal face now needs LB
+  when the new face is > 50 deg from the hold normal; without LB the game's WR request is refused (gravity and camera
+  stay, the hero stands against that face like a wall). Log `WS_FACE_REPIN event=concave_lb_not_held angle_deg n`.
+  Shallower concave faces keep the automatic transfer.
+- Spec coverage now: fall landing (M21cr/ct), walking onto shallow surfaces (M21cs), steep convex edges (edge wrap needs
+  LB, unchanged), steep concave corners (this). Runtime check pending (a concave corner near the spawn is needed).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cu PASS.
+
 # Runtime M21ct (no code change)
 
 - Log 20261209-075607 22:58:17-37 (VERIFIED-RUNTIME, keyboard, same route as M21cs): walk re-pin onto the chamfer
