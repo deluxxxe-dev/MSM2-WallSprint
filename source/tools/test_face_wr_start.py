@@ -559,3 +559,6 @@ print('M21cp PASS')
 assert 'WS_GROUND_NORMAL_SCAN from=0x%llx to=0x%llx hold=%u units=' in code
 assert 'if ((br == 0xB459DD0 || br == 0xB44FD00) && gbAddr > 0x5F4) { static std::atomic<unsigned> unitDumps{0};' in code
 print('M21cq PASS')
+
+assert 'WS_GROUND_NORMAL_RAW off=0x%x f=' in code
+print('M21cq-r1 PASS')

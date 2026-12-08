@@ -1,3 +1,16 @@
+# M21cq-r1 - raw layout around the contact-normal arrays
+
+- M21cq runtime (log 20261209-070102 22:03:07-27, VERIFIED-RUNTIME, one run): `WS_GROUND_NORMAL_SCAN` shows arrays of
+  repeated unit vectors starting at X+0x1CC (also X+0x310 and X+0x4D8, stride 12 bytes):
+  roof landing (no hold) (0,1,0); face jump landing on the spawn face (MOD plane n (-0.282,0,0.959)) (-0.707,0,0.707);
+  after a 19 m face-gravity fall onto another surface (-0.940,0,0.341) with some entries (-1,0,0).
+  X+0x104 and the 3x3 rows at X+0x2E0 hold the current hero gravity up (the MOD face normal).
+  HYPOTHESIS: X+0x1CC.. are the game's per-contact ground normals; the spawn face may really be at 45 deg to the MOD plane.
+- Change (diagnostic only): the same event also logs raw X+0x180..0x23F, 0x2C0..0x37F, 0x480..0x53F (floats; small or
+  denormal words as integers) to find the contact count and contact points. Decision: points that lie at the hero feet
+  along these normals -> use X+0x1CC as the re-pin normal; otherwise a probe is needed.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cq-r1 PASS.
+
 # M21cq - diagnostic: where does the game keep the ground normal (re-pin to a new surface)
 
 - Runtime (log 20261209-064804 21:50:22-24, VERIFIED-RUNTIME, spawn face, keyboard D+Shift 3.5 s, no LB): at the top edge

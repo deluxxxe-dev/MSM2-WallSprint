@@ -4025,7 +4025,13 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
           char line[1800]; int len = std::snprintf(line, sizeof(line), "WS_GROUND_NORMAL_SCAN from=0x%llx to=0x%llx hold=%u units=", (unsigned long long)br, (unsigned long long)nr, unsigned(gbHoldA.load()));
           for (int i = 0; i + 2 < 512 && len > 0 && len < int(sizeof(line)) - 48; ++i) { const float l = xs[i] * xs[i] + xs[i + 1] * xs[i + 1] + xs[i + 2] * xs[i + 2];
             if (std::isfinite(l) && std::fabs(l - 1.f) < 0.02f && std::fabs(xs[i]) <= 1.f && std::fabs(xs[i + 1]) <= 1.f) len += std::snprintf(line + len, sizeof(line) - len, " %x:%.3f,%.3f,%.3f", i * 4, xs[i], xs[i + 1], xs[i + 2]); }
-          msm2::writeLog("%s", line); } } }
+          msm2::writeLog("%s", line);
+          // M21cq-r1: raw layout around the contact-normal arrays (+0x1CC, +0x310, +0x4D8 in the first run) with the hero
+          // position, to check whether contact points sit at the hero feet along those normals.
+          for (int base : {0x180, 0x2C0, 0x480}) { int l2 = std::snprintf(line, sizeof(line), "WS_GROUND_NORMAL_RAW off=0x%x f=", base);
+            for (int i = base / 4; i < base / 4 + 48 && l2 > 0 && l2 < int(sizeof(line)) - 24; ++i) { std::uint32_t u; std::memcpy(&u, &xs[i], 4);
+              l2 += (u != 0 && (u >> 23 & 0xFF) == 0) || (u >> 23 & 0xFF) == 0xFF || u < 0x10000 ? std::snprintf(line + l2, sizeof(line) - l2, " i%u", u) : std::snprintf(line + l2, sizeof(line) - l2, " %.3f", xs[i]); }
+            msm2::writeLog("%s", line); } } } }
       // M21au: the post-wrap fall refusal ends when the game reaches its face idle (its ground is valid again).
       if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=idle refusals=%u", geSettleRefusals.load());
       // M21cg diagnostic (log 20261209-022615 17:29:13.895, VERIFIED-RUNTIME): on the parapet past the top edge S+Shift went
