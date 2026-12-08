@@ -1,3 +1,12 @@
+# M21ax - R2: ground wrap with no wall below is cancelled like B (Claude Code on the owner PC, 2026-12-08)
+- M21aw runtime (log 20261208-103400, same roof edge at x~-186): the plane followed the game inward 2.3 m within 0.6 s;
+  the game kept moving the hero inward at ~0.85 m per frame (no wall to land on below that edge: setback or no collision,
+  VERIFIED-RUNTIME that no collision stopped it within 1.8 m); the MOD's fall detector (`world_down_window_acceleration`)
+  released the hold and the hero hung in the game's fall state 0xB44E0B0 on the facade with the camera inside a wall.
+- Conclusion: following the game inward is only valid within the guess error. Change: follow capped at 0.8 m; if the
+  game still moves the hero > 0.15 m inward in a frame after that, `settle_no_wall` cancels the wrap like B (gravity
+  back to world up over 1 s, the game falls with its own collision). Checks: mingw syntax, test_face_wr_start.py PASS.
+  Runtime: pending (expected at this edge: wrap starts, then a normal vanilla fall).
 # M21aw - R2: inward plane cap 2.5 m (Claude Code on the owner PC, 2026-12-08)
 - M21av runtime (log 20261208-102121): face -> side wrap again fine (`settle_plane_in` 0.23 m, idle). Ground wrap: the
   plane moved in 1.0 m within 0.3 s (cap) and the game then snapped the hero another 0.85-0.9 m inward every frame (stable

@@ -2709,14 +2709,20 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // outside the real wall; the game's own fall toward the face gravity moved the hero inward 0.1-0.6 m per frame (its
   // speed growing because the fall request is refused) and the clamp put it back on the plane each frame, so it never
   // reached the wall nor the face idle (slow slide, x jitter). While the post-wrap refusal runs, a pinned hero moved
-  // inward by the game takes the plane with it (at most 2.5 m in total per wrap): the game's collision finds the wall.
-  // (log 20261208-102121 01:24:01-09: with a 1.0 m cap the game still snapped the hero 0.85-0.9 m further in every frame,
-  // to the real wall 1.65 m inside the guessed plane under the roof overhang.)
+  // inward by the game takes the plane with it: the game's collision finds the wall.
+  // M21ax (logs 20261208-102121 / -103400, roof edge at x~-186): with 1.0 / 2.5 m caps the game kept moving the hero
+  // inward at a steady 0.85 m per frame and the plane followed to 1.8 m inside the roof edge: there was no wall to land
+  // on (setback / no collision below that edge); the MOD's fall detector then released the hold into a stuck fall pose.
+  // The follow is now capped at 0.8 m (the walk-position guess error); a hero still moved > 0.15 m inward in one frame
+  // after that has no wall: the wrap is cancelled like B (gravity back to world up over 1 s, the game falls normally).
   if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {
     float dIn=facePlaneDistance(current,p0,n0), used=geSettleShift.load(std::memory_order_relaxed);
     float nn=n0[0]*n0[0]+n0[1]*n0[1]+n0[2]*n0[2];
-    if(dIn<-0.01f && used<2.5f && nn>0.8f && std::isfinite(dIn+nn)) {
-      float sft=std::fmin(-dIn,2.5f-used);
+    if(dIn<-0.15f && used>=0.8f && nn>0.8f && std::isfinite(dIn+nn) && geSettleUntilMs.exchange(0)) {
+      wgiBTaps.fetch_add(1);
+      msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_no_wall step_in=%.3f total=%.3f action=cancel_like_b",-dIn,used);
+    } else if(dIn<-0.01f && used<0.8f && nn>0.8f && std::isfinite(dIn+nn)) {
+      float sft=std::fmin(-dIn,0.8f-used);
       for(int i=0;i<3;++i) { p0[i]-=sft*n0[i]/nn; gfP0[i].store(p0[i]); }
       geSettleShift.store(used+sft,std::memory_order_relaxed);
       unsigned sl=geSettleShiftLogs.fetch_add(1);
