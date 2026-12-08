@@ -1,3 +1,11 @@
+# M21as - R2: hold plane at the pivot end point (Claude Code on the owner PC, 2026-12-08)
+- M21ar runtime (log 20261208-091949, right mouse + W on the glass face): one wrap onto the side face (no second wrap to
+  the back), the hero walked ~10 m on the side face and stood still at x=-184.46 (the real face); the camera showed the
+  side face as ground. But 0.4 s after the wrap the face force's re-approach rule (> 0.3 m off the followed plane for
+  0.2 s, d=0.363) unpinned the walking hero; the game requested its fall for ~0.25 s (40 `settle_refused`), then a 47 ms
+  fall and a 0.86 s landing move: a visible hiccup.
+- Change: after a pivot wrap the hold plane is the hero's end point of the pivot (face + 0.4 along the normal), so the
+  rest distance is ~0; the same for the ground wrap. Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21ar - R2: wrap plane offset and settle guard (Claude Code on the owner PC, 2026-12-08)
 - M21ap runtime (log 20261208-090715, right mouse + W on the glass face): `pivot_start` at the side edge, the game stayed in
   its walk state through the turn (no fall pose), and the hold started at plane_d 0.25 (before M21ap: 0.86-1.44, float
