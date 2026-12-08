@@ -1,5 +1,10 @@
 # Runtime M21ce (no code change)
 
+- LB-only wrap (owner item, log 20261209 17:36, VERIFIED-RUNTIME, keyboard): the same hop + walk off the spawn roof edge
+  toward the face with the right mouse (LB) up: 0xB4519A0 -> fall 0xB44E0B0 -> landing on the street (y=0.85) under
+  world gravity; no wrap, no WS, lb=0 throughout. With the right mouse held the same input wraps onto the face (every
+  test setup above). Without LB at the face top/side edges the hero leaves the face along the face gravity (M21ca runs).
+
 - Install note (2026-12-09 02:07): a second Overstrike started with the Overstrike folder as working directory read the
   stale `Overstrike\Mods Library` copy (October) and installed WS v0.1c38 (13.7 MB DLL, log name v0.1c38). Closing both
   instances and starting Overstrike with WorkingDirectory=<game> installed v0.1c48 (33 MB) again. The stale copy is not
