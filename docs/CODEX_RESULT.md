@@ -1,5 +1,5 @@
 # M21bl - R6 camera follow: the follow point is kept within 1 m of the hero during MOD air (2026-12-08)
-- M21bj runtime (log , 4 reports, VERIFIED-RUNTIME): only one point qualified, stored three times in the camera
+- M21bj runtime (log 20261208-183531, 4 reports, VERIFIED-RUNTIME): only one point qualified, stored three times in the camera
   manager (+0x88, +0xDC, +0x1F0, identical values). Ground: within 0.12-0.17 m of the hero (714/719 samples). Face jump
   (3-5 m travel): A_mean 0.55-0.86 m, max 0.9-1.15 m. Face zip (10.9 m at 18 m/s): A_mean 2.76 m, max 7.92 m. The point
   stays behind with the air travel -> per the M21bj table it is the follow source; the lag grows with speed (smoothed

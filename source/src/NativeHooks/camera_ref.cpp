@@ -3277,7 +3277,7 @@ DWORD WINAPI gvSearch(void*) {
 // so the force never ran from the detour. It now runs on its own thread (~500 Hz high-resolution waitable timer, only
 // while a hold has the force on). Each tick re-bases on the current position, so a tick lost to the game's own write
 // only drops that tick's correction.
-// M21bl (R6, M21bj scan in log , VERIFIED-RUNTIME): three copies of one follow point in the camera manager
+// M21bl (R6, M21bj scan in log 20261208-183531, VERIFIED-RUNTIME): three copies of one follow point in the camera manager
 // (+0x88, +0xDC, +0x1F0) stay within 0.17 m of the hero on the ground, lag 0.6-1.1 m in a face jump (3-5 m travel) and up
 // to 7.9 m in the face zip (10.9 m at 18 m/s): the camera follows that point with a speed-dependent lag, so the zip and fast
 // MOD air leave the hero behind / out of view. During MOD air (face air, released fall) the point is pulled to at most
