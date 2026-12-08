@@ -427,3 +427,9 @@ assert 'grounded_age_s=%.3f overshoot=%.3f back=%.3f' in code
 print("M21be PASS")
 assert 'Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]+a*gePivot.e[i]' in code
 print('M21be-r1 PASS')
+# M21bf: the camera forward input turns rigidly with the camera up from an edge wrap on
+assert 'camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);' in code
+assert '  exitBlend(r8);\n  wrapForward(rdx);' in code
+assert 'if (had) rotateMinimal(camFwdFrom, camUp, camFwd0, base);' in code
+assert 'std::memcpy(reinterpret_cast<void*>(rdx), f, 12);' in code
+print("M21bf PASS")

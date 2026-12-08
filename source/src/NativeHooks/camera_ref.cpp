@@ -267,6 +267,8 @@ std::atomic<std::uint64_t> angleHoldWrites{0}, angleManual{0};
 std::atomic<std::uint64_t> exitBlendWrites{0}; std::atomic<bool> gbAirCam{false};
 // M21bc: GetTickCount64 until which the camera turns with its reference (no preserve flags) after an edge wrap starts.
 std::atomic<std::uint64_t> camWrapTurnUntilMs{0}; std::atomic<std::uint64_t> camWrapTurnCalls{0};
+// M21bf: camera forward input (setter rdx block +0x00) turned rigidly with the camera up from an edge wrap on.
+std::atomic<bool> camFwdArm{false}, camFwdOn{false}; float camFwd0[3]{}, camFwdFrom[3]{}; std::atomic<unsigned> camFwdWrites{0}, camFwdLogs{0};
 std::atomic<std::uint64_t> setCalls{0}; std::atomic<std::uintptr_t> setRcx{0}, setRdx{0}, setR8{0};
 std::atomic<float> setM[2][16]{}; std::atomic<unsigned> setMOk{0}; std::atomic<bool> setInstalled{false}; std::uintptr_t setTarget{};
 std::atomic<unsigned> setMatrixSeq{0};std::atomic<std::uint64_t> setMatrixMs{0};std::atomic<std::uintptr_t> setMatrixOwner{0};std::atomic_flag setMatrixWriter=ATOMIC_FLAG_INIT;
@@ -356,9 +358,44 @@ void angleHold(std::uintptr_t mover) noexcept {
   float w[2]{holdYaw, holdPitch}; std::memcpy(reinterpret_cast<void*>(mover + 0x2CC), w, sizeof w);
   angleHoldWrites.fetch_add(1, std::memory_order_relaxed);
 }
+// M21bf (log 20261208-143048 05:34:25-27, VERIFIED-RUNTIME): after an edge wrap the same held stick walked the hero back
+// over the edge (camera map: before the wrap the walk followed -row0 of the setter block, after it -row2; the up row turned
+// 90 deg). M6v (VERIFIED-STATIC): the setter builds the camera reference from the up input r8 and the WS forward input at
+// rdx+0x00, which stays constant during WS (M6r). HYPOTHESIS: at a wrap the up turned but that constant forward did not, so
+// the reference frame flipped and the camera-relative stick mapped backwards. From an edge wrap on, the forward input is
+// replaced by the forward captured at the wrap, rotated by the same rotation that takes the camera up from its value at
+// the wrap to its current value (rigid turn round the edge). Kept until the WS camera returns to world up or disengages.
+void rotateMinimal(const float* a,const float* b,const float* v,float* out) noexcept {
+  float k[3]={a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]}, c=a[0]*b[0]+a[1]*b[1]+a[2]*b[2], s2=k[0]*k[0]+k[1]*k[1]+k[2]*k[2];
+  if(!(s2>1e-10f)||c<-0.999f){for(int i=0;i<3;++i)out[i]=v[i];return;}
+  float kv[3]={k[1]*v[2]-k[2]*v[1],k[2]*v[0]-k[0]*v[2],k[0]*v[1]-k[1]*v[0]}, kd=k[0]*v[0]+k[1]*v[1]+k[2]*v[2], f=(1.f-c)/s2;
+  for(int i=0;i<3;++i)out[i]=v[i]*c+kv[i]+k[i]*kd*f;
+}
+void wrapForward(std::uintptr_t rdx) noexcept {
+  if (killed.load(std::memory_order_relaxed) || !camUpValid) return;
+  if (camFwdOn.load(std::memory_order_relaxed) && (!engagedManager.load() || (exitBlendStart.load() && camUpSettled.load()))) {
+    camFwdOn.store(false); if (camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=end writes=%u", camFwdWrites.load()); }
+  if (rdx < 0x10000 || rdx > UINTPTR_MAX - 48) return;
+  float v[12]; if (!msm2::readMemory(rdx, v, sizeof v)) return; for (float x : v) if (!std::isfinite(x)) return;
+  if (camFwdArm.exchange(false)) {
+    float base[3]={v[0],v[1],v[2]}; const bool had=camFwdOn.load();
+    if (had) rotateMinimal(camFwdFrom, camUp, camFwd0, base);   // chained wrap: start from the current override
+    for(int i=0;i<3;++i){camFwd0[i]=base[i];camFwdFrom[i]=camUp[i];}
+    camFwdOn.store(true); camFwdWrites.store(0);
+    if (camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=arm base=%s fwd=%.3f,%.3f,%.3f block_up=%.3f,%.3f,%.3f block_right=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f",
+      had ? "override":"block", base[0], base[1], base[2], v[4], v[5], v[6], v[8], v[9], v[10], camUp[0], camUp[1], camUp[2]); }
+  if (!camFwdOn.load(std::memory_order_relaxed)) return;
+  float f[3]; rotateMinimal(camFwdFrom, camUp, camFwd0, f);
+  float d=f[0]*camUp[0]+f[1]*camUp[1]+f[2]*camUp[2]; for(int i=0;i<3;++i)f[i]-=d*camUp[i];
+  float l=std::sqrt(f[0]*f[0]+f[1]*f[1]+f[2]*f[2]); if(!(l>0.2f)) return; for(float& x:f) x/=l;
+  unsigned w=camFwdWrites.fetch_add(1);
+  if (w==30 && camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=writing block_fwd=%.3f,%.3f,%.3f new_fwd=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f", v[0], v[1], v[2], f[0], f[1], f[2], camUp[0], camUp[1], camUp[2]);
+  std::memcpy(reinterpret_cast<void*>(rdx), f, 12);
+}
 extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rdx, std::uintptr_t r8, std::uintptr_t r9) noexcept {
   if (kSetterYawLock) yawLock(rdx);
   exitBlend(r8);
+  wrapForward(rdx);
   if (!exitBlendStart.load(std::memory_order_relaxed) && !camUpTurning.load(std::memory_order_relaxed) && !gbAirCam.load(std::memory_order_relaxed)) angleHold(rcx); // the hold would undo the re-expressed angles while the up turns; M10p: off while airborne in wall gravity (re-centering)
   setR9.store(r9, std::memory_order_relaxed);
   std::uintptr_t outR9 = r9;
@@ -3476,7 +3513,7 @@ bool ledgeWrap(std::uintptr_t requested) {
       const float out = back > 0.f ? 0.f : 0.3f, endSo = back > 0.f ? 0.1f : 0.4f;
       for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + (out - back) * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + endSo * d[i]); }
       gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back;   // the pull-back is blended in over the swing (no snap) gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
-      camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0);
+      camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f camera_turn_ms=2000 grounded_age_s=%.3f overshoot=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, gAge, ov, back); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
   if (!geTransfer.exchange(true)) { geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }

@@ -1,3 +1,16 @@
+# M21bf - R2/R6: the camera turns rigidly round the edge so the held stick continues round it (2026-12-08)
+- Evidence (log 20261208-143048 05:34:24-28, VERIFIED-RUNTIME): after the wrap the held W walked the hero back over the
+  edge (+old normal ~1 m/s) and he wrapped back 1.2 s later. Camera map check: before the wrap the walk matched -row0 of
+  the setter block (~15 deg), after it -row2 (~20 deg); the up row turned to the new normal.
+- M6v (VERIFIED-STATIC): the setter builds the camera reference from the up input (r8) and the WS forward input at rdx+0x00,
+  which stays constant during WS (M6r). HYPOTHESIS: at a wrap the up turned 90 deg but that forward did not, so the frame
+  flipped and the camera-relative stick mapped backwards.
+- Change: at a wrap the forward input is captured and from then on replaced by it rotated with the minimal rotation from
+  the camera up at the wrap to the current camera up (150 deg/s, M6z), projected onto the up plane. Chained wraps start
+  from the current override. Ends when the WS camera disengages or is back at world up after the exit.
+  Logs `WS_CAMERA_WRAP_FWD event=arm|writing|end` with the block vectors.
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21be-r2 - pull-back threshold 0.3 -> 0.05 m (2026-12-08)
 - Runtime (log 20261208-143048 05:34:25, VERIFIED-RUNTIME): facade end corner, `overshoot=0.250 back=0.000` (below the
   0.3 m threshold, so the old +0.3/0.4 offsets were used). The grounded point matched the real corner within ~0.1 m at
