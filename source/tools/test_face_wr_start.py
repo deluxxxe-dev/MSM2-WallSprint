@@ -516,3 +516,6 @@ print('M21ca PASS')
 
 assert 'reason=fall_from_face_landing n=%u stick=%.2f,%.2f plane_d=%.3f ground_h=%.3f air_flag=%u' in code
 print('M21cb PASS')
+
+assert 'WS_FACE_LAND_STUCK event=cancel_like_b' in code and 'if (++swaps == 20) { wgiBTaps.fetch_add(1);' in code
+print('M21cc PASS')

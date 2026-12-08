@@ -3958,7 +3958,19 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
         wgiBTaps.fetch_add(1); static std::atomic<unsigned> dcLogs{0};
         if (dcLogs.fetch_add(1) < 40) msm2::writeLog("WS_DODGE_CANCEL event=b_tap from=0x%llx hold=%u", (unsigned long long)br, unsigned(gbHoldA.load())); }
       // M21au: the post-wrap fall refusal ends when the game reaches its face idle (its ground is valid again).
-      if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=idle refusals=%u", geSettleRefusals.load()); }
+      if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=idle refusals=%u", geSettleRefusals.load());
+      // M21cc (log 20261209 16:20:47-50, VERIFIED-RUNTIME): a side-edge walk-off without LB fell 72 m along the face gravity
+      // (owner spec) and landed on a curved billboard of another building; there, not pinned, the game swapped its fall
+      // 0xB44E0B0 and landing 0xB459DD0 every frame and the hero was stuck. When that swap runs >= 20 times within 1 s while
+      // the hero is not pinned and not in the face air, WS is cancelled like B (world gravity back).
+      { static std::uint64_t swapStart = 0; static unsigned swaps = 0; static std::atomic<unsigned> stuckLogs{0};
+        const bool swap = (nr == 0xB44E0B0 && br == 0xB459DD0) || (nr == 0xB459DD0 && br == 0xB44E0B0);
+        const bool loose = gfOn.load() && !gfPinnedNow.load() && !gfFaceAirNow.load() && !gfWalkoffActive.load() && !killed.load();
+        const std::uint64_t tms = GetTickCount64();
+        if (!swap || !loose) swaps = 0;
+        else { if (!swaps || tms - swapStart > 1000) { swapStart = tms; swaps = 0; }
+          if (++swaps == 20) { wgiBTaps.fetch_add(1);
+            if (stuckLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=cancel_like_b swaps=%u ms=%llu", swaps, (unsigned long long)(tms - swapStart)); } } } }
     if (now70 != before && scLogs.fetch_add(1) < 400) { std::uintptr_t bv = 0, av = 0; if (before) msm2::readMemory(before, &bv, 8); if (now70) msm2::readMemory(now70, &av, 8);
       unsigned st = gfWalkoffActive.load() ? 1u : stopHopRun.load() ? 3u : gfFaceAirNow.load() ? 2u : gfPinnedNow.load() ? 0u : 4u;
       msm2::writeLog("WS_FACE_STATE_CHANGE from=0x%llx from_vt=0x%llx to=0x%llx to_vt=0x%llx hold=%u face_state=%s lb=%u stick=%.2f,%.2f rt=%.2f read_only=1",

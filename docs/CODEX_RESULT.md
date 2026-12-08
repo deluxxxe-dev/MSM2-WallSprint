@@ -1,3 +1,16 @@
+# M21cc - cancel WS like B when a landing off the face gets stuck in a fall/landing swap
+
+- M21cb runtime (log 20261209 16:20:30-50, VERIFIED-RUNTIME, spawn face, keyboard): a face jump + zip down the face
+  (18 m/s) landed (0xB459DD0) and reached the face idle 1.9 s later with no fall request (no flicker after a zip on the
+  face plane). Then D+Shift moved the hero sideways (the key map had turned after the zip), off the side edge without LB;
+  the hero fell 72 m along the face gravity in 2.9 s (owner spec) and landed (`contact`) on a curved billboard of another
+  building. There, not pinned (`face_state=released`), the game swapped 0xB44E0B0/0xB459DD0 every frame: stuck.
+  The M21cb diagnostic did not fire (not pinned).
+- Change (one): in the hero-class state tracker, >= 20 fall/landing swaps within 1 s while WS is on, the hero is not
+  pinned, not in the face air and not in a walk-off cancel WS like B (`WS_FACE_LAND_STUCK event=cancel_like_b`).
+- Open (owner design): standing on a new surface reached by the face-gravity fall (re-pin to its normal) is not done.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cc PASS.
+
 # M21cb - diagnostic: game ground height/flag at the face landing fall refusal
 
 - M21ca runtime (log 20261209 16:07:56-16:08:35, VERIFIED-RUNTIME, spawn face, keyboard): D+Shift up the face, 39
