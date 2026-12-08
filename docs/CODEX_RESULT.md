@@ -1,3 +1,12 @@
+# Runtime M21cp (no code change)
+
+- Log 20261209-063339 21:35:56-36:01 (VERIFIED-RUNTIME), spawn face after the wrap, Shift+Space held 1.2 s:
+  `CHARGE_JUMP event=allowed press_age_ms=1219` -> `event=launch hold_ms=1219 height_m=39.0 v_n=50.73`; peak_delta_n 39.000
+  at 1.533 s (positions along the normal 0.8 / 23.2 / 36.1 / 38.8 / 31.5 / 14.3 m), landing back on the same face at
+  3.074 s (delta_up -0.70 m, delta_side 0), one fall->landing change, face idle 0xB4595E0 1.9 s later.
+- R5 "charge jump on the face reaches the vanilla charge heights along the face normal and lands back on the face":
+  met for a 1.2 s hold (39 m vs 40.3 m on the street). Shorter holds (0.5-1.1 s) not measured on the face.
+
 # M21cp - R5: the face charge jump uses the vanilla charge height
 
 - Runtime M21co (log 20261209-062214 21:24:31.9-33.8, VERIFIED-RUNTIME): Shift+Space 1.2 s on the face: 0xB4596D0 ->
