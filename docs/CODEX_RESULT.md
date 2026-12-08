@@ -1,3 +1,11 @@
+# Runtime M21ch (no code change)
+
+- Log 20261209-031953 18:22:22-27 (VERIFIED-RUNTIME), same route (hop, wrap, D+Shift over the top edge, S+Shift on the
+  upper face): ground_h 0.776 step -> game landed again at once; ground_h 4.512 drop -> walk-off release, 6.75 m fall along
+  the face gravity, contact landing at 0.649 s. Fall/landing swaps during the fall: 2 (was 26; the remaining pair comes from
+  one hand-off 16 ms before the release frame). After the landing the hero did not slide (< 0.1 m in 1.9 s) and the game
+  reached its face idle 0xB4595E0 at +1.9 s (its own landing length).
+
 # M21ch - no landing hand-off during an active walk-off fall
 
 - Runtime M21cg (log 20261209-030638, VERIFIED-RUNTIME): `ground_h` (X+0x440) follows the face gravity: at face landings
