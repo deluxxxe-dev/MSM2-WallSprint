@@ -390,7 +390,7 @@ assert 'event=settle_end reason=edge' in code
 print('M21ay PASS')
 # M21az: a face-jump landing carries the MOD's in-plane air speed until the game's own run catches up.
 assert 'landCarryArm(n0,qpcSec(now));\n      if(gfL.stopHop) { gfL.stopEpisode' in code
-assert 'landCarryStep(q,n0,dt,qpcSec(now));\n    float dq =' in code
+assert 'landFallSettle(q,p0,n0,dt,qpcSec(now));' in code and 'landCarryStep(q,n0,dt,qpcSec(now));' in code
 assert 'gfL.cameraLiveUsed=false;gfL.landCarryOn=false;' in code
 assert 'else if(g>=0.9f*sp*dt)why="caught_up";' in code and 'else if(t>0.8)why=gfL.landHold&&!gfL.landAirEnd ? "land_hold":"timeout";' in code
 print('M21az PASS')
@@ -399,3 +399,8 @@ print('M21az-r1 PASS')
 assert 'float g=gv ? gs[0]*d[0]+gs[1]*d[1]+gs[2]*d[2] : 0.f;' in code and 'if(!gv)return; // no measured game step' in code
 assert 'float target=sp*std::fmin(1.f,float(0.8-t)/0.25f);' in code
 print('M21az-r3 PASS')
+# M21ba: a face landing that falls (game 0xB44E0B0, airborne flag 2, 0.02-0.6 m above its ground) is lowered onto that ground.
+assert 'landFallSettle(q,p0,n0,dt,qpcSec(now));' in code
+assert 'bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<0.6f&&gfL.lfsMoved<0.6f;' in code
+assert 'WS_FACE_LAND_SETTLE event=start' in code
+print('M21ba PASS')

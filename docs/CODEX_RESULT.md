@@ -1,3 +1,16 @@
+# M21ba - R3 slide: a face landing that falls is lowered onto the game's ground (Claude Code on the owner PC, 2026-12-08)
+- M21az-r3 runtime (log 20261208-124726, x~-217 facade, keyboard): up-face jump carry `caught_up` after 0.557 s (1.48 m
+  added, game 4.6 m/s), side jump `caught_up` after 0.607 s (1.57 m, game 4.9 m/s): the run continues at ~5 m/s through
+  the landing (VERIFIED-RUNTIME, log only; no video).
+- Slide reproduced (same log 03:49:43, D-held down-diagonal jump, VERIFIED-RUNTIME): at our landing the game's ground
+  height X+0x440 was 0.40 with airborne flag 2; the game went 0xB44F0A0 -> 0xB459DD0 -> 0xB44E0B0 in one tick and its
+  fall moved the hero world-down along the face 1.6 -> 15 m/s (normal distance kept by the plane clamp) until the fall
+  detector released it. HYPOTHESIS: the real surface there lies 0.4 m behind our takeoff plane (recess).
+- Change: for 1.5 s after a face landing, while the game is in 0xB44E0B0, flag 2 and height 0.02-0.6 m, the MOD moves the
+  hero and the plane along -n toward that ground (2 m/s + 9.8 m/s^2, cap 10 m/s, at most 0.6 m per landing) and removes
+  the world-down in-plane part of the game's own step. Log `WS_FACE_LAND_SETTLE event=start|end`.
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21az - R3: the face-jump landing keeps the air speed (Claude Code on the owner PC, 2026-12-08)
 - Owner log 20261208-112636 (keyboard, down-face running jumps, VERIFIED-RUNTIME): in the air the in-plane motion is the
   MOD's airVel (~5 m/s down the face); after the landing (game 0xB44E0B0 -> 0xB44FD00 within 10 ms) the game's own step
