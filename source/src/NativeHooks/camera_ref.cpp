@@ -3285,7 +3285,7 @@ DWORD WINAPI gvSearch(void*) {
 // 1.0 m from the final hero position of each SetPosition frame (the face-jump lag is kept). F8 stops it.
 extern std::atomic<std::uintptr_t> gmHero;
 namespace m21bl { constexpr float kLag = 1.0f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};   // M21bl-r3: +0x94/+0xE8 held the game's value (r2)
-std::atomic<unsigned> frames{0}, writes{0}; std::atomic<float> maxLag{0.f}; std::uintptr_t okMgr{}; }
+std::atomic<unsigned> frames{0}, writes{0}, modeForces{0}; std::atomic<float> maxLag{0.f}; std::uintptr_t okMgr{}; }
 void camFollowClamp(const float* hp) {
   using namespace m21bl;
   if (!(gfFaceAirNow.load(std::memory_order_relaxed) || gfAir.load(std::memory_order_relaxed)) || killed.load(std::memory_order_relaxed)) return;
@@ -3296,6 +3296,11 @@ void camFollowClamp(const float* hp) {
         reinterpret_cast<std::uintptr_t>(mb.BaseAddress) + mb.RegionSize < m + 0x200) return;
     okMgr = m; }
   const unsigned fr = frames.fetch_add(1, std::memory_order_relaxed);
+  // M21bp (R6, VERIFIED-STATIC + M21bo runtime): air follow mode 3 keeps the follow point at a held world height (the
+  // function at 0x1065E50 blends it only while mode 3/4), so a fast face jump or zip leaves the hero out of view. During
+  // MOD air the mode is set back to 0 (ground/hold follow, the value seen on the face hold) before the camera update.
+  { std::uint32_t md = 0xFFFFFFFF;
+    if (msm2::readMemory(m + 0x80, &md, 4) && md == 3) { *reinterpret_cast<volatile std::uint32_t*>(m + 0x80) = 0; modeForces.fetch_add(1, std::memory_order_relaxed); } }
   // M21bl-r1 diagnostic: every 4th MOD-air frame (<= 240 lines) the point before our write, our last write, and the hero
   // mover's current/desired positions (obj+0x110/+0x11C): overwritten by the game or not, and what it chases.
   { static float lastW[3]{NAN, NAN, NAN}; static unsigned lines = 0;
@@ -3348,8 +3353,8 @@ void camModeLog() {   // M21bo diagnostic: transitions of the follow mode [manag
 }
 void camFollowLog() {   // worker: one line per MOD air
   static bool was = false; const bool air = gfFaceAirNow.load() || gfAir.load();
-  if (was && !air) { static unsigned n = 0; const unsigned f = m21bl::frames.exchange(0), w = m21bl::writes.exchange(0); const float ml = m21bl::maxLag.exchange(0.f);
-    if (f && n++ < 60) msm2::writeLog("WS_CAM_FOLLOW event=air_end frames=%u writes=%u max_lag_m=%.2f clamp_m=%.1f", f, w, ml, m21bl::kLag); }
+  if (was && !air) { static unsigned n = 0; const unsigned f = m21bl::frames.exchange(0), w = m21bl::writes.exchange(0); const float ml = m21bl::maxLag.exchange(0.f); const unsigned mf = m21bl::modeForces.exchange(0);
+    if (f && n++ < 60) msm2::writeLog("WS_CAM_FOLLOW event=air_end frames=%u writes=%u mode_forces=%u max_lag_m=%.2f clamp_m=%.1f", f, w, mf, ml, m21bl::kLag); }
   was = air;
 }
 std::atomic<bool> gfThreadRunning{false};

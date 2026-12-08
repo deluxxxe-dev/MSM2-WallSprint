@@ -1,3 +1,13 @@
+# M21bp - R6: camera follow mode forced from air (3) to ground (0) during MOD air
+
+- Evidence: M21bo `WS_CAM_MODE` (VERIFIED-RUNTIME) shows mode 0 on the ground and the pinned face hold, mode 3 in MOD face
+  air; static analysis of 0x1065E50/0x105F4D0 (VERIFIED-STATIC) shows mode 3 keeps the follow point at a held world height,
+  so the M21bl clamp is recomputed away every frame.
+- Change (one): in `camFollowClamp` (per SetPosition frame, MOD face air or released fall only, F8 stops), when
+  `[manager+0x80] == 3` it is written to 0. `WS_CAM_FOLLOW event=air_end` now reports `mode_forces`.
+- HYPOTHESIS: the camera update after SetPosition reads mode 0 and follows the hero like on the ground. Not yet tested in game.
+- Checks: syntax check (-Werror) OK, tools/test_face_wr_start.py M21bp PASS.
+
 # M21bo - follow mode transitions (2026-12-08)
 - M21bn runtime (log 20261208-195855, VERIFIED-RUNTIME): the 0x105F4D0 source matrix is the hero Transform itself (src == Transform,
   src_pos == hero). In MOD air the mode [manager+0x80] is 3 and the game value keeps a fixed world height (y 39.16 for the

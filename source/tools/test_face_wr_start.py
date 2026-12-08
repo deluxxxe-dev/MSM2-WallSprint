@@ -476,3 +476,7 @@ print("M21bn PASS")
 # M21bo: follow mode transition log
 assert 'WS_CAM_MODE mode=%u flags50=0x%02x' in code and '  camModeLog();' in code
 print("M21bo PASS")
+# M21bp: during MOD air the camera follow mode 3 is set back to 0, counted per air
+assert 'md == 3) { *reinterpret_cast<volatile std::uint32_t*>(m + 0x80) = 0; modeForces.fetch_add(1' in code
+assert 'mode_forces=%u max_lag_m=%.2f' in code
+print("M21bp PASS")
