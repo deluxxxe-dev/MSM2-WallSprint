@@ -1,3 +1,12 @@
+# R3 check - running face jump landing with the key held (Claude Code on the owner PC, 2026-12-08, no code change)
+- Log 20261208-110707, keyboard, build M21ay. 4 face jumps with D or A held (walk ~5 m/s): every landing went
+  MOD landing -> game 0xB44FD00 (landing move) within 10-23 ms -> 0xB4519A0 after 0.86 s; the hero kept moving
+  ~4-4.7 m/s during the landing move, no position jump at the landing (set_pos == game_pos, plane_d <= 0.08).
+- Vanilla reference in the same log (street, W/S held, 3 running jumps): 0xB44F0A0 -> 0xB44FD00 for 0.87 s while moving
+  ~5 m/s -> 0xB4519A0. The face landing timing equals vanilla (VERIFIED-RUNTIME).
+- Not reproduced: the owner's intermittent "landing lag + slide". Untested: sprint (Shift) running jumps on the face,
+  the pad, jumps across the face (side/diagonal) on a large face (the spawn glass face is only ~17 m tall / 6 m wide;
+  the top edge walk-off ended one run).
 # M21ay runtime (Claude Code on the owner PC, 2026-12-08)
 - Log 20261208-110333 (right mouse held; W onto the side face, then S up it without stopping): `settle_end reason=edge`
   at the real top edge, then the chained `ledge_request` n=0,1,0 -> `world_up_end` (no B-like cancel). Above that top
