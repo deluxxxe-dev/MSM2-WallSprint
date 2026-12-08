@@ -1,3 +1,16 @@
+# M21az - R3: the face-jump landing keeps the air speed (Claude Code on the owner PC, 2026-12-08)
+- Owner log 20261208-112636 (keyboard, down-face running jumps, VERIFIED-RUNTIME): in the air the in-plane motion is the
+  MOD's airVel (~5 m/s down the face); after the landing (game 0xB44E0B0 -> 0xB44FD00 within 10 ms) the game's own step
+  restarted at ~1.3 m/s and needed ~0.6 s to reach ~5 m/s (4/4 down-face jumps with the key held) = the landing lag.
+- Separate finding (02:28:00, up-face jump with a ledge air action 0xB45E2B0): after the MOD landing the game stayed in its
+  fall 0xB44E0B0 for 0.76 s and moved the hero world-down in the plane at 13-19 m/s until the fall detector released it
+  (the "slide"). Not changed yet.
+- Change: at a non-hop face-jump landing with the stick held, the in-plane air velocity (1-12 m/s) is carried: each frame
+  the hero gets the missing distance along it until the game's own step reaches 90 % (`caught_up`); ends on stick release
+  / turn > 60 deg, a state other than 0xB44FD00 / 0xB4519A0 (0xB44E0B0 only in the first 0.1 s), the landing hold, a new
+  jump or 0.8 s. Log `WS_FACE_LAND_CARRY event=start|end`.
+- Checks: mingw syntax, test PASS (M21az asserts). Runtime: pending.
+
 # R3 check - running face jump landing with the key held (Claude Code on the owner PC, 2026-12-08, no code change)
 - Log 20261208-110707, keyboard, build M21ay. 4 face jumps with D or A held (walk ~5 m/s): every landing went
   MOD landing -> game 0xB44FD00 (landing move) within 10-23 ms -> 0xB4519A0 after 0.86 s; the hero kept moving

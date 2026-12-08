@@ -71,6 +71,19 @@ Status 2026-12-08 (Claude keyboard/mouse runs, logs 20261208-085339 .. -110333):
   real edge chains the next wrap (top edge -> world up). Open: a ground -> wall wrap onto a flush wall (not found near
   spawn), the camera on the new face (owner eye check), a real-pad LB run.
 
+Owner feedback 2026-12-08 11:36 (videos 11-36-33 MOD, 11-41-49 vanilla wall crawl reference; log 20261208-112636):
+- R3: jumping toward the ground direction (down the face): landing lag (the game restarts its run from ~1.3 m/s, M21az);
+  the hero leaves the camera view during such jumps.
+- Jump in the air on the face (second press -> MOD web zip): no camera follow, landing lag, travel far larger than the
+  ground equivalent, the web-zip animation only plays just before the landing (R4/R6).
+- R2 wrap is still jerky. Target = the vanilla wall crawl round a corner (video 11-41-49: the body turns round the edge
+  continuously, the camera stays centred behind the hero), also at slow walk speed.
+- Sprinting into an edge launches the hero into the air and it hangs still while the gravity turns: unnatural. While LB
+  is held the hero must never leap off an edge: the sprint continues round the edge.
+- After a wrap the WS state is released (must stay on the new face).
+- Camera for every face movement: framing, distance and follow must match the vanilla ground camera (now: odd distance,
+  camera jerks, hero out of view).
+
 ## Owner requirements 2026-11-07 (authoritative, methods free)
 Concept: the wall is treated as the ground; WS should perform like ground movement.
 Mandatory, in this order unless implementation needs reorder:
