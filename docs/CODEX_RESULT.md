@@ -10,7 +10,12 @@
 - Change: while pinned, not in the face air and not blending, a hero 0.3-1.5 m outside the plane with the gravity block
   flag 0 (grounded, VERIFIED-RUNTIME meaning) moves the plane out to him and REAPPROACH is not stepped for that frame.
   HYPOTHESIS: the flag is 0 on such a step. Log `WS_FACE_PLANE_STEP event=out d flag`.
-- Checks: mingw syntax, test PASS. Runtime: pending.
+- Checks: mingw syntax, test PASS.
+- Runtime (log 20261208-160933 07:11:40-46, VERIFIED-RUNTIME): same route; `WS_FACE_PLANE_STEP event=out d=0.301 flag=0`
+  and `d=0.324 flag=0` at the step out (hypothesis confirmed: flag 0 there), no REAPPROACH, the hero walked on down to
+  y=12.8 at a steady plane_d 0.17 (before: d 0.64 and 4 REAPPROACH). Walking back up with LB, the game's fall request at
+  the top of the outward part became a ledge wrap onto its top (n=0,1,0, `world_up_end`): the hold ended there by the
+  M21an rule. Open design question: whether a small ledge step on a wall should be stepped over instead.
 
 # M21bg-r1 - no wall-direction measurement during the 1 s settle (2026-12-08)
 - M21bg runtime (log 20261208-153208 06:34:37-38.9, VERIFIED-RUNTIME): ground wrap n=(-0.534,0,0.846); 1.16 s later
