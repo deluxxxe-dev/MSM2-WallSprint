@@ -2027,7 +2027,7 @@ struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},d
 // controlled; the game walked it on past the edge and the new hold started 0.86-1.44 m off the new face (float). While the
 // pivot runs, every hero SetPosition keeps only the game's motion along the edge line and puts the hero at the old
 // standoff above the edge, along the blended up: the hero turns round the edge like on the ground.
-struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}, so0{}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
+struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}, so0{}, back{}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
 struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0}; } geGroundWalk; std::atomic<unsigned> geGroundWrapLogs{0};
 std::atomic<std::uint64_t> geHoldStartMs{0};std::atomic<float> geRefN[3]{},geRefP[3]{};std::atomic<unsigned> geRefSeq{0},geRefLogs{0};std::atomic<bool> geTransfer{false};std::atomic<unsigned> geTransferRefused{0};constexpr float kSameFaceCos=0.9396926f,kSameFacePlane=0.6f;
 std::atomic<bool> stopEndReady{false};std::atomic<bool> stopHopRun{false};std::atomic<unsigned> stopDebounceLogs{0};
@@ -3224,7 +3224,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       for(int i=0;i<3;++i){up[i]=gePivot.from[i]*(1.f-sm)+gePivot.to[i]*sm;}
       float ul=std::hypot(up[0],up[1],up[2]);
       if(ul>1e-3f){float a=(B[0]-gePivot.k[0])*gePivot.e[0]+(B[1]-gePivot.k[1])*gePivot.e[1]+(B[2]-gePivot.k[2])*gePivot.e[2];
-        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;Bn[3]=1.f;gePivot.edits.fetch_add(1,std::memory_order_relaxed);
+        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;Bn[3]=1.f;gePivot.edits.fetch_add(1,std::memory_order_relaxed);
         return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
   bool force=tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&gfOn.load(std::memory_order_relaxed)&&ws::drive::wsGravitySetPos.load(std::memory_order_relaxed)&&!killed.load();
   bool diagnostic=tr&&pos&&stateDiagOn.load()&&tr==stateHeroTransform.load()&&!killed.load();
@@ -3441,7 +3441,7 @@ bool ledgeWrap(std::uintptr_t requested) {
       float el = std::hypot(g[2], g[0]);   // e = world up x g = (g.z, 0, -g.x)
       if (el > 0.3f) { gePivot.e[0] = g[2] / el; gePivot.e[1] = 0.f; gePivot.e[2] = -g[0] / el;
         for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i]; gePivot.from[i] = i == 1 ? 1.f : 0.f; gePivot.to[i] = g[i]; geP[i].store(q[i] + 0.4f * g[i]); }
-        gePivot.so0 = 0.f; gePivot.so = 0.4f; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release); } }
+        gePivot.so0 = 0.f; gePivot.so = 0.4f; gePivot.back = 0.f; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release); } }
     geWrapHold.store(true); geLedgeWrapMs.store(ms); geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1);
     if (geGroundWrapLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_EDGE_WRAP event=ground_request state=0x%llx p=%.3f,%.3f,%.3f n=%.3f,0,%.3f walk_age_s=%.2f pivot=%u",
       (unsigned long long)rr, q[0], q[1], q[2], g[0], g[2], age, unsigned(gePivot.on.load()));
@@ -3470,8 +3470,12 @@ bool ledgeWrap(std::uintptr_t requested) {
       double gAge = qpcSec(qpcNow()) - geGroundedT.load(); float ov = 0.f, back = 0.f;
       if (gAge >= 0.0 && gAge < 1.0) ov = (q[0] - geGroundedP[0].load()) * d[0] + (q[1] - geGroundedP[1].load()) * d[1] + (q[2] - geGroundedP[2].load()) * d[2];
       if (ov > 0.3f && ov < 3.0f && std::isfinite(ov)) back = ov;
-      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + (0.3f - back) * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + 0.4f * d[i]); }
-      gePivot.so = 0.4f; gePivot.so0 = so; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      // M21be-r1 (log 20261208-141441 05:19:08): the last grounded point lay ~0.1 m outside the real new face, but the M21ar
+      // +0.3 m and the 0.4 m end standoff still put the hero 0.8 m out (0.83 m settle drop). With a grounded point the pivot
+      // uses it as the corner and ends 0.1 m off the new face; without one the M21ar offsets stay.
+      const float out = back > 0.f ? 0.f : 0.3f, endSo = back > 0.f ? 0.1f : 0.4f;
+      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + (out - back) * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + endSo * d[i]); }
+      gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back;   // the pull-back is blended in over the swing (no snap) gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
       camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f camera_turn_ms=2000 grounded_age_s=%.3f overshoot=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, gAge, ov, back); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);

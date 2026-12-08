@@ -1,3 +1,13 @@
+# M21be-r1 - R2: the wrap ends on the real face without the 0.8 m drop and without a snap (2026-12-08)
+- Evidence (log 20261208-141441 05:19:08, VERIFIED-RUNTIME): the last grounded point was ~0.1 m outside the real new face
+  (fall request 0.476 m past it, tracker 0.374 m), yet the M21ar +0.3 m and the 0.4 m end standoff left the hero 0.8 m out:
+  the plane then dropped 0.83 m in 0.13 s after the pivot. Also the swing starts at k + so0*from, so pulling k back
+  snapped the hero back by `back` on the first pivot frame.
+- Change: with a grounded point (back > 0) the pivot uses it as the corner (no +0.3) and ends 0.1 m off the new face;
+  the pull-back is blended in over the 0.25 s swing ((1-sm)*back along the new normal), so the swing starts where the
+  hero is. Without a grounded point the M21ar values stay.
+- Checks: mingw syntax, test PASS. Runtime: pending (expect settle_plane_in total <= ~0.3 m on such a corner).
+
 # M21bd-r1 + M21be - R2: no cancel once a wall was seen; the wrap pivots round the real corner (2026-12-08)
 - M21bd runtime (log 20261208-133641 04:56:53, VERIFIED-RUNTIME): slow LB walk round the facade's bottom corner
   (n 0.932,0,-0.362 -> 0.362,0,0.932). After the pivot the plane followed 1.68 m inward while the gravity block height

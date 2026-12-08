@@ -347,7 +347,7 @@ print('M21ao PASS')
 assert 'struct GePivot { std::atomic<bool> on{false};' in code
 assert 'if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {' in code
 assert 'if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){' in code
-assert 'Bn[i]=gePivot.k[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;' in code
+assert 'Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;' in code
 assert 'if (gePivot.on.load()) { gbPlaneStandoff = 0.f; gePivot.qpc0.store(qpcNow()); }' in code
 assert code.count('gePivot.on.exchange(false)')==2
 assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_PIVOT')==1
@@ -359,11 +359,12 @@ assert 'if (gbState == 0 && vOk && !wsNow) { float hs = std::hypot(motion.veloci
 assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_GROUND')==1
 print('M21aq PASS')
 # M21ar: plane 0.3 m out along the new normal, end standoff 0.4, fall refused for 1.2 s after a wrap.
-assert 'gePivot.k[i] = q[i] - so * no[i] + (0.3f - back) * d[i];' in code and 'gePivot.so = 0.4f; gePivot.so0 = so;' in code
+assert 'gePivot.k[i] = q[i] - so * no[i] + (out - back) * d[i];' in code and 'gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back;' in code
+assert 'const float out = back > 0.f ? 0.f : 0.3f, endSo = back > 0.f ? 0.1f : 0.4f;' in code
 assert 'if (rr == 0xB44E0B0 && gfOn.load() && ms - geLedgeWrapMs.load() < 1200) {' in code
 print('M21ar PASS')
 # M21as: the hold plane after a pivot wrap is the hero's end point (rest distance ~0, no re-approach fall).
-assert 'geP[i].store(gePivot.k[i] + 0.4f * d[i]); }' in code and 'geP[i].store(q[i] + 0.4f * g[i]); }' in code
+assert 'geP[i].store(gePivot.k[i] + endSo * d[i]); }' in code and 'geP[i].store(q[i] + 0.4f * g[i]); }' in code
 print('M21as PASS')
 # M21at: after a pivot end the game's fall request is refused for 3 s while the face hold is pinned (any LB state).
 assert 'bool wrapSettleRefuse(std::uintptr_t requested) {' in code
@@ -424,3 +425,5 @@ assert 'if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i
 assert 'if (ov > 0.3f && ov < 3.0f && std::isfinite(ov)) back = ov;' in code
 assert 'grounded_age_s=%.3f overshoot=%.3f back=%.3f' in code
 print("M21be PASS")
+assert 'Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]+a*gePivot.e[i]' in code
+print('M21be-r1 PASS')
