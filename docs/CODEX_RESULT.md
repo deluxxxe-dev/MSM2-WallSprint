@@ -8,7 +8,14 @@
 - Change: the ground wrap arms the M21bf forward rotation too. The arm is used only once the WS camera manager is
   engaged (it re-engages ~0.15 s after the ground wrap); face pivots are unchanged (camera already engaged).
   HYPOTHESIS: this aligns the stick with the view after ground wraps.
-- Checks: mingw syntax, test PASS. Runtime: pending.
+- Checks: mingw syntax, test PASS.
+- First runtime (logs 20261208-162845 / 163133 / 163727 / 163959, VERIFIED-RUNTIME): the arm now fires 3 ms after
+  `WS_CAMERA_REF reengage` (`WS_CAMERA_WRAP_FWD event=arm base=block fwd=0,0,1 block_up=0,1,0`), but the block at that
+  moment is a default (forward exactly 0,0,1, right not orthogonal to it), so the base may not be the real camera
+  forward; 0.4 s later the override differed from the game's own forward by only ~2 deg. NOT JUDGED: the hop from the
+  save start landed on the street parapet (y 33.6) in all 5 later sessions instead of the roof (y 33.0), and the walk-off
+  from there went onto a pillar top (y 36.7) and its side, not the street wall. The key mapping after a ground wrap was
+  therefore not checked; a stable start (or the owner's test) is needed.
 
 # M21bh - grounded step out from the wall: the plane follows instead of REAPPROACH (2026-12-08)
 - M21bg-r1 runtime (logs 20261208-154630 / 155052 / 155355, VERIFIED-RUNTIME): three ground wraps (n -0.533/-0.474/-0.282)
