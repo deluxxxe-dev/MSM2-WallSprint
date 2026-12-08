@@ -2800,15 +2800,24 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // Follow and no-wall only run in the first 1.0 s after the pivot end; later an inward step > 0.15 m is a real edge:
     // the refusal ends and the game's fall request goes to the edge wrap / vanilla.
     const bool early=GetTickCount64()-geSettleStartMs.load(std::memory_order_relaxed)<1000;
-    if(dIn<-0.15f && (!early || used>=0.8f) && nn>0.8f && std::isfinite(dIn+nn) && geSettleUntilMs.exchange(0)) {
-      if(early) { wgiBTaps.fetch_add(1); msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_no_wall step_in=%.3f total=%.3f action=cancel_like_b",-dIn,used); }
+    // M21bd (log 20261208-133641 04:40:08, owner logs 02:28:16/02:28:53): the walk moved the hero ~1 m inward in 0.35 s after
+    // the pivot and the 0.8 m cap cancelled WS, but an inward step alone cannot tell a deeper wall from no wall. The game's
+    // gravity block (M21aa, VERIFIED-RUNTIME) gives the height above ground along the face gravity (X+0x440) and the
+    // airborne flag (X+0x45C, 0 = grounded): a grounded flag or a height below 1.5 m means a wall is under the hero, so the
+    // plane keeps following (cap 2.0 m) and WS stays; only with no wall seen is the wrap cancelled like B.
+    float gh=-1.f; std::uint8_t gfl=0xFF;
+    if(early && gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4);msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);}
+    const bool wallSeen=gfl==0 || (std::isfinite(gh) && gh>=0.f && gh<1.5f);
+    const float cap=wallSeen ? 2.0f : 0.8f;
+    if(dIn<-0.15f && (!early || used>=cap) && nn>0.8f && std::isfinite(dIn+nn) && geSettleUntilMs.exchange(0)) {
+      if(early) { wgiBTaps.fetch_add(1); msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_no_wall step_in=%.3f total=%.3f h=%.3f flag=%u wall_seen=%u action=cancel_like_b",-dIn,used,gh,unsigned(gfl),unsigned(wallSeen)); }
       else msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=edge step_in=%.3f refusals=%u",-dIn,geSettleRefusals.load());
-    } else if(early && dIn<-0.01f && used<0.8f && nn>0.8f && std::isfinite(dIn+nn)) {
-      float sft=std::fmin(-dIn,0.8f-used);
+    } else if(early && dIn<-0.01f && used<cap && nn>0.8f && std::isfinite(dIn+nn)) {
+      float sft=std::fmin(-dIn,cap-used);
       for(int i=0;i<3;++i) { p0[i]-=sft*n0[i]/nn; gfP0[i].store(p0[i]); }
       geSettleShift.store(used+sft,std::memory_order_relaxed);
       unsigned sl=geSettleShiftLogs.fetch_add(1);
-      if(sl<60 && (sl<4 || sl%10==0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_plane_in step=%.3f total=%.3f",sft,used+sft);
+      if(sl<60 && (sl<4 || sl%10==0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_plane_in step=%.3f total=%.3f h=%.3f flag=%u wall_seen=%u",sft,used+sft,gh,unsigned(gfl),unsigned(wallSeen));
     }
   }
   gfL.stop.beginFrame(dt,facePlaneDistance(current,p0,n0));

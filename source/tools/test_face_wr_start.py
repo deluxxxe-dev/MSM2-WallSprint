@@ -377,11 +377,11 @@ assert 'geSettleUntilMs.store(0);\n  gfSummary(why);' in code
 print('M21au PASS')
 # M21av: during the post-wrap refusal the plane follows a pinned hero the game moved inward (1.0 m cap per wrap).
 assert 'if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {' in code
-assert '} else if(early && dIn<-0.01f && used<0.8f && nn>0.8f && std::isfinite(dIn+nn)) {' in code
+assert '} else if(early && dIn<-0.01f && used<cap && nn>0.8f && std::isfinite(dIn+nn)) {' in code
 assert code.index('event=settle_plane_in') < code.index('gfL.stop.beginFrame(dt,facePlaneDistance(current,p0,n0));')
 print('M21av PASS')
 # M21ax: inward follow capped at 0.8 m; further inward motion = no wall -> cancel like B.
-assert 'if(dIn<-0.15f && (!early || used>=0.8f) && nn>0.8f && std::isfinite(dIn+nn) && geSettleUntilMs.exchange(0)) {' in code
+assert 'if(dIn<-0.15f && (!early || used>=cap) && nn>0.8f && std::isfinite(dIn+nn) && geSettleUntilMs.exchange(0)) {' in code
 assert 'event=settle_no_wall' in code
 print('M21ax PASS')
 # M21ay: follow / no-wall only in the first 1.0 s; later an inward step ends the refusal as a real edge.
@@ -412,3 +412,8 @@ print('M21bb PASS')
 # M21bc: the camera turns with its reference for 2 s from an edge wrap start (no preserve flags).
 assert 'if (!wrapTurn && kSetterPreserveFlags' in code and 'camWrapTurnUntilMs.store(GetTickCount64() + 2000);' in code
 print('M21bc PASS')
+# M21bd: a wall under the hero (game grounded flag or height < 1.5 m) keeps WS after an edge wrap
+assert "const bool wallSeen=gfl==0 || (std::isfinite(gh) && gh>=0.f && gh<1.5f);" in code
+assert "const float cap=wallSeen ? 2.0f : 0.8f;" in code
+assert "wall_seen=%u action=cancel_like_b" in code
+print("M21bd PASS")

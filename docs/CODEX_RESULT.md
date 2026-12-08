@@ -1,3 +1,14 @@
+# M21bd - R2: WS kept after an edge wrap when the game sees a wall (Claude Code on the owner PC, 2026-12-08)
+- M21bc runtime (log 20261208-133641 04:40:08, VERIFIED-RUNTIME): slow walk with LB held round a vertical edge,
+  `pivot_end blend_ms=328 camera_turn_calls=25` (the camera turn ran). Then the game's walk moved the hero ~1 m inward
+  (z 146.28 -> 145.32) and 0.8 m up in 0.35 s, `settle_plane_in` reached the 0.8 m cap and `settle_no_wall` cancelled WS
+  like B - the owner's "WS is released after a wrap" reproduced. Whether a wall was there is UNKNOWN from the step.
+- Change: in the first 1 s after the pivot the settle reads the game gravity block (M21aa: X+0x440 height above ground along
+  the face gravity, X+0x45C airborne flag). Grounded flag or height < 1.5 m = wall seen: the plane may follow up to 2.0 m and
+  WS stays. No wall seen keeps the 0.8 m cap and the B-like cancel. `settle_plane_in` / `settle_no_wall` log h, flag, wall_seen.
+- HYPOTHESIS: the gravity block height is valid right after the wrap (it was verified for face landings, not wraps).
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21bc - R2/R6: the camera turns round the corner at an edge wrap (Claude Code on the owner PC, 2026-12-08)
 - Owner log 20261208-112636 02:28:12-18 (VERIFIED-RUNTIME): during the face hold every camera setter call carried the
   preserve flags (`flag_writes` == `calls`), which keep the world view when the reference changes. At the edge wrap the
