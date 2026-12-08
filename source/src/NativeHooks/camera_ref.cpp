@@ -2661,6 +2661,10 @@ void faceZipImpulse(const float* n0,std::int64_t now){
       } }
 }
 std::atomic<std::uint64_t> ffLandMs{0};   // M21af-r8: GetTickCount64 of the MOD's last face landing (contact)
+// M21cr (owner spec 2026-12-09: WS keeps the surface the hero stands on level for camera and player; a shallow change of
+// surface (< 45 deg) is followed automatically, a near right angle only while LB is held - without LB gravity and camera
+// stay): GetTickCount64 of a face-gravity fall contact landing.
+std::atomic<std::uint64_t> gfRepinArmMs{0};
 float gfRestRing[8][3]{}; bool gfRestOk[8]{};   // M21ag-r2: positions written by the last 8 gravity ticks (tick thread only)
 double gfRestWalkT[8]{}; float gfRestWalkV[8][3]{};
 // M21am: the last in-plane walking direction/speed while pinned (tick thread), for the LB wrap direction at a walk-off.
@@ -2691,6 +2695,7 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   // M21ba/M21cd settle window never opened on the parapet (game ground 0.23-0.37 m in, flag 2, 1.9 s landing/fall loop).
   gfFaceLandingTime.store(qpcSec(now));
   ffLandMs.store(GetTickCount64());
+  gfRepinArmMs.store(GetTickCount64());
   msm2::writeLog("WS_FACE_FALL event=land reason=%s t=%.3f v_u=0 v_plane=0 plane_d=0 original_plane_d=%.4f game_push_u=%.4f probe_used_m=%.4f",contact==1 ? "contact_abort":"contact",qpcSec(now)-gfL.probe.start,distance,along,gfL.probe.used);
   gfLogPlane(contact==1 ? "contact_abort_original_plane":"contact_before_penetration");return true;
 }
@@ -2701,6 +2706,39 @@ void faceJumpGravityLog(const char* event,double t) { static unsigned n=0; if(n>
   bool ok=gbAddr&&gbAddr<=UINTPTR_MAX-24&&msm2::readMemory(gbAddr+12,u,12);
   msm2::writeLog("WS_FACE_JUMP_GRAVITY event=%s t=%.3f up=%.3f,%.3f,%.3f read=%u sub_active=%u air_phase=%u hold_a=%u class_state=0x%llx read_only=1",event,t,u[0],u[1],u[2],unsigned(ok),
     unsigned(sgSubActive.load()),unsigned(sgAirPhase.load()),unsigned(gbHoldA.load()),(unsigned long long)gHeroClassStateRva.load()); }
+// M21cr (log 20261209-071159, M21cq-r1 OBSERVED-CORRELATION): after a face-gravity fall the hero lands on another surface
+// and stayed pinned to the old face normal. The mover's ground probe (X+0x1C0 hit point, X+0x1CC.. 9 hit normals) gives the
+// surface under the feet. Within 1.5 s of such a landing, a probe normal that is consistent over its 9 entries, unchanged
+// for 150 ms and 10-45 deg from the hold normal (>= 45 deg: only with LB held) starts the existing no-hop face transfer onto
+// it (walls, |n.y| < 0.3), or a wrap-style transfer to world up that ends the hold after the blend (n.y > 0.99, M21an).
+// Other slopes stay as they are (next step).
+void repinStep() {
+  const std::uint64_t arm = gfRepinArmMs.load(); if (!arm) return;
+  static std::uint64_t seenArm = 0, stableSince = 0; static float lastN[3]{}; static std::atomic<unsigned> logs{0};
+  const std::uint64_t ms = GetTickCount64(); if (arm != seenArm) { seenArm = arm; stableSince = 0; }
+  auto stop = [&](const char* why, const float* n) { gfRepinArmMs.store(0); stableSince = 0;
+    if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=%s n=%.3f,%.3f,%.3f since_land_ms=%llu", why, n ? n[0] : 0.f, n ? n[1] : 0.f, n ? n[2] : 0.f, (unsigned long long)(ms - arm)); };
+  if (killed.load() || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) { stop("disabled", nullptr); return; }
+  if (ms - arm > 1500) { stop("expired", nullptr); return; }
+  if (!gfPinnedNow.load() || gfFaceAirNow.load() || gbAddr <= 0x5F4) return;
+  float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;
+  const float* n = b + 3; const float l = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
+  if (!std::isfinite(l) || std::fabs(l - 1.f) > 0.02f || !std::isfinite(b[0] + b[1] + b[2])) { stableSince = 0; return; }
+  for (int k = 1; k < 9; ++k) { const float* m = b + 3 + 3 * k; if (!(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0.996f)) { stableSince = 0; return; } }
+  if (!stableSince || !(n[0] * lastN[0] + n[1] * lastN[1] + n[2] * lastN[2] >= 0.9995f)) { stableSince = ms; std::memcpy(lastN, n, sizeof lastN); return; }
+  if (ms - stableSince < 150) return;
+  const float c = n[0] * gfN0[0].load() + n[1] * gfN0[1].load() + n[2] * gfN0[2].load();
+  if (c >= 0.985f) { stop("same_surface", n); return; }
+  if (c < 0.7071f && !wgiLbDown.load()) { stop("steep_lb_not_held", n); return; }
+  const bool wall = std::fabs(n[1]) < 0.3f, top = n[1] > 0.99f;
+  if (!wall && !top) { stop("slope_kept", n); return; }
+  if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(b[i]); geN[i].store(n[i]); }
+    if (top) { geWrapHold.store(true); geLedgeWrapMs.store(ms); }
+    geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
+  gfRepinArmMs.store(0); stableSince = 0;
+  if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=request kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f angle_deg=%.1f since_land_ms=%llu",
+    top ? "world_up" : "wall", n[0], n[1], n[2], b[0], b[1], b[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, (unsigned long long)(ms - arm));
+}
 void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   auto tr = gfTransform.load(std::memory_order_relaxed);
   if (!gfOn.load(std::memory_order_relaxed) && sbBlendQpc.load(std::memory_order_relaxed) && !mvB) {   // M10z-r11: orientation only
@@ -2936,6 +2974,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   gfL.stop.beginFrame(dt,facePlaneDistance(current,p0,n0));
   // A pinned hero displaced away from the followed plane must fall back toward it, never hover there.
   float restD = facePlaneDistance(current, p0, n0);
+  repinStep();
   // M21bh (log 20261208-155646 06:58:47.5-50.6): walking down the wall the hero stepped onto a part 0.64 m further out (x,z
   // constant, d = 0.64 for 2 s) and REAPPROACH fired every 1 s: the M13 follow only works at rest (2 mm / 5 frames) and
   // REAPPROACH unpins first. Grounded (gravity block flag 0) 0.3-1.5 m outside the plane is a real step out, like a curb

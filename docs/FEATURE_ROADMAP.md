@@ -53,6 +53,9 @@ every edge reached; each wrap ends by itself once gravity and camera are correct
 wrap). The wrap must also start from the vanilla ground (ground -> wall), not only wall -> wall. During the wrap the hero
 keeps the walk/sprint motion and moves seamlessly: no float, no position offset or jump.
 Owner 2026-12-08: clear R1-R6 in this order; implementation authorized, continue until the owner stops it.
+Owner spec 2026-12-09 (supersedes the LB-only wrap rule above for shallow angles): WS always keeps the surface the hero
+stands on level for camera and player. A shallow change of surface (default < 45 deg) is followed automatically; near a
+right angle the wrap happens only while LB is held; without LB gravity and camera stay unchanged.
 
 Proposed order (one problem at a time, each with its own log run):
 1. R1 dodge stuck state: it can trap the player, so it goes first.

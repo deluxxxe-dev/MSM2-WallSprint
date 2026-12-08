@@ -268,7 +268,7 @@ assert "writeMemory" not in lp and "auto r = lpOrig(s, a2, a3, a4);" in lp and "
 # M21af-r8 landing hand-off: only false->true, only in the face hold, in the jump state, after the MOD's face landing of this air; F8 first.
 assert lp.index("killed.load") < lp.index("r = (r & ~std::uintptr_t(0xFF)) | 1u;")
 assert "(r & 0xFF) == 0 && am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0)" in lp and "if (fl >= am)" in lp
-assert "ffLandMs.store(GetTickCount64());\n  msm2::writeLog(\"WS_FACE_FALL event=land" in code
+assert "ffLandMs.store(GetTickCount64());\n  gfRepinArmMs.store(GetTickCount64());\n  msm2::writeLog(\"WS_FACE_FALL event=land" in code
 print("PASS: M21af-r8 landing hand-off (face hold + jump state + MOD face landing this air; no memory write; F8)")
 assert "fe->BeginAddress == kLandPredRva" in code and "!std::strcmp(hash, kLandPredSha)" in code
 print("PASS: M21af-r6 log-only hook on the jump state's landing method (exact-build guard, original always called, capped)")
@@ -562,3 +562,10 @@ print('M21cq PASS')
 
 assert 'WS_GROUND_NORMAL_RAW off=0x%x f=' in code
 print('M21cq-r1 PASS')
+
+assert '  gfRepinArmMs.store(GetTickCount64());' in code
+assert 'if (c < 0.7071f && !wgiLbDown.load()) { stop("steep_lb_not_held", n); return; }' in code
+assert 'float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;' in code
+assert 'if (c >= 0.985f) { stop("same_surface", n); return; }' in code
+assert code.count('  repinStep();') == 1
+print('M21cr PASS')

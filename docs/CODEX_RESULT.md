@@ -1,3 +1,20 @@
+# M21cr - re-pin to the surface reached by a face-gravity fall (owner spec 2026-12-09)
+
+- Owner spec 2026-12-09 (supersedes the LB-only wrap rule for shallow angles): WS keeps the surface the hero stands on
+  level for the camera and the player. A shallow change of surface is followed automatically; near a right angle the
+  wrap happens only while LB is held, and without LB gravity and camera stay unchanged (no B-like cancel).
+  Claude default: shallow = less than 45 deg between the hold normal and the new surface normal (tunable).
+- Change (one, this step covers the contact landing after a face-gravity fall only): every such landing arms a 1.5 s
+  window. In it the mover's ground probe (X+0x1C0 point, X+0x1CC.. 9 normals, M21cq-r1) is read each frame while pinned;
+  a normal consistent over the 9 entries (5 deg) and unchanged for 150 ms decides:
+  < 10 deg `same_surface`; >= 45 deg without LB `steep_lb_not_held` (gravity kept); a wall (|n.y| < 0.3) -> the existing
+  no-hop face transfer onto it (plane through the probe point); world up (n.y > 0.99) -> the same transfer with the wrap
+  hold flag, so the hold ends after the blend (M21an); other slopes `slope_kept` (next step).
+  Log `WS_FACE_REPIN event=request|same_surface|steep_lb_not_held|slope_kept|expired|disabled`.
+- Next steps of the spec (not in this build): shallow convex edges and concave corners while walking (the edge wrap and
+  the M21c concave transfer still follow the old rules: edge wrap needs LB, concave transfer is automatic at any angle).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cr PASS (M21af-r8 landing assertion updated).
+
 # Runtime M21cq-r1: the mover's ground probe hit point and normal (no code change)
 
 - Log 20261209-071159 22:14:04-21 (VERIFIED-RUNTIME, one run, 3 landing ends) - mover X layout (floats unless noted):
