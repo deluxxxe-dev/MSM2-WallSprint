@@ -10,7 +10,17 @@
   every later game air-action request in that air is refused (`refused_late`). Reset at face takeoff and landing.
 - Open (R4/R6): the zip pose still does not play at the press (the game's air action stays refused because its world
   motion walked the hero off the face, M21ai); camera follow during the zip.
-- Checks: mingw syntax, test PASS. Runtime: pending.
+- Checks: mingw syntax, test PASS.
+- Runtime (log 20261208-131914, x~-221 facade, keyboard W-held jump + Space twice 250/410 ms after takeoff): one
+  `WS_FACE_ZIP` (18 m/s), the second press `event=ignored reason=one_per_air`, no `refused_late` needed and no game air
+  action in that air; landing settle 0.041 s, carry `caught_up` 0.205 s. Jump + zip covered 12.0 m in 0.98 s (vanilla
+  jump + zip ~17 m in ~1.6 s). VERIFIED-RUNTIME from the log only.
+- R2 finding (owner log 20261208-112636 02:28:16.8 and 02:28:53.8, VERIFIED-RUNTIME): both owner wraps (LB held, running)
+  ended in `settle_no_wall ... action=cancel_like_b` 0.3 s after the pivot end = the owner's "WS released after the wrap".
+  The game moved the hero 0.04-0.2 m per frame into the guessed side face while in locomotion 0xB4519A0 with the stick
+  forward; the true no-wall roof edge (01:50:15) looked the same (0.157 m, 0xB4519A0). HYPOTHESIS: after the pivot the
+  camera still looks along the old travel direction = the new face normal, so the stick-forward direction maps into the
+  face; the real fix is the camera turning round the corner with the hero (vanilla crawl, owner video 11-41-49).
 
 # M21ba - R3 slide: a face landing that falls is lowered onto the game's ground (Claude Code on the owner PC, 2026-12-08)
 - M21az-r3 runtime (log 20261208-124726, x~-217 facade, keyboard): up-face jump carry `caught_up` after 0.557 s (1.48 m
