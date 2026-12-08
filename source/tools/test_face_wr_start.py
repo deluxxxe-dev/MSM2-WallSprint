@@ -450,3 +450,7 @@ print("M21bh PASS")
 # M21bj: read-only camera follow-target scan (camera manager + depth-1 objects), reported after each face air
 assert 'void m21CamTarget(const msm2::Snapshot& hero, std::uint64_t now) {' in code and '  m21CamTarget(snapshot, now);' in code and 'WS_CAM_TARGET cand=%s%u off=0x%x' in code
 print("M21bj PASS")
+# M21bk: a fast-fall WR->entry conversion keeps the vanilla WR when the street is inside the slide distance
+assert 'const float need = 0.75f * -fvy + 6.f;' in code and 'const bool streetNear = hr && fl == 2 && std::isfinite(h) && h > 0.05f && h < need;' in code
+assert 'if (streetNear) return allow; } }' in code and 'WS_GROUND_ENTRY event=fast_fall decision=%s' in code
+print("M21bk PASS")

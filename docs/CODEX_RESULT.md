@@ -1,3 +1,20 @@
+# M21bk - fast-fall entry keeps the vanilla WR when the street is inside the slide (crash guard, 2026-12-08)
+- Owner report: the game crashed at a landing on the ground. No Spider-Man2.exe WER event or dump exists (Windows only
+  lists the separate crs-video.exe / WINMM.dll launch crash). Evidence is the WS log 20261208-170051 (VERIFIED-RUNTIME):
+  B cancelled a 25-min hold at y=22.7 beside face n=(0,0,1); the hero fell along the face, the game requested WR 45 times
+  during the B block, and right after it the request was converted into an entry at vy=-24.66 (08:28:39.804). The hold
+  started at y=6.44 after the 0.33 s blend, the hero slid on to y=2.27 where the street stopped him at the wall base under
+  the face gravity; the log stops 0.5 s later (one late Actor sample at +0.86 s), i.e. the game froze and closed.
+- All six fast entries on record (vy -9.4 .. -29.9) slid 14-18 m after the request; the five others ended in the air on
+  the face without a crash. HYPOTHESIS: the crash needs the world ground inside that slide. Not reproduced by Claude
+  (three runs: the LB wrap and the fall along the face could not be repeated reliably with scripted input).
+- Change (one): in `wrEntryCallback`, when the worker's last vy < -8 m/s, read X+0x440 (height above ground) and X+0x45C
+  (airborne flag) while the gravity is still the world one (M21aa). If the flag is 2 and 0.05 < h < 0.75*|vy| + 6 m the
+  WR request is returned to the game (vanilla WR) instead of becoming an entry. Unreadable/zero height or another flag
+  keeps the entry (old behavior). Log `WS_GROUND_ENTRY event=fast_fall decision=entry|vanilla_wr vy ground_h flag need_m`.
+- UNKNOWN: whether X+0x440 is valid 10-30 m above the street (M21aa saw it only near a landing); the log line decides it.
+- Other paths to the same state (walking down the face in WS onto the street) are not covered and untested.
+
 # M21bj - R6 read-only scan for the camera follow source (2026-12-08)
 - Task order (owner 2026-12-08): back to the zip / jump items; every owner item stays open until fixed. First R6, because
   "no camera follow during the face zip" and "the hero leaves the view on a downward face jump" share it.

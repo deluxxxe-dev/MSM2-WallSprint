@@ -3623,6 +3623,20 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
   float nl = std::sqrt(pn[3] * pn[3] + pn[4] * pn[4] + pn[5] * pn[5]);
   bool ok = std::isfinite(nl) && nl > 0.95f && nl < 1.05f && std::fabs(pn[4]) < 0.3f && std::isfinite(pn[0] + pn[1] + pn[2]);
   if (!ok) { if (geLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=context_normal n=%.3f,%.3f,%.3f", pn[3], pn[4], pn[5]); return allow; }
+  // M21bk (owner crash, log 20261208-170051 08:28:39.804): a WR request converted into an entry while falling at 24.7 m/s
+  // let the hero slide on along the face (0.33 s blend + slide after the hold, 14-18 m in all six fast entries on record)
+  // until the street stopped it at the wall base under the face gravity; the game froze and closed 0.5-1.3 s later.
+  // Fast entries ended in the air on the face before did not crash. While the gravity is still the world one, the game's
+  // height above the ground (X+0x440, airborne flag X+0x45C = 2; M21aa) tells whether the street is inside that slide:
+  // then the vanilla WR is kept. An unreadable height or a non-airborne flag keeps the entry (fail-open = old behavior).
+  { static std::atomic<unsigned> fastLogs{0}; const float fvy = sgLastVy.load(std::memory_order_relaxed);
+    const std::uintptr_t gx = gbAddr;
+    if (fvy < -8.f && fvy > -98.f && gx > 0x5F4) { float h = -1.f; std::uint8_t fl = 0xFF;
+      const bool hr = msm2::readMemory(gx - 0x5F4 + 0x440, &h, 4) && msm2::readMemory(gx - 0x5F4 + 0x45C, &fl, 1);
+      const float need = 0.75f * -fvy + 6.f;
+      const bool streetNear = hr && fl == 2 && std::isfinite(h) && h > 0.05f && h < need;
+      if (fastLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=fast_fall decision=%s vy=%.2f ground_h=%.2f flag=%u need_m=%.1f", streetNear ? "vanilla_wr" : "entry", fvy, h, unsigned(fl), need);
+      if (streetNear) return allow; } }
   for (int i = 0; i < 3; ++i) { geP[i].store(pn[i]); geN[i].store(pn[3 + i] / nl); }
   geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); wrVetoFired = true;
   if (geLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=request point=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", pn[0], pn[1], pn[2], pn[3] / nl, pn[4] / nl, pn[5] / nl);
