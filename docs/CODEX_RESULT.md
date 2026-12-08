@@ -5,7 +5,12 @@
   so the M21bl clamp is recomputed away every frame.
 - Change (one): in `camFollowClamp` (per SetPosition frame, MOD face air or released fall only, F8 stops), when
   `[manager+0x80] == 3` it is written to 0. `WS_CAM_FOLLOW event=air_end` now reports `mode_forces`.
-- HYPOTHESIS: the camera update after SetPosition reads mode 0 and follows the hero like on the ground. Not yet tested in game.
+- Runtime (log 20261208-202727, VERIFIED-RUNTIME, one hop+wrap+face jump+zip): `mode_forces=3` for the zip air (the game did
+  not set mode 3 again afterwards); the game's own follow point now tracks the hero height (p.y 28.49 -> 39.23 while the hero
+  went 28.61 -> 39.44; in M21bn the height stayed fixed). Remaining lag is about 1 m along the face normal. Screenshots during a
+  later face jump keep the hero in view. The zip itself was reproduced once; a second attempt gave only a short fall.
+- OBSERVED (not changed here): while pinned on the face the game alternates states 0xb44e0b0/0xb459dd0 about every 0.1-0.2 s
+  and the mode flips 3/0 with them (outside MOD air, so not forced). Candidate cause for the wall camera item.
 - Checks: syntax check (-Werror) OK, tools/test_face_wr_start.py M21bp PASS.
 
 # M21bo - follow mode transitions (2026-12-08)
