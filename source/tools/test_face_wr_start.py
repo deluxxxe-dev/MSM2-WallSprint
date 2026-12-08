@@ -369,5 +369,9 @@ print('M21as PASS')
 assert 'bool wrapSettleRefuse(std::uintptr_t requested) {' in code
 assert 'if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;' in code
 assert code.count('wrapSettleRefuse(requested) || ledgeWrap(requested)')==4
-assert 'geSettleRefusals.store(0); geSettleUntilMs.store(GetTickCount64() + 3000); }' in code
+assert 'geSettleRefusals.store(0); geSettleUntilMs.store(GetTickCount64() + 20000); }' in code
 print('M21at PASS')
+# M21au: the refusal ends at the game's face idle or the hold end (20 s cap).
+assert 'if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog(' in code
+assert 'geSettleUntilMs.store(0);\n  gfSummary(why);' in code
+print('M21au PASS')

@@ -3270,8 +3270,11 @@ constexpr std::uintptr_t kLedgeStateRva = 0xB45E2B0;
 // M21at (log 20261208-093159 00:36:18.38-18.71, also 091949 00:22:06.57): after a pivot wrap onto a side face the game
 // kept requesting its fall 0xB44E0B0 from ~0.5 s after the pivot end while the hero walked pinned on the new face
 // (HYPOTHESIS: its ground contact still belongs to the old face); once allowed it played a 46 ms fall and a 0.87 s
-// landing move 0xB44FD00. For 3 s after a pivot end the fall request is refused while the face hold is pinned (not in
+// landing move 0xB44FD00. After a pivot end the fall request is refused while the face hold is pinned (not in
 // the air, not walking off, no stop hop), with or without LB; a real walk-off unpins first and is not affected.
+// M21au (log 20261208-094930 00:53:27-30): after a ground wrap the game asked for its fall for the whole 3 s walk and
+// fell when the window ran out (then hung in its fall pose on the wall). The refusal now lasts until the game reaches
+// its face idle 0xB4595E0 (seen to end the requests in the same log at 00:51:50), the hold ends, or 20 s.
 std::atomic<std::uint64_t> geSettleUntilMs{0}; std::atomic<unsigned> geSettleRefusals{0};
 bool wrapSettleRefuse(std::uintptr_t requested) {
   if (!requested || requested - wrRequestImage != 0xB44E0B0 || !ws::drive::wsWrapPivot.load(std::memory_order_relaxed) || killed.load()) return false;
@@ -3550,7 +3553,9 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
       // descriptor function 0x12FD330 sits among the HeroStateRoll methods); during a face hold that entry counts as a B tap.
       if (nr == 0xB451430 && br != 0xB451430 && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {
         wgiBTaps.fetch_add(1); static std::atomic<unsigned> dcLogs{0};
-        if (dcLogs.fetch_add(1) < 40) msm2::writeLog("WS_DODGE_CANCEL event=b_tap from=0x%llx hold=%u", (unsigned long long)br, unsigned(gbHoldA.load())); } }
+        if (dcLogs.fetch_add(1) < 40) msm2::writeLog("WS_DODGE_CANCEL event=b_tap from=0x%llx hold=%u", (unsigned long long)br, unsigned(gbHoldA.load())); }
+      // M21au: the post-wrap fall refusal ends when the game reaches its face idle (its ground is valid again).
+      if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=idle refusals=%u", geSettleRefusals.load()); }
     if (now70 != before && scLogs.fetch_add(1) < 400) { std::uintptr_t bv = 0, av = 0; if (before) msm2::readMemory(before, &bv, 8); if (now70) msm2::readMemory(now70, &av, 8);
       unsigned st = gfWalkoffActive.load() ? 1u : stopHopRun.load() ? 3u : gfFaceAirNow.load() ? 2u : gfPinnedNow.load() ? 0u : 4u;
       msm2::writeLog("WS_FACE_STATE_CHANGE from=0x%llx from_vt=0x%llx to=0x%llx to_vt=0x%llx hold=%u face_state=%s lb=%u stick=%.2f,%.2f rt=%.2f read_only=1",
@@ -3874,6 +3879,7 @@ void gfSummary(const char* why) {
 }
 void gbEnd(const char* why, std::uint64_t now, bool writeVanilla = true) {
   if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end reason=%s edits=%u", why, gePivot.edits.load());
+  geSettleUntilMs.store(0);
   gfSummary(why); sbBlendQpc.store(0); gfContact.store(false);
   sgSubActive.store(false); sgAirPhase.store(false); gbAirCam.store(false); bool wasLocked = sgLocked.exchange(false);
   if (gbState >= 2 && writeVanilla) { gbWrite(kGravVanilla); }
@@ -3965,7 +3971,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
         if (gePivot.on.exchange(false)) { msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart));
-          geSettleRefusals.store(0); geSettleUntilMs.store(GetTickCount64() + 3000); }
+          geSettleRefusals.store(0); geSettleUntilMs.store(GetTickCount64() + 20000); }
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");

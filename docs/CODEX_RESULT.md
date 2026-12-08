@@ -1,3 +1,15 @@
+# M21au - R2: post-wrap fall refusal lasts until the face idle (Claude Code on the owner PC, 2026-12-08)
+- M21at runtime (log 20261208-094930):
+  - face -> side wrap (right mouse + W on the glass face): one wrap, `pivot_end` 328 ms, then 2.8 s of walking on the
+    side face with the game's fall request refused (`settle_hold_refused` n=511) and NO fall / landing state; the hero
+    went to face idle and stood at x=-184.46. Walking on the side face 50 s later (no LB) did not fall either. The
+    face -> face hiccup is fixed (VERIFIED-RUNTIME, 1 try). The requests stopped near the face idle (OBSERVED-CORRELATION).
+  - ground wrap M21aq (dodge to the roof, then right mouse + W off a roof edge): `ground_request` (walk age 0.09 s,
+    n=-0.994,0,-0.107), pivot 328 ms, hold on the wall below; the hero walked 6.5 m down the wall (VERIFIED-RUNTIME:
+    the ground wrap works). But the game asked for its fall the whole 3 s; at the window end it fell and then hung in
+    its fall pose on the wall (no landing state).
+- Change: the refusal lasts until the game reaches face idle 0xB4595E0 (`settle_end reason=idle`), the hold ends, or
+  20 s. Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21at - R2: fall request refused while pinned after a pivot wrap (Claude Code on the owner PC, 2026-12-08)
 - M21as runtime (log 20261208-093159, right mouse + W on the glass face): one wrap onto the side face, `pivot_end`
   edits=71 blend 328 ms, hold plane at the pivot end point, no `REAPPROACH` any more (M21as fixed that cause). But from
