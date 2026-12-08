@@ -3341,7 +3341,8 @@ void camModeLog() {   // M21bo diagnostic: transitions of the follow mode [manag
   std::uint32_t mode = 0xFFFFFFFF; std::uint8_t f50 = 0, f51 = 0;
   if (!msm2::readMemory(m + 0x80, &mode, 4)) { return; }
   msm2::readMemory(m + 0xD0, &f50, 1); msm2::readMemory(m + 0xD1, &f51, 1);
-  if (mode == last) return; last = mode; ++lines;
+  if (mode == last) { return; }
+  last = mode; ++lines;
   msm2::writeLog("WS_CAM_MODE mode=%u flags50=0x%02x flags51=0x%02x face_air=%u air=%u gf_on=%u pinned=%u ws=%u state=0x%llx", mode, unsigned(f50), unsigned(f51), unsigned(gfFaceAirNow.load()), unsigned(gfAir.load()),
     unsigned(gfOn.load()), unsigned(gfPinnedNow.load()), unsigned(engagedManager.load() != 0 && GetTickCount64() - lastWsMs.load() < 150), (unsigned long long)gHeroClassStateRva.load());
 }
