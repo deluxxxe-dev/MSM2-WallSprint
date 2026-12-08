@@ -447,3 +447,6 @@ print("M21bg-r1 PASS")
 assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if (sf == 0 && nn > 0.8f && std::isfinite(nn)) {' in code
 assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=0' in code and '      restD = 0.f;\n    }\n  }\n  if (gfL.reapproach.step(' in code
 print("M21bh PASS")
+# M21bj: read-only camera follow-target scan (camera manager + depth-1 objects), reported after each face air
+assert 'void m21CamTarget(const msm2::Snapshot& hero, std::uint64_t now) {' in code and '  m21CamTarget(snapshot, now);' in code and 'WS_CAM_TARGET cand=%s%u off=0x%x' in code
+print("M21bj PASS")

@@ -4447,6 +4447,53 @@ void diagnosticPoll() noexcept {
   static StateCadence cadence;auto now=GetTickCount64();if(!cadence.due(now))return;
   msm2::Snapshot snapshot{};msm2::sample(snapshot);stateDiagnosticTick(snapshot,now);
 }
+// M21bj (R6, read-only diagnostic): the camera does not follow positions the MOD writes during face air (M11/M16/M17,
+// VERIFIED-RUNTIME) and its follow position is not in the hero object (M17 WS_POSITION_MIRROR). Every 50 ms the camera
+// manager (0x2000 bytes) and up to 64 objects it points to (0x400 bytes each, depth 1) are scanned for float vectors
+// within 2.5 m of the hero while the game moves him (no face air, no released fall); for candidates matching >= 90 % of
+// >= 40 such samples, the distance to the hero during the face air / released fall is reported. A candidate that stays
+// behind there is the camera follow source. No write.
+namespace m21ct {
+constexpr unsigned kMgrBytes = 0x2000, kObjs = 64, kObjBytes = 0x400, kSlots = kMgrBytes / 4 + kObjs * (kObjBytes / 4);
+unsigned nG[kSlots]{}, nearG[kSlots]{}, nA[kSlots]{}; float sumA[kSlots]{}, maxA[kSlots]{}, sumG[kSlots]{}; std::uintptr_t objPtr[kObjs]{};
+std::uintptr_t mgr{}; std::uint64_t last{}; unsigned reports{}, airSamples{}; bool wasAir{};
+}
+void m21CamTarget(const msm2::Snapshot& hero, std::uint64_t now) {
+  using namespace m21ct;
+  const std::uintptr_t m = ws_camref_this;
+  if (!m || m > UINTPTR_MAX - kMgrBytes || now - last < 50 || reports >= 12 || killed.load()) return;
+  last = now;
+  const float* hp = hero.position; if (!std::isfinite(hp[0] + hp[1] + hp[2]) || (hp[0] == 0.f && hp[1] == 0.f && hp[2] == 0.f)) return;
+  if (m != mgr) { mgr = m; std::memset(nG, 0, sizeof nG); std::memset(nearG, 0, sizeof nearG); std::memset(nA, 0, sizeof nA); std::memset(sumA, 0, sizeof sumA); std::memset(maxA, 0, sizeof maxA); std::memset(sumG, 0, sizeof sumG); std::memset(objPtr, 0, sizeof objPtr); airSamples = 0; }
+  const bool air = gfFaceAirNow.load() || gfAir.load(), ground = !air && (!gfOn.load() || gfPinnedNow.load());
+  static float buf[kMgrBytes / 4]; if (!msm2::readMemory(m, buf, sizeof buf)) return;
+  auto visit = [&](unsigned base, const float* f, unsigned count) {
+    for (unsigned k = 0; k + 2 < count; ++k) {
+      const float x = f[k], y = f[k + 1], z = f[k + 2]; if (!std::isfinite(x + y + z)) continue;
+      const float d = std::sqrt((x - hp[0]) * (x - hp[0]) + (y - hp[1]) * (y - hp[1]) + (z - hp[2]) * (z - hp[2]));
+      const unsigned s = base + k;
+      if (ground) { ++nG[s]; if (d < 2.5f) { ++nearG[s]; sumG[s] += d; } }
+      else if (air && nG[s] >= 40 && nearG[s] * 10 >= nG[s] * 9) { ++nA[s]; sumA[s] += d; if (d > maxA[s]) maxA[s] = d; } } };
+  visit(0, buf, kMgrBytes / 4);
+  unsigned o = 0;
+  for (unsigned k = 0; k < 0x400 / 8 && o < kObjs; ++k) {
+    std::uintptr_t ptr; std::memcpy(&ptr, reinterpret_cast<const char*>(buf) + k * 8, 8);
+    if (ptr < 0x10000 || ptr > 0x7FFFFFFFFFFFull || (ptr & 7)) continue;
+    const unsigned base = kMgrBytes / 4 + o * (kObjBytes / 4);
+    if (objPtr[o] != ptr) { objPtr[o] = ptr; for (unsigned j = 0; j < kObjBytes / 4; ++j) { nG[base + j] = nearG[base + j] = nA[base + j] = 0; sumA[base + j] = maxA[base + j] = sumG[base + j] = 0.f; } }
+    float ob[kObjBytes / 4]; if (msm2::readMemory(ptr, ob, sizeof ob)) visit(base, ob, kObjBytes / 4);
+    ++o; }
+  if (air) ++airSamples;
+  if (wasAir && !air && airSamples >= 10) {   // report after each face air / released fall with enough samples
+    ++reports; unsigned shown = 0;
+    msm2::writeLog("WS_CAM_TARGET_SCAN report=%u air_samples=%u manager=0x%llx objects=%u diagnostic_only=1", reports, airSamples, (unsigned long long)m, o);
+    for (unsigned s = 0; s < kSlots && shown < 24; ++s) {
+      if (nA[s] < 5) continue;
+      ++shown; const bool inMgr = s < kMgrBytes / 4; const unsigned obj = inMgr ? 0 : (s - kMgrBytes / 4) / (kObjBytes / 4), off = inMgr ? s * 4 : ((s - kMgrBytes / 4) % (kObjBytes / 4)) * 4;
+      msm2::writeLog("WS_CAM_TARGET cand=%s%u off=0x%x ptr=0x%llx G_near=%u/%u G_mean=%.3f A_n=%u A_mean=%.3f A_max=%.3f", inMgr ? "mgr" : "obj", obj, off, (unsigned long long)(inMgr ? m : objPtr[obj]), nearG[s], nG[s], nearG[s] ? sumG[s] / nearG[s] : -1.f, nA[s], sumA[s] / nA[s], maxA[s]); }
+    std::memset(nA, 0, sizeof nA); std::memset(sumA, 0, sizeof sumA); std::memset(maxA, 0, sizeof maxA); airSamples = 0; }
+  wasAir = air;
+}
 void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool available, float sx, float sy, bool stick) noexcept {
   auto now = GetTickCount64();
   if (engagedManager.load()) {
@@ -4485,6 +4532,7 @@ void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool a
   sgStatus(now);
   m5eDistance(snapshot, now);
   m5ePitch(snapshot, now);
+  m21CamTarget(snapshot, now);
   if (now - statusLastMs >= 5000 && statusLogs < 40) { statusLastMs = now; ++statusLogs;
     float f[3]{}; bool fOk = ws_camref_this && ws_camref_this <= UINTPTR_MAX - 0x1000 && msm2::readMemory(ws_camref_this + 0xD34, f, sizeof f);
     msm2::writeLog("WS_CAMERA_DIAG_STATUS installed=%u killed=%u manager=0x%llx raw=0x%llx callers_seq=%llu hero=0x%llx pos=%.1f,%.1f,%.1f cam_f_read=%u cam_f=%.3f,%.3f,%.3f dist_slots=%u pitch_samples=%u pitch_range=%.2f..%.2f pitch_logs=%u engaged=%u",

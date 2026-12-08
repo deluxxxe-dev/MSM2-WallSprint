@@ -1,3 +1,18 @@
+# M21bj - R6 read-only scan for the camera follow source (2026-12-08)
+- Task order (owner 2026-12-08): back to the zip / jump items; every owner item stays open until fixed. First R6, because
+  "no camera follow during the face zip" and "the hero leaves the view on a downward face jump" share it.
+- Known (M11/M16/M17, VERIFIED-RUNTIME): during MOD-driven face air and released falls the camera stays where the game
+  last moved the hero and jumps to him when the game regains control; the only hero-position copy in the hero object and
+  its depth-1 objects is Transform+0x30 (M17), so the camera's source is elsewhere.
+- Change (diagnostic only, no write): every 50 ms the camera manager (0x2000 bytes) and up to 64 depth-1 objects
+  (0x400 bytes each) are scanned for float vectors within 2.5 m of the hero while the game moves him; candidates with
+  >= 90 % of >= 40 samples get their hero distance measured during face air / released fall, reported after each air
+  (`WS_CAM_TARGET_SCAN`, `WS_CAM_TARGET cand off ptr G_near G_mean A_n A_mean A_max`, at most 12 reports x 24 lines).
+- Decision table: a candidate whose A_mean grows with the air travel (stays behind) is the follow source -> next step
+  writes the hero position there during MOD air; candidates that stay near the hero in air are not; none at all -> widen
+  the scan (depth 2 / camera object rcx of the setter).
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21bi reverted - changing the forward input does not change the wall key mapping (2026-12-08)
 - M21bi-r1 runtime (log 20261208-170051 08:03:09-31, VERIFIED-RUNTIME): ground wrap onto n=(-0.282,0,0.959) from the
   usual roof spot; arm 0,0,1 in projection mode. View again looking down the wall. W walked sideways (-t ~1.2 m), A down
