@@ -1,3 +1,18 @@
+# M21by - no fall/landing flicker after a face landing
+
+- M21bx runtime (log 20261208-231031 14:12:58-13:03, VERIFIED-RUNTIME, spawn face, keyboard): D+Shift up the face from
+  y=28.0: 33 requests of 0xB44F4C0 were refused (`auto_jump_no_press`), no 0xB44F0A0 request, no take-off; the hero ran
+  to the top edge (y=35.1, LB up: no wrap) and stopped. A later Space press jumped (over the top edge, kept the face
+  gravity, landed 40 m away). Open: after the refusals the game went to its fall 0xB44E0B0 (y~32), the MOD contact landing
+  followed, and then the per-frame 0xB44E0B0/0xB459DD0 flicker started while the hero stood still.
+- Static: after a wrap, `wrapSettleRefuse` (M21au) refuses the fall until the game reaches its face idle, and the idle is
+  then stable (14:12:52-58: plane_d 0.16, no flicker).
+- Change (one): `faceLandFallRefuse` refuses 0xB44E0B0 on the hold and veto paths while the game is in its landing
+  0xB459DD0, the hero is held on the face (pinned, not face air, no walk-off, no stop hop). Log `WS_FACE_STATE_REFUSED
+  reason=fall_from_face_landing`. F8 stops it.
+- HYPOTHESIS: the game then leaves its landing for its face idle / locomotion, like after a wrap.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21by PASS.
+
 # M21bx - sprint on the face: also refuse the alternate auto jump 0xB44F4C0
 
 - M21bw runtime (13:59:06-08, VERIFIED-RUNTIME, spawn face, D+Shift up the face from y=28.2): 24 requests of 0xB44F0A0

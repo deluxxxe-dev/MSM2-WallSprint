@@ -310,7 +310,7 @@ fa=code.split('bool faceAirActionRefuse(std::uintptr_t requested) {',1)[1].split
 assert 'requested - wrRequestImage != kLedgeStateRva' in fa and 'if (!air && !fall) return false;' in fa and 'ms - press > 600' in fa
 assert 'if (fromKb || !air) gfZipReq.fetch_add(1);' in fa and 'writeMemory' not in fa
 assert 'if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }' in code
-assert 'if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;' in code
+assert 'if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;' in code
 assert 'if (sp && !prevSpace) { kbJumpMs.store(GetTickCount64()); }' in code and 'GetAsyncKeyState(VK_SPACE)' in code
 assert 'impulse=true;source="facing";' in code
 print("PASS: M21ai face air jump press refuses the game's air action and zips along the face (pad/keyboard, facing fallback)")
@@ -504,3 +504,6 @@ print("M21bw PASS")
 
 assert '(rva != 0xB44F0A0 && rva != 0xB44F4C0)' in code and 'WS_FACE_STATE_REFUSED rva=0x%llx reason=auto_jump_no_press' in code
 print('M21bx PASS')
+
+assert 'bool faceLandFallRefuse(std::uintptr_t requested)' in code and 'reason=fall_from_face_landing' in code and code.count('faceLandFallRefuse(requested)') == 2
+print('M21by PASS')

@@ -3716,14 +3716,28 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
   if (n < 40 || n % 100 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0x%llx reason=auto_jump_no_press n=%u press_age_ms=%lld stick=%.2f,%.2f", (unsigned long long)rva, n + 1, press ? (long long)(ms - press) : -1LL, wgiLx.load(), wgiLy.load());
   return true;
 }
+// M21by (owner item: ground-equivalent controls; logs 20261208-225643 13:59:08.5 and 20261208-231031 14:13:00.0,
+// VERIFIED-RUNTIME): after a landing on the face the game left its landing 0xB459DD0 for the fall 0xB44E0B0 on the next
+// frame and the M21bq land predicate returned it to the landing: a per-frame fall/landing flicker (camera mode 3/1) that
+// went on while the hero stood still. After a wrap the settle refusal (M21au) keeps the fall out and the game reaches its
+// face idle. Here the fall is refused while the hero is held on the face and the game is in its landing state; walk-offs,
+// face air and stop hops are excluded.
+std::atomic<unsigned> faLandFallRefused{0};
+bool faceLandFallRefuse(std::uintptr_t requested) {
+  if (!requested || requested - wrRequestImage != 0xB44E0B0 || gHeroClassStateRva.load() != 0xB459DD0 || killed.load()) return false;
+  if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;
+  const unsigned n = faLandFallRefused.fetch_add(1);
+  if (n < 20 || n % 200 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb44e0b0 reason=fall_from_face_landing n=%u stick=%.2f,%.2f", n + 1, wgiLx.load(), wgiLy.load());
+  return true;
+}
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
   faceReqLog(requested, allow, "hold");
-  if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
+  if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
 }
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "veto");
-  if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested)) return false;
+  if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested == wrRequestImage + kWrStateRva) { wrVetoFired = true; if (!wrCtxCaptured) wrCaptureContext(owner, context); return false; }
   return allow;
