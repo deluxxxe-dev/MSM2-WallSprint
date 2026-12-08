@@ -11,6 +11,13 @@
 - Expected: the game lands with the MOD (no landing lag), no false walk-off falls after zip landings, and the camera mode
   stops flipping 3/0 while held (HYPOTHESIS until tested).
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bq PASS (M21af-r8 assertion updated).
+- Runtime (log 20261208-204417, VERIFIED-RUNTIME, hop+wrap+face jump+zip, neutral stick at landing): zip 11.1 m up;
+  the game's landing method (slot 28, caller 0x12EBA3B) ran 16 ms after the MOD face landing (`WS_LAND_HANDOFF` in
+  0xB44F0A0); afterwards the override holds slot 26 true in 0xB44E0B0 and state+0x25C stays at -0.4 m/s instead of
+  falling to -55 m/s. `WS_FACE_FALL event=release`: 0 in the session (previous build: 15 m false fall 0.7 s after the
+  same landing, repeated releases after the down zip).
+- Still open (VERIFIED-RUNTIME): while held on the face the game keeps alternating 0xB44E0B0 / 0xB459DD0 every
+  0.1-0.5 s and the camera mode flips 3/1 with it (pre-existing in the hold, also before the jump).
 
 # M21bp - R6: camera follow mode forced from air (3) to ground (0) during MOD air
 
