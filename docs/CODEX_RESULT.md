@@ -1,3 +1,17 @@
+# M21bd-r1 + M21be - R2: no cancel once a wall was seen; the wrap pivots round the real corner (2026-12-08)
+- M21bd runtime (log 20261208-133641 04:56:53, VERIFIED-RUNTIME): slow LB walk round the facade's bottom corner
+  (n 0.932,0,-0.362 -> 0.362,0,0.932). After the pivot the plane followed 1.68 m inward while the gravity block height
+  fell 1.22 -> 0.18 -> 0 and the flag went 2 -> 0 (grounded): the real side face lay ~1.5 m behind the guessed plane.
+  M21bd kept WS (the old 0.8 m cap would have cancelled it). But at 2.0 m the next real edge (3.3 m on, a narrow face)
+  was still cancelled like B. A second wrap there had h rising 0.57 -> 1.69 with flag 2 = no wall: cancel is right.
+- M21bd-r1: with a wall seen, reaching the cap ends the settle (`settle_end reason=cap_wall_seen`) instead of cancelling.
+- M21be: the fall request came ~1.5 m past the real corner, so the pivot swung round a point in the air and the hero then
+  dropped 1.5 m to the wall (a cause of the jerky wrap). During a pinned hold the MOD now remembers the last position where
+  the gravity block flag was 0 (grounded); at the pivot, if that is 0.3-3 m behind along the travel and < 1 s old, the
+  pivot point is pulled back by that distance. `pivot_start ... grounded_age_s overshoot back`.
+- HYPOTHESIS: the flag turns 2 when the hero passes the corner (not only at the fall request). If not, back stays 0.
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21bd - R2: WS kept after an edge wrap when the game sees a wall (Claude Code on the owner PC, 2026-12-08)
 - M21bc runtime (log 20261208-133641 04:40:08, VERIFIED-RUNTIME): slow walk with LB held round a vertical edge,
   `pivot_end blend_ms=328 camera_turn_calls=25` (the camera turn ran). Then the game's walk moved the hero ~1 m inward

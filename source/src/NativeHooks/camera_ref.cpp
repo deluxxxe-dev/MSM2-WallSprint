@@ -2019,6 +2019,8 @@ constexpr std::uint64_t kBCancelBlockMs=1500,kTransferSettleMs=1000;
 // ledge state at a face edge.
 std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gfEdgeValid{false};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
+// M21be: last hero position the game reported grounded (gravity block flag 0) during a pinned face hold.
+std::atomic<float> geGroundedP[3]{}; std::atomic<double> geGroundedT{0.0};
 std::atomic<std::uint64_t> geSettleUntilMs{0}, geSettleStartMs{0}; std::atomic<unsigned> geSettleRefusals{0}, geSettleShiftLogs{0}; std::atomic<float> geSettleShift{0.f};
 struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},delay{},dir[3]{},speed{}; } gfWrap; std::atomic<bool> geWrapHold{false},geForceHold{false};std::atomic<std::uint64_t> geWsExitMs{0};std::atomic<float> geFromN[3]{};std::atomic<std::uint64_t> geTransferMs{0}; std::atomic<unsigned> gfWrapLogs{0};
 // M21ap (owner 2026-12-08 R2, log 20261208-072039): during the 0.25 s gravity turn of an LB wrap the hero position was not
@@ -2792,6 +2794,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // on (setback / no collision below that edge); the MOD's fall detector then released the hold into a stuck fall pose.
   // The follow is now capped at 0.8 m (the walk-position guess error); a hero still moved > 0.15 m inward in one frame
   // after that has no wall: the wrap is cancelled like B (gravity back to world up over 1 s, the game falls normally).
+  if(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && gbAddr>0x5F4) {   // M21be grounded tracker
+    std::uint8_t gf=0xFF; msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);
+    if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); }
+  }
   if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {
     float dIn=facePlaneDistance(current,p0,n0), used=geSettleShift.load(std::memory_order_relaxed);
     float nn=n0[0]*n0[0]+n0[1]*n0[1]+n0[2]*n0[2];
@@ -2810,8 +2816,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     const bool wallSeen=gfl==0 || (std::isfinite(gh) && gh>=0.f && gh<1.5f);
     const float cap=wallSeen ? 2.0f : 0.8f;
     if(dIn<-0.15f && (!early || used>=cap) && nn>0.8f && std::isfinite(dIn+nn) && geSettleUntilMs.exchange(0)) {
-      if(early) { wgiBTaps.fetch_add(1); msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_no_wall step_in=%.3f total=%.3f h=%.3f flag=%u wall_seen=%u action=cancel_like_b",-dIn,used,gh,unsigned(gfl),unsigned(wallSeen)); }
-      else msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=edge step_in=%.3f refusals=%u",-dIn,geSettleRefusals.load());
+      // M21bd-r1 (log 20261208-133641 04:56:54.773): the plane followed 1.68 m to the real wall (h 1.22 -> 0, flag 2 -> 0),
+      // then the next real edge hit the 2.0 m cap and was cancelled like B; with a wall seen it ends the settle instead.
+      if(early && !wallSeen) { wgiBTaps.fetch_add(1); msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_no_wall step_in=%.3f total=%.3f h=%.3f flag=%u wall_seen=%u action=cancel_like_b",-dIn,used,gh,unsigned(gfl),unsigned(wallSeen)); }
+      else msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=%s step_in=%.3f refusals=%u total=%.3f",early ? "cap_wall_seen":"edge",-dIn,geSettleRefusals.load(),used);
     } else if(early && dIn<-0.01f && used<cap && nn>0.8f && std::isfinite(dIn+nn)) {
       float sft=std::fmin(-dIn,cap-used);
       for(int i=0;i<3;++i) { p0[i]-=sft*n0[i]/nn; gfP0[i].store(p0[i]); }
@@ -3455,10 +3463,17 @@ bool ledgeWrap(std::uintptr_t requested) {
       // then played a fall + 0.86 s landing. The hold plane is now the hero's end point of the pivot (rest distance ~0).
       // M21ar (logs 20261208-025027 / -090715): the real side face lay 0.28 / 0.31 m outside the hero position of the game's
       // edge fall request, along the new normal; the plane is moved out by 0.3 m and the hero ends at the usual 0.4 standoff.
-      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + 0.3f * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + 0.4f * d[i]); }
+      // M21be (log 20261208-133641 04:56:53): the fall request came 1.5 m past the real corner (after the pivot the plane
+      // followed 1.68 m inward until the game reported grounded): the pivot swung round a point in the air and the hero then
+      // dropped 1.5 m (jerky wrap). The pivot is pulled back along the travel to the last position where the game reported
+      // the hero grounded on the old face (gravity block flag 0, within 1 s, 0.3-3 m behind); otherwise unchanged (M21ar).
+      double gAge = qpcSec(qpcNow()) - geGroundedT.load(); float ov = 0.f, back = 0.f;
+      if (gAge >= 0.0 && gAge < 1.0) ov = (q[0] - geGroundedP[0].load()) * d[0] + (q[1] - geGroundedP[1].load()) * d[1] + (q[2] - geGroundedP[2].load()) * d[2];
+      if (ov > 0.3f && ov < 3.0f && std::isfinite(ov)) back = ov;
+      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + (0.3f - back) * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + 0.4f * d[i]); }
       gePivot.so = 0.4f; gePivot.so0 = so; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
       camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0);
-      msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f camera_turn_ms=2000", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so); } }
+      msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f camera_turn_ms=2000 grounded_age_s=%.3f overshoot=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, gAge, ov, back); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
   if (!geTransfer.exchange(true)) { geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
   if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_request state=0x%llx p=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",

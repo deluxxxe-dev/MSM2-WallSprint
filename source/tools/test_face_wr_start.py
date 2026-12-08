@@ -359,7 +359,7 @@ assert 'if (gbState == 0 && vOk && !wsNow) { float hs = std::hypot(motion.veloci
 assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_GROUND')==1
 print('M21aq PASS')
 # M21ar: plane 0.3 m out along the new normal, end standoff 0.4, fall refused for 1.2 s after a wrap.
-assert 'gePivot.k[i] = q[i] - so * no[i] + 0.3f * d[i];' in code and 'gePivot.so = 0.4f; gePivot.so0 = so;' in code
+assert 'gePivot.k[i] = q[i] - so * no[i] + (0.3f - back) * d[i];' in code and 'gePivot.so = 0.4f; gePivot.so0 = so;' in code
 assert 'if (rr == 0xB44E0B0 && gfOn.load() && ms - geLedgeWrapMs.load() < 1200) {' in code
 print('M21ar PASS')
 # M21as: the hold plane after a pivot wrap is the hero's end point (rest distance ~0, no re-approach fall).
@@ -386,7 +386,7 @@ assert 'event=settle_no_wall' in code
 print('M21ax PASS')
 # M21ay: follow / no-wall only in the first 1.0 s; later an inward step ends the refusal as a real edge.
 assert 'const bool early=GetTickCount64()-geSettleStartMs.load(std::memory_order_relaxed)<1000;' in code
-assert 'event=settle_end reason=edge' in code
+assert 'event=settle_end reason=%s' in code
 print('M21ay PASS')
 # M21az: a face-jump landing carries the MOD's in-plane air speed until the game's own run catches up.
 assert 'landCarryArm(n0,qpcSec(now));\n      if(gfL.stopHop) { gfL.stopEpisode' in code
@@ -416,4 +416,11 @@ print('M21bc PASS')
 assert "const bool wallSeen=gfl==0 || (std::isfinite(gh) && gh>=0.f && gh<1.5f);" in code
 assert "const float cap=wallSeen ? 2.0f : 0.8f;" in code
 assert "wall_seen=%u action=cancel_like_b" in code
+assert 'if(early && !wallSeen) { wgiBTaps.fetch_add(1);' in code
+assert 'early ? "cap_wall_seen":"edge"' in code
 print("M21bd PASS")
+# M21be: the wrap pivot is pulled back to the last grounded position on the old face
+assert 'if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); }' in code
+assert 'if (ov > 0.3f && ov < 3.0f && std::isfinite(ov)) back = ov;' in code
+assert 'grounded_age_s=%.3f overshoot=%.3f back=%.3f' in code
+print("M21be PASS")
