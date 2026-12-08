@@ -6,6 +6,8 @@
 - Change (one): `airNoSteer` (M21ab, stick held from the takeoff) is lifted once the stick has been neutral (< 0.2) in that
   air; a new input then steers like a walking jump. Log `WS_FACE_AIR_STEER event=unlocked`.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bu PASS.
+- Runtime (13:31:17, VERIFIED-RUNTIME, build 775d669, same test): `unlocked` at t=0.031 s, A in the air from t=0.16 s
+  for 0.5 s: delta_up -2.67 m, side -0.44 m (A walks down on this face, same direction), landed on the face.
 
 # M21bt - sprint jump check and keyboard stick source diagnostic
 
