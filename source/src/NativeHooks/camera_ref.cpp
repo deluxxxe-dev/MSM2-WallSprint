@@ -3735,7 +3735,7 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
 // 1 s after our landing) and walked it off the face. The keyboard press never reached the MOD zip (pad A only). While the
 // face hold is in the air and a jump press is <= 600 ms old, the request is refused and the press becomes the MOD zip
 // (along the face); without a recent press (e.g. the ledge take-off at an edge) the game's decision is unchanged.
-std::atomic<std::uint64_t> faZipPressMs{0}; std::atomic<unsigned> faRefuseLogs{0};
+std::atomic<std::uint64_t> faZipPressMs{0}; std::atomic<unsigned> faRefuseLogs{0}; std::atomic<unsigned> faPoseAllowed{0};
 bool faceAirActionRefuse(std::uintptr_t requested) {
   if (!requested || requested - wrRequestImage != kLedgeStateRva || !gfOn.load() || killed.load()) return false;
   const bool air = gfFaceAirNow.load(), fall = gfWalkoffActive.load(); if (!air && !fall) return false;
@@ -3748,7 +3748,12 @@ bool faceAirActionRefuse(std::uintptr_t requested) {
   if (air && !faAirZipMs.load()) faAirZipMs.store(press);
   if (faZipPressMs.exchange(press) != press) { const bool fromKb = kb >= pad;
     if (fromKb || !air) gfZipReq.fetch_add(1);   // a pad A in the face-jump air already counted at its edge
-    if (faRefuseLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_AIR_ACTION event=refused_zip input=%s phase=%s press_age_ms=%llu", fromKb ? "keyboard" : "pad", air ? "face_air" : "face_fall", (unsigned long long)(ms - press)); }
+    if (faRefuseLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_AIR_ACTION event=%s input=%s phase=%s press_age_ms=%llu", air ? "allowed_zip_pose" : "refused_zip", fromKb ? "keyboard" : "pad", air ? "face_air" : "face_fall", (unsigned long long)(ms - press)); }
+  // M21br (owner item: no zip pose at the press): in the face-jump air the first request of the press is let through so the
+  // game plays its zip pose; the MOD zip still moves the hero along the face (the MOD writes the position every face-air
+  // frame). The face fall and every later request of the air stay refused. HYPOTHESIS: the M21ai off-face motion came after
+  // the MOD landing, which the M21bq hand-off now ends.
+  if (air) { faPoseAllowed.fetch_add(1); return false; }
   return true;
 }
 bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {

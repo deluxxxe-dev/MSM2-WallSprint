@@ -1,3 +1,16 @@
+# M21br - zip pose at the press (experiment)
+
+- R4 measurement (log 20261208-204417, VERIFIED-RUNTIME): MOD face zips cover the same distance in every measured
+  direction: up 11.1 m, down 11.3 m (10.7 down + 3.7 side), A 11.1 m (6.0 up, 9.4 side), D 11.3 m, each in 0.95 s.
+  A W press at the top of the face walked over the top edge (gravity back to world up) and started a game zip off the
+  roof: not a face zip, not measured.
+- Change (one): `faceAirActionRefuse` lets the first air-action request (0xB45E2B0) of a face-air jump press through,
+  so the game can play its zip pose; the press still requests the MOD zip. Face falls and later requests in the same air
+  stay refused. Log `WS_FACE_AIR_ACTION event=allowed_zip_pose`.
+- HYPOTHESIS to test: the MOD keeps the position along the face during the face air, and the M21bq hand-off ends the
+  game's air at the MOD landing, so the earlier off-face motion (M21ai) does not return. Revert if the hero leaves the face.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21br PASS.
+
 # M21bq - landing hand-off also in the game's fall state (zip landing lag / false falls)
 
 - Evidence (log 20261208-202727, VERIFIED-RUNTIME): after a face zip the game is in its fall state 0xB44E0B0 at the MOD's
