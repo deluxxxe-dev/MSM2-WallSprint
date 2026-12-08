@@ -1,3 +1,12 @@
+# M21bg-r1 - no wall-direction measurement during the 1 s settle (2026-12-08)
+- M21bg runtime (log 20261208-153208 06:34:37-38.9, VERIFIED-RUNTIME): ground wrap n=(-0.534,0,0.846); 1.16 s later
+  `WS_FACE_MOTION_LEVEL tilt_deg=8.42 drift=0.118 along=0.801` and the relevel turned the face to (-0.594,0,0.804). The
+  horizontal motion in that window was the M21bd settle pull-in (settle_plane_in 0.08-0.29 m, flag 2 -> 0), not a walk
+  along the wall: a false measurement. Afterwards W walked straight down the wall (x,z constant), so no direction info.
+  The camera there was rolled ~90 deg (D = up, A = down), so no sideways walk could be checked in that session.
+- Change: the measurement starts 1 s after the pivot end (the M21bd follow window) and needs 1.0 m of horizontal walk.
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21bg - after a wrap the real wall direction is measured from the grounded walk (2026-12-08)
 - M21bf runtime (log 20261208-151502 06:18:20-33, VERIFIED-RUNTIME): right mouse held, roof walk-off -> ground wrap onto
   n=(-0.281,0,0.960), then W -> face wrap at 06:18:23.6 (back=0.127, `WS_CAMERA_WRAP_FWD arm/writing`). The held W kept

@@ -2845,14 +2845,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // the game kept the grounded hero on the real wall (x const) and the followed plane drifted 2.4 m away from him: REAPPROACH
     // every 1 s and the hero rocked. For 10 s after a wrap the grounded horizontal walk (flag 0) is the real wall's tangent:
     // every 0.8 m the drift off the plane gives the tilt; 1.5-20 deg is published to the face relevel (half-way per 0.5 s).
+    // M21bg-r1 (log 20261208-153208 06:34:38.9): in the first 1 s the M21bd settle pulled the hero inward and that was
+    // read as an 8.4 deg tilt; the measurement starts 1 s after the pivot end (settle over) and needs 1.0 m of walk.
     const std::uint64_t mlSs=geSettleStartMs.load(), mlTk=GetTickCount64();
-    if(gf==0 && mlSs && mlTk-mlSs<10000 && std::fabs(n0[1])<0.2f && std::isfinite(current[0]+current[1]+current[2])) {
+    if(gf==0 && mlSs && mlTk-mlSs>=1000 && mlTk-mlSs<10000 && std::fabs(n0[1])<0.2f && std::isfinite(current[0]+current[1]+current[2])) {
       static float mlA[3]{}, mlN[3]{}; static double mlT=-1.0; const double ts=qpcSec(now);
       float n2[2]={n0[0],n0[2]}; const float n2l=std::hypot(n2[0],n2[1]); n2[0]/=n2l; n2[1]/=n2l;
       const float nc=mlN[0]*n0[0]+mlN[1]*n0[1]+mlN[2]*n0[2];
       if(mlT<0.0 || ts-mlT>0.3 || nc<0.99996f) { for(int i=0;i<3;++i){mlA[i]=current[i];mlN[i]=n0[i];} }
       else { const float v2[2]={current[0]-mlA[0],current[2]-mlA[2]}, h=v2[0]*n2[0]+v2[1]*n2[1], t2[2]={v2[0]-h*n2[0],v2[1]-h*n2[1]}, s=std::hypot(t2[0],t2[1]);
-        if(s>=0.8f && std::isfinite(h+s)) {
+        if(s>=1.0f && std::isfinite(h+s)) {
           const float ang=std::atan2(h,s)*57.29578f;
           if(std::fabs(ang)>=1.5f && std::fabs(ang)<=20.f) {
             float m[3]={n2[0]-h*t2[0]/(s*s),0.f,n2[1]-h*t2[1]/(s*s)}; const float ml=std::hypot(m[0],m[2]);

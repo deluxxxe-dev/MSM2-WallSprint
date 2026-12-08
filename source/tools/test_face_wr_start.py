@@ -437,6 +437,9 @@ print("M21bf PASS")
 assert 'HRESULT hr = wgiReadOrig(self, r);\n  kbStartOnce();' in code and '    kbStartOnce(); } }' in code
 print("M21bf-r1 PASS")
 # M21bg: after a wrap the grounded walk measures the real wall tilt and feeds the face relevel (1.5-20 deg)
-assert 'if(gf==0 && mlSs && mlTk-mlSs<10000 && std::fabs(n0[1])<0.2f' in code and 'if(std::fabs(ang)>=1.5f && std::fabs(ang)<=20.f)' in code
+assert 'if(gf==0 && mlSs && mlTk-mlSs>=1000 && mlTk-mlSs<10000 && std::fabs(n0[1])<0.2f' in code and 'if(std::fabs(ang)>=1.5f && std::fabs(ang)<=20.f)' in code
 assert 'geRefP[i].store(current[i]);} geRefSeq.fetch_add(1);' in code and 'WS_FACE_MOTION_LEVEL tilt_deg=%.2f' in code
 print("M21bg PASS")
+# M21bg-r1: no measurement during the 1 s settle, 1.0 m baseline
+assert 'if(s>=1.0f && std::isfinite(h+s)) {' in code
+print("M21bg-r1 PASS")
