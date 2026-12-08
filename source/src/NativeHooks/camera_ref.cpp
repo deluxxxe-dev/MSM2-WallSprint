@@ -7,6 +7,7 @@
 // A read-only scan also looks for a camera-forward vector in the manager (ground, stick held forward) for M5c.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <tlhelp32.h>
 #include <bcrypt.h>
 #include <MinHook.h>
 #include <xinput.h>
@@ -4567,6 +4568,57 @@ void m21CamTarget(const msm2::Snapshot& hero, std::uint64_t now) {
     std::memset(nA, 0, sizeof nA); std::memset(sumA, 0, sizeof sumA); std::memset(maxA, 0, sizeof maxA); airSamples = 0; }
   wasAir = air;
 }
+// M21bm (diagnostic, one shot): the game rewrites the camera follow point (manager +0x88) every frame from a state that is
+// not in the manager, its depth-1 objects or the camera object (M21bl-r2/r3), and a static scan of the image found no
+// vector store cluster for +0x88/+0x94/+0xDC/+0xE8/+0x1F0. At the first MOD air a 4-byte hardware write watch (DR0) is
+// set on +0x88 in every other thread for 1 s; the vectored handler counts the return addresses (instruction after the
+// write). Threads whose DR7 is already in use are skipped and every changed thread is restored. No game value is changed.
+namespace m21bm {
+struct Hit { std::atomic<std::uintptr_t> rip{0}; std::atomic<unsigned> n{0}; };
+Hit hits[16]; std::atomic<bool> armed{false}; std::atomic<unsigned> total{0}, overflow{0};
+struct Prev { DWORD tid; DWORD64 dr0, dr7; }; std::vector<Prev> prevs; unsigned state{}; std::uint64_t armMs{}; std::uintptr_t addr{};
+LONG CALLBACK handler(EXCEPTION_POINTERS* e) {
+  if (!armed.load(std::memory_order_relaxed) || e->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP || !(e->ContextRecord->Dr6 & 1)) return EXCEPTION_CONTINUE_SEARCH;
+  e->ContextRecord->Dr6 &= ~0xFull; const std::uintptr_t rip = e->ContextRecord->Rip; total.fetch_add(1, std::memory_order_relaxed);
+  for (auto& h : hits) { std::uintptr_t r = h.rip.load(std::memory_order_relaxed);
+    if (!r) { std::uintptr_t z = 0; if (h.rip.compare_exchange_strong(z, rip) || h.rip.load() == rip) { h.n.fetch_add(1, std::memory_order_relaxed); return EXCEPTION_CONTINUE_EXECUTION; } continue; }
+    if (r == rip) { h.n.fetch_add(1, std::memory_order_relaxed); return EXCEPTION_CONTINUE_EXECUTION; } }
+  overflow.fetch_add(1, std::memory_order_relaxed); return EXCEPTION_CONTINUE_EXECUTION;
+}
+void setAll(bool on, unsigned& set, unsigned& skipped) {
+  HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0); if (snap == INVALID_HANDLE_VALUE) return;
+  THREADENTRY32 te{}; te.dwSize = sizeof te; const DWORD pid = GetCurrentProcessId(), self = GetCurrentThreadId();
+  if (Thread32First(snap, &te)) do {
+    if (te.th32OwnerProcessID != pid || te.th32ThreadID == self) continue;
+    const Prev* pv = nullptr; if (!on) { for (auto& p : prevs) if (p.tid == te.th32ThreadID) { pv = &p; break; } if (!pv) continue; }
+    HANDLE h = OpenThread(THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_SUSPEND_RESUME | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID); if (!h) { ++skipped; continue; }
+    if (SuspendThread(h) != static_cast<DWORD>(-1)) { CONTEXT c{}; c.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+      if (GetThreadContext(h, &c)) {
+        if (on) { if ((c.Dr7 & 0xFF) == 0) { prevs.push_back({te.th32ThreadID, c.Dr0, c.Dr7}); c.Dr0 = addr; c.Dr7 = (c.Dr7 & ~0xF0003ull) | 1ull | (1ull << 16) | (3ull << 18); if (SetThreadContext(h, &c)) ++set; else ++skipped; } else ++skipped; }
+        else { c.Dr0 = pv->dr0; c.Dr7 = pv->dr7; if (SetThreadContext(h, &c)) ++set; else ++skipped; } }
+      else ++skipped;
+      ResumeThread(h); }
+    CloseHandle(h);
+  } while (Thread32Next(snap, &te));
+  CloseHandle(snap);
+}
+}
+void m21bmWatch(std::uint64_t now) {
+  using namespace m21bm;
+  if (state == 0) {
+    const std::uintptr_t m = ws_camref_this;
+    if (!(gfFaceAirNow.load() || gfAir.load()) || !m || killed.load() || !faceWrImage) return;
+    static PVOID veh = AddVectoredExceptionHandler(1, handler); if (!veh) { state = 2; return; }
+    addr = m + 0x88; unsigned set = 0, skipped = 0; armed.store(true); setAll(true, set, skipped); armMs = now; state = 1;
+    msm2::writeLog("WS_CAM_WATCH event=arm addr=0x%llx threads_set=%u skipped=%u", (unsigned long long)addr, set, skipped); return; }
+  if (state == 1 && now - armMs >= 1000) {
+    unsigned set = 0, skipped = 0; setAll(false, set, skipped); armed.store(false); state = 2;
+    msm2::writeLog("WS_CAM_WATCH event=disarm restored=%u failed=%u writes=%u overflow=%u", set, skipped, total.load(), overflow.load());
+    for (auto& h : hits) { const std::uintptr_t r = h.rip.load(); if (!r) break; const bool in = r >= faceWrImage && r - faceWrImage < faceWrImageSize;
+      HMODULE mod = nullptr; if (!in) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(r), &mod);
+      msm2::writeLog("WS_CAM_WATCH hit rip=0x%llx image_rva=0x%llx in_image=%u count=%u module_off=0x%llx", (unsigned long long)r, (unsigned long long)(in ? r - faceWrImage : 0), unsigned(in), h.n.load(),
+        (unsigned long long)(mod ? r - reinterpret_cast<std::uintptr_t>(mod) : 0)); } }
+}
 void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool available, float sx, float sy, bool stick) noexcept {
   auto now = GetTickCount64();
   if (engagedManager.load()) {
@@ -4607,6 +4659,7 @@ void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool a
   m5ePitch(snapshot, now);
   m21CamTarget(snapshot, now);
   camFollowLog();
+  m21bmWatch(now);
   if (now - statusLastMs >= 5000 && statusLogs < 40) { statusLastMs = now; ++statusLogs;
     float f[3]{}; bool fOk = ws_camref_this && ws_camref_this <= UINTPTR_MAX - 0x1000 && msm2::readMemory(ws_camref_this + 0xD34, f, sizeof f);
     msm2::writeLog("WS_CAMERA_DIAG_STATUS installed=%u killed=%u manager=0x%llx raw=0x%llx callers_seq=%llu hero=0x%llx pos=%.1f,%.1f,%.1f cam_f_read=%u cam_f=%.3f,%.3f,%.3f dist_slots=%u pitch_samples=%u pitch_range=%.2f..%.2f pitch_logs=%u engaged=%u",

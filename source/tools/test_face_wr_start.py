@@ -465,3 +465,8 @@ print("M21bl-r1 PASS")
 # M21bl-r2: search for the game's internal follow state when the point drops our write
 assert 'WS_CAM_SRC search=%u where=%s%u base=0x%llx off=0x%x' in code and 'look("cam", 0, cam, cb, 0x1000 / 4);' in code
 print("M21bl-r2 PASS")
+# M21bm: one-shot 1 s hardware write watch on the camera follow point (+0x88), restored threads, log only
+assert 'void m21bmWatch(std::uint64_t now) {' in code and '  m21bmWatch(now);' in code
+assert 'c.Dr7 = (c.Dr7 & ~0xF0003ull) | 1ull | (1ull << 16) | (3ull << 18);' in code and 'if ((c.Dr7 & 0xFF) == 0)' in code
+assert 'WS_CAM_WATCH event=disarm restored=%u' in code
+print("M21bm PASS")

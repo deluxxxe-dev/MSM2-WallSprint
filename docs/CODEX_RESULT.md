@@ -1,3 +1,14 @@
+# M21bm - one-shot hardware write watch on the camera follow point (2026-12-08)
+- M21bl-r3 runtime (log 20261208-193001, VERIFIED-RUNTIME): with all five copies clamped, the 50 ms scan sees <= 1.0 m (A_max 1.000)
+  but each frame the game value before our write still lags up to 6.4 m and moves ~0.16 m/frame (~8-10 m/s) toward the
+  hero: its state is not in the manager / depth-1 / camera object. HYPOTHESIS: a speed-capped follower; whether the
+  view uses our copy is unknown.
+- Static scan of the image (legacy + VEX stores with disp32 0x88/0x94/0xDC/0xE8/0x1F0 within 0x400 bytes) found no
+  matching writer function (only unrelated integer copies / stack locals).
+- Diagnostic added: at the first MOD air, DR0 write watch (4 bytes) on manager +0x88 in all other threads with a free
+  DR7 for 1 s, vectored handler counts return addresses; threads restored. Log `WS_CAM_WATCH arm/disarm/hit rip
+  image_rva count`. Next: disassemble the writer to find its source state and clamp/write that.
+
 # M21bl-r3 - clamp also +0x94 / +0xE8 (2026-12-08)
 - M21bl-r2 runtime (log 20261208-191738, VERIFIED-RUNTIME): each time +0x88 lost our write, the game's value stood at manager +0x88,
   +0x94, +0xDC, +0xE8 and +0x1F0 (obj hits were the manager itself through a self pointer); nothing in the camera object.
