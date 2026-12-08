@@ -1,3 +1,9 @@
+# M21aw - R2: inward plane cap 2.5 m (Claude Code on the owner PC, 2026-12-08)
+- M21av runtime (log 20261208-102121): face -> side wrap again fine (`settle_plane_in` 0.23 m, idle). Ground wrap: the
+  plane moved in 1.0 m within 0.3 s (cap) and the game then snapped the hero another 0.85-0.9 m inward every frame (stable
+  game_pos x=-184.72: the real wall under the roof overhang, 1.65 m inside the guessed plane); still no face idle and a
+  slow slide.
+- Change: the cap is 2.5 m per wrap. Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21av - R2: plane follows the game inward after a wrap (Claude Code on the owner PC, 2026-12-08)
 - M21au runtime (logs 20261208-100420 / -100754):
   - face -> side wrap: `settle_end reason=idle refusals=513` when the hero stopped; walking 4 s more on the side face

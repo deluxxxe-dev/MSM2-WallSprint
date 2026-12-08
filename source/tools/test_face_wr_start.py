@@ -377,6 +377,6 @@ assert 'geSettleUntilMs.store(0);\n  gfSummary(why);' in code
 print('M21au PASS')
 # M21av: during the post-wrap refusal the plane follows a pinned hero the game moved inward (1.0 m cap per wrap).
 assert 'if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {' in code
-assert 'if(dIn<-0.01f && used<1.f && nn>0.8f && std::isfinite(dIn+nn)) {' in code
+assert 'if(dIn<-0.01f && used<2.5f && nn>0.8f && std::isfinite(dIn+nn)) {' in code
 assert code.index('event=settle_plane_in') < code.index('gfL.stop.beginFrame(dt,facePlaneDistance(current,p0,n0));')
 print('M21av PASS')

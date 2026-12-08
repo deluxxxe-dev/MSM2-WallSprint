@@ -2709,12 +2709,14 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // outside the real wall; the game's own fall toward the face gravity moved the hero inward 0.1-0.6 m per frame (its
   // speed growing because the fall request is refused) and the clamp put it back on the plane each frame, so it never
   // reached the wall nor the face idle (slow slide, x jitter). While the post-wrap refusal runs, a pinned hero moved
-  // inward by the game takes the plane with it (at most 1.0 m in total per wrap): the game's collision finds the wall.
+  // inward by the game takes the plane with it (at most 2.5 m in total per wrap): the game's collision finds the wall.
+  // (log 20261208-102121 01:24:01-09: with a 1.0 m cap the game still snapped the hero 0.85-0.9 m further in every frame,
+  // to the real wall 1.65 m inside the guessed plane under the roof overhang.)
   if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {
     float dIn=facePlaneDistance(current,p0,n0), used=geSettleShift.load(std::memory_order_relaxed);
     float nn=n0[0]*n0[0]+n0[1]*n0[1]+n0[2]*n0[2];
-    if(dIn<-0.01f && used<1.f && nn>0.8f && std::isfinite(dIn+nn)) {
-      float sft=std::fmin(-dIn,1.f-used);
+    if(dIn<-0.01f && used<2.5f && nn>0.8f && std::isfinite(dIn+nn)) {
+      float sft=std::fmin(-dIn,2.5f-used);
       for(int i=0;i<3;++i) { p0[i]-=sft*n0[i]/nn; gfP0[i].store(p0[i]); }
       geSettleShift.store(used+sft,std::memory_order_relaxed);
       unsigned sl=geSettleShiftLogs.fetch_add(1);
