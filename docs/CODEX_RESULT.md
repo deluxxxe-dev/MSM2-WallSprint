@@ -8,6 +8,13 @@
 - Change (diagnostic only): the stick log names the source when the keyboard stick is not used (`wgi_pad` = pad stick
   > 0.2, `wgi_kb_off` = game window not in front or no key) and logs the pad values (`WS_KEYBOARD_STICK_PAD`, <= 20).
 - Open: sprint on the face (ground-equivalent controls), diagonal D walk (key mapping item).
+- Stuck case (13:04:40-13:07:12, VERIFIED-RUNTIME): D held at the side edge of the spawn face walked off (release
+  `world_down_window_acceleration`, v_plane 8.9), the face-gravity fall went 35 m along -n and landed by contact on another
+  building (hero (-191.4, 43.9, 80.7), 34 m behind the spawn plane). Afterwards the actor Up / mover m600 stayed at the old
+  normal (-0.28, 0, 0.96) while the substituted hero gravity read (-1, 0, 0); the game stayed in its fall/landing loop
+  (0xB44E0B0 / 0xB459DD0, slot 26 forced true, since_air 193 s) and Space did not jump (charge rise 0.00-0.43 m).
+  HYPOTHESIS: the contact landing keeps the old face plane on a surface with a different normal, so the game never finds
+  ground. Open; needs the contact surface normal at a fall-contact landing.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bt PASS.
 
 # M21bs - R3: landing carry survives the held fall/landing states
