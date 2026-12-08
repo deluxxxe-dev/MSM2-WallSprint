@@ -1,3 +1,14 @@
+# M21av - R2: plane follows the game inward after a wrap (Claude Code on the owner PC, 2026-12-08)
+- M21au runtime (logs 20261208-100420 / -100754):
+  - face -> side wrap: `settle_end reason=idle refusals=513` when the hero stopped; walking 4 s more on the side face
+    (no LB) had no fall; at the real top edge of the side face the walk-off kept the face gravity in the air and the hero
+    landed on the building opposite (by design). Face -> face wrap: VERIFIED-RUNTIME OK (2 runs).
+  - ground wrap: `ground_request`, pivot 329 ms, hold on the wall below; but the hero then slid slowly with x jumping
+    between -185.9 and -186.7 and never reached face idle (fall refused to the 20 s cap). Force samples: the guessed plane
+    lay ~0.7 m outside the real wall; every frame the game moved the hero 0.1-0.6 m inward (its own fall toward the face
+    gravity, speed growing) and the clamp put it back on the plane.
+- Change: while the post-wrap refusal runs, a pinned hero moved inward by the game takes the plane with it (at most
+  1.0 m per wrap, `settle_plane_in`). Checks: mingw syntax, test_face_wr_start.py PASS. Runtime: pending.
 # M21au - R2: post-wrap fall refusal lasts until the face idle (Claude Code on the owner PC, 2026-12-08)
 - M21at runtime (log 20261208-094930):
   - face -> side wrap (right mouse + W on the glass face): one wrap, `pivot_end` 328 ms, then 2.8 s of walking on the

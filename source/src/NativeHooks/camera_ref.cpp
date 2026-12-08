@@ -2007,6 +2007,8 @@ constexpr std::uint64_t kBCancelBlockMs=1500,kTransferSettleMs=1000;
 // M21h: last pinned on-face position and in-plane travel direction (game thread), used when the game starts its
 // ledge state at a face edge.
 std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gfEdgeValid{false};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
+// M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
+std::atomic<std::uint64_t> geSettleUntilMs{0}; std::atomic<unsigned> geSettleRefusals{0}, geSettleShiftLogs{0}; std::atomic<float> geSettleShift{0.f};
 struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},delay{},dir[3]{},speed{}; } gfWrap; std::atomic<bool> geWrapHold{false},geForceHold{false};std::atomic<std::uint64_t> geWsExitMs{0};std::atomic<float> geFromN[3]{};std::atomic<std::uint64_t> geTransferMs{0}; std::atomic<unsigned> gfWrapLogs{0};
 // M21ap (owner 2026-12-08 R2, log 20261208-072039): during the 0.25 s gravity turn of an LB wrap the hero position was not
 // controlled; the game walked it on past the edge and the new hold started 0.86-1.44 m off the new face (float). While the
@@ -2703,6 +2705,22 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if(gfL.planeHistory.changed(p0)) gfLogPlane("follow");
     }
   }
+  // M21av (log 20261208-100754 01:10:18-21): after a ground wrap the guessed plane (walk position + 0.4 m) lay ~0.7 m
+  // outside the real wall; the game's own fall toward the face gravity moved the hero inward 0.1-0.6 m per frame (its
+  // speed growing because the fall request is refused) and the clamp put it back on the plane each frame, so it never
+  // reached the wall nor the face idle (slow slide, x jitter). While the post-wrap refusal runs, a pinned hero moved
+  // inward by the game takes the plane with it (at most 1.0 m in total per wrap): the game's collision finds the wall.
+  if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {
+    float dIn=facePlaneDistance(current,p0,n0), used=geSettleShift.load(std::memory_order_relaxed);
+    float nn=n0[0]*n0[0]+n0[1]*n0[1]+n0[2]*n0[2];
+    if(dIn<-0.01f && used<1.f && nn>0.8f && std::isfinite(dIn+nn)) {
+      float sft=std::fmin(-dIn,1.f-used);
+      for(int i=0;i<3;++i) { p0[i]-=sft*n0[i]/nn; gfP0[i].store(p0[i]); }
+      geSettleShift.store(used+sft,std::memory_order_relaxed);
+      unsigned sl=geSettleShiftLogs.fetch_add(1);
+      if(sl<60 && (sl<4 || sl%10==0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_plane_in step=%.3f total=%.3f",sft,used+sft);
+    }
+  }
   gfL.stop.beginFrame(dt,facePlaneDistance(current,p0,n0));
   // A pinned hero displaced away from the followed plane must fall back toward it, never hover there.
   float restD = facePlaneDistance(current, p0, n0);
@@ -3275,7 +3293,6 @@ constexpr std::uintptr_t kLedgeStateRva = 0xB45E2B0;
 // M21au (log 20261208-094930 00:53:27-30): after a ground wrap the game asked for its fall for the whole 3 s walk and
 // fell when the window ran out (then hung in its fall pose on the wall). The refusal now lasts until the game reaches
 // its face idle 0xB4595E0 (seen to end the requests in the same log at 00:51:50), the hold ends, or 20 s.
-std::atomic<std::uint64_t> geSettleUntilMs{0}; std::atomic<unsigned> geSettleRefusals{0};
 bool wrapSettleRefuse(std::uintptr_t requested) {
   if (!requested || requested - wrRequestImage != 0xB44E0B0 || !ws::drive::wsWrapPivot.load(std::memory_order_relaxed) || killed.load()) return false;
   const std::uint64_t ms = GetTickCount64(), until = geSettleUntilMs.load(); if (ms >= until) return false;
@@ -3971,7 +3988,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
         if (gePivot.on.exchange(false)) { msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart));
-          geSettleRefusals.store(0); geSettleUntilMs.store(GetTickCount64() + 20000); }
+          geSettleRefusals.store(0); geSettleShift.store(0.f); geSettleUntilMs.store(GetTickCount64() + 20000); }
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");

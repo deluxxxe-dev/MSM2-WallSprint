@@ -369,9 +369,14 @@ print('M21as PASS')
 assert 'bool wrapSettleRefuse(std::uintptr_t requested) {' in code
 assert 'if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;' in code
 assert code.count('wrapSettleRefuse(requested) || ledgeWrap(requested)')==4
-assert 'geSettleRefusals.store(0); geSettleUntilMs.store(GetTickCount64() + 20000); }' in code
+assert 'geSettleRefusals.store(0); geSettleShift.store(0.f); geSettleUntilMs.store(GetTickCount64() + 20000); }' in code
 print('M21at PASS')
 # M21au: the refusal ends at the game's face idle or the hold end (20 s cap).
 assert 'if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog(' in code
 assert 'geSettleUntilMs.store(0);\n  gfSummary(why);' in code
 print('M21au PASS')
+# M21av: during the post-wrap refusal the plane follows a pinned hero the game moved inward (1.0 m cap per wrap).
+assert 'if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {' in code
+assert 'if(dIn<-0.01f && used<1.f && nn>0.8f && std::isfinite(dIn+nn)) {' in code
+assert code.index('event=settle_plane_in') < code.index('gfL.stop.beginFrame(dt,facePlaneDistance(current,p0,n0));')
+print('M21av PASS')
