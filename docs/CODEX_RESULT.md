@@ -1,3 +1,15 @@
+# M21cd - face landing settle also in the game's landing state
+
+- M21cb diagnostic runtime (log 20261209 16:32:55-33:06, VERIFIED-RUNTIME, spawn face, keyboard): D+Shift carried the
+  hero past the top edge (M21ca), it landed (`contact`, original plane_d -2.55) on the parapet. In the following
+  landing/fall loop the game reported air_flag 2 and ground_h 0.37 -> 0.16-0.30 while plane_d swung -0.13 <-> -0.27
+  (plane_d + ground_h ~ -0.43: the game's ground lies 0.43 m inside the MOD plane). Decision: near ground -> extend the
+  M21ba settle.
+- Change (one): `landFallSettle` (M21ba: lower the hero and the plane along the normal onto the game's ground, <= 0.6 m,
+  1.5 s after a face landing) also runs while the game is in its landing 0xB459DD0 (M21by keeps it there).
+- Expected: flag 0 within the window, then the game's face idle; no shake. Runtime check pending.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cd PASS.
+
 # M21cc - cancel WS like B when a landing off the face gets stuck in a fall/landing swap
 
 - M21cb runtime (log 20261209 16:20:30-50, VERIFIED-RUNTIME, spawn face, keyboard): a face jump + zip down the face

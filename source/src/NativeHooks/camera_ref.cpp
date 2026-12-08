@@ -2579,12 +2579,15 @@ void landCarryStep(float* q,const float* n,float dt,double now){
 void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   double land=gfFaceLandingTime.load(); std::uintptr_t c=gHeroClassStateRva.load();
   float h=-1.f; std::uint8_t fl=0;
-  bool window=land>0&&now-land<1.5&&!gfL.walkoff.active&&c==0xB44E0B0&&gbAddr>0x5F4&&dt>0.f&&dt<0.1f;
+  // M21cd (log 20261209 16:32:56-33:06, VERIFIED-RUNTIME): past the top edge the hero landed on the parapet 0.35-0.43 m
+  // above the game's ground (flag 2); M21by keeps the game in its landing 0xB459DD0, so this settle (fall state only) never
+  // ran and the hero shook 0.13 m along the normal in a 1.8 s landing/fall loop. The settle also runs in the landing.
+  bool window=land>0&&now-land<1.5&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0)&&gbAddr>0x5F4&&dt>0.f&&dt<0.1f;
   if(window){msm2::readMemory(gbAddr-0x5F4+0x440,&h,4);msm2::readMemory(gbAddr-0x5F4+0x45C,&fl,1);}
   bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<0.6f&&gfL.lfsMoved<0.6f;
   if(!act){ if(gfL.lfsOn){gfL.lfsOn=false;
       msm2::writeLog("WS_FACE_LAND_SETTLE event=end reason=%s t=%.3f frames=%u moved_in=%.3f undone_down=%.3f h0=%.3f h=%.3f flag=%u state=0x%llx",
-        !window ? (c!=0xB44E0B0 ? "state":"window") : fl!=2 ? "grounded_flag" : h<=0.02f ? "grounded_height" : "cap",
+        !window ? (c!=0xB44E0B0&&c!=0xB459DD0 ? "state":"window") : fl!=2 ? "grounded_flag" : h<=0.02f ? "grounded_height" : "cap",
         now-gfL.lfsStart,gfL.lfsFrames,gfL.lfsMoved,gfL.lfsUndone,gfL.lfsH0,h,unsigned(fl),(unsigned long long)c);}
     if(!window){gfL.lfsMoved=0.f;}
     return; }
