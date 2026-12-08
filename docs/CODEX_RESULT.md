@@ -1,3 +1,13 @@
+# M21cf - ground entry re-expresses the camera forward like an edge wrap
+
+- Runtime (log 20261209 17:39:29-54, VERIFIED-RUNTIME, spawn face, keyboard; screenshot): after the roof -> face ground
+  entry (`WS_GROUND_ENTRY event=start ... from=0,1,0`) the camera looked down the face (street at the screen top), W moved
+  the hero 1.0 m sideways (dy -0.2) and A 1.8 m down the face: the key map was 90 deg off. No `WS_CAMERA_WRAP_FWD`
+  event: static, `camFwdArm` and `camWrapTurnUntilMs` are only set at the face edge wrap pivot (M21bf/M21bc).
+- Change (one): a ground entry that is not a face transfer arms the same forward re-expression and the 2 s camera turn.
+- Expected: after the ground entry W walks the hero where the camera looks (down the face here). Runtime check pending.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cf PASS.
+
 # Runtime M21ce (no code change)
 
 - LB-only wrap (owner item, log 20261209 17:36, VERIFIED-RUNTIME, keyboard): the same hop + walk off the spawn roof edge

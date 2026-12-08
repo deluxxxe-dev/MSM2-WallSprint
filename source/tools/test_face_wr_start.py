@@ -525,3 +525,6 @@ print('M21cd PASS')
 
 assert '// M21ce (log 20261209 16:44:59.878' in code and 'M21ba/M21cd settle window never opened' in code
 print('M21ce PASS')
+
+assert 'if (!transfer) { camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true); }' in code
+print('M21cf PASS')
