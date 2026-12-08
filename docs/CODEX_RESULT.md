@@ -1,3 +1,15 @@
+# M21bf-r1 - right mouse (LB) works before the first WS of a session (2026-12-08)
+- Runtime (log 20261208-150107, VERIFIED-RUNTIME): Windows saw the injected right button down, but no `WS_KEYBOARD_LB`
+  appeared and the roof walk-off with the right mouse held had `lb=0`: the keyboard thread started only with the face
+  thread (first WS hold). It now starts once on the first game input read as well.
+- M21bf first runtime (log 20261208-145659 06:00:02, VERIFIED-RUNTIME): `WS_CAMERA_WRAP_FWD event=arm base=block
+  fwd=0.362,0.010,0.932 (= +t, the travel was -t) block_right=-0.054,0.989,-0.139`; 0.44 s later the game's own block
+  forward was 0.947,0.010,-0.321 (~ the old normal): the forward input is NOT constant across the face transfer (M6r
+  constant only within one WS session). The corner was a door recess with steps (hero went up 0.7 m and onto the step top),
+  so the stick continuation was not judged. Also: Overstrike opened from the Start menu used `<game>\Overstrike\Mods Library`
+  (old c38 WS installed once); relaunched with WorkingDirectory=<game> and reinstalled c48.
+- Checks: mingw syntax, test PASS.
+
 # M21bf - R2/R6: the camera turns rigidly round the edge so the held stick continues round it (2026-12-08)
 - Evidence (log 20261208-143048 05:34:24-28, VERIFIED-RUNTIME): after the wrap the held W walked the hero back over the
   edge (+old normal ~1 m/s) and he wrapped back 1.2 s later. Camera map check: before the wrap the walk matched -row0 of

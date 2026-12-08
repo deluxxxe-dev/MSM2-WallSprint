@@ -900,8 +900,14 @@ DWORD WINAPI kbThread(void*) {
     wgiLbDown.store(kbLbDown.load());
     float x, y; kbStick(x, y); wgiLx.store(x); wgiLy.store(y); kbStickLog(x, y, "poll"); }
 }
+// M21bf-r1 (log 20261208-150107, VERIFIED-RUNTIME): the keyboard thread (right mouse = LB) started only with the first face
+// hold, so before the first WS of a session the right mouse never counted as LB (no ground edge wrap on a roof). It now
+// starts once on the first game input read (or with the face thread, whichever comes first).
+void kbStartOnce() { static std::atomic<bool> started{false};
+  if (ws::drive::wsKeyboardStick.load() && !started.exchange(true)) { if (HANDLE k = CreateThread(nullptr, 0, kbThread, nullptr, 0, nullptr)) CloseHandle(k); else started.store(false); } }
 HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
   HRESULT hr = wgiReadOrig(self, r);
+  kbStartOnce();
   if (SUCCEEDED(hr) && r) testPadApply(r);
   if (fromSelf(__builtin_return_address(0))) return hr;
   wgiReads.fetch_add(1, std::memory_order_relaxed);
@@ -3780,7 +3786,7 @@ void gmInstall(std::uintptr_t image, std::size_t imageSize) {
   msm2::writeLog("WS_MOVER_HOOK installed=%u rva=0x3519e10 sha256=%s enabled=%u", unsigned(ok), hash[0] ? hash : "none", unsigned(ws::drive::wsGravityMover.load()));
 }
 void gfStartThread() { if (!gfThreadRunning.exchange(true)) { if (HANDLE h = CreateThread(nullptr, 0, gfThread, nullptr, 0, nullptr)) CloseHandle(h); else gfThreadRunning.store(false);
-    if (ws::drive::wsKeyboardStick.load()) { if (HANDLE k = CreateThread(nullptr, 0, kbThread, nullptr, 0, nullptr)) CloseHandle(k); } } }
+    kbStartOnce(); } }
 // M20c: read-only scan for direct calls/jumps to the state-transition helper RVA 0x367E5B0 (the function whose calls
 // start WR Init/Entry, analysis/M20B_OWNER_RESULT_20261126.md). Logs every E8/E9 rel32 site in executable sections with
 // its pdata function, and dumps up to 0x200 bytes before each of the first 12 sites. Background thread, once. Log only.

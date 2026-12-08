@@ -433,3 +433,6 @@ assert '  exitBlend(r8);\n  wrapForward(rdx);' in code
 assert 'if (had) rotateMinimal(camFwdFrom, camUp, camFwd0, base);' in code
 assert 'std::memcpy(reinterpret_cast<void*>(rdx), f, 12);' in code
 print("M21bf PASS")
+# M21bf-r1: the keyboard thread (right mouse = LB) starts on the first input read, not only with the first face hold
+assert 'HRESULT hr = wgiReadOrig(self, r);\n  kbStartOnce();' in code and '    kbStartOnce(); } }' in code
+print("M21bf-r1 PASS")
