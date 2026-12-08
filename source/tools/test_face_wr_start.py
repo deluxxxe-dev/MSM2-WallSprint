@@ -498,3 +498,6 @@ print("M21bu PASS")
 # M21bv: state requests while held on a face are logged on every request path
 assert code.count('faceReqLog(requested, allow, "') == 4 and 'WS_FACE_STATE_REQUEST rva=0x%llx' in code
 print("M21bv PASS")
+# M21bw: auto jump (no press) refused while held on a face
+assert 'bool faceAutoJumpRefuse(std::uintptr_t requested)' in code and 'reason=auto_jump_no_press' in code and code.count('faceAutoJumpRefuse(requested)') == 2
+print("M21bw PASS")

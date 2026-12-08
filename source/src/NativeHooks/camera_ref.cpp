@@ -3701,14 +3701,27 @@ void faceReqLog(std::uintptr_t requested, bool allow, const char* path) {
   if (requested && gfOn.load(std::memory_order_relaxed)) { static std::uintptr_t lastReq = 0; static unsigned rl = 0; const std::uintptr_t rr = requested - wrRequestImage;
     if (rr != lastReq && rl < 200) { lastReq = rr; ++rl; msm2::writeLog("WS_FACE_STATE_REQUEST rva=0x%llx allow=%u pinned=%u face_air=%u stick=%.2f,%.2f kb_jump_age_ms=%lld path=%s", (unsigned long long)rr, unsigned(allow), unsigned(gfPinnedNow.load()), unsigned(gfFaceAirNow.load()), wgiLx.load(), wgiLy.load(), kbJumpMs.load() ? (long long)(GetTickCount64() - kbJumpMs.load()) : -1LL, path); } }
 }
+// M21bw (owner item: ground-equivalent sprint; log 13:45:29.833, VERIFIED-RUNTIME): sprinting up the face (D+Shift) the
+// game requested its jump state 0xB44F0A0 after 0.74 s with no jump press (last Space 30 s before) and again right after
+// each landing (repeated auto jumps); on flat ground a sprint does not jump by itself. While held on a face (not in the
+// face air), a jump-state request without a jump press in the last 300 ms is refused. F8 stops it.
+std::atomic<unsigned> faAutoJumpRefused{0};
+bool faceAutoJumpRefuse(std::uintptr_t requested) {
+  if (!requested || requested - wrRequestImage != 0xB44F0A0 || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
+  const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
+  if (press && ms - press <= 300) return false;
+  const unsigned n = faAutoJumpRefused.fetch_add(1);
+  if (n < 40 || n % 100 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb44f0a0 reason=auto_jump_no_press n=%u press_age_ms=%lld stick=%.2f,%.2f", n + 1, press ? (long long)(ms - press) : -1LL, wgiLx.load(), wgiLy.load());
+  return true;
+}
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
   faceReqLog(requested, allow, "hold");
-  if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
+  if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
 }
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "veto");
-  if (entryJumpRefuse(requested)) return false;
+  if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested == wrRequestImage + kWrStateRva) { wrVetoFired = true; if (!wrCtxCaptured) wrCaptureContext(owner, context); return false; }
   return allow;

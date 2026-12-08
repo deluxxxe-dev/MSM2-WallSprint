@@ -1,3 +1,15 @@
+# M21bw - sprint on the face: no auto jump without a press
+
+- M21bv runtime (13:45:13-30, VERIFIED-RUNTIME, spawn face, keyboard): A+Shift (down the face) 1.6 s: no jump request.
+  D+Shift (up the face): the game requested 0xB44F0A0 on the `veto` request path 0.74 s after the sprint start (allow=1,
+  last Space 30 s earlier), took off at 7.1 m/s, and after the landing (0xB44FD00) requested 0xB44F0A0 again within 15 ms
+  (repeated auto jumps up the face).
+- Change (one): `faceAutoJumpRefuse` refuses a 0xB44F0A0 request on the hold and veto paths while the face hold is pinned
+  and not in the face air, unless a keyboard Space / pad A press is <= 300 ms old. Log `WS_FACE_STATE_REFUSED
+  reason=auto_jump_no_press`. F8 stops it.
+- HYPOTHESIS: the game then keeps its sprint (0xB4519A0) like on flat ground.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bw PASS.
+
 # M21bv - sprint on the face: state request diagnostic
 
 - Correction to M21bt (log 20261208-220104 13:03:52.9-53.9, VERIFIED-RUNTIME): Shift does sprint on the face. The first
