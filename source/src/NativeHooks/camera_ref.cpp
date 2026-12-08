@@ -792,6 +792,8 @@ std::atomic<int> chState{kChIdle}; std::atomic<std::uint64_t> chStart{0}, chGive
 // M10t: the jump height of the last WS jump release (normal 1.8 m, charge 15 -> 39 m like the ground curve) for the
 // wall-gravity launch along the wall normal.
 std::atomic<float> gfJumpH{0}; std::atomic<std::uint64_t> gfJumpMs{0}, gfStopMs{0};
+// M21cp (R5): the face charge release (M21co) stores its hold; the face jump launch uses the vanilla ground charge height.
+std::atomic<std::uint64_t> gfChargeReleaseMs{0}, gfChargeHoldMs{0};
 float chargeK(std::uint64_t ms) {
   if (ms < 500) return 1.f;
   float h = 15.f + 24.f * std::fmin(1.f, float(ms - 500) / 600.f);
@@ -3070,7 +3072,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if(useFwd)for(int i=0;i<3;++i)keep[i]=up3[i]*fu+side3[i]*fs;
       airFacingBegin(!still ? gfL.airVel : useFwd ? keep : gfL.moveVel,n0); }
     gfL.facing.begin(facingId,qpcSec(now),mvA ? mvA : p,gfFacingPressUp.load(),gfFacingPressSide.load());
-    { float v = std::sqrt(2.f * kGfG * 1.8f); for (int i = 0; i < 3; ++i) gfL.vg[i] = n0[i] * v; for (float& c : gfL.dash) c = 0.f; }
+    // M21cp (R5; log 20261209-062214 21:24:33.16, VERIFIED-RUNTIME): after M21co the face charge release took off with the
+    // fixed 1.8 m arc (takeoff_v_n 10.9, plane_d max 1.75 m) after a 1.2 s hold; the same hold on the street rose 40.3 m.
+    // A launch within 200 ms of a charge release uses the vanilla ground curve h(hold) (chargeK: 15 m at 0.5 s to 39 m at 1.1 s).
+    { float h = 1.8f; const std::uint64_t cr = gfChargeReleaseMs.exchange(0), cms = GetTickCount64();
+      if (cr && cms - cr < 200) { const std::uint64_t hold = gfChargeHoldMs.load(); const float k = chargeK(hold); h = 1.8f * k * k;
+        msm2::writeLog("WS_FACE_CHARGE_JUMP event=launch hold_ms=%llu height_m=%.1f v_n=%.2f", (unsigned long long)hold, h, std::sqrt(2.f * kGfG * h)); }
+      float v = std::sqrt(2.f * kGfG * h); for (int i = 0; i < 3; ++i) gfL.vg[i] = n0[i] * v; for (float& c : gfL.dash) c = 0.f; }
     { float v[3]; for(int i=0;i<3;++i) v[i]=gfL.airVel[i]+gfL.vg[i];
       gfL.jumpTrace.start(qpcSec(now),mvA ? mvA : p,v,wgiLx.load(),wgiLy.load(),gfL.airSource);
       faceJumpTrace("takeoff",mvA ? mvA : p,n0,qpcSec(now)); }
@@ -3758,6 +3766,7 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
   // charge state is the release of a held jump, not an auto jump.
   if (gHeroClassStateRva.load() == 0xB4596D0) { static std::atomic<unsigned> chargeLogs{0};
     if (chargeLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_CHARGE_JUMP event=allowed rva=0x%llx press_age_ms=%lld", (unsigned long long)rva, press ? (long long)(ms - press) : -1LL);
+    gfChargeHoldMs.store(press ? ms - press : 0); gfChargeReleaseMs.store(ms);
     return false; }
   // M21cj (owner item: ground-equivalent controls; log 20261209-033227, VERIFIED-RUNTIME): the game's height above its ground
   // (X+0x440, along the face gravity) at the first refusal was 0.52 m at a mid-face step, ~0.77 m at a step on the upper face

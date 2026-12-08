@@ -1,3 +1,13 @@
+# M21cp - R5: the face charge jump uses the vanilla charge height
+
+- Runtime M21co (log 20261209-062214 21:24:31.9-33.8, VERIFIED-RUNTIME): Shift+Space 1.2 s on the face: 0xB4596D0 ->
+  `WS_FACE_CHARGE_JUMP event=allowed press_age_ms=1204` -> jump 0xB44F0A0 -> MOD face jump with the fixed arc
+  (takeoff_v_n 10.900, max plane_d 1.75 m, back on the face at 0.65 s). The charge passes; the height does not.
+- Change: the charge release stores its hold; a face jump launch within 200 ms of it uses h = 1.8 * chargeK(hold)^2
+  (the existing vanilla ground curve: 15 m at 0.5 s to 39 m at >= 1.1 s; < 0.5 s stays 1.8 m) for v = sqrt(2 g h);
+  `WS_FACE_CHARGE_JUMP event=launch hold_ms height_m v_n`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cp PASS.
+
 # M21co - R5: the charge-jump release passes the auto-jump refusal
 
 - Keyboard reference (log 20261209-060210, street, VERIFIED-RUNTIME): Space held 0.15/0.6/1.2 s standing = plain jumps

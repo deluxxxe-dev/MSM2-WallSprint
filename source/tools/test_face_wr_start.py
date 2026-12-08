@@ -551,3 +551,7 @@ print('M21cn PASS')
 
 assert 'if (gHeroClassStateRva.load() == 0xB4596D0) { static std::atomic<unsigned> chargeLogs{0};' in code and 'WS_FACE_CHARGE_JUMP event=allowed' in code
 print('M21co PASS')
+
+assert 'if (cr && cms - cr < 200) { const std::uint64_t hold = gfChargeHoldMs.load(); const float k = chargeK(hold); h = 1.8f * k * k;' in code
+assert 'gfChargeHoldMs.store(press ? ms - press : 0); gfChargeReleaseMs.store(ms);' in code
+print('M21cp PASS')
