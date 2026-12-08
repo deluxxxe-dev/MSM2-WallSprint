@@ -1,3 +1,15 @@
+# M21bi reverted - changing the forward input does not change the wall key mapping (2026-12-08)
+- M21bi-r1 runtime (log 20261208-170051 08:03:09-31, VERIFIED-RUNTIME): ground wrap onto n=(-0.282,0,0.959) from the
+  usual roof spot; arm 0,0,1 in projection mode. View again looking down the wall. W walked sideways (-t ~1.2 m), A down
+  (27.3 -> 23.0), D up (23.1 -> 27.4): identical to M21bi and to no override. Neither the rotation (M21bi) nor the
+  projection (r1) of rdx+0x00 changed the walk frame or the view after a ground wrap (REJECTED as the fix there).
+- Reading of the three runs (HYPOTHESIS): the walk frame equals the pre-wrap camera frame turned with the gravity (the
+  camera looked along the roof edge; the walk-off was A = left, and after the wrap A continues that way = down, W keeps
+  looking along the edge); it is the VIEW that ends up turned 90 deg to look down the wall. Next: find what turns the
+  view (camera follow / exit blend / setter frame) or turn the walk to the view; needs camera-yaw evidence.
+- Code: M21bi and M21bi-r1 removed (camera_ref.cpp and the test back to the M21bh state); M21bf for face pivots is kept.
+- Checks: mingw syntax, test PASS.
+
 # M21bi-r1 - ground wrap: the forward input is world Z projected onto the wall, not rotated (2026-12-08)
 - M21bi runtime (log 20261208-164622 07:49:17-56, VERIFIED-RUNTIME): ground wrap onto n=(-0.532,0,0.847); arm at the
   camera re-engage with base fwd=(0,0,1). The rotated forward equalled the game's own (world Z turned down the wall,
