@@ -1,3 +1,11 @@
+# Runtime M21cl (no code change)
+
+- Log 20261209-051245 20:14:55-20:15:50 (VERIFIED-RUNTIME), same input sequence as the M21cl defect run (hop, wrap, one
+  D sprint jump, 5x A/D sprint jumps): 40 `skipped_far_ground` (ground_h 11.4-11.6 m during a face jump), landing-move/fall
+  cycles 2 (was a 2.5 s lock at ~130 ms per cycle), walk-off falls of 1.6-28.5 m along the face gravity all ended in
+  contact landings; the hero crossed several faces (z 117 -> 15) and stood on a surface at the end (screenshot).
+  The route differed from the defect run (gf_on 0 at the first sprint jump), so the exact hover spot was not revisited.
+
 # M21cl - no landing hand-off with the game's ground far away
 
 - Stick drop item (log 20261209-044744 20:02:13-20:03:07, VERIFIED-RUNTIME): 11 Shift sprint jumps with A or D held: the
