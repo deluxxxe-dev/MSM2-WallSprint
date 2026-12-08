@@ -1,3 +1,18 @@
+# M21bg - after a wrap the real wall direction is measured from the grounded walk (2026-12-08)
+- M21bf runtime (log 20261208-151502 06:18:20-33, VERIFIED-RUNTIME): right mouse held, roof walk-off -> ground wrap onto
+  n=(-0.281,0,0.960), then W -> face wrap at 06:18:23.6 (back=0.127, `WS_CAMERA_WRAP_FWD arm/writing`). The held W kept
+  walking ROUND the corner (z 114.6 -> 105 along the new face; no walk back), so M21bf fixes the stick continuation there.
+- New problem (same log, VERIFIED-RUNTIME): on the new face the grounded hero stayed at x=-184.478 (real wall x=const)
+  while the followed plane had n=(-0.960,0,-0.281); plane_d grew with distance (1.0 / 1.5 / 2.4 m) and
+  `WS_GRAVITY_FORCE_REAPPROACH` fired every 1 s for 8 s (hero rocked, set_pos pulled him into the wall at up to 19 m/s).
+  8.7 m x sin(16.3 deg) = 2.45 m matches plane_d 2.44 (derived). Cause: the ground-wrap normal is the last walk direction
+  at the roof edge (M21aq, HYPOTHESIS that the wall is square to it), here ~16 deg off; the face pivot turns that guess.
+- Change: for 10 s after a wrap's pivot end, while pinned and grounded (gravity block flag 0, VERIFIED-RUNTIME), every
+  0.8 m of horizontal walk the drift off the plane gives the tilt atan(drift/along); 1.5-20 deg publishes the corrected
+  horizontal normal and the grounded point to the existing face relevel (worker turns half-way per 0.5 s). Only walls
+  (|n.y| < 0.2); a grounded gap > 0.3 s or a normal change restarts the measurement. Log `WS_FACE_MOTION_LEVEL`.
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21bf-r1 - right mouse (LB) works before the first WS of a session (2026-12-08)
 - Runtime (log 20261208-150107, VERIFIED-RUNTIME): Windows saw the injected right button down, but no `WS_KEYBOARD_LB`
   appeared and the roof walk-off with the right mouse held had `lb=0`: the keyboard thread started only with the face

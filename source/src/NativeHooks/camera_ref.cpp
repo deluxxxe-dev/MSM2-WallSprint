@@ -2840,6 +2840,28 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && gbAddr>0x5F4) {   // M21be grounded tracker
     std::uint8_t gf=0xFF; msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);
     if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); }
+    // M21bg (log 20261208-151502 06:18:24-32): the ground-wrap normal is the walk direction at the roof edge (HYPOTHESIS that
+    // the wall is square to it) and the face pivot turns that guess; here it was ~16 deg off the real wall. Walking 8.7 m on,
+    // the game kept the grounded hero on the real wall (x const) and the followed plane drifted 2.4 m away from him: REAPPROACH
+    // every 1 s and the hero rocked. For 10 s after a wrap the grounded horizontal walk (flag 0) is the real wall's tangent:
+    // every 0.8 m the drift off the plane gives the tilt; 1.5-20 deg is published to the face relevel (half-way per 0.5 s).
+    const std::uint64_t mlSs=geSettleStartMs.load(), mlTk=GetTickCount64();
+    if(gf==0 && mlSs && mlTk-mlSs<10000 && std::fabs(n0[1])<0.2f && std::isfinite(current[0]+current[1]+current[2])) {
+      static float mlA[3]{}, mlN[3]{}; static double mlT=-1.0; const double ts=qpcSec(now);
+      float n2[2]={n0[0],n0[2]}; const float n2l=std::hypot(n2[0],n2[1]); n2[0]/=n2l; n2[1]/=n2l;
+      const float nc=mlN[0]*n0[0]+mlN[1]*n0[1]+mlN[2]*n0[2];
+      if(mlT<0.0 || ts-mlT>0.3 || nc<0.99996f) { for(int i=0;i<3;++i){mlA[i]=current[i];mlN[i]=n0[i];} }
+      else { const float v2[2]={current[0]-mlA[0],current[2]-mlA[2]}, h=v2[0]*n2[0]+v2[1]*n2[1], t2[2]={v2[0]-h*n2[0],v2[1]-h*n2[1]}, s=std::hypot(t2[0],t2[1]);
+        if(s>=0.8f && std::isfinite(h+s)) {
+          const float ang=std::atan2(h,s)*57.29578f;
+          if(std::fabs(ang)>=1.5f && std::fabs(ang)<=20.f) {
+            float m[3]={n2[0]-h*t2[0]/(s*s),0.f,n2[1]-h*t2[1]/(s*s)}; const float ml=std::hypot(m[0],m[2]);
+            if(ml>0.5f) { for(int i=0;i<3;++i){geRefN[i].store(m[i]/ml);geRefP[i].store(current[i]);} geRefSeq.fetch_add(1);
+              static std::atomic<unsigned> mlLogs{0};
+              if(mlLogs.fetch_add(1)<60) msm2::writeLog("WS_FACE_MOTION_LEVEL tilt_deg=%.2f drift=%.3f along=%.3f n_old=%.3f,%.3f,%.3f n_meas=%.3f,0,%.3f since_wrap_ms=%llu",ang,h,s,n0[0],n0[1],n0[2],m[0]/ml,m[2]/ml,(unsigned long long)(mlTk-mlSs)); } }
+          for(int i=0;i<3;++i) mlA[i]=current[i]; } }
+      mlT=ts;
+    }
   }
   if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {
     float dIn=facePlaneDistance(current,p0,n0), used=geSettleShift.load(std::memory_order_relaxed);
