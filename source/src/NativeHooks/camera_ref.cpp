@@ -2666,6 +2666,15 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   float along=0;for(int i=0;i<3;++i)along+=(desired[i]-actual[i])*up[i];
   gfL.probe.observe(qpcSec(now));
   float distance=facePlaneDistance(actual,gfL.probe.plane,gfL.probe.normal);int contact=gfL.probe.contact(along,distance);if(!contact)return false;
+  // M21ca (owner spec M21al: without LB the hero walks past the edge and falls along the face gravity; log 20261208-235703
+  // 15:14:25.492-523, VERIFIED-RUNTIME): with the game's edge jump refused (M21bw/bx) the D+Shift sprint (9.6 m/s) reached the
+  // top edge, the game fell, and the face under the hero's back pushed it out 31 ms later (contact_abort): the hero stayed
+  // at the edge in a 1.8 s landing/fall loop and could not move. While the walk still carries the hero along the face
+  // (> 2 m/s) in the first 0.35 s of the fall, that push does not land it, so it carries past the edge like on a roof.
+  { static std::atomic<unsigned> carryLogs{0}; const float planar=gfFallPlanar.load();
+    if(!wgiLbDown.load()&&gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f){
+      if(carryLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=contact_carried t=%.3f v_plane=%.3f plane_d=%.4f game_push_u=%.4f",gfL.walkoff.elapsed,planar,distance,along);
+      return false; } }
   airFacingStep();airFacingEnd(contact==1 ? "contact_abort":"contact");
   for(int i=0;i<3;++i)out[i]=contact==1 ? actual[i] : gfL.probe.before[i];
   if(contact==1)setFaceDistance(out,gfL.probe.plane,gfL.probe.normal,0.f);

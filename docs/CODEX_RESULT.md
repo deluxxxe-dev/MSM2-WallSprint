@@ -1,3 +1,16 @@
+# M21ca - walk past the top edge without LB (no contact landing while the walk carries)
+
+- M21bz runtime (log 20261208-235703 15:14:24-31, VERIFIED-RUNTIME, spawn face, keyboard): D+Shift up the face, 33
+  `auto_jump_no_press` refusals; at the top edge (y=35.1) the game fell, the MOD landed the hero 31 ms later
+  (`contact_abort`, game push 0.019 m) and the game then cycled landing (1.8 s) -> fall -> landing (25 M21by refusals,
+  no more per-frame flicker). A (down the face) did not move the hero: stuck at the edge.
+- Owner spec (M21al): without LB the hero walks past the edge and falls along the face gravity. Before M21bw the game's
+  own edge jump carried the hero over (M21ak runtime).
+- Change (one): `faceFallContact` does not land on a `contact_abort`/contact push while LB is up, the fall is < 0.35 s old
+  and the in-plane fall speed is > 2 m/s (`WS_FACE_FALL event=contact_carried`).
+- Expected: the sprint carries the hero past the top edge, then the face-gravity fall. Runtime check pending.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ca PASS.
+
 # M21bz - face landing fall refusal only on the face plane
 
 - M21by runtime (log 20261208-235703, VERIFIED-RUNTIME, spawn face, keyboard): a standing Space jump on the face landed

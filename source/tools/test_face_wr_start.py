@@ -510,3 +510,6 @@ print('M21by PASS')
 
 assert 'gfPlaneDNow.store(d, std::memory_order_relaxed);' in code and 'std::fabs(pd) > 0.3f) return false;' in code
 print('M21bz PASS')
+
+assert 'event=contact_carried' in code and 'gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f' in code
+print('M21ca PASS')
