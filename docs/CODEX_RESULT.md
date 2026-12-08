@@ -5,6 +5,8 @@
 - Kept for open items: M21bt (keyboard stick source, stick drop item), M21bv (face state requests, used by M21bw-M21cj),
   M21bl (functional follow-point lag write with its trace), M21cb/M21cg/M21ci (ground height, still used for decisions).
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py full run OK (M21bm assertion now checks the removal).
+- Runtime (log 20261209-044744, VERIFIED-RUNTIME): DLL 33,092,273 bytes without WS_CAM_WATCH; hop (MOD air) and RMB wrap onto
+  the face as before (hero at y 28.1 on the face), follow trace present, no exception/crash lines, game still running.
 
 # Runtime M21cj (no code change)
 
