@@ -834,7 +834,9 @@ void kbStickLog(float x, float y, const char* src) {
   if (last.exchange(code) != code && logs.fetch_add(1) < 200) msm2::writeLog("WS_KEYBOARD_STICK x=%.2f y=%.2f src=%s", x, y, src);
 }
 // M21ai: time of the last keyboard jump (Space) press with the game in front; the face air action refusal uses it.
-std::atomic<std::uint64_t> kbJumpMs{0}; std::atomic<bool> kbLbDown{false}; std::atomic<unsigned> kbLbLogs{0};
+std::atomic<std::uint64_t> kbJumpMs{0}; std::atomic<bool> kbLbDown{false};
+// M21bb: GetTickCount64 of the jump press consumed as the MOD zip in the current face air (0 = none); cleared at takeoff/landing.
+std::atomic<std::uint64_t> faAirZipMs{0}; std::atomic<unsigned> kbLbLogs{0};
 DWORD WINAPI kbThread(void*) {
   for (;;) { Sleep(8); if (killed.load()) { wgiLx.store(0); wgiLy.store(0); return 0; }
     { static bool prevSpace = false; bool sp = false;
@@ -2266,7 +2268,7 @@ void stateReport(const char* reason){
       reason,row,j[0],j[1],j[2],j[3],w[0],w[1],w[2],w[3],nj[0],nj[1],nj[2],nj[3],nw[0],nw[1],nw[2],nw[3]);
   }
 }
-struct GfLocal { CameraFaceMap cameraMap{};bool cameraLiveUsed{};int cameraCandidate{-1};const char* cameraReason{"not_checked"};double cameraCheckTime{-1}; FaceAirFacing airFacing{};FaceWalkoff walkoff{};FaceLocomotionDown locoDown{};FaceContactProbe probe{};double fallIgnoreUntil{}; FaceTakeoffHistory takeoffHistory{}; FaceFacingProbe facing{}; unsigned stopTraceId{};StopTraceBudget stopTrace{};bool stopReleaseBlocked{};StopDeceleration stopDecel{};StopRotation stopRotation{};StopEpisode stopEpisode{};bool stopHop{};StopHopArc hopArc{};StopStandProbe standProbe{}; double stopHopTakeoff{}; HeroFrameClock frameClock{}; FaceAirMapping airMapping{}; FaceJumpTrace jumpTrace{}; FaceStopControl stop{}; FacePlaneFollow follow{}; FaceReapproach reapproach{}; FacePlaneHistory planeHistory{}; bool stopPushFrame{}; FaceFallGuard fallGuard{}; std::int64_t callLast{}; FaceWalkModel walk{}; FaceWalkFrame walkFrame{}; const char* airSource{"none"}; unsigned gen{~0u}; bool init{}; std::int64_t last{}; float pLast[3]{}, vy{}, vg[3]{}, vh[2]{}, t{}, pinT{}, pushT{}, faceJumpT{-1.f}, dash[3]{}, faceAirT{}, lastCorr[3]{}, frameDt{}, moveDir[3]{}, moveDirT{9.f}, moveVel[3]{}, airVel[3]{}; std::int64_t moveQpc{}; bool faceAir{}; unsigned holdLogs{}, dashSeen{}, zipSeen{}; bool left{}, model{}, launched{}, pinned{}; unsigned frames{}, pinPresses{}; std::int64_t stepQpc{}; float vyEma{}; bool landHold{}; float landP[3]{}; double landHoldStart{}, landAirEnd{}; float jumpRestD{}; bool airNoSteer{}; unsigned laFrames{},laWrites{},laFlagBlocked{},laHeightBlocked{}; float laMaxOld{},laLastH{},laLast43c{}; std::uint8_t laLastFlag{}; bool landCarryOn{}, lfsOn{}; float lfsMoved{}, lfsUndone{}, lfsH0{}; double lfsStart{}; unsigned lfsFrames{}; float landCarry[3]{}, landCarryAdded{}; double landCarryStart{}; unsigned landCarryFrames{}; } gfL;
+struct GfLocal { CameraFaceMap cameraMap{};bool cameraLiveUsed{};int cameraCandidate{-1};const char* cameraReason{"not_checked"};double cameraCheckTime{-1}; FaceAirFacing airFacing{};FaceWalkoff walkoff{};FaceLocomotionDown locoDown{};FaceContactProbe probe{};double fallIgnoreUntil{}; FaceTakeoffHistory takeoffHistory{}; FaceFacingProbe facing{}; unsigned stopTraceId{};StopTraceBudget stopTrace{};bool stopReleaseBlocked{};StopDeceleration stopDecel{};StopRotation stopRotation{};StopEpisode stopEpisode{};bool stopHop{};StopHopArc hopArc{};StopStandProbe standProbe{}; double stopHopTakeoff{}; HeroFrameClock frameClock{}; FaceAirMapping airMapping{}; FaceJumpTrace jumpTrace{}; FaceStopControl stop{}; FacePlaneFollow follow{}; FaceReapproach reapproach{}; FacePlaneHistory planeHistory{}; bool stopPushFrame{}; FaceFallGuard fallGuard{}; std::int64_t callLast{}; FaceWalkModel walk{}; FaceWalkFrame walkFrame{}; const char* airSource{"none"}; unsigned gen{~0u}; bool init{}; std::int64_t last{}; float pLast[3]{}, vy{}, vg[3]{}, vh[2]{}, t{}, pinT{}, pushT{}, faceJumpT{-1.f}, dash[3]{}, faceAirT{}, lastCorr[3]{}, frameDt{}, moveDir[3]{}, moveDirT{9.f}, moveVel[3]{}, airVel[3]{}; std::int64_t moveQpc{}; bool faceAir{}; unsigned holdLogs{}, dashSeen{}, zipSeen{}; bool left{}, model{}, launched{}, pinned{}; unsigned frames{}, pinPresses{}; std::int64_t stepQpc{}; float vyEma{}; bool landHold{}; float landP[3]{}; double landHoldStart{}, landAirEnd{}; float jumpRestD{}; bool airNoSteer{}; unsigned laFrames{},laWrites{},laFlagBlocked{},laHeightBlocked{}; float laMaxOld{},laLastH{},laLast43c{}; std::uint8_t laLastFlag{}; bool landCarryOn{}, lfsOn{}, zipUsedAir{}; float lfsMoved{}, lfsUndone{}, lfsH0{}; double lfsStart{}; unsigned lfsFrames{}; float landCarry[3]{}, landCarryAdded{}; double landCarryStart{}; unsigned landCarryFrames{}; } gfL;
 void gfLogPlane(const char* event) {
   msm2::writeLog("WS_GRAVITY_FORCE_PLANE event=%s point=%.3f,%.3f,%.3f source=%s",
     event, gfP0[0].load(), gfP0[1].load(), gfP0[2].load(), gfPlaneFromWall.load() ? "wall_point_0x338" : "ws_position_minus_0.5n");
@@ -2566,7 +2568,11 @@ struct GmBlock { unsigned n{}; float lastAn{}; } gmB;
 void faceZipImpulse(const float* n0,std::int64_t now){
   { unsigned zr = gfZipReq.load(std::memory_order_relaxed);
       if(gfL.stopHop) gfL.zipSeen=zr; // stop hop has zero planar velocity, never an injected A/zip
-      if (zr != gfL.zipSeen) { gfL.zipSeen = zr; float z[3]{}, velocity[3];
+      // M21bb (owner log 20261208-112636 02:27:52-54, VERIFIED-RUNTIME): two Space presses 160 ms apart in one face air
+      // gave two 18 m/s zips (12.7-13.2 m per jump, owner: far more than on the ground). The vanilla air zip is one per air
+      // (log 20261208-130328 04:07:10: one 0xB45E2B0 -> 0xB45D6B0 for 0.76 s). One MOD zip per face air.
+      if (zr != gfL.zipSeen && gfL.zipUsedAir) { gfL.zipSeen = zr; static unsigned ign=0; if(ign++<40) msm2::writeLog("WS_FACE_ZIP event=ignored reason=one_per_air"); }
+      if (zr != gfL.zipSeen) { gfL.zipSeen = zr; gfL.zipUsedAir = true; float z[3]{}, velocity[3];
         for(int i=0;i<3;++i) velocity[i]=(gfL.walkoff.active ? gfL.vg[i] : gfL.airVel[i])+gfL.dash[i];
         bool fallback=false;
         bool live=cameraLiveDirection(n0,wgiLx.load(),wgiLy.load(),z);
@@ -2929,6 +2935,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // M10z-r13 (owner irregular run: with no stores the game's own face jump was smooth): the face jump is the game's;
     // the hero stays in the face state (no unpin, no launch, no dash), only world-y drop undo and the wall bound remain.
     gfL.pinPresses = wgiPresses.load(std::memory_order_relaxed);
+    gfL.zipUsedAir=false;faAirZipMs.store(0);
     gfFaceJumps.fetch_add(1); gfL.faceJumpT = 0.f; gfL.faceAir = true; gfL.faceAirT = 0.f; gfFaceLandingTime.store(0);gfFaceTakeoffTime.store(qpcSec(now));
     msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP mode=arc_to_normal_own_air_control"); }
   if (gfL.faceJumpT >= 0.f) { gfL.faceJumpT += dt; if (gfL.faceJumpT > 1.6f) gfL.faceJumpT = -1.f;
@@ -2977,6 +2984,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       landCarryArm(n0,qpcSec(now));
       if(gfL.stopHop) { gfL.stopEpisode.landing=qpcSec(now);gfL.stopRotation.landing=qpcSec(now);gfL.stop.landed(qpcSec(now));gfL.stopHop=false;stopHopRun.store(false);gfL.standProbe.begin(qpcSec(now));
         msm2::writeLog("WS_GRAVITY_FORCE_STOP_HOP event=landing apex_m=0.8 airtime_s=%.3f d0=%.3f v=%.3f g_hop=%.3f in_plane_distance=%.4f",qpcSec(now)-gfL.stopHopTakeoff,gfL.hopArc.d0,gfL.hopArc.v,gfL.hopArc.gravity,gfL.stopDecel.distance); }
+      gfL.zipUsedAir=false;faAirZipMs.store(0);
       gfFaceMaskLatched.store(false);gfFaceMaskUntil.store(GetTickCount64()+100);
       // M21ag (log 20261207-225543 14:00:46, pad A jump): this arc landing did not set the r8 hand-off time, so the game
       // stayed airborne 294 ms longer. The arc landing is the MOD's face landing as well.
@@ -3514,7 +3522,12 @@ bool faceAirActionRefuse(std::uintptr_t requested) {
   if (!requested || requested - wrRequestImage != kLedgeStateRva || !gfOn.load() || killed.load()) return false;
   const bool air = gfFaceAirNow.load(), fall = gfWalkoffActive.load(); if (!air && !fall) return false;
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
+  // M21bb (owner log 20261208-112636 02:27:56.77 -> 57.55, VERIFIED-RUNTIME): after the refusal the game kept the press
+  // and asked for its air action again 860 ms later (> 600 ms, allowed): its zip pose started 0.13 s before our landing.
+  // Once a press became the MOD zip in this face air, every later air-action request of that air is refused.
+  if (air && faAirZipMs.load() && (!press || ms - press > 600)) { static unsigned late=0; if(late++<40) msm2::writeLog("WS_FACE_AIR_ACTION event=refused_late since_zip_ms=%llu", (unsigned long long)(ms - faAirZipMs.load())); return true; }
   if (!press || ms - press > 600) return false;
+  if (air && !faAirZipMs.load()) faAirZipMs.store(press);
   if (faZipPressMs.exchange(press) != press) { const bool fromKb = kb >= pad;
     if (fromKb || !air) gfZipReq.fetch_add(1);   // a pad A in the face-jump air already counted at its edge
     if (faRefuseLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_AIR_ACTION event=refused_zip input=%s phase=%s press_age_ms=%llu", fromKb ? "keyboard" : "pad", air ? "face_air" : "face_fall", (unsigned long long)(ms - press)); }

@@ -1,3 +1,17 @@
+# M21bb - R4: one face zip per air, no late game zip pose (Claude Code on the owner PC, 2026-12-08)
+- Owner log 20261208-112636 (VERIFIED-RUNTIME): each "jump in the jump" had two Space presses 160 ms apart; both became
+  MOD zips (`refused_zip` press_age 78 and 0 ms, two `WS_FACE_ZIP` 18 m/s), so the jump covered 12.7-13.2 m in ~1 s.
+  02:27:56.77 -> 57.55: after the refused request the game asked for its air action 0xB45E2B0 again 860 ms later (> 600 ms,
+  allowed) and its zip pose started 0.13 s before our landing (owner: zip animation just before the landing).
+- Vanilla reference (log 20261208-130328 04:07:09-11, street, W + Space + Space 0.35 s later): one air action
+  0xB45E2B0 -> 0xB45D6B0 (0.76 s) -> fall 0xB44E0B0 -> 0xB44FD00; ~14 m/s during the zip, ~17 m from takeoff to landing
+  (positions every 0.55 s, coarse).
+- Change: one MOD zip per face air (`WS_FACE_ZIP event=ignored reason=one_per_air`); after a press became the MOD zip,
+  every later game air-action request in that air is refused (`refused_late`). Reset at face takeoff and landing.
+- Open (R4/R6): the zip pose still does not play at the press (the game's air action stays refused because its world
+  motion walked the hero off the face, M21ai); camera follow during the zip.
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21ba - R3 slide: a face landing that falls is lowered onto the game's ground (Claude Code on the owner PC, 2026-12-08)
 - M21az-r3 runtime (log 20261208-124726, x~-217 facade, keyboard): up-face jump carry `caught_up` after 0.557 s (1.48 m
   added, game 4.6 m/s), side jump `caught_up` after 0.607 s (1.57 m, game 4.9 m/s): the run continues at ~5 m/s through

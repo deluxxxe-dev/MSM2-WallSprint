@@ -404,3 +404,8 @@ assert 'landFallSettle(q,p0,n0,dt,qpcSec(now));' in code
 assert 'bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<0.6f&&gfL.lfsMoved<0.6f;' in code
 assert 'WS_FACE_LAND_SETTLE event=start' in code
 print('M21ba PASS')
+# M21bb: one MOD zip per face air; later game air actions of that air are refused.
+assert 'if (zr != gfL.zipSeen && gfL.zipUsedAir)' in code and 'gfL.zipUsedAir = true;' in code
+assert code.count('gfL.zipUsedAir=false;faAirZipMs.store(0);') == 2
+assert 'event=refused_late' in code and 'if (air && !faAirZipMs.load()) faAirZipMs.store(press);' in code
+print('M21bb PASS')
