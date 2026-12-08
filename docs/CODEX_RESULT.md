@@ -1,3 +1,19 @@
+# Runtime M21ce (no code change)
+
+- Install note (2026-12-09 02:07): a second Overstrike started with the Overstrike folder as working directory read the
+  stale `Overstrike\Mods Library` copy (October) and installed WS v0.1c38 (13.7 MB DLL, log name v0.1c38). Closing both
+  instances and starting Overstrike with WorkingDirectory=<game> installed v0.1c48 (33 MB) again. The stale copy is not
+  WS tooling output and was left untouched.
+- Log 20261209-022615 (VERIFIED-RUNTIME, spawn face, keyboard): D+Shift to the top edge, 0xB44F0A0 refused, carried past
+  the edge (M21ca), landed on the parapet (`contact`, original plane_d -2.12) and reached the face idle 1.9 s later with no
+  fall request and a still position (5 s, plane_d -0.01). No `WS_FACE_LAND_SETTLE` event: M21ce not exercised.
+  S+Shift on that parapet: 0xB44E0B0 90 ms after the start and a 1.9 s landing/fall loop again with no
+  `fall_from_face_landing` refusal (the landing ends into the fall without the hold/veto callbacks); the hero moved 0.1 m.
+  Open: parapet locomotion (the game finds no ground there).
+- Log 20261209-023006: face jump + zip down, then D+Shift off the side edge without LB: 84 m fall along the face gravity
+  (3.3 s), a few frames of fall/landing swap in `released`, then `contact` landing on a vertical surface at roof height,
+  face idle 1.9 s later, W walked 1.7 m on it. M21cc did not fire (fewer than 20 swaps).
+
 # M21ce - walk-off contact landings open the face landing settle window
 
 - M21cd runtime (log 20261209 16:44:59-45:05, VERIFIED-RUNTIME, spawn face, keyboard): same parapet landing past the top
