@@ -1,3 +1,14 @@
+# M21cs - re-pin while walking onto a shallow surface (owner spec 2026-12-09, step 2)
+
+- Change (one): the M21cr probe check also runs outside a landing window while the hero is pinned and grounded (air flag
+  0/1), not blending, not in a walk-off, and >= 1 s after any hold start or face transfer. A probe normal consistent over
+  its 9 entries and unchanged for 150 ms that is 10-45 deg from the hold normal re-pins automatically (walls |n.y| < 0.3,
+  world up n.y > 0.99; other slopes `slope_kept`). Steeper surfaces while walking are left to the edge wrap (LB) and the
+  concave transfer. Logs `WS_FACE_REPIN ... mode=walk|landing`.
+- Risk to check at runtime: on the spawn face the probe read (-0.707,0,0.707), 28.7 deg from the MOD plane (M21cq-r1);
+  if that persists while walking there, the hold re-pins onto it (spec-conform if the feet really stand on it).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cs PASS (M21cr assertions updated).
+
 # Runtime M21cr (no code change)
 
 - Log 20261209-073157 22:34:12-44 (VERIFIED-RUNTIME, keyboard, no LB): spawn face, D+Shift over the top edge ->

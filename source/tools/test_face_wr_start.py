@@ -564,8 +564,12 @@ assert 'WS_GROUND_NORMAL_RAW off=0x%x f=' in code
 print('M21cq-r1 PASS')
 
 assert '  gfRepinArmMs.store(GetTickCount64());' in code
-assert 'if (c < 0.7071f && !wgiLbDown.load()) { stop("steep_lb_not_held", n); return; }' in code
+assert 'if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; }' in code
 assert 'float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;' in code
-assert 'if (c >= 0.985f) { stop("same_surface", n); return; }' in code
+assert 'if (c >= 0.985f) { if (landing) stop("same_surface", n); return; }' in code
 assert code.count('  repinStep();') == 1
 print('M21cr PASS')
+
+assert 'if ((tr && ms - tr < 1000) || (hs && ms - hs < 1000) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }' in code
+assert 'std::uint8_t fl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); if (fl > 1) { stableSince = 0; return; } }' in code
+print('M21cs PASS')

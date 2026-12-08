@@ -2713,14 +2713,21 @@ void faceJumpGravityLog(const char* event,double t) { static unsigned n=0; if(n>
 // it (walls, |n.y| < 0.3), or a wrap-style transfer to world up that ends the hold after the blend (n.y > 0.99, M21an).
 // Other slopes stay as they are (next step).
 void repinStep() {
-  const std::uint64_t arm = gfRepinArmMs.load(); if (!arm) return;
-  static std::uint64_t seenArm = 0, stableSince = 0; static float lastN[3]{}; static std::atomic<unsigned> logs{0};
-  const std::uint64_t ms = GetTickCount64(); if (arm != seenArm) { seenArm = arm; stableSince = 0; }
-  auto stop = [&](const char* why, const float* n) { gfRepinArmMs.store(0); stableSince = 0;
-    if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=%s n=%.3f,%.3f,%.3f since_land_ms=%llu", why, n ? n[0] : 0.f, n ? n[1] : 0.f, n ? n[2] : 0.f, (unsigned long long)(ms - arm)); };
-  if (killed.load() || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) { stop("disabled", nullptr); return; }
-  if (ms - arm > 1500) { stop("expired", nullptr); return; }
+  // M21cs (owner spec 2026-12-09): also while walking. Grounded (air flag 0/1) and pinned outside a landing window, a
+  // stable probe normal 10-45 deg from the hold normal (shallow convex edge or shallow concave step) re-pins automatically;
+  // steeper ones stay with the edge wrap (LB) and the concave transfer. 1 s cooldown after any transfer (no ping-pong).
+  const std::uint64_t arm = gfRepinArmMs.load(), ms = GetTickCount64();
+  static std::uint64_t seenArm = 0, stableSince = 0; static float lastN[3]{}; static std::atomic<unsigned> logs{0}, walkLogs{0};
+  if (arm != seenArm) { seenArm = arm; stableSince = 0; }
+  const bool landing = arm != 0;
+  auto stop = [&](const char* why, const float* n) { if (landing) gfRepinArmMs.store(0); stableSince = 0;
+    if (landing ? logs.fetch_add(1) < 40 : walkLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_REPIN event=%s mode=%s n=%.3f,%.3f,%.3f since_land_ms=%llu", why, landing ? "landing" : "walk", n ? n[0] : 0.f, n ? n[1] : 0.f, n ? n[2] : 0.f, landing ? (unsigned long long)(ms - arm) : 0ULL); };
+  if (killed.load() || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) { if (landing) stop("disabled", nullptr); return; }
+  if (landing && ms - arm > 1500) { stop("expired", nullptr); return; }
   if (!gfPinnedNow.load() || gfFaceAirNow.load() || gbAddr <= 0x5F4) return;
+  if (!landing) { const std::uint64_t tr = geTransferMs.load(), hs = geHoldStartMs.load();
+    if ((tr && ms - tr < 1000) || (hs && ms - hs < 1000) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }
+    std::uint8_t fl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); if (fl > 1) { stableSince = 0; return; } }
   float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;
   const float* n = b + 3; const float l = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
   if (!std::isfinite(l) || std::fabs(l - 1.f) > 0.02f || !std::isfinite(b[0] + b[1] + b[2])) { stableSince = 0; return; }
@@ -2728,16 +2735,17 @@ void repinStep() {
   if (!stableSince || !(n[0] * lastN[0] + n[1] * lastN[1] + n[2] * lastN[2] >= 0.9995f)) { stableSince = ms; std::memcpy(lastN, n, sizeof lastN); return; }
   if (ms - stableSince < 150) return;
   const float c = n[0] * gfN0[0].load() + n[1] * gfN0[1].load() + n[2] * gfN0[2].load();
-  if (c >= 0.985f) { stop("same_surface", n); return; }
-  if (c < 0.7071f && !wgiLbDown.load()) { stop("steep_lb_not_held", n); return; }
+  if (c >= 0.985f) { if (landing) stop("same_surface", n); return; }
+  if (c < 0.7071f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else { stableSince = 0; return; } }
   const bool wall = std::fabs(n[1]) < 0.3f, top = n[1] > 0.99f;
   if (!wall && !top) { stop("slope_kept", n); return; }
   if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(b[i]); geN[i].store(n[i]); }
     if (top) { geWrapHold.store(true); geLedgeWrapMs.store(ms); }
     geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
-  gfRepinArmMs.store(0); stableSince = 0;
-  if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=request kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f angle_deg=%.1f since_land_ms=%llu",
-    top ? "world_up" : "wall", n[0], n[1], n[2], b[0], b[1], b[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, (unsigned long long)(ms - arm));
+  if (landing) { gfRepinArmMs.store(0); }
+  stableSince = 0;
+  if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=request mode=%s kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f angle_deg=%.1f since_land_ms=%llu",
+    landing ? "landing" : "walk", top ? "world_up" : "wall", n[0], n[1], n[2], b[0], b[1], b[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, landing ? (unsigned long long)(ms - arm) : 0ULL);
 }
 void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   auto tr = gfTransform.load(std::memory_order_relaxed);
