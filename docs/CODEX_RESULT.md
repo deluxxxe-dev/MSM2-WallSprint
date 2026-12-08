@@ -5,8 +5,8 @@
   `transfer_no_wall ... since_transfer_ms=328 action=cancel_like_b`, `cancel_by_B` 110 ms later, WS off; the hero then fell
   in world gravity to the street (y 24.6 -> 1.0). A later hold (h 0.509 -> 5.346) was cancelled by the M21bd settle.
 - No chained wrap onto a no-wall face and no hang on it (was 1.2 s hang + 5.2 m drop inside a transfer blend).
-- Open design point (owner): with no wall after a wrap the MOD cancels like B (WS off, normal fall). The alternative is to
-  refuse the wrap and keep the hero on the face it came from.
+- Owner decision (2026-12-09): with no wall after a wrap, keep the B-like cancel (WS off, normal fall); do not keep the hero
+  on the face it came from.
 
 # M21cn - no-wall cancel after a face-transfer wrap
 
