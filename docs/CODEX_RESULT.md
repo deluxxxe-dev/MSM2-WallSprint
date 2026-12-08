@@ -1,3 +1,12 @@
+# Runtime M21ct (no code change)
+
+- Log 20261209-075607 22:58:17-37 (VERIFIED-RUNTIME, keyboard, same route as M21cs): walk re-pin onto the chamfer
+  (-0.707,0,0.707) 0.75 s after the wrap; walking off its edge without LB, a 3.3 m fall, contact landing on the face
+  (0,0,1): `REPIN event=request mode=landing kind=wall angle_deg=47.1` 156 ms later -> face transfer (standoff 0.015) ->
+  A walked on that face (pinned) -> face idle; Actor Up (0,0,1). Before (M21cs) the same landing kept the 45 deg gravity
+  with a slow slide.
+- Open: during the 0.13 s transfer blend the game swapped fall/landing 5 times (`face_state=other`), then settled.
+
 # M21ct - shallow threshold 50 deg (45 deg chamfers count as shallow)
 
 - Runtime M21cs (log 20261209-074422 22:46:31-47, VERIFIED-RUNTIME, keyboard): 0.82 s after the LB ground wrap onto the
