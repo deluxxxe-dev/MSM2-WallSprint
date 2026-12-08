@@ -4016,6 +4016,16 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
       if (nr == 0xB451430 && br != 0xB451430 && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {
         wgiBTaps.fetch_add(1); static std::atomic<unsigned> dcLogs{0};
         if (dcLogs.fetch_add(1) < 40) msm2::writeLog("WS_DODGE_CANCEL event=b_tap from=0x%llx hold=%u", (unsigned long long)br, unsigned(gbHoldA.load())); }
+      // M21cq diagnostic (read-only, re-pin to a newly reached surface): after a face-gravity fall the hero lands on another
+      // surface (log 20261209-064804 21:50:23.57: original_plane_d -20.0) and stays pinned to the old face normal. To find
+      // whether the mover X (gravity block - 0x5F4) holds the ground normal, every unit 3-vector in X+0x000..+0x7FF is logged
+      // when a landing ends (street vs face, known normals). Cap 12 dumps per process.
+      if ((br == 0xB459DD0 || br == 0xB44FD00) && gbAddr > 0x5F4) { static std::atomic<unsigned> unitDumps{0};
+        if (unitDumps.fetch_add(1) < 12) { static float xs[512]; if (msm2::readMemory(gbAddr - 0x5F4, xs, sizeof(xs))) {
+          char line[1800]; int len = std::snprintf(line, sizeof(line), "WS_GROUND_NORMAL_SCAN from=0x%llx to=0x%llx hold=%u units=", (unsigned long long)br, (unsigned long long)nr, unsigned(gbHoldA.load()));
+          for (int i = 0; i + 2 < 512 && len > 0 && len < int(sizeof(line)) - 48; ++i) { const float l = xs[i] * xs[i] + xs[i + 1] * xs[i + 1] + xs[i + 2] * xs[i + 2];
+            if (std::isfinite(l) && std::fabs(l - 1.f) < 0.02f && std::fabs(xs[i]) <= 1.f && std::fabs(xs[i + 1]) <= 1.f) len += std::snprintf(line + len, sizeof(line) - len, " %x:%.3f,%.3f,%.3f", i * 4, xs[i], xs[i + 1], xs[i + 2]); }
+          msm2::writeLog("%s", line); } } }
       // M21au: the post-wrap fall refusal ends when the game reaches its face idle (its ground is valid again).
       if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=idle refusals=%u", geSettleRefusals.load());
       // M21cg diagnostic (log 20261209-022615 17:29:13.895, VERIFIED-RUNTIME): on the parapet past the top edge S+Shift went

@@ -1,3 +1,17 @@
+# M21cq - diagnostic: where does the game keep the ground normal (re-pin to a new surface)
+
+- Runtime (log 20261209-064804 21:50:22-24, VERIFIED-RUNTIME, spawn face, keyboard D+Shift 3.5 s, no LB): at the top edge
+  M21cj let the game leap (`EDGE_LEAP event=allowed ground_h=2.578`); the hero then fell 20 m along the face gravity
+  (`WS_FACE_FALL event=land reason=contact original_plane_d=-20.02`) onto another surface, landing move 0xB44FD00, no
+  fall/landing swaps, steady position afterwards. Actor Up stayed the old face normal (-0.282,0,0.959): the hero stands on
+  the new surface with the old gravity (open item "re-pin to the newly reached surface's normal"). The M21ce parapet
+  route (landing past the top edge) is no longer reached since M21cj, so M21ce cannot be exercised on that route.
+- Change (diagnostic only, read-only): when a landing state (0xB459DD0 / 0xB44FD00) ends, every unit 3-vector in the
+  mover X+0x000..+0x7FF (X = gravity block - 0x5F4) is logged: `WS_GROUND_NORMAL_SCAN from to hold units= off:x,y,z ...`
+  (cap 12). Decision: an offset that reads (0,1,0) after street landings and the real wall normal after face landings is
+  the ground normal to re-pin to; none -> the normal has to come from a probe (contact point series) instead.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cq PASS.
+
 # Engine reference update M21ao-M21cp (docs only)
 
 - `analysis/ENGINE_INTERNALS_REFERENCE.md` gains the dodge/charge class states, the mover ground height X+0x440 and

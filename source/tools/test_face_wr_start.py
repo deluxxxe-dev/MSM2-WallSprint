@@ -555,3 +555,7 @@ print('M21co PASS')
 assert 'if (cr && cms - cr < 200) { const std::uint64_t hold = gfChargeHoldMs.load(); const float k = chargeK(hold); h = 1.8f * k * k;' in code
 assert 'gfChargeHoldMs.store(press ? ms - press : 0); gfChargeReleaseMs.store(ms);' in code
 print('M21cp PASS')
+
+assert 'WS_GROUND_NORMAL_SCAN from=0x%llx to=0x%llx hold=%u units=' in code
+assert 'if ((br == 0xB459DD0 || br == 0xB44FD00) && gbAddr > 0x5F4) { static std::atomic<unsigned> unitDumps{0};' in code
+print('M21cq PASS')
