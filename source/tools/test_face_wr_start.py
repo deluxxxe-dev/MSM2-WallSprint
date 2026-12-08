@@ -473,3 +473,6 @@ print("M21bm PASS")
 # M21bn: follow trace shows the 0x105F4D0 base source ([[mgr+0x10]]+0x30) and mode [mgr+0x80]
 assert 'src=0x%llx src_pos=%.2f,%.2f,%.2f mode=%u transform=0x%llx' in code
 print("M21bn PASS")
+# M21bo: follow mode transition log
+assert 'WS_CAM_MODE mode=%u flags50=0x%02x' in code and '  camModeLog();' in code
+print("M21bo PASS")

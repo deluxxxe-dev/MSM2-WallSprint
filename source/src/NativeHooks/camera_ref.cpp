@@ -3336,6 +3336,13 @@ void camFollowClamp(const float* hp) {
     for (int i = 0; i < 3; ++i) w[i] = hp[i] + d[i] * s;
     writes.fetch_add(1, std::memory_order_relaxed); }
 }
+void camModeLog() {   // M21bo diagnostic: transitions of the follow mode [manager+0x80] with the MOD/game state (<= 120 lines)
+  static std::uint32_t last = 0xFFFFFFFF; static unsigned lines = 0; const std::uintptr_t m = ws_camref_this; if (!m || lines >= 120) return;
+  std::uint32_t mode = 0xFFFFFFFF; std::uint8_t f50 = 0, f51 = 0; if (!msm2::readMemory(m + 0x80, &mode, 4)) return; msm2::readMemory(m + 0xD0, &f50, 1); msm2::readMemory(m + 0xD1, &f51, 1);
+  if (mode == last) return; last = mode; ++lines;
+  msm2::writeLog("WS_CAM_MODE mode=%u flags50=0x%02x flags51=0x%02x face_air=%u air=%u gf_on=%u pinned=%u ws=%u state=0x%llx", mode, unsigned(f50), unsigned(f51), unsigned(gfFaceAirNow.load()), unsigned(gfAir.load()),
+    unsigned(gfOn.load()), unsigned(gfPinnedNow.load()), unsigned(engagedManager.load() != 0 && GetTickCount64() - lastWsMs.load() < 150), (unsigned long long)gHeroClassStateRva.load());
+}
 void camFollowLog() {   // worker: one line per MOD air
   static bool was = false; const bool air = gfFaceAirNow.load() || gfAir.load();
   if (was && !air) { static unsigned n = 0; const unsigned f = m21bl::frames.exchange(0), w = m21bl::writes.exchange(0); const float ml = m21bl::maxLag.exchange(0.f);
@@ -4664,6 +4671,7 @@ void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool a
   m5ePitch(snapshot, now);
   m21CamTarget(snapshot, now);
   camFollowLog();
+  camModeLog();
   m21bmWatch(now);
   if (now - statusLastMs >= 5000 && statusLogs < 40) { statusLastMs = now; ++statusLogs;
     float f[3]{}; bool fOk = ws_camref_this && ws_camref_this <= UINTPTR_MAX - 0x1000 && msm2::readMemory(ws_camref_this + 0xD34, f, sizeof f);

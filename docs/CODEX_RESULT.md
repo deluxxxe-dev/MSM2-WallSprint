@@ -1,3 +1,12 @@
+# M21bo - follow mode transitions (2026-12-08)
+- M21bn runtime (log 20261208-195855, VERIFIED-RUNTIME): the 0x105F4D0 source matrix is the hero Transform itself (src == Transform,
+  src_pos == hero). In MOD air the mode [manager+0x80] is 3 and the game value keeps a fixed world height (y 39.16 for the
+  whole air while the hero went 37.7 -> 36.1) with x/z following: mode 3 holds the world-vertical follow in air. On a face
+  "vertical" is along the face, so face zips and face falls along the wall are not followed (R6 cause, HYPOTHESIS: the
+  held height lives in the mode-3 state, not in the five copies).
+- Diagnostic added: `WS_CAM_MODE` logs each change of [manager+0x80] (+0xD0/+0xD1 flags, MOD air/hold/WS state and
+  hero class state) to learn the ground/WS modes. Next: during MOD air use the mode the camera has on the face hold.
+
 # M21bn - follow point writer and its source (2026-12-08)
 - M21bm runtime (log 20261208-194503, VERIFIED-RUNTIME): 1 s watch on manager +0x88 in 165 threads (0 skipped, all restored): one
   writer, 68 writes, return address RVA 0x1066213 (= the 8-byte store at 0x106620E).
