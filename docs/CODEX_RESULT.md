@@ -1,3 +1,12 @@
+# M21be-r2 - pull-back threshold 0.3 -> 0.05 m (2026-12-08)
+- Runtime (log 20261208-143039 05:34:25, VERIFIED-RUNTIME): facade end corner, `overshoot=0.250 back=0.000` (below the
+  0.3 m threshold, so the old +0.3/0.4 offsets were used). The grounded point matched the real corner within ~0.1 m at
+  05:19:08, so any overshoot > 0.05 m is now pulled back.
+- Open (VERIFIED-RUNTIME, same corner): holding the same direction key after the wrap walked the hero back toward the
+  edge (+old normal, ~1 m/s) and 1.2 s later he wrapped back onto the old face. The stick-to-direction mapping after the
+  camera turn does not continue round the corner like the vanilla crawl. Cause UNKNOWN (camera view vs hero facing).
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21be-r1 - R2: the wrap ends on the real face without the 0.8 m drop and without a snap (2026-12-08)
 - Evidence (log 20261208-141441 05:19:08, VERIFIED-RUNTIME): the last grounded point was ~0.1 m outside the real new face
   (fall request 0.476 m past it, tracker 0.374 m), yet the M21ar +0.3 m and the 0.4 m end standoff left the hero 0.8 m out:

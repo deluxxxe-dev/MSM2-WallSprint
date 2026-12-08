@@ -3469,7 +3469,7 @@ bool ledgeWrap(std::uintptr_t requested) {
       // the hero grounded on the old face (gravity block flag 0, within 1 s, 0.3-3 m behind); otherwise unchanged (M21ar).
       double gAge = qpcSec(qpcNow()) - geGroundedT.load(); float ov = 0.f, back = 0.f;
       if (gAge >= 0.0 && gAge < 1.0) ov = (q[0] - geGroundedP[0].load()) * d[0] + (q[1] - geGroundedP[1].load()) * d[1] + (q[2] - geGroundedP[2].load()) * d[2];
-      if (ov > 0.3f && ov < 3.0f && std::isfinite(ov)) back = ov;
+      if (ov > 0.05f && ov < 3.0f && std::isfinite(ov)) back = ov;   // M21be-r2: 0.3 -> 0.05 (05:34:25 corner, ov 0.25)
       // M21be-r1 (log 20261208-141441 05:19:08): the last grounded point lay ~0.1 m outside the real new face, but the M21ar
       // +0.3 m and the 0.4 m end standoff still put the hero 0.8 m out (0.83 m settle drop). With a grounded point the pivot
       // uses it as the corner and ends 0.1 m off the new face; without one the M21ar offsets stay.

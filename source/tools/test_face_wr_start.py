@@ -422,7 +422,7 @@ assert 'early ? "cap_wall_seen":"edge"' in code
 print("M21bd PASS")
 # M21be: the wrap pivot is pulled back to the last grounded position on the old face
 assert 'if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); }' in code
-assert 'if (ov > 0.3f && ov < 3.0f && std::isfinite(ov)) back = ov;' in code
+assert 'if (ov > 0.05f && ov < 3.0f && std::isfinite(ov)) back = ov;' in code
 assert 'grounded_age_s=%.3f overshoot=%.3f back=%.3f' in code
 print("M21be PASS")
 assert 'Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]+a*gePivot.e[i]' in code
