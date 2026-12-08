@@ -1,3 +1,11 @@
+# Runtime M21cj (no code change)
+
+- Log 20261209-043140 19:34:02-07 (VERIFIED-RUNTIME): hop, wrap, D+Shift to the top edge, LB up. At 19:34:03.830 the game
+  requested 0xB44F4C0 with ground_h 2.620: `WS_FACE_EDGE_LEAP event=allowed`, the game entered its leap (camera mode 3),
+  the walk-off released 0.42 s later (v_plane 8.6), the fall 0xB44E0B0 followed and the hero landed by contact on a parallel
+  face 20.2 m along the face gravity at +1.57 s (landing 0xB459DD0, face idle 0xB4595E0 at +3.5 s). No auto-jump refusals
+  in this run. Screenshot: hero standing on the next facade.
+
 # M21cj - the game's edge leap passes at a real drop
 
 - Runtime M21ci (log 20261209-033227, VERIFIED-RUNTIME): game ground X+0x440 at the first auto-jump refusal: 0.52 m at a
