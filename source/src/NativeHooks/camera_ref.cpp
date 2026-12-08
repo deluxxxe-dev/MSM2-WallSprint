@@ -2008,7 +2008,7 @@ constexpr std::uint64_t kBCancelBlockMs=1500,kTransferSettleMs=1000;
 // ledge state at a face edge.
 std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gfEdgeValid{false};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
-std::atomic<std::uint64_t> geSettleUntilMs{0}; std::atomic<unsigned> geSettleRefusals{0}, geSettleShiftLogs{0}; std::atomic<float> geSettleShift{0.f};
+std::atomic<std::uint64_t> geSettleUntilMs{0}, geSettleStartMs{0}; std::atomic<unsigned> geSettleRefusals{0}, geSettleShiftLogs{0}; std::atomic<float> geSettleShift{0.f};
 struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},delay{},dir[3]{},speed{}; } gfWrap; std::atomic<bool> geWrapHold{false},geForceHold{false};std::atomic<std::uint64_t> geWsExitMs{0};std::atomic<float> geFromN[3]{};std::atomic<std::uint64_t> geTransferMs{0}; std::atomic<unsigned> gfWrapLogs{0};
 // M21ap (owner 2026-12-08 R2, log 20261208-072039): during the 0.25 s gravity turn of an LB wrap the hero position was not
 // controlled; the game walked it on past the edge and the new hold started 0.86-1.44 m off the new face (float). While the
@@ -2718,10 +2718,15 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if(geSettleUntilMs.load(std::memory_order_relaxed) && gfL.pinned && !gfL.faceAir && !sbBlendQpc.load()) {
     float dIn=facePlaneDistance(current,p0,n0), used=geSettleShift.load(std::memory_order_relaxed);
     float nn=n0[0]*n0[0]+n0[1]*n0[1]+n0[2]*n0[2];
-    if(dIn<-0.15f && used>=0.8f && nn>0.8f && std::isfinite(dIn+nn) && geSettleUntilMs.exchange(0)) {
-      wgiBTaps.fetch_add(1);
-      msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_no_wall step_in=%.3f total=%.3f action=cancel_like_b",-dIn,used);
-    } else if(dIn<-0.01f && used<0.8f && nn>0.8f && std::isfinite(dIn+nn)) {
+    // M21ay (log 20261208-105107 01:53:25.003): walking on with LB held, the hero reached the real top edge of the new face
+    // 4.3 s after the wrap; going over it was read as "no wall" and the B-like cancel beat the chained wrap (world up).
+    // Follow and no-wall only run in the first 1.0 s after the pivot end; later an inward step > 0.15 m is a real edge:
+    // the refusal ends and the game's fall request goes to the edge wrap / vanilla.
+    const bool early=GetTickCount64()-geSettleStartMs.load(std::memory_order_relaxed)<1000;
+    if(dIn<-0.15f && (!early || used>=0.8f) && nn>0.8f && std::isfinite(dIn+nn) && geSettleUntilMs.exchange(0)) {
+      if(early) { wgiBTaps.fetch_add(1); msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_no_wall step_in=%.3f total=%.3f action=cancel_like_b",-dIn,used); }
+      else msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=edge step_in=%.3f refusals=%u",-dIn,geSettleRefusals.load());
+    } else if(early && dIn<-0.01f && used<0.8f && nn>0.8f && std::isfinite(dIn+nn)) {
       float sft=std::fmin(-dIn,0.8f-used);
       for(int i=0;i<3;++i) { p0[i]-=sft*n0[i]/nn; gfP0[i].store(p0[i]); }
       geSettleShift.store(used+sft,std::memory_order_relaxed);
@@ -3996,7 +4001,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
         if (gePivot.on.exchange(false)) { msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart));
-          geSettleRefusals.store(0); geSettleShift.store(0.f); geSettleUntilMs.store(GetTickCount64() + 20000); }
+          geSettleRefusals.store(0); geSettleShift.store(0.f); geSettleStartMs.store(GetTickCount64()); geSettleUntilMs.store(GetTickCount64() + 20000); }
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");

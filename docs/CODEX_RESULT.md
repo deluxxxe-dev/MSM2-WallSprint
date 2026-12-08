@@ -1,3 +1,12 @@
+# M21ay - R2: no-wall check only right after the wrap (Claude Code on the owner PC, 2026-12-08)
+- M21ax runtime (log 20261208-104743): ground wrap at the roof edge with no wall below -> `settle_no_wall` 0.3 s after the
+  pivot end -> cancel like B -> the hero fell and stood on the street (VERIFIED-RUNTIME, as intended). Face -> side wrap
+  again fine (`settle_end reason=idle`).
+- Chain test (log 20261208-105107, right mouse held, W then S without stopping): wrap onto the side face, then walking up
+  it to its real top edge 4.3 s later the hero moved 0.15 m inward over the edge; `settle_no_wall` fired and its B-like
+  cancel beat the chained `ledge_request` (n=0,1,0, world up): the hero fell to the street.
+- Change: follow and no-wall only in the first 1.0 s after the pivot end; later an inward step > 0.15 m ends the refusal
+  (`settle_end reason=edge`) so the fall request reaches the edge wrap. Checks: mingw syntax, test PASS. Runtime: pending.
 # M21ax - R2: ground wrap with no wall below is cancelled like B (Claude Code on the owner PC, 2026-12-08)
 - M21aw runtime (log 20261208-103400, same roof edge at x~-186): the plane followed the game inward 2.3 m within 0.6 s;
   the game kept moving the hero inward at ~0.85 m per frame (no wall to land on below that edge: setback or no collision,
