@@ -1,5 +1,5 @@
 # M21be-r2 - pull-back threshold 0.3 -> 0.05 m (2026-12-08)
-- Runtime (log 20261208-143039 05:34:25, VERIFIED-RUNTIME): facade end corner, `overshoot=0.250 back=0.000` (below the
+- Runtime (log 20261208-143048 05:34:25, VERIFIED-RUNTIME): facade end corner, `overshoot=0.250 back=0.000` (below the
   0.3 m threshold, so the old +0.3/0.4 offsets were used). The grounded point matched the real corner within ~0.1 m at
   05:19:08, so any overshoot > 0.05 m is now pulled back.
 - Open (VERIFIED-RUNTIME, same corner): holding the same direction key after the wrap walked the hero back toward the
