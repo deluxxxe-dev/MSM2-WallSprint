@@ -1,3 +1,13 @@
+# M21bx - sprint on the face: also refuse the alternate auto jump 0xB44F4C0
+
+- M21bw runtime (13:59:06-08, VERIFIED-RUNTIME, spawn face, D+Shift up the face from y=28.2): 24 requests of 0xB44F0A0
+  were refused (`auto_jump_no_press`, last Space 14.8 s earlier) at y=29.9-33.4; 110 ms later the game requested
+  0xB44F4C0 (vt 0x12E2480, j24c=24, j25c=6), took off and landed at 07.837, then requested 0xB44F4C0 again 13 ms after
+  the landing. The M21bv auto jump was at y=19.3, mid-face, so this is not a face-top edge leap.
+- Change (one): `faceAutoJumpRefuse` also covers 0xB44F4C0 under the same no-press gate; the log now prints the rva.
+- HYPOTHESIS: with both refused, the game keeps its sprint (0xB4519A0) like on flat ground.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bx PASS (M21bw assertion fixed in b5c31c2).
+
 # M21bw - sprint on the face: no auto jump without a press
 
 - M21bv runtime (13:45:13-30, VERIFIED-RUNTIME, spawn face, keyboard): A+Shift (down the face) 1.6 s: no jump request.

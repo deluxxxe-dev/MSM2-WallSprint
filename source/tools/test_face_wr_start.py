@@ -501,3 +501,6 @@ print("M21bv PASS")
 # M21bw: auto jump (no press) refused while held on a face
 assert 'bool faceAutoJumpRefuse(std::uintptr_t requested)' in code and 'reason=auto_jump_no_press' in code and code.count('faceAutoJumpRefuse(requested)') == 2
 print("M21bw PASS")
+
+assert '(rva != 0xB44F0A0 && rva != 0xB44F4C0)' in code and 'WS_FACE_STATE_REFUSED rva=0x%llx reason=auto_jump_no_press' in code
+print('M21bx PASS')

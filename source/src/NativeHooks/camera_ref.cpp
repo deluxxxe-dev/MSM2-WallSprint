@@ -3707,11 +3707,13 @@ void faceReqLog(std::uintptr_t requested, bool allow, const char* path) {
 // face air), a jump-state request without a jump press in the last 300 ms is refused. F8 stops it.
 std::atomic<unsigned> faAutoJumpRefused{0};
 bool faceAutoJumpRefuse(std::uintptr_t requested) {
-  if (!requested || requested - wrRequestImage != 0xB44F0A0 || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
+  // M21bx: after 0xB44F0A0 was refused, the game requested 0xB44F4C0 (another jump) without a press.
+  const std::uintptr_t rva = requested ? requested - wrRequestImage : 0;
+  if (!requested || (rva != 0xB44F0A0 && rva != 0xB44F4C0) || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
   const unsigned n = faAutoJumpRefused.fetch_add(1);
-  if (n < 40 || n % 100 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb44f0a0 reason=auto_jump_no_press n=%u press_age_ms=%lld stick=%.2f,%.2f", n + 1, press ? (long long)(ms - press) : -1LL, wgiLx.load(), wgiLy.load());
+  if (n < 40 || n % 100 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0x%llx reason=auto_jump_no_press n=%u press_age_ms=%lld stick=%.2f,%.2f", (unsigned long long)rva, n + 1, press ? (long long)(ms - press) : -1LL, wgiLx.load(), wgiLy.load());
   return true;
 }
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
