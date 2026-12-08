@@ -1,3 +1,16 @@
+# M21ch - no landing hand-off during an active walk-off fall
+
+- Runtime M21cg (log 20261209-030638, VERIFIED-RUNTIME): `ground_h` (X+0x440) follows the face gravity: at face landings
+  ground_h ~= -plane_d (0.15-0.31 at plane_d -0.17..-0.29, 0 with air_flag 1 at plane_d +0.2). On the upper set-back face
+  an S+Shift sprint entered the fall twice: ground_h 0.767 (game landed again after 13 ms, fine) and ground_h 4.580 (a real
+  drop): the walk-off released, the hero fell 7.0 m along the face gravity and landed by contact (correct). During that
+  0.66 s fall the game swapped fall/landing 26 times; each swap followed `WS_LAND_HANDOFF event=override` with air start
+  29.7 s and face landing 12.4 s old.
+- Cause (VERIFIED-STATIC): the M21bq hand-off only checks `ffLandMs >= airMs`; both stamps were stale, so a new fall that
+  the game entered from locomotion got the landing every frame.
+- Change: no hand-off while `gfWalkoffActive` (the MOD has not landed this fall).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ch PASS (old M21bq assertion updated).
+
 # M21cg - diagnostic: game ground at every pinned fall entry
 
 - Open item (log 20261209-022615 17:29:13.895, VERIFIED-RUNTIME): on the parapet past the top edge S+Shift went

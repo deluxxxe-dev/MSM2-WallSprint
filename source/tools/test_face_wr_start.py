@@ -267,7 +267,7 @@ lp=code.split("std::uintptr_t lpDetour(",1)[1].split("void jlInstall(",1)[0]
 assert "writeMemory" not in lp and "auto r = lpOrig(s, a2, a3, a4);" in lp and "lpLogs.load(std::memory_order_relaxed) >= 1500" in lp
 # M21af-r8 landing hand-off: only false->true, only in the face hold, in the jump state, after the MOD's face landing of this air; F8 first.
 assert lp.index("killed.load") < lp.index("r = (r & ~std::uintptr_t(0xFF)) | 1u;")
-assert "(r & 0xFF) == 0 && am && gbHoldA.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0)" in lp and "if (fl >= am)" in lp
+assert "(r & 0xFF) == 0 && am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0)" in lp and "if (fl >= am)" in lp
 assert "ffLandMs.store(GetTickCount64());\n  msm2::writeLog(\"WS_FACE_FALL event=land" in code
 print("PASS: M21af-r8 landing hand-off (face hold + jump state + MOD face landing this air; no memory write; F8)")
 assert "fe->BeginAddress == kLandPredRva" in code and "!std::strcmp(hash, kLandPredSha)" in code
@@ -531,3 +531,6 @@ print('M21cf PASS')
 
 assert 'WS_FACE_PINNED_FALL from=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u' in code
 print('M21cg PASS')
+
+assert "am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0" in code
+print("M21ch PASS")
