@@ -443,3 +443,7 @@ print("M21bg PASS")
 # M21bg-r1: no measurement during the 1 s settle, 1.0 m baseline
 assert 'if(s>=1.0f && std::isfinite(h+s)) {' in code
 print("M21bg-r1 PASS")
+# M21bh: grounded 0.3-1.5 m outside the plane moves the plane out (step out) instead of REAPPROACH
+assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if (sf == 0 && nn > 0.8f && std::isfinite(nn)) {' in code
+assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=0' in code and '      restD = 0.f;\n    }\n  }\n  if (gfL.reapproach.step(' in code
+print("M21bh PASS")

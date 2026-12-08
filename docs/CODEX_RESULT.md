@@ -1,3 +1,17 @@
+# M21bh - grounded step out from the wall: the plane follows instead of REAPPROACH (2026-12-08)
+- M21bg-r1 runtime (logs 20261208-154630 / 155052 / 155355, VERIFIED-RUNTIME): three ground wraps (n -0.533/-0.474/-0.282)
+  had no `WS_FACE_MOTION_LEVEL` in the settle second (r1 works). After each wrap W walked straight down the wall (x,z
+  constant), so no sideways walk was measured; the 06:18 sideways walk was from a different roof spot (z 115.7 vs 118.3).
+  The wall camera maps keys oddly there (W and A down, D up, with or without a mouse turn): open wall-camera item.
+- New problem (log 20261208-155646 06:58:47.5-50.6, VERIFIED-RUNTIME): walking down after the wrap the hero reached a part
+  of the wall 0.64 m further out (x,z constant, plane_d 0.64 for 2 s) and `REAPPROACH` fired 4 times, then the hold ended
+  by face_transfer. The M13 follow works only at rest (2 mm for 5 frames, 5 cm per frame); REAPPROACH (0.3 m, 0.2 s)
+  unpins first.
+- Change: while pinned, not in the face air and not blending, a hero 0.3-1.5 m outside the plane with the gravity block
+  flag 0 (grounded, VERIFIED-RUNTIME meaning) moves the plane out to him and REAPPROACH is not stepped for that frame.
+  HYPOTHESIS: the flag is 0 on such a step. Log `WS_FACE_PLANE_STEP event=out d flag`.
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21bg-r1 - no wall-direction measurement during the 1 s settle (2026-12-08)
 - M21bg runtime (log 20261208-153208 06:34:37-38.9, VERIFIED-RUNTIME): ground wrap n=(-0.534,0,0.846); 1.16 s later
   `WS_FACE_MOTION_LEVEL tilt_deg=8.42 drift=0.118 along=0.801` and the relevel turned the face to (-0.594,0,0.804). The

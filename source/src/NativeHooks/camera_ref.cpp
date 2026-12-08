@@ -2898,6 +2898,20 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   gfL.stop.beginFrame(dt,facePlaneDistance(current,p0,n0));
   // A pinned hero displaced away from the followed plane must fall back toward it, never hover there.
   float restD = facePlaneDistance(current, p0, n0);
+  // M21bh (log 20261208-155646 06:58:47.5-50.6): walking down the wall the hero stepped onto a part 0.64 m further out (x,z
+  // constant, d = 0.64 for 2 s) and REAPPROACH fired every 1 s: the M13 follow only works at rest (2 mm / 5 frames) and
+  // REAPPROACH unpins first. Grounded (gravity block flag 0) 0.3-1.5 m outside the plane is a real step out, like a curb
+  // on the ground: the plane moves out to the hero and REAPPROACH is not used.
+  if (gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4) {
+    std::uint8_t sf = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &sf, 1);
+    const float nn = n0[0] * n0[0] + n0[1] * n0[1] + n0[2] * n0[2];
+    if (sf == 0 && nn > 0.8f && std::isfinite(nn)) {
+      for (int i = 0; i < 3; ++i) { p0[i] += restD * n0[i] / nn; gfP0[i].store(p0[i]); }
+      static std::atomic<unsigned> stepLogs{0};
+      if (stepLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_PLANE_STEP event=out d=%.3f flag=0", restD);
+      restD = 0.f;
+    }
+  }
   if (gfL.reapproach.step(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load(), restD, dt, qpcSec(now))) {
     gfL.pinned = false; gfL.pinT = 0.f; gfL.fallGuard.resetMotion(); gfL.left = true;
     msm2::writeLog("WS_GRAVITY_FORCE_REAPPROACH d=%.3f reason=off_followed_plane_gt_0.3m_0.2s cooldown_s=1", restD);
