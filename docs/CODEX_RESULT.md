@@ -1,3 +1,11 @@
+# M21ck - remove the M21bm hardware write watch
+
+- Open item: remove unused diagnostics. M21bm (one-shot 1 s DR0 write watch on the camera follow point, vectored handler,
+  debug registers set in every game thread) did its job: the writer RVA 0x106620E (M21bn). Removed with its call in tick().
+- Kept for open items: M21bt (keyboard stick source, stick drop item), M21bv (face state requests, used by M21bw-M21cj),
+  M21bl (functional follow-point lag write with its trace), M21cb/M21cg/M21ci (ground height, still used for decisions).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py full run OK (M21bm assertion now checks the removal).
+
 # Runtime M21cj (no code change)
 
 - Log 20261209-043140 19:34:02-07 (VERIFIED-RUNTIME): hop, wrap, D+Shift to the top edge, LB up. At 19:34:03.830 the game

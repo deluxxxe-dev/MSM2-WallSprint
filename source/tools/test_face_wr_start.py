@@ -466,10 +466,9 @@ print("M21bl-r1 PASS")
 assert 'WS_CAM_SRC search=%u where=%s%u base=0x%llx off=0x%x' in code and 'look("cam", 0, cam, cb, 0x1000 / 4);' in code
 print("M21bl-r2 PASS")
 # M21bm: one-shot 1 s hardware write watch on the camera follow point (+0x88), restored threads, log only
-assert 'void m21bmWatch(std::uint64_t now) {' in code and '  m21bmWatch(now);' in code
-assert 'c.Dr7 = (c.Dr7 & ~0xF0003ull) | 1ull | (1ull << 16) | (3ull << 18);' in code and 'if ((c.Dr7 & 0xFF) == 0)' in code
-assert 'WS_CAM_WATCH event=disarm restored=%u' in code
-print("M21bm PASS")
+# M21ck: the watch was removed (writer found: 0x106620E)
+assert 'm21bmWatch' not in code and 'WS_CAM_WATCH' not in code and 'AddVectoredExceptionHandler' not in code
+print("M21bm/M21ck PASS")
 # M21bn: follow trace shows the 0x105F4D0 base source ([[mgr+0x10]]+0x30) and mode [mgr+0x80]
 assert 'src=0x%llx src_pos=%.2f,%.2f,%.2f mode=%u transform=0x%llx' in code
 print("M21bn PASS")
