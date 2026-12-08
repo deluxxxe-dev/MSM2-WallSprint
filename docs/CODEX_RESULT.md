@@ -5,6 +5,9 @@
   the walk-off released 0.42 s later (v_plane 8.6), the fall 0xB44E0B0 followed and the hero landed by contact on a parallel
   face 20.2 m along the face gravity at +1.57 s (landing 0xB459DD0, face idle 0xB4595E0 at +3.5 s). No auto-jump refusals
   in this run. Screenshot: hero standing on the next facade.
+- LB regression (log 20261209-043458 19:37:42-46, VERIFIED-RUNTIME): same route with RMB (LB) held: 0xB44F4C0 refused at
+  ground_h 2.756 (episode start), `WS_FACE_EDGE_WRAP event=ledge_request` onto n=(0,1,0) 66 ms later, world-up blend 328 ms,
+  hero on the roof (y 38.36). LB keeps the wrap.
 
 # M21cj - the game's edge leap passes at a real drop
 
