@@ -9,8 +9,14 @@
   dropped 1.5 m to the wall (a cause of the jerky wrap). During a pinned hold the MOD now remembers the last position where
   the gravity block flag was 0 (grounded); at the pivot, if that is 0.3-3 m behind along the travel and < 1 s old, the
   pivot point is pulled back by that distance. `pivot_start ... grounded_age_s overshoot back`.
-- HYPOTHESIS: the flag turns 2 when the hero passes the corner (not only at the fall request). If not, back stays 0.
-- Checks: mingw syntax, test PASS. Runtime: pending.
+- Runtime (log 20261208-141418, keyboard + right mouse, VERIFIED-RUNTIME):
+  - 05:19:08 street-level corner, face (0,0,-1) -> (-1,0,0): `grounded_age_s=0.073 overshoot=0.374 back=0.374`; settle
+    h 0.697 flag 2 = wall seen, plane followed 0.827 m (the old 0.8 m cap would have cancelled), WS kept, the hero walked
+    17 m on along the new face, `settle_end reason=edge` 3.5 s later at the next edge.
+  - 05:18:10 / 05:19:12: corners with no near wall (h 6.8 / 6.7 m, falling as the hero moved in = a wall ~6.8 m behind,
+    e.g. a recessed entrance): `wall_seen=0`, cancelled like B as intended.
+  - The flag is 0 during a pinned WS walk and the tracker age at the fall request was 0.001-0.09 s.
+- Still open: 0.4-0.8 m inward settle after the pivot even with the pull-back; smoothness not eye-checked.
 
 # M21bd - R2: WS kept after an edge wrap when the game sees a wall (Claude Code on the owner PC, 2026-12-08)
 - M21bc runtime (log 20261208-133641 04:40:08, VERIFIED-RUNTIME): slow walk with LB held round a vertical edge,
