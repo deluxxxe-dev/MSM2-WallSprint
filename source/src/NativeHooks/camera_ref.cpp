@@ -3464,11 +3464,16 @@ std::uintptr_t lpDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, 
   auto r = lpOrig(s, a2, a3, a4);
   if (killed.load(std::memory_order_relaxed)) return r;
   auto am = lc::airMs.load();
-  if ((r & 0xFF) == 0 && am && gbHoldA.load() && gHeroClassStateRva.load() == 0xB44F0A0) {
+  // M21bq (log 20261208-202727, VERIFIED-RUNTIME): after a face zip (and long face airs) the game is already in its fall
+  // state 0xB44E0B0 at the MOD landing, so the hand-off never ran (0 overrides): the game stayed airborne for up to 9.5 s
+  // (state+0x25C down to -55 m/s), the MOD walk-off detector saw that fall and released the held hero (15 m false falls).
+  // The same slot-26 predicate runs in the fall state; the hand-off now covers both states.
+  const auto lpState = gHeroClassStateRva.load();
+  if ((r & 0xFF) == 0 && am && gbHoldA.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0)) {
     auto fl = ffLandMs.load();
     if (fl >= am) { r = (r & ~std::uintptr_t(0xFF)) | 1u;
       if (lpOverrides.fetch_add(1) < 200) { auto now = GetTickCount64();
-        msm2::writeLog("WS_LAND_HANDOFF event=override since_air_ms=%lld since_face_land_ms=%lld write=0", (long long)(now - am), (long long)(now - fl)); } } }
+        msm2::writeLog("WS_LAND_HANDOFF event=override since_air_ms=%lld since_face_land_ms=%lld state=0x%llx write=0", (long long)(now - am), (long long)(now - fl), (unsigned long long)lpState); } } }
   if (lpLogs.load(std::memory_order_relaxed) >= 1500) return r;
   if (lpAir.exchange(am) != am) { lpAirCalls.store(0); lpLast.store(2); }
   unsigned n = lpAirCalls.fetch_add(1) + 1; unsigned res = unsigned(r & 0xFF) ? 1u : 0u;

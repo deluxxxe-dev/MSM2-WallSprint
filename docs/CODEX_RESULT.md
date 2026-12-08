@@ -1,3 +1,17 @@
+# M21bq - landing hand-off also in the game's fall state (zip landing lag / false falls)
+
+- Evidence (log 20261208-202727, VERIFIED-RUNTIME): after a face zip the game is in its fall state 0xB44E0B0 at the MOD's
+  face landing (jump state 0xB44F0A0 until the zip air, then fall). The M21af-r8 hand-off was limited to 0xB44F0A0 and
+  fired 0 times in the session. Slot 26 (0x12EC130) kept returning false in 0xB44E0B0 and state+0x25C fell to -55 m/s for
+  up to 9.5 s while the hero was held. 0.7 s after a neutral-stick zip landing (outside the 0.5 s fall-ignore window) the
+  walk-off detector saw the game's world-down acceleration and released the held hero: `world_down_window_acceleration`,
+  a 15 m false fall along the face (original_plane_d=-15.05). Same release four times in a row after the down zip.
+- Change (one): the hand-off override (slot 26 false -> true after the MOD's face landing of this air, during gbHoldA)
+  also applies in 0xB44E0B0. `WS_LAND_HANDOFF` logs the state. No memory write; F8 stops it.
+- Expected: the game lands with the MOD (no landing lag), no false walk-off falls after zip landings, and the camera mode
+  stops flipping 3/0 while held (HYPOTHESIS until tested).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bq PASS (M21af-r8 assertion updated).
+
 # M21bp - R6: camera follow mode forced from air (3) to ground (0) during MOD air
 
 - Evidence: M21bo `WS_CAM_MODE` (VERIFIED-RUNTIME) shows mode 0 on the ground and the pinned face hold, mode 3 in MOD face

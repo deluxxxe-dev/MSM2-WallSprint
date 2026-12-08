@@ -267,7 +267,7 @@ lp=code.split("std::uintptr_t lpDetour(",1)[1].split("void jlInstall(",1)[0]
 assert "writeMemory" not in lp and "auto r = lpOrig(s, a2, a3, a4);" in lp and "lpLogs.load(std::memory_order_relaxed) >= 1500" in lp
 # M21af-r8 landing hand-off: only false->true, only in the face hold, in the jump state, after the MOD's face landing of this air; F8 first.
 assert lp.index("killed.load") < lp.index("r = (r & ~std::uintptr_t(0xFF)) | 1u;")
-assert "(r & 0xFF) == 0 && am && gbHoldA.load() && gHeroClassStateRva.load() == 0xB44F0A0" in lp and "if (fl >= am)" in lp
+assert "(r & 0xFF) == 0 && am && gbHoldA.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0)" in lp and "if (fl >= am)" in lp
 assert "ffLandMs.store(GetTickCount64());\n  msm2::writeLog(\"WS_FACE_FALL event=land" in code
 print("PASS: M21af-r8 landing hand-off (face hold + jump state + MOD face landing this air; no memory write; F8)")
 assert "fe->BeginAddress == kLandPredRva" in code and "!std::strcmp(hash, kLandPredSha)" in code
@@ -480,3 +480,6 @@ print("M21bo PASS")
 assert 'md == 3) { *reinterpret_cast<volatile std::uint32_t*>(m + 0x80) = 0; modeForces.fetch_add(1' in code
 assert 'mode_forces=%u max_lag_m=%.2f' in code
 print("M21bp PASS")
+# M21bq: landing hand-off also in the game's fall state (after face zips)
+assert '(lpState == 0xB44F0A0 || lpState == 0xB44E0B0)' in code and 'since_face_land_ms=%lld state=0x%llx write=0' in code
+print("M21bq PASS")
