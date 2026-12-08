@@ -1,3 +1,12 @@
+# Runtime check: M21bk crash guard still not exercised (no code change)
+
+- No `WS_GROUND_ENTRY event=fast_fall` line in any local log since M21bk (VERIFIED-RUNTIME, grep of all logs).
+- Log 20261209-063339 21:45:09.9-15 (VERIFIED-RUNTIME): on the spawn face at y 28.1 (hold 563 s), Left Alt (dodge) ->
+  `WS_DODGE_CANCEL event=b_tap` -> `cancel_by_B` -> `cancel_done` 1.09 s later; the hero moved ~3 m off the face and fell in
+  world gravity to the street (y 1.0) and stood there; no WR request during the fall, no crash. The owner's crash route
+  (fall along the face with WR requests during the B block) was not reproduced, so the M21bk decision line is still
+  UNKNOWN at runtime.
+
 # Runtime M21cp (no code change)
 
 - Log 20261209-063339 21:35:56-36:01 (VERIFIED-RUNTIME), spawn face after the wrap, Shift+Space held 1.2 s:
