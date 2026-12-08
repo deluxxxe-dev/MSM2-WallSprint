@@ -394,3 +394,5 @@ assert 'landCarryStep(q,p,n0,dt,qpcSec(now));\n    float dq =' in code
 assert 'gfL.cameraLiveUsed=false;gfL.landCarryOn=false;' in code
 assert 'else if(g>=0.9f*sp*dt)why="caught_up";' in code and 'else if(t>0.8)why="timeout";' in code
 print('M21az PASS')
+assert 'if(gfL.landHold&&!gfL.landAirEnd)why="land_hold";' in code
+print('M21az-r1 PASS')

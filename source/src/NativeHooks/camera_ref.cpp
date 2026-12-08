@@ -2488,7 +2488,7 @@ void landCarryStep(float* q,const float* p,const float* n,float dt,double now){
   for(int i=0;i<3;++i)d[i]=gfL.landCarry[i]/sp;
   float g=(p[0]-gfL.pLast[0])*d[0]+(p[1]-gfL.pLast[1])*d[1]+(p[2]-gfL.pLast[2])*d[2];
   std::uintptr_t c=gHeroClassStateRva.load(); double t=now-gfL.landCarryStart; const char* why=nullptr;
-  if(gfL.landHold)why="land_hold";
+  if(gfL.landHold&&!gfL.landAirEnd)why="land_hold";
   else if(!(dt>0.004f&&dt<0.1f)||!std::isfinite(g))why="invalid";
   else if(c!=0xB44FD00&&c!=0xB4519A0&&!(c==0xB44E0B0&&t<0.1))why="state";
   else if(gfMoveMag()<0.5f)why="stick";

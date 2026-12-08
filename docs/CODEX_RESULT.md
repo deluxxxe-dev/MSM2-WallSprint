@@ -9,7 +9,10 @@
   the hero gets the missing distance along it until the game's own step reaches 90 % (`caught_up`); ends on stick release
   / turn > 60 deg, a state other than 0xB44FD00 / 0xB4519A0 (0xB44E0B0 only in the first 0.1 s), the landing hold, a new
   jump or 0.8 s. Log `WS_FACE_LAND_CARRY event=start|end`.
-- Checks: mingw syntax, test PASS (M21az asserts). Runtime: pending.
+- Checks: mingw syntax, test PASS (M21az asserts).
+- r1 (log 20261208-120242, keyboard D-held down-face jump): the landing came while the game was still in 0xB44F0A0, so the
+  M21t landing hold started; the game left its air state after 19 ms but the hold stays on for 0.5 s more, and the carry
+  ended at once (`reason=land_hold`, 0 frames). The carry now stops only while the hold waits for the game's air end.
 
 # R3 check - running face jump landing with the key held (Claude Code on the owner PC, 2026-12-08, no code change)
 - Log 20261208-110707, keyboard, build M21ay. 4 face jumps with D or A held (walk ~5 m/s): every landing went
