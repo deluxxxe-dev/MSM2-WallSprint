@@ -1,3 +1,14 @@
+# M21cn - no-wall cancel after a face-transfer wrap
+
+- Runtime M21cm (log 20261209-054959 20:52:16-20, VERIFIED-RUNTIME), same LB+S route: four chained wraps round a thin
+  sign. Ground at each hold after the transfer: 0.000 flag 1, -0.015 flag 0 (walls), 9.582 flag 2 (no wall; the hero hung
+  1.2 s, then the game fell), 0.799 flag 2 (transfer started inside that fall; 3.8 m world drop, WS re-held).
+- Cause (VERIFIED-STATIC): chained wraps go through the face transfer -> ground entry; the M21bd no-wall settle is armed
+  only at the pivot-blend end (`pivot_end`), which this path never logs or reaches.
+- Change: at the ground-entry hold within 1 s of a face transfer, the M21bd rule (wall = flag 0 or 0 <= h < 1.5 m); no wall
+  -> cancel like B, `WS_FACE_EDGE_WRAP event=transfer_no_wall`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cn PASS.
+
 # M21cm - diagnostic: game ground at each ground-entry hold
 
 - For the chained-wrap finding (log 20261209-053727): `WS_GROUND_ENTRY event=hold_no_hop` adds the game ground X+0x440

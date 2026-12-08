@@ -2724,7 +2724,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if (!gfL.launched && gfEntryNoHop.exchange(false)) { gfL.launched = true; gfL.fallIgnoreUntil = qpcSec(now) + 0.5; { float gh = -1.f; std::uint8_t gfl = 0xFF; if (gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1); }
         // M21cm diagnostic (log 20261209-053727 20:39:41-45, VERIFIED-RUNTIME): chained wraps round a thin body; the game ground
         // along the new face gravity at the hold decides whether a wall was there.
-        msm2::writeLog("WS_GROUND_ENTRY event=hold_no_hop plane_d=%.3f fall_ignore_s=0.5 ground_h=%.3f air_flag=%u state=0x%llx", di, gh, unsigned(gfl), (unsigned long long)gHeroClassStateRva.load()); } }
+        msm2::writeLog("WS_GROUND_ENTRY event=hold_no_hop plane_d=%.3f fall_ignore_s=0.5 ground_h=%.3f air_flag=%u state=0x%llx", di, gh, unsigned(gfl), (unsigned long long)gHeroClassStateRva.load());
+        // M21cn (log 20261209-054959 20:52:16-20, VERIFIED-RUNTIME): chained LB wraps round a thin sign use the face transfer,
+        // which never arms the M21bd no-wall settle. Holds after transfers 1-2 saw a wall (h 0.000 flag 1, h -0.015 flag 0);
+        // after transfer 3 h was 9.582 with flag 2 (no wall), the hero hung there 1.2 s, the game fell and the next transfer
+        // started inside that fall (5.2 m world drop in the 328 ms blend). Same rule as M21bd: no wall seen within 1 s of a
+        // face transfer -> cancel like B.
+        const std::uint64_t tms = geTransferMs.load(), nowMs = GetTickCount64();
+        const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= 0.f && gh < 1.5f);
+        if (tms && nowMs - tms < 1000 && gfl != 0xFF && !wallSeen) { wgiBTaps.fetch_add(1);
+          msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=cancel_like_b", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); } } }
       if (!gfL.launched && !jumped && di < 0.8f && gfL.hopArc.solve(di)) {
         gfL.launched=true;gfL.stop.start();gfL.stopHop=true;stopHopRun.store(true);gfL.stopHopTakeoff=qpcSec(now);gfL.stopEpisode.begin(qpcSec(now)-double(ms>=lastWsMs.load() ? ms-lastWsMs.load():0)/1000.0,wgiPresses.load());++gfL.stopTraceId;stopTraceStarted.store(true);gfL.stopTrace={};
         gfL.pinned=true;gfL.faceAir=true;gfL.faceAirT=0.f;gfL.pinPresses=wgiPresses.load();

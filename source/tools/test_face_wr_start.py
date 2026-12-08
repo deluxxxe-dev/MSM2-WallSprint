@@ -545,3 +545,6 @@ print('M21cl PASS')
 
 assert 'WS_GROUND_ENTRY event=hold_no_hop plane_d=%.3f fall_ignore_s=0.5 ground_h=%.3f air_flag=%u state=0x%llx' in code
 print('M21cm PASS')
+
+assert 'if (tms && nowMs - tms < 1000 && gfl != 0xFF && !wallSeen) { wgiBTaps.fetch_add(1);' in code and 'event=transfer_no_wall' in code
+print('M21cn PASS')
