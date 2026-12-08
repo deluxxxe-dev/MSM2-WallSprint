@@ -10,6 +10,12 @@
 - HYPOTHESIS to test: the MOD keeps the position along the face during the face air, and the M21bq hand-off ends the
   game's air at the MOD landing, so the earlier off-face motion (M21ai) does not return. Revert if the hero leaves the face.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21br PASS.
+- Runtime (log 20261208-214254, VERIFIED-RUNTIME, three face zips: up 11.2 m, down 11.6 m, side 11.4 m): each press
+  logged `allowed_zip_pose`, the game went 0xB44F0A0 -> 0xB45E2B0 -> 0xB45D6B0 (its zip states) while the MOD zip moved
+  the hero along the face; every zip landed on the face, no `WS_FACE_FALL event=release` after the face landings.
+  Screen captures (16 frames, ~157 ms apart) show the web line from the hand and the zip pose, the hero in view and the
+  landing on the face. M21ai off-face motion did not return.
+- Open: while held after a landing the game state alternates 0xB44E0B0 / 0xB459DD0 every frame (~15 ms) with M21bq.
 
 # M21bq - landing hand-off also in the game's fall state (zip landing lag / false falls)
 
