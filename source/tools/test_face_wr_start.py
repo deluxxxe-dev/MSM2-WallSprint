@@ -486,3 +486,6 @@ print("M21bq PASS")
 # M21br: the first air-action request of a face-air zip press is allowed (game zip pose), MOD zip still requested
 assert 'if (air) { faPoseAllowed.fetch_add(1); return false; }' in code and 'air ? "allowed_zip_pose" : "refused_zip"' in code
 print("M21br PASS")
+# M21bs: landing carry continues through the held fall/landing states
+assert '!(gfL.pinned&&(c==0xB44E0B0||c==0xB459DD0)))why="state";' in code
+print("M21bs PASS")

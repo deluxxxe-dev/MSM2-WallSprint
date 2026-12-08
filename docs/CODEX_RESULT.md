@@ -1,3 +1,14 @@
+# M21bs - R3: landing carry survives the held fall/landing states
+
+- Runtime (log 20261208-214254 12:51:09-11, VERIFIED-RUNTIME, W-held walking jump down a face, 5.0 m/s in the air):
+  the carry started at the landing and ended after 0.13 s with `reason=state` (game 0xB44E0B0, accepted only in the first
+  0.1 s). With M21bq the held hero alternates 0xB44E0B0 / 0xB459DD0 and 0xB44FD00 after the landing. Speed after the
+  landing: 3.1, 4.2, 4.6, 5.2, 5.4 m/s in 0.14 s steps (the landing lag).
+- Change (one): the carry also accepts 0xB44E0B0 and 0xB459DD0 while the hero is held on the face (gfL.pinned).
+- Earlier sample in the same log: an A-held walk next to the side edge of the spawn face walked off the edge (walk-off
+  fall, 35 m along the next face, landed by contact) - expected walk-off behaviour, not a jump.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bs PASS.
+
 # M21br - zip pose at the press (experiment)
 
 - R4 measurement (log 20261208-204417, VERIFIED-RUNTIME): MOD face zips cover the same distance in every measured

@@ -2550,7 +2550,10 @@ void landCarryStep(float* q,const float* n,float dt,double now){
   std::uintptr_t c=gHeroClassStateRva.load(); double t=now-gfL.landCarryStart; const char* why=nullptr;
   if(gfL.landHold&&!gfL.landAirEnd&&t<=0.8)return; // the hold keeps the landing point while the game is still airborne
   if(!(dt>0.004f&&dt<0.1f)||!std::isfinite(g))why="invalid";
-  else if(c!=0xB44FD00&&c!=0xB4519A0&&!(c==0xB44E0B0&&t<0.1))why="state";
+  // M21bs (log 20261208-214254 12:51:10, VERIFIED-RUNTIME): with the M21bq hand-off the held hero alternates 0xB44E0B0 /
+  // 0xB459DD0 (fall / landing) and 0xB44FD00 after the landing, so the carry ended after 0.13 s (reason=state) and the
+  // speed dipped 5 -> 3 m/s, back to 5 m/s only after ~0.6 s. While held on the face those two states are accepted too.
+  else if(c!=0xB44FD00&&c!=0xB4519A0&&!(c==0xB44E0B0&&t<0.1)&&!(gfL.pinned&&(c==0xB44E0B0||c==0xB459DD0)))why="state";
   else if(gfMoveMag()<0.5f)why="stick";
   else if(faceAirDir(n,st)&&st[0]*d[0]+st[1]*d[1]+st[2]*d[2]<0.5f)why="direction";
   else if(g>=0.9f*sp*dt)why="caught_up";
