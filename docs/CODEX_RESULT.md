@@ -1,3 +1,15 @@
+# Runtime M21cr (no code change)
+
+- Log 20261209-073157 22:34:12-44 (VERIFIED-RUNTIME, keyboard, no LB): spawn face, D+Shift over the top edge ->
+  `EDGE_LEAP allowed` -> face-gravity fall 19.5 m -> `WS_FACE_FALL event=land reason=contact` -> 172 ms later
+  `WS_FACE_REPIN event=request kind=wall n=0,0,1 angle_deg=16.4` -> `face_transfer` start (standoff -0.05) ->
+  `hold_no_hop ground_h 0.000 air_flag 0` -> face idle 0xB4595E0 0.36 s later; Actor Up (0,0,1), position z 96.200
+  constant, no fall/landing swaps.
+- W then walked 0.8 s on the new surface (z constant) to its edge (`PINNED_FALL ground_h 1.065`), walked off without LB
+  (`EDGE_WRAP skipped lb_not_held`) and fell 68 m along the new gravity onto a parallel surface at z 28.2:
+  `REPIN event=same_surface n=0,0,1` (no change), A walked on it, face idle. Behaviour matches the spec for this case;
+  whether that edge was shallow is not known (shallow convex edges are the next step).
+
 # M21cr - re-pin to the surface reached by a face-gravity fall (owner spec 2026-12-09)
 
 - Owner spec 2026-12-09 (supersedes the LB-only wrap rule for shallow angles): WS keeps the surface the hero stands on
