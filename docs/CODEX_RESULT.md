@@ -5,7 +5,9 @@
   at 1.533 s (positions along the normal 0.8 / 23.2 / 36.1 / 38.8 / 31.5 / 14.3 m), landing back on the same face at
   3.074 s (delta_up -0.70 m, delta_side 0), one fall->landing change, face idle 0xB4595E0 1.9 s later.
 - R5 "charge jump on the face reaches the vanilla charge heights along the face normal and lands back on the face":
-  met for a 1.2 s hold (39 m vs 40.3 m on the street). Shorter holds (0.5-1.1 s) not measured on the face.
+  met for a 1.2 s hold (39 m vs 40.3 m on the street).
+- 0.656 s hold (21:36:38, VERIFIED-RUNTIME): height_m 21.2, v_n 37.44, peak_delta_n 21.240 at 1.136 s, landing on the face at
+  2.263 s (delta_up -0.54). Vanilla street value for that hold not measured on the keyboard (pad curve ~15-25 m).
 
 # M21cp - R5: the face charge jump uses the vanilla charge height
 
