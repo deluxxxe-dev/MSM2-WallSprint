@@ -1,3 +1,13 @@
+# Runtime M21cn (no code change)
+
+- Log 20261209-060210 21:04:27-33 (VERIFIED-RUNTIME), LB+S route (this run reached the corner at x -178.7, not -180.5):
+  wrap 1 hold h 0.000 flag 1 (wall, kept); wrap 2 at 29.787 (standoff 0.600) hold h 9999999 flag 2 ->
+  `transfer_no_wall ... since_transfer_ms=328 action=cancel_like_b`, `cancel_by_B` 110 ms later, WS off; the hero then fell
+  in world gravity to the street (y 24.6 -> 1.0). A later hold (h 0.509 -> 5.346) was cancelled by the M21bd settle.
+- No chained wrap onto a no-wall face and no hang on it (was 1.2 s hang + 5.2 m drop inside a transfer blend).
+- Open design point (owner): with no wall after a wrap the MOD cancels like B (WS off, normal fall). The alternative is to
+  refuse the wrap and keep the hero on the face it came from.
+
 # M21cn - no-wall cancel after a face-transfer wrap
 
 - Runtime M21cm (log 20261209-054959 20:52:16-20, VERIFIED-RUNTIME), same LB+S route: four chained wraps round a thin
