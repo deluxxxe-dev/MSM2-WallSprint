@@ -561,3 +561,8 @@ Proof (MSM2-WallSprint, branch `codex/v01c20-edi-value-provenance`): `docs/CODEX
   Writing mode 0 during a MOD air phase made the game follow the hero height (residual lag ~1 m along the face normal).
 - VERIFIED-RUNTIME (method): a one-shot DR0 hardware write watch on manager+0x88 across all threads (all restored) found a
   single writer (68 writes in 1 s, return RVA 0x1066213). The watch was removed from the production build afterwards.
+
+### Ground probe in the mover (M21cq-r1, OBSERVED-CORRELATION, 3 samples)
+- X+0x1C0 (vec3, copy at X+0x1B4) = ground probe hit point along the current hero gravity (feet point, 0.86 m below the
+  capsule low centre X+0x190); X+0x1CC.. = 9 vec3 hit surface normals (world up on a roof, the wall normal after landing
+  on a wall in rotated gravity); X+0x1F0 small int counter; X+0x480.. mirrors X+0x180.. . Read at landing end only.

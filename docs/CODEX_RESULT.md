@@ -1,3 +1,23 @@
+# Runtime M21cq-r1: the mover's ground probe hit point and normal (no code change)
+
+- Log 20261209-071159 22:14:04-21 (VERIFIED-RUNTIME, one run, 3 landing ends) - mover X layout (floats unless noted):
+  | X+ | roof landing (no hold) | spawn face jump landing (MOD n -0.283,0,0.959) | after 19 m face-gravity fall |
+  |---|---|---|---|
+  | 0x190 A | -182.875,33.860,116.687 | -183.537,27.924,118.801 | -191.167,45.263,97.039 |
+  | 0x19C B | A + 0.44 world up | A + 0.44 * MOD n | A + 0.44 * MOD n |
+  | 0x1B4 / 0x1C0 C=D | -182.875,33.000,116.687 | -183.294,27.924,117.977 | -190.924,45.113,96.214 |
+  | 0x1CC.. (9 x vec3) | (0,1,0) | (-0.707,0,0.707) | (0,0,1) |
+  | 0x1F0 (int) | 9 | 25 | 26 |
+  A - D is 0.86 m along the current gravity up in the roof and spawn-face cases (A = capsule low centre, D = feet point).
+  OBSERVED-CORRELATION: D = the hit point of the game's ground probe along the current gravity, X+0x1CC.. = the hit
+  surface normal(s): world up on the roof (known), (0,0,1) for the surface reached by the fall. On the spawn face the
+  probe surface is at 45 deg to the MOD plane (HYPOTHESIS: a chamfered building corner under the feet; the MOD plane
+  comes from the walk direction). X+0x2E0.. rows hold the current gravity up, X+0x480.. mirrors X+0x180.. .
+- Earlier run 20261209-070102 landed further along the same fall and read (-0.940,0,0.341) with some (-1,0,0) entries.
+- Use (proposal, owner design): at a contact landing after a face-gravity fall, angle(X+0x1CC, MOD n) < ~45 deg = a
+  walkable slope in the current gravity (keep gravity, like vanilla slopes); > 45 deg = landed on a wall in the current
+  gravity: re-pin to X+0x1CC with LB held, or cancel like B without LB (the owner's no-wall decision).
+
 # M21cq-r1 - raw layout around the contact-normal arrays
 
 - M21cq runtime (log 20261209-070102 22:03:07-27, VERIFIED-RUNTIME, one run): `WS_GROUND_NORMAL_SCAN` shows arrays of
