@@ -1,3 +1,15 @@
+# M21bt - sprint jump check and keyboard stick source diagnostic
+
+- Runtime (13:03:52-57, VERIFIED-RUNTIME, D+Shift held, then Space): on the face Shift does not sprint (y 19.3 -> 30.8 in
+  2.3 s = 5 m/s, same as walking), so the takeoff was 5 m/s (up 3.34, side 3.72: the game walked diagonally for D,
+  facing up 0.67 / side 0.74). The MOD keyboard stick dropped to 0 at the Space release (`WS_KEYBOARD_STICK x=0 y=0`,
+  0.12 s after takeoff) although a GetAsyncKeyState watcher in a repeat run showed D and Shift held throughout; after the
+  landing the hero stood still with the keys held (no carry). In the repeat run the MOD stick stayed 1 (intermittent).
+- Change (diagnostic only): the stick log names the source when the keyboard stick is not used (`wgi_pad` = pad stick
+  > 0.2, `wgi_kb_off` = game window not in front or no key) and logs the pad values (`WS_KEYBOARD_STICK_PAD`, <= 20).
+- Open: sprint on the face (ground-equivalent controls), diagonal D walk (key mapping item).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bt PASS.
+
 # M21bs - R3: landing carry survives the held fall/landing states
 
 - Runtime (log 20261208-214254 12:51:09-11, VERIFIED-RUNTIME, W-held walking jump down a face, 5.0 m/s in the air):

@@ -916,7 +916,11 @@ HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
     bool a = (r->buttons & 0x4u) != 0;
     { float px = float(r->lx), py = float(r->ly), kx, ky; bool kb = std::hypot(px, py) <= 0.2f && kbStick(kx, ky);
       wgiLx.store(kb ? kx : px,std::memory_order_relaxed);wgiLy.store(kb ? ky : py,std::memory_order_relaxed); wgiLastReadMs.store(GetTickCount64());
-      if (kb) kbStickLog(kx, ky, "wgi"); else kbStickLog(0, 0, "wgi"); }
+      // M21bt diagnostic (log 13:03:55.357, VERIFIED-RUNTIME): during a Shift+D sprint jump the MOD stick dropped to 0 at
+      // the Space release while Windows kept D held (GetAsyncKeyState watcher). The source is logged: pad stick above 0.2
+      // ("pad") or the game window not in front / no key ("kb_off").
+      if (kb) kbStickLog(kx, ky, "wgi"); else kbStickLog(0, 0, std::hypot(px, py) > 0.2f ? "wgi_pad" : "wgi_kb_off");
+      if (!kb && std::hypot(px, py) > 0.2f) { static unsigned pl = 0; if (pl++ < 20) msm2::writeLog("WS_KEYBOARD_STICK_PAD px=%.3f py=%.3f", px, py); } }
     if (a && !wgiA.exchange(true)) { auto now = GetTickCount64();
       if(gfOn.load() && gfPinnedNow.load() && !gfFaceAirNow.load() && !wsActiveNow(now) && !killed.load()) {
         gfFaceMaskLatched.store(true);faceFacingPress(float(r->lx),float(r->ly));
