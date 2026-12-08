@@ -1,3 +1,12 @@
+# M21cg - diagnostic: game ground at every pinned fall entry
+
+- Open item (log 20261209-022615 17:29:13.895, VERIFIED-RUNTIME): on the parapet past the top edge S+Shift went
+  0xB4519A0 -> 0xB44E0B0 after 90 ms and a 1.9 s landing/fall loop followed (0.1 m moved) without any M21by refusal.
+- Change (diagnostic only): `WS_FACE_PINNED_FALL` (<= 80) at each hero-class entry into 0xB44E0B0 while pinned and not in
+  the face air: source state, plane_d, game ground height X+0x440 and airborne flag X+0x45C, stick, walk-off flag.
+  Decision: near ground (h < 0.6) -> lower the hero onto it during the walk (no fall); no ground -> real edge (fall).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cg PASS.
+
 # M21cf - ground entry re-expresses the camera forward like an edge wrap
 
 - Runtime (log 20261209 17:39:29-54, VERIFIED-RUNTIME, spawn face, keyboard; screenshot): after the roof -> face ground

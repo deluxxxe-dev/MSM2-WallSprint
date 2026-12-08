@@ -528,3 +528,6 @@ print('M21ce PASS')
 
 assert 'if (!transfer) { camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true); }' in code
 print('M21cf PASS')
+
+assert 'WS_FACE_PINNED_FALL from=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u' in code
+print('M21cg PASS')

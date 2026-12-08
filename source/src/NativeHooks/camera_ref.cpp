@@ -3965,6 +3965,14 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
         if (dcLogs.fetch_add(1) < 40) msm2::writeLog("WS_DODGE_CANCEL event=b_tap from=0x%llx hold=%u", (unsigned long long)br, unsigned(gbHoldA.load())); }
       // M21au: the post-wrap fall refusal ends when the game reaches its face idle (its ground is valid again).
       if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=idle refusals=%u", geSettleRefusals.load());
+      // M21cg diagnostic (log 20261209-022615 17:29:13.895, VERIFIED-RUNTIME): on the parapet past the top edge S+Shift went
+      // 0xB4519A0 -> 0xB44E0B0 after 90 ms and a 1.9 s landing/fall loop followed without passing the M21by refusal. Every
+      // entry into the fall while pinned logs the source state, plane_d and the game's ground height/flag: near ground
+      // (h < 0.6) -> lower the hero onto it while walking; no ground -> a real edge.
+      if (nr == 0xB44E0B0 && gfPinnedNow.load() && !gfFaceAirNow.load()) { static std::atomic<unsigned> fpLogs{0};
+        if (fpLogs.fetch_add(1) < 80) { float gh = -1.f; std::uint8_t gfl = 0xFF;
+          if (gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1); }
+          msm2::writeLog("WS_FACE_PINNED_FALL from=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u stick=%.2f,%.2f walkoff=%u", (unsigned long long)br, gfPlaneDNow.load(), gh, unsigned(gfl), wgiLx.load(), wgiLy.load(), unsigned(gfWalkoffActive.load())); } }
       // M21cc (log 20261209 16:20:47-50, VERIFIED-RUNTIME): a side-edge walk-off without LB fell 72 m along the face gravity
       // (owner spec) and landed on a curved billboard of another building; there, not pinned, the game swapped its fall
       // 0xB44E0B0 and landing 0xB459DD0 every frame and the hero was stuck. When that swap runs >= 20 times within 1 s while
