@@ -1,3 +1,15 @@
+# Runtime finding: WS dropped after chained vertical-edge wraps (no code change)
+
+- Log 20261209-053727 20:39:41.6-47.4 (VERIFIED-RUNTIME): spawn face, RMB (LB) + S held 7 s. Four pivots in 3.6 s round a
+  thin body: n (-0.34,0,0.94) -> (0.94,0,0.34) at 41.6 -> (0.34,0,-0.94) at 42.8 (hold plane_d -3.872) -> (-0.94,0,-0.34)
+  at 44.0 -> (0.34,0,-0.94) again at 45.2. Corners k: x -179.8/-179.7 and -184.7/-184.1, i.e. a ~5 m wide, ~0.4 m thick body.
+- Each face transfer leaves gf off for the 328 ms ground-entry blend (GRAVITY_FORCE_END -> GROUND_ENTRY hold). The 4th pivot
+  started while the game was already in its fall (WS_FACE_PINNED_FALL ground_h 11.0, stick 0,-1), so during the blend the
+  game's world fall moved the hero 5.2 m down (y 28.1 -> 22.9); WS re-held at 45.6 and the hero stood still after 47.4.
+- HYPOTHESES (one to test at a time): (a) the 2nd-4th pivots guessed edges of a thin sign/pilaster with no wall check;
+  (b) the 328 ms blend after a transfer should keep the hero's world-down motion out while the game is in its fall.
+- Open: decide (a)/(b) with a log of the game ground (X+0x440) along the NEW face normal right after each pivot.
+
 # Runtime M21cl (no code change)
 
 - Log 20261209-051245 20:14:55-20:15:50 (VERIFIED-RUNTIME), same input sequence as the M21cl defect run (hop, wrap, one
