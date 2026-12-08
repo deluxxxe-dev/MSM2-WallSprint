@@ -3694,11 +3694,20 @@ bool entryJumpRefuse(std::uintptr_t requested) {
   return true;
 }
 bool faceAirActionRefuse(std::uintptr_t requested);
+void faceReqLog(std::uintptr_t requested, bool allow, const char* path) {
+  // M21bv diagnostic (owner item: ground-equivalent sprint; log 13:03:53.852, VERIFIED-RUNTIME): a Shift sprint on the face
+  // (9.4 m/s) turned into the jump state 0xB44F0A0 after ~1 s without a jump press. Every state request seen here while the
+  // hero is held on a face is logged (changes only, <= 200 lines) to find whether that jump can be refused on this path.
+  if (requested && gfOn.load(std::memory_order_relaxed)) { static std::uintptr_t lastReq = 0; static unsigned rl = 0; const std::uintptr_t rr = requested - wrRequestImage;
+    if (rr != lastReq && rl < 200) { lastReq = rr; ++rl; msm2::writeLog("WS_FACE_STATE_REQUEST rva=0x%llx allow=%u pinned=%u face_air=%u stick=%.2f,%.2f kb_jump_age_ms=%lld path=%s", (unsigned long long)rr, unsigned(allow), unsigned(gfPinnedNow.load()), unsigned(gfFaceAirNow.load()), wgiLx.load(), wgiLy.load(), kbJumpMs.load() ? (long long)(GetTickCount64() - kbJumpMs.load()) : -1LL, path); } }
+}
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
+  faceReqLog(requested, allow, "hold");
   if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
 }
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
+  faceReqLog(requested, allow, "veto");
   if (entryJumpRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested == wrRequestImage + kWrStateRva) { wrVetoFired = true; if (!wrCtxCaptured) wrCaptureContext(owner, context); return false; }
@@ -3707,6 +3716,7 @@ bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t request
 // M21 entry callback (hero machine, no hold): converts a WR request into a no-hop wall entry request and vetoes it; keeps
 // vetoing WR while the entry is in progress. Every other request returns the game's own decision.
 bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
+  faceReqLog(requested, allow, "entry");
   if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
   if (requested != wrRequestImage + kWrStateRva) return allow;
   if (!wrCtxCaptured) wrCaptureContext(owner, context);
@@ -3768,6 +3778,7 @@ bool faceAirActionRefuse(std::uintptr_t requested) {
   return true;
 }
 bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
+  faceReqLog(requested, allow, "same_face");
   if (entryJumpRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested != wrRequestImage + kWrStateRva || !context) return allow;

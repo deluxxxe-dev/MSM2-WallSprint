@@ -1,3 +1,15 @@
+# M21bv - sprint on the face: state request diagnostic
+
+- Correction to M21bt (log 20261208-220104 13:03:52.9-53.9, VERIFIED-RUNTIME): Shift does sprint on the face. The first
+  jump of that run took off at 9.37 m/s (`WS_FACE_JUMP_INPUT speed=9.372`), and it was not a Space press: ~1 s after
+  D+Shift the game went 0xB4519A0 -> 0xB44F0A0 by itself. The second jump (Space) took off at 5 m/s after the landing.
+  On flat ground a sprint does not jump by itself, so this auto jump is the ground-equivalence gap.
+- Key mapping check (13:31, spawn face, VERIFIED-RUNTIME): W/S walked horizontally along the face, A/D down/up, matching
+  the screen (street at screen left, sky at screen right, hero head toward screen top).
+- Change (diagnostic only): every state request seen by the four request callbacks while the face hold is on is logged
+  (`WS_FACE_STATE_REQUEST rva allow pinned face_air stick kb_jump_age_ms path`, changes only, <= 200 lines).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bv PASS.
+
 # M21bu - air input steers a standing face jump
 
 - Runtime (13:19:30-32, VERIFIED-RUNTIME, build 722c5d5): standing face jump (source none -> airNoSteer), A pressed only

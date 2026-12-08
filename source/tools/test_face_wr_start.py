@@ -495,3 +495,6 @@ print("M21bt PASS")
 # M21bu: standing face jump air steering unlocks after a neutral stick in the air
 assert 'if (gfL.airNoSteer && !takeoffFrame && gfMoveMag() < 0.2f) { gfL.airNoSteer = false;' in code
 print("M21bu PASS")
+# M21bv: state requests while held on a face are logged on every request path
+assert code.count('faceReqLog(requested, allow, "') == 4 and 'WS_FACE_STATE_REQUEST rva=0x%llx' in code
+print("M21bv PASS")
