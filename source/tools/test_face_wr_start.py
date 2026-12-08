@@ -462,3 +462,6 @@ print("M21bl PASS")
 # M21bl-r1: follow point trace (before write / last write / mover current+desired)
 assert 'WS_CAM_FOLLOW_TRACE f=%u hero=' in code and 'extern std::atomic<std::uintptr_t> gmHero;' in code
 print("M21bl-r1 PASS")
+# M21bl-r2: search for the game's internal follow state when the point drops our write
+assert 'WS_CAM_SRC search=%u where=%s%u base=0x%llx off=0x%x' in code and 'look("cam", 0, cam, cb, 0x1000 / 4);' in code
+print("M21bl-r2 PASS")

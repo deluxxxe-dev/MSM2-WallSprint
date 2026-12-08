@@ -1,3 +1,12 @@
+# M21bl-r2 - search for the game's internal follow state (2026-12-08)
+- M21bl-r1 runtime (log 20261208-190428, VERIFIED-RUNTIME): in MOD air most frames read our last write back at +0x88 (p == last_w),
+  but every ~12-16 frames the game puts its own value there, ~3 m above the hero and moving slowly (y 39.44 -> 38.63
+  while the hero went 36.4 -> 33.5): the point is a copy of an internal follow state kept elsewhere. gmHero (mover
+  obj) was stale (mv_cur far away): unusable here.
+- Diagnostic added: when +0x88 no longer equals our last write, the manager (0x2000), its depth-1 objects (64 x 0x400)
+  and the setter camera object (0x1000) are searched for that vector (<= 16 searches): `WS_CAM_SRC where off v`.
+  Decision: a hit outside +0x88/+0xDC/+0x1F0 is the state to clamp next; no hit -> widen (depth 2).
+
 # M21bl-r1 - follow point trace (2026-12-08)
 - M21bl runtime (log 20261208-185056, VERIFIED-RUNTIME): the clamp wrote (zip air: 302 / 222 writes) but the point read
   before the write still lagged 9.7 m and the 50 ms scan saw A_max 9.5 m: the game rewrites it every frame from its own

@@ -3302,6 +3302,24 @@ void camFollowClamp(const float* hp) {
       const std::uintptr_t mo = gmHero.load(std::memory_order_relaxed); if (mo) { msm2::readMemory(mo + 0x110, mc, 12); msm2::readMemory(mo + 0x11C, md, 12); }
       ++lines; msm2::writeLog("WS_CAM_FOLLOW_TRACE f=%u hero=%.2f,%.2f,%.2f p=%.2f,%.2f,%.2f last_w=%.2f,%.2f,%.2f mv_cur=%.2f,%.2f,%.2f mv_des=%.2f,%.2f,%.2f",
         fr, hp[0], hp[1], hp[2], p[0], p[1], p[2], lastW[0], lastW[1], lastW[2], mc[0], mc[1], mc[2], md[0], md[1], md[2]); }
+    // M21bl-r2: when the point no longer holds our last write (the game copied its own value in), search the manager
+    // (0x2000 bytes), its depth-1 objects (64 x 0x400) and the setter camera object (0x1000) for the same vector:
+    // that is the game's internal follow state (<= 16 searches, <= 24 hits each).
+    { static unsigned searches = 0; float g[3]; const std::uintptr_t cam = setRcx.load(std::memory_order_relaxed);
+      if (searches < 16 && std::isfinite(lastW[0]) && msm2::readMemory(m + 0x88, g, 12) && std::isfinite(g[0] + g[1] + g[2]) &&
+          std::fabs(g[0] - lastW[0]) + std::fabs(g[1] - lastW[1]) + std::fabs(g[2] - lastW[2]) > 0.5f) {
+        ++searches; unsigned hits = 0; static float buf[0x2000 / 4];
+        auto look = [&](const char* where, unsigned idx, std::uintptr_t base, const float* f, unsigned count) {
+          for (unsigned k = 0; k + 2 < count && hits < 24; ++k) {
+            if (std::fabs(f[k] - g[0]) < 0.05f && std::fabs(f[k + 1] - g[1]) < 0.05f && std::fabs(f[k + 2] - g[2]) < 0.05f) { ++hits;
+              msm2::writeLog("WS_CAM_SRC search=%u where=%s%u base=0x%llx off=0x%x v=%.3f,%.3f,%.3f hero=%.2f,%.2f,%.2f", searches, where, idx, (unsigned long long)base, k * 4, f[k], f[k + 1], f[k + 2], hp[0], hp[1], hp[2]); } } };
+        if (msm2::readMemory(m, buf, sizeof buf)) { look("mgr", 0, m, buf, 0x2000 / 4);
+          unsigned o = 0; for (unsigned k = 0; k < 0x400 / 8 && o < 64; ++k) { std::uintptr_t q; std::memcpy(&q, reinterpret_cast<const char*>(buf) + k * 8, 8);
+            if (q < 0x10000 || q > 0x7FFFFFFFFFFFull || (q & 7)) continue;
+            float ob[0x400 / 4]; if (msm2::readMemory(q, ob, sizeof ob)) { look("obj", k * 8, q, ob, 0x400 / 4); }
+            ++o; } }
+        if (cam && cam < UINTPTR_MAX - 0x1000) { static float cb[0x1000 / 4]; if (msm2::readMemory(cam, cb, sizeof cb)) look("cam", 0, cam, cb, 0x1000 / 4); }
+        msm2::writeLog("WS_CAM_SRC search=%u done hits=%u game=%.3f,%.3f,%.3f last_w=%.3f,%.3f,%.3f", searches, hits, g[0], g[1], g[2], lastW[0], lastW[1], lastW[2]); } }
     float w0[3]; if (msm2::readMemory(m + 0x88, w0, 12)) { const float d0[3] = {w0[0] - hp[0], w0[1] - hp[1], w0[2] - hp[2]}; const float l0 = std::sqrt(d0[0] * d0[0] + d0[1] * d0[1] + d0[2] * d0[2]);
       const float s0 = l0 > kLag && l0 <= 30.f ? kLag / l0 : 1.f; for (int i = 0; i < 3; ++i) lastW[i] = hp[i] + d0[i] * s0; } }
   for (unsigned o : kOffs) { float t[3]; if (!msm2::readMemory(m + o, t, 12) || !std::isfinite(t[0] + t[1] + t[2])) continue;
