@@ -2488,13 +2488,13 @@ void landCarryStep(float* q,const float* p,const float* n,float dt,double now){
   for(int i=0;i<3;++i)d[i]=gfL.landCarry[i]/sp;
   float g=(p[0]-gfL.pLast[0])*d[0]+(p[1]-gfL.pLast[1])*d[1]+(p[2]-gfL.pLast[2])*d[2];
   std::uintptr_t c=gHeroClassStateRva.load(); double t=now-gfL.landCarryStart; const char* why=nullptr;
-  if(gfL.landHold&&!gfL.landAirEnd)why="land_hold";
-  else if(!(dt>0.004f&&dt<0.1f)||!std::isfinite(g))why="invalid";
+  if(gfL.landHold&&!gfL.landAirEnd&&t<=0.8)return; // the hold keeps the landing point while the game is still airborne
+  if(!(dt>0.004f&&dt<0.1f)||!std::isfinite(g))why="invalid";
   else if(c!=0xB44FD00&&c!=0xB4519A0&&!(c==0xB44E0B0&&t<0.1))why="state";
   else if(gfMoveMag()<0.5f)why="stick";
   else if(faceAirDir(n,st)&&st[0]*d[0]+st[1]*d[1]+st[2]*d[2]<0.5f)why="direction";
   else if(g>=0.9f*sp*dt)why="caught_up";
-  else if(t>0.8)why="timeout";
+  else if(t>0.8)why=gfL.landHold&&!gfL.landAirEnd ? "land_hold":"timeout";
   if(why){gfL.landCarryOn=false;msm2::writeLog("WS_FACE_LAND_CARRY event=end reason=%s t=%.3f frames=%u added_m=%.3f game_speed=%.3f state=0x%llx",why,t,gfL.landCarryFrames,gfL.landCarryAdded,dt>0?g/dt:0.f,(unsigned long long)c);return;}
   float add=std::fmin(sp*dt-std::fmax(g,0.f),sp*dt); if(add<=0.f)return;
   for(int i=0;i<3;++i){q[i]+=add*d[i];}

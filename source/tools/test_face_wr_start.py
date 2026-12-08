@@ -392,7 +392,7 @@ print('M21ay PASS')
 assert 'landCarryArm(n0,qpcSec(now));\n      if(gfL.stopHop) { gfL.stopEpisode' in code
 assert 'landCarryStep(q,p,n0,dt,qpcSec(now));\n    float dq =' in code
 assert 'gfL.cameraLiveUsed=false;gfL.landCarryOn=false;' in code
-assert 'else if(g>=0.9f*sp*dt)why="caught_up";' in code and 'else if(t>0.8)why="timeout";' in code
+assert 'else if(g>=0.9f*sp*dt)why="caught_up";' in code and 'else if(t>0.8)why=gfL.landHold&&!gfL.landAirEnd ? "land_hold":"timeout";' in code
 print('M21az PASS')
-assert 'if(gfL.landHold&&!gfL.landAirEnd)why="land_hold";' in code
+assert 'if(gfL.landHold&&!gfL.landAirEnd&&t<=0.8)return;' in code
 print('M21az-r1 PASS')

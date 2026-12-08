@@ -13,6 +13,9 @@
 - r1 (log 20261208-120242, keyboard D-held down-face jump): the landing came while the game was still in 0xB44F0A0, so the
   M21t landing hold started; the game left its air state after 19 ms but the hold stays on for 0.5 s more, and the carry
   ended at once (`reason=land_hold`, 0 frames). The carry now stops only while the hold waits for the game's air end.
+- r2 (log 20261208-121816, S-held jump on a street facade): the carry was still checked in the landing frame while the
+  hold waited 25 ms for the game's air end and ended (`land_hold`). It now waits (no motion added) while the hold waits,
+  then starts; `land_hold` only as the 0.8 s end reason.
 
 # R3 check - running face jump landing with the key held (Claude Code on the owner PC, 2026-12-08, no code change)
 - Log 20261208-110707, keyboard, build M21ay. 4 face jumps with D or A held (walk ~5 m/s): every landing went
