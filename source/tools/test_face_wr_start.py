@@ -459,3 +459,6 @@ assert 'constexpr float kLag = 1.0f; constexpr unsigned kOffs[3] = {0x88, 0xDC, 
 assert 'gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
 assert 'if (l <= kLag || l > 30.f) continue;' in code and 'WS_CAM_FOLLOW event=air_end' in code
 print("M21bl PASS")
+# M21bl-r1: follow point trace (before write / last write / mover current+desired)
+assert 'WS_CAM_FOLLOW_TRACE f=%u hero=' in code and 'extern std::atomic<std::uintptr_t> gmHero;' in code
+print("M21bl-r1 PASS")

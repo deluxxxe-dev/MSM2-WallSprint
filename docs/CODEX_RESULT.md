@@ -1,3 +1,11 @@
+# M21bl-r1 - follow point trace (2026-12-08)
+- M21bl runtime (log 20261208-185056, VERIFIED-RUNTIME): the clamp wrote (zip air: 302 / 222 writes) but the point read
+  before the write still lagged 9.7 m and the 50 ms scan saw A_max 9.5 m: the game rewrites it every frame from its own
+  state, our write does not persist; during the zip the point moved only ~2 m of the ~11.5 m hero travel.
+- Diagnostic added (write kept): every 4th MOD-air SetPosition frame, `WS_CAM_FOLLOW_TRACE hero p(before write) last_w
+  mv_cur mv_des` (hero mover obj+0x110/+0x11C). Decision: p == last_w -> the point keeps our write (then a later frame
+  overwrites it); p following mv_cur -> the mover's current position is the chase source (write it in MOD air).
+
 # M21bl - R6 camera follow: the follow point is kept within 1 m of the hero during MOD air (2026-12-08)
 - M21bj runtime (log 20261208-183531, 4 reports, VERIFIED-RUNTIME): only one point qualified, stored three times in the camera
   manager (+0x88, +0xDC, +0x1F0, identical values). Ground: within 0.12-0.17 m of the hero (714/719 samples). Face jump

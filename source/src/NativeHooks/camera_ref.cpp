@@ -3282,6 +3282,7 @@ DWORD WINAPI gvSearch(void*) {
 // to 7.9 m in the face zip (10.9 m at 18 m/s): the camera follows that point with a speed-dependent lag, so the zip and fast
 // MOD air leave the hero behind / out of view. During MOD air (face air, released fall) the point is pulled to at most
 // 1.0 m from the final hero position of each SetPosition frame (the face-jump lag is kept). F8 stops it.
+extern std::atomic<std::uintptr_t> gmHero;
 namespace m21bl { constexpr float kLag = 1.0f; constexpr unsigned kOffs[3] = {0x88, 0xDC, 0x1F0};
 std::atomic<unsigned> frames{0}, writes{0}; std::atomic<float> maxLag{0.f}; std::uintptr_t okMgr{}; }
 void camFollowClamp(const float* hp) {
@@ -3293,7 +3294,16 @@ void camFollowClamp(const float* hp) {
     if (!VirtualQuery(reinterpret_cast<void*>(m), &mb, sizeof mb) || mb.State != MEM_COMMIT || (mb.Protect & 0xff) != PAGE_READWRITE || (mb.Protect & PAGE_GUARD) ||
         reinterpret_cast<std::uintptr_t>(mb.BaseAddress) + mb.RegionSize < m + 0x200) return;
     okMgr = m; }
-  frames.fetch_add(1, std::memory_order_relaxed);
+  const unsigned fr = frames.fetch_add(1, std::memory_order_relaxed);
+  // M21bl-r1 diagnostic: every 4th MOD-air frame (<= 240 lines) the point before our write, our last write, and the hero
+  // mover's current/desired positions (obj+0x110/+0x11C): overwritten by the game or not, and what it chases.
+  { static float lastW[3]{NAN, NAN, NAN}; static unsigned lines = 0;
+    if ((fr & 3) == 0 && lines < 240) { float p[3]{NAN, NAN, NAN}, mc[3]{NAN, NAN, NAN}, md[3]{NAN, NAN, NAN}; msm2::readMemory(m + 0x88, p, 12);
+      const std::uintptr_t mo = gmHero.load(std::memory_order_relaxed); if (mo) { msm2::readMemory(mo + 0x110, mc, 12); msm2::readMemory(mo + 0x11C, md, 12); }
+      ++lines; msm2::writeLog("WS_CAM_FOLLOW_TRACE f=%u hero=%.2f,%.2f,%.2f p=%.2f,%.2f,%.2f last_w=%.2f,%.2f,%.2f mv_cur=%.2f,%.2f,%.2f mv_des=%.2f,%.2f,%.2f",
+        fr, hp[0], hp[1], hp[2], p[0], p[1], p[2], lastW[0], lastW[1], lastW[2], mc[0], mc[1], mc[2], md[0], md[1], md[2]); }
+    float w0[3]; if (msm2::readMemory(m + 0x88, w0, 12)) { const float d0[3] = {w0[0] - hp[0], w0[1] - hp[1], w0[2] - hp[2]}; const float l0 = std::sqrt(d0[0] * d0[0] + d0[1] * d0[1] + d0[2] * d0[2]);
+      const float s0 = l0 > kLag && l0 <= 30.f ? kLag / l0 : 1.f; for (int i = 0; i < 3; ++i) lastW[i] = hp[i] + d0[i] * s0; } }
   for (unsigned o : kOffs) { float t[3]; if (!msm2::readMemory(m + o, t, 12) || !std::isfinite(t[0] + t[1] + t[2])) continue;
     const float d[3] = {t[0] - hp[0], t[1] - hp[1], t[2] - hp[2]}; const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     if (l > maxLag.load(std::memory_order_relaxed)) maxLag.store(l, std::memory_order_relaxed);
