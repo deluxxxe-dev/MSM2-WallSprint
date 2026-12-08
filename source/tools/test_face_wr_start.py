@@ -513,3 +513,6 @@ print('M21bz PASS')
 
 assert 'event=contact_carried' in code and 'gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f' in code
 print('M21ca PASS')
+
+assert 'reason=fall_from_face_landing n=%u stick=%.2f,%.2f plane_d=%.3f ground_h=%.3f air_flag=%u' in code
+print('M21cb PASS')

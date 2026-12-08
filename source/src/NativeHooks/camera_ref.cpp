@@ -3742,7 +3742,13 @@ bool faceLandFallRefuse(std::uintptr_t requested) {
   const float pd = gfPlaneDNow.load(std::memory_order_relaxed);
   if (!std::isfinite(pd) || std::fabs(pd) > 0.3f) return false;
   const unsigned n = faLandFallRefused.fetch_add(1);
-  if (n < 20 || n % 200 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb44e0b0 reason=fall_from_face_landing n=%u stick=%.2f,%.2f", n + 1, wgiLx.load(), wgiLy.load());
+  // M21cb diagnostic (log 20261209 16:08:03-35, VERIFIED-RUNTIME): after the M21ca carry the hero landed on the parapet past
+  // the top edge and the game kept its 1.8 s landing/fall loop there while the position shook 0.5 m along the normal.
+  // The game's height above its ground (X+0x440) and airborne flag (X+0x45C) decide between lowering the hero onto a near
+  // ground (M21ba settle) and a missing ground under the plane.
+  float gh = -1.f; std::uint8_t gfl = 0xFF;
+  if (gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1); }
+  if (n < 20 || n % 200 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb44e0b0 reason=fall_from_face_landing n=%u stick=%.2f,%.2f plane_d=%.3f ground_h=%.3f air_flag=%u", n + 1, wgiLx.load(), wgiLy.load(), pd, gh, unsigned(gfl));
   return true;
 }
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {

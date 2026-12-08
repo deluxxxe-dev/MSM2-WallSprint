@@ -1,3 +1,16 @@
+# M21cb - diagnostic: game ground height/flag at the face landing fall refusal
+
+- M21ca runtime (log 20261209 16:07:56-16:08:35, VERIFIED-RUNTIME, spawn face, keyboard): D+Shift up the face, 39
+  `auto_jump_no_press` refusals; at the top edge the fall released (v_plane 9.5 m/s) and was no longer landed at once:
+  0.40 s later it landed (`contact`, original plane_d -2.30) on the parapet past the top edge (y=38.4), along the face
+  gravity as the M21al spec asks. There the game kept its 1.8 s landing/fall loop (24 M21by refusals) and the idle
+  position shook 0.5 m along the normal (z 115.2-115.7); W moved the hero 1.7 m, then the loop again.
+  `contact_carried` was not logged in this run (no push in the first 0.35 s).
+- Change (diagnostic only): the `fall_from_face_landing` log adds plane_d, the game's height above its ground (X+0x440)
+  and its airborne flag (X+0x45C). Decision: a near ground (h < 0.6, flag 2) -> extend the M21ba settle to this loop; no
+  ground under the plane -> a different fix.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cb PASS.
+
 # M21ca - walk past the top edge without LB (no contact landing while the walk carries)
 
 - M21bz runtime (log 20261208-235703 15:14:24-31, VERIFIED-RUNTIME, spawn face, keyboard): D+Shift up the face, 33
