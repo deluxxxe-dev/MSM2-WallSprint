@@ -63,6 +63,14 @@ Proposed order (one problem at a time, each with its own log run):
 6. R6 camera follow for face jumps / zips / falls (together with the rest of phase E).
 Owner checks with a real pad (LB) stay pending for R2; the keyboard/mouse route is the current test route.
 
+Status 2026-12-08 (Claude keyboard/mouse runs, logs 20261208-085339 .. -110333):
+- R1 done (M21ao, VERIFIED-RUNTIME): Left Alt dodge on the face -> B-equivalent cancel -> upright on the street.
+- R2 mostly done (M21ap-ay, VERIFIED-RUNTIME on the spawn building): face -> side wrap with no float, one wrap, no fall /
+  landing hiccup on the new face (the game's stale fall request is refused until its face idle); ground -> wall wrap
+  starts at a roof edge; an edge with no wall below cancels like B (normal fall); with LB held, walking on to the next
+  real edge chains the next wrap (top edge -> world up). Open: a ground -> wall wrap onto a flush wall (not found near
+  spawn), the camera on the new face (owner eye check), a real-pad LB run.
+
 ## Owner requirements 2026-11-07 (authoritative, methods free)
 Concept: the wall is treated as the ground; WS should perform like ground movement.
 Mandatory, in this order unless implementation needs reorder:

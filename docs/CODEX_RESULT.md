@@ -1,3 +1,8 @@
+# M21ay runtime (Claude Code on the owner PC, 2026-12-08)
+- Log 20261208-110333 (right mouse held; W onto the side face, then S up it without stopping): `settle_end reason=edge`
+  at the real top edge, then the chained `ledge_request` n=0,1,0 -> `world_up_end` (no B-like cancel). Above that top
+  edge there was no roof, so the hero fell 19 m to the roof below and stood up (vanilla fall). VERIFIED-RUNTIME: chain
+  works; what lies beyond a top edge is not checked (no raycast).
 # M21ay - R2: no-wall check only right after the wrap (Claude Code on the owner PC, 2026-12-08)
 - M21ax runtime (log 20261208-104743): ground wrap at the roof edge with no wall below -> `settle_no_wall` 0.3 s after the
   pivot end -> cancel like B -> the hero fell and stood on the street (VERIFIED-RUNTIME, as intended). Face -> side wrap
