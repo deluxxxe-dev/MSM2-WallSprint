@@ -447,3 +447,6 @@ print("M21bg-r1 PASS")
 assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if (sf == 0 && nn > 0.8f && std::isfinite(nn)) {' in code
 assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=0' in code and '      restD = 0.f;\n    }\n  }\n  if (gfL.reapproach.step(' in code
 print("M21bh PASS")
+# M21bi: the ground wrap arms the M21bf forward rotation; the arm waits for the engaged WS camera
+assert 'if (engagedManager.load() && camFwdArm.exchange(false)) {' in code and 'fixes it here too; the ground wrap now arms it as well.' + chr(10) + '    camFwdArm.store(true);' in code
+print("M21bi PASS")

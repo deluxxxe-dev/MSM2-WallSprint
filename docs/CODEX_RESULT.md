@@ -1,3 +1,15 @@
+# M21bi - the ground wrap also turns the camera forward input (M21bf) (2026-12-08)
+- Evidence (logs 20261208-160933 07:11:42-45 and 20261208-161447 07:16:15-07:17:15, VERIFIED-RUNTIME): after a ground
+  wrap the screen showed the wall as the floor, looking down it toward the street, with the roof edge running across
+  the screen. A (screen left) turned the hero to face down the wall and walked him 28 m down to the street; W walked
+  down in earlier runs and D up. `WS_CAMERA_MAP_CHECK` matched A to row2 x up of the setter block (0-10 deg, candidates
+  1/2), so the game's stick frame was ~90 deg off the visible view, like at face pivots before M21bf (walk -row0 before,
+  -row2 after). Ground wraps never armed M21bf (no `WS_CAMERA_WRAP_FWD`).
+- Change: the ground wrap arms the M21bf forward rotation too. The arm is used only once the WS camera manager is
+  engaged (it re-engages ~0.15 s after the ground wrap); face pivots are unchanged (camera already engaged).
+  HYPOTHESIS: this aligns the stick with the view after ground wraps.
+- Checks: mingw syntax, test PASS. Runtime: pending.
+
 # M21bh - grounded step out from the wall: the plane follows instead of REAPPROACH (2026-12-08)
 - M21bg-r1 runtime (logs 20261208-154630 / 155052 / 155355, VERIFIED-RUNTIME): three ground wraps (n -0.533/-0.474/-0.282)
   had no `WS_FACE_MOTION_LEVEL` in the settle second (r1 works). After each wrap W walked straight down the wall (x,z

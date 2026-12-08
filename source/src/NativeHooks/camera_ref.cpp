@@ -377,7 +377,8 @@ void wrapForward(std::uintptr_t rdx) noexcept {
     camFwdOn.store(false); if (camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=end writes=%u", camFwdWrites.load()); }
   if (rdx < 0x10000 || rdx > UINTPTR_MAX - 48) return;
   float v[12]; if (!msm2::readMemory(rdx, v, sizeof v)) return; for (float x : v) if (!std::isfinite(x)) return;
-  if (camFwdArm.exchange(false)) {
+  // M21bi: the ground wrap arms before the WS camera re-engages (~0.15 s); the arm waits for the engaged camera.
+  if (engagedManager.load() && camFwdArm.exchange(false)) {
     float base[3]={v[0],v[1],v[2]}; const bool had=camFwdOn.load();
     if (had) rotateMinimal(camFwdFrom, camUp, camFwd0, base);   // chained wrap: start from the current override
     for(int i=0;i<3;++i){camFwd0[i]=base[i];camFwdFrom[i]=camUp[i];}
@@ -3523,6 +3524,11 @@ bool ledgeWrap(std::uintptr_t requested) {
       if (el > 0.3f) { gePivot.e[0] = g[2] / el; gePivot.e[1] = 0.f; gePivot.e[2] = -g[0] / el;
         for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i]; gePivot.from[i] = i == 1 ? 1.f : 0.f; gePivot.to[i] = g[i]; geP[i].store(q[i] + 0.4f * g[i]); }
         gePivot.so0 = 0.f; gePivot.so = 0.4f; gePivot.back = 0.f; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release); } }
+    // M21bi (log 20261208-160933 07:11:42 / 161447 07:17:05, VERIFIED-RUNTIME): after a ground wrap the camera showed the
+    // wall as the floor looking down it, but A (screen left) walked the hero down the wall to the street: the walk matched
+    // row2 x up of the setter block (~0-10 deg), i.e. the game's stick frame was 90 deg off the visible view, as at face
+    // pivots before M21bf. HYPOTHESIS: the M21bf forward rotation fixes it here too; the ground wrap now arms it as well.
+    camFwdArm.store(true);
     geWrapHold.store(true); geLedgeWrapMs.store(ms); geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1);
     if (geGroundWrapLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_EDGE_WRAP event=ground_request state=0x%llx p=%.3f,%.3f,%.3f n=%.3f,0,%.3f walk_age_s=%.2f pivot=%u",
       (unsigned long long)rr, q[0], q[1], q[2], g[0], g[2], age, unsigned(gePivot.on.load()));
