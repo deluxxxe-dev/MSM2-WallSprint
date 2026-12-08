@@ -1,3 +1,16 @@
+# M21cl - no landing hand-off with the game's ground far away
+
+- Stick drop item (log 20261209-044744 20:02:13-20:03:07, VERIFIED-RUNTIME): 11 Shift sprint jumps with A or D held: the
+  keyboard stick stayed at +-1.00 for the whole hold every time (src=wgi) and went to 0 only at the key release. Not
+  reproduced; M21bt logging kept.
+- Defect found (same log 20:03:21.4-24.0, VERIFIED-RUNTIME): after those jumps the hero was held on the face plane where
+  the game's ground was 6.8-7.1 m away (X+0x440). Each fall request was returned by the M21bq hand-off to the landing move
+  within 13 ms (cycle ~130 ms) and a 2.5 s D hold moved the hero 0 m; the following A hold then moved 10.4 m diagonally
+  down-left on a rolled, steep camera (diagonal-walk item, camera-relative, HYPOTHESIS).
+- Change: no hand-off when the game's ground is more than 1 m away (face landings have <= 0.31 m, M21ch runtime);
+  `WS_LAND_HANDOFF event=skipped_far_ground` (<= 40).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cl PASS.
+
 # M21ck - remove the M21bm hardware write watch
 
 - Open item: remove unused diagnostics. M21bm (one-shot 1 s DR0 write watch on the camera follow point, vectored handler,

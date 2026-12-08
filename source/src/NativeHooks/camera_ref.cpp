@@ -3502,6 +3502,14 @@ std::uintptr_t lpDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, 
   // active walk-off the MOD has not landed this fall; no hand-off then.
   if ((r & 0xFF) == 0 && am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0)) {
     auto fl = ffLandMs.load();
+    // M21cl (log 20261209-044744 20:03:21.4-24.0, VERIFIED-RUNTIME): the hero held on the face plane past its real end had
+    // the game's ground 6.8-7.1 m away (X+0x440, face-gravity height); the hand-off returned every fall to the landing
+    // move within 13 ms (fall/landing-move cycle every ~130 ms) and a 2.5 s D hold moved the hero 0 m. At real face
+    // landings that height is <= 0.31 m (M21ch runtime). No hand-off with the game's ground more than 1 m away.
+    float lpGround = 0.f; if (gbAddr > 0x5F4) msm2::readMemory(gbAddr - 0x5F4 + 0x440, &lpGround, 4);
+    if (std::isfinite(lpGround) && lpGround > 1.f) { static std::atomic<unsigned> farLogs{0};
+      if (farLogs.fetch_add(1) < 40) msm2::writeLog("WS_LAND_HANDOFF event=skipped_far_ground ground_h=%.3f state=0x%llx", lpGround, (unsigned long long)lpState);
+      fl = 0; }
     if (fl >= am) { r = (r & ~std::uintptr_t(0xFF)) | 1u;
       if (lpOverrides.fetch_add(1) < 200) { auto now = GetTickCount64();
         msm2::writeLog("WS_LAND_HANDOFF event=override since_air_ms=%lld since_face_land_ms=%lld state=0x%llx write=0", (long long)(now - am), (long long)(now - fl), (unsigned long long)lpState); } } }

@@ -539,3 +539,6 @@ print('M21ci PASS')
 
 assert 'if (!wgiLbDown.load() && std::isfinite(gh) && gh >= 1.5f)' in code and 'WS_FACE_EDGE_LEAP event=allowed' in code
 print('M21cj PASS')
+
+assert 'if (std::isfinite(lpGround) && lpGround > 1.f)' in code and 'WS_LAND_HANDOFF event=skipped_far_ground' in code
+print('M21cl PASS')
