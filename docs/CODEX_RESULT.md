@@ -9,7 +9,12 @@
 - Change: for 1.5 s after a face landing, while the game is in 0xB44E0B0, flag 2 and height 0.02-0.6 m, the MOD moves the
   hero and the plane along -n toward that ground (2 m/s + 9.8 m/s^2, cap 10 m/s, at most 0.6 m per landing) and removes
   the world-down in-plane part of the game's own step. Log `WS_FACE_LAND_SETTLE event=start|end`.
-- Checks: mingw syntax, test PASS. Runtime: pending.
+- Checks: mingw syntax, test PASS.
+- Runtime (log 20261208-130328, same facade, keyboard, VERIFIED-RUNTIME from the log): down-diagonal jump: settle h 0.321
+  -> game grounded flag after 0.096 s (moved in 0.234 m, 0.273 m world-down undone) -> 0xB44FD00 -> run; straight-down
+  jump: settle h 0.181 -> grounded after 0.028 s -> 0xB44FD00 with the game's own step ~5 m/s from the first frame (its fall
+  speed carried into the landing move). Up jump: carry `caught_up` 0.591 s / 1.50 m. No fall release, no slide in 3/3.
+  Not checked: video/eye check of the landing pose, the pad, sprint jumps.
 
 # M21az - R3: the face-jump landing keeps the air speed (Claude Code on the owner PC, 2026-12-08)
 - Owner log 20261208-112636 (keyboard, down-face running jumps, VERIFIED-RUNTIME): in the air the in-plane motion is the
