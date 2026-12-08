@@ -1,3 +1,14 @@
+# M21bn - follow point writer and its source (2026-12-08)
+- M21bm runtime (log 20261208-194503, VERIFIED-RUNTIME): 1 s watch on manager +0x88 in 165 threads (0 skipped, all restored): one
+  writer, 68 writes, return address RVA 0x1066213 (= the 8-byte store at 0x106620E).
+- VERIFIED-STATIC: 0x106620E is the direct path (no blend timer at [rdi+0x48]) of the function at 0x1065E50 (rcx =
+  manager, rdx = manager+0x80, xmm2 = dt); it copies a local filled by 0x105F4D0(manager, out, mode = [manager+0x80],
+  ..., state = manager+0x94). 0x105F4D0 first sets out = translation (+0x30) of the matrix at [[manager+0x10]], then
+  adjusts it per mode (jump table, uses [[manager+0x78]+0xF8]+0x6A0).
+- Diagnostic added: the follow trace now logs that source pointer/position, the mode and the hero Transform pointer.
+  Decision: source == hero Transform -> the lag comes from the mode adjustment; source != Transform (lagging) -> that
+  object is the follower to move during MOD air.
+
 # M21bm - one-shot hardware write watch on the camera follow point (2026-12-08)
 - M21bl-r3 runtime (log 20261208-193001, VERIFIED-RUNTIME): with all five copies clamped, the 50 ms scan sees <= 1.0 m (A_max 1.000)
   but each frame the game value before our write still lags up to 6.4 m and moves ~0.16 m/frame (~8-10 m/s) toward the

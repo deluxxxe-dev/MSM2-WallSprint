@@ -470,3 +470,6 @@ assert 'void m21bmWatch(std::uint64_t now) {' in code and '  m21bmWatch(now);' i
 assert 'c.Dr7 = (c.Dr7 & ~0xF0003ull) | 1ull | (1ull << 16) | (3ull << 18);' in code and 'if ((c.Dr7 & 0xFF) == 0)' in code
 assert 'WS_CAM_WATCH event=disarm restored=%u' in code
 print("M21bm PASS")
+# M21bn: follow trace shows the 0x105F4D0 base source ([[mgr+0x10]]+0x30) and mode [mgr+0x80]
+assert 'src=0x%llx src_pos=%.2f,%.2f,%.2f mode=%u transform=0x%llx' in code
+print("M21bn PASS")

@@ -3301,8 +3301,13 @@ void camFollowClamp(const float* hp) {
   { static float lastW[3]{NAN, NAN, NAN}; static unsigned lines = 0;
     if ((fr & 3) == 0 && lines < 240) { float p[3]{NAN, NAN, NAN}, mc[3]{NAN, NAN, NAN}, md[3]{NAN, NAN, NAN}; msm2::readMemory(m + 0x88, p, 12);
       const std::uintptr_t mo = gmHero.load(std::memory_order_relaxed); if (mo) { msm2::readMemory(mo + 0x110, mc, 12); msm2::readMemory(mo + 0x11C, md, 12); }
-      ++lines; msm2::writeLog("WS_CAM_FOLLOW_TRACE f=%u hero=%.2f,%.2f,%.2f p=%.2f,%.2f,%.2f last_w=%.2f,%.2f,%.2f mv_cur=%.2f,%.2f,%.2f mv_des=%.2f,%.2f,%.2f",
-        fr, hp[0], hp[1], hp[2], p[0], p[1], p[2], lastW[0], lastW[1], lastW[2], mc[0], mc[1], mc[2], md[0], md[1], md[2]); }
+      // M21bn (VERIFIED-STATIC): the follow point is written at RVA 0x106620E (M21bm watch) from the output of 0x105F4D0,
+      // whose base value is the translation (+0x30) of the matrix at [[manager+0x10]], then adjusted by mode [manager+0x80].
+      std::uintptr_t q = 0, mx = 0; float sp[3]{NAN, NAN, NAN}; std::uint32_t mode = 0xFFFFFFFF;
+      if (msm2::readMemory(m + 0x10, &q, 8) && q > 0x10000 && msm2::readMemory(q, &mx, 8) && mx > 0x10000) msm2::readMemory(mx + 0x30, sp, 12);
+      msm2::readMemory(m + 0x80, &mode, 4);
+      ++lines; msm2::writeLog("WS_CAM_FOLLOW_TRACE f=%u hero=%.2f,%.2f,%.2f p=%.2f,%.2f,%.2f last_w=%.2f,%.2f,%.2f src=0x%llx src_pos=%.2f,%.2f,%.2f mode=%u transform=0x%llx",
+        fr, hp[0], hp[1], hp[2], p[0], p[1], p[2], lastW[0], lastW[1], lastW[2], (unsigned long long)mx, sp[0], sp[1], sp[2], mode, (unsigned long long)gfTransform.load()); (void)mc; (void)md; }
     // M21bl-r2: when the point no longer holds our last write (the game copied its own value in), search the manager
     // (0x2000 bytes), its depth-1 objects (64 x 0x400) and the setter camera object (0x1000) for the same vector:
     // that is the game's internal follow state (<= 16 searches, <= 24 hits each).
