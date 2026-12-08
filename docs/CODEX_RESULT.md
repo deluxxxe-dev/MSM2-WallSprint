@@ -1,3 +1,14 @@
+# M21ce - walk-off contact landings open the face landing settle window
+
+- M21cd runtime (log 20261209 16:44:59-45:05, VERIFIED-RUNTIME, spawn face, keyboard): same parapet landing past the top
+  edge (`contact`, original plane_d -2.53); no `WS_FACE_LAND_SETTLE` event, the 1.9 s landing/fall loop and the plane_d
+  swing -0.11 <-> -0.25 (ground_h 0.37 <-> 0.23, flag 2) stayed. Static: `faceFallContact` (walk-off landing) never set
+  `gfFaceLandingTime`; only face-jump landings do, so the settle window (1.5 s after a face landing) never opened.
+- Change (one): `faceFallContact` sets `gfFaceLandingTime` at its landing.
+- Expected: `WS_FACE_LAND_SETTLE event=start`, the hero lowered <= 0.6 m onto the game's ground, then grounded flag and
+  the face idle. Runtime check pending.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ce PASS.
+
 # M21cd - face landing settle also in the game's landing state
 
 - M21cb diagnostic runtime (log 20261209 16:32:55-33:06, VERIFIED-RUNTIME, spawn face, keyboard): D+Shift carried the

@@ -522,3 +522,6 @@ print('M21cc PASS')
 
 assert '(c==0xB44E0B0||c==0xB459DD0)&&gbAddr>0x5F4' in code
 print('M21cd PASS')
+
+assert '// M21ce (log 20261209 16:44:59.878' in code and 'M21ba/M21cd settle window never opened' in code
+print('M21ce PASS')

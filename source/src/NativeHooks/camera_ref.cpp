@@ -2685,6 +2685,9 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   gfL.walkoff.active=false;gfL.walkoff.historyReset();gfL.pinned=true;gfL.vy=0;gfL.pinPresses=wgiPresses.load();gfL.walkFrame={};gfL.follow={};gfL.reapproach={};gfL.fallGuard.resetMotion();gfL.last=now;
   if(contact==1)gfL.fallIgnoreUntil=qpcSec(now)+1.0;
   gfWalkoffActive.store(false);gfPinnedNow.store(true);gfFaceAirNow.store(false);gfAir.store(false);gfPlaneFromWall.store(false);gfStandoff.store(-1);
+  // M21ce (log 20261209 16:44:59.878, VERIFIED-RUNTIME): this walk-off contact landing did not set the face landing time, so the
+  // M21ba/M21cd settle window never opened on the parapet (game ground 0.23-0.37 m in, flag 2, 1.9 s landing/fall loop).
+  gfFaceLandingTime.store(qpcSec(now));
   ffLandMs.store(GetTickCount64());
   msm2::writeLog("WS_FACE_FALL event=land reason=%s t=%.3f v_u=0 v_plane=0 plane_d=0 original_plane_d=%.4f game_push_u=%.4f probe_used_m=%.4f",contact==1 ? "contact_abort":"contact",qpcSec(now)-gfL.probe.start,distance,along,gfL.probe.used);
   gfLogPlane(contact==1 ? "contact_abort_original_plane":"contact_before_penetration");return true;
