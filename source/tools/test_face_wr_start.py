@@ -573,3 +573,6 @@ print('M21cr PASS')
 assert 'if ((tr && ms - tr < 1000) || (hs && ms - hs < 1000) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }' in code
 assert 'std::uint8_t fl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); if (fl > 1) { stableSince = 0; return; } }' in code
 print('M21cs PASS')
+
+assert 'if (c < 0.6428f) { if (landing) {' in code and 'if (c < 0.7071f)' not in code
+print('M21ct PASS')

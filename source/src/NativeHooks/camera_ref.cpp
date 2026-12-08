@@ -2736,7 +2736,9 @@ void repinStep() {
   if (ms - stableSince < 150) return;
   const float c = n[0] * gfN0[0].load() + n[1] * gfN0[1].load() + n[2] * gfN0[2].load();
   if (c >= 0.985f) { if (landing) stop("same_surface", n); return; }
-  if (c < 0.7071f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else { stableSince = 0; return; } }
+  // M21ct (log 20261209-074422 22:46:41.99): a 45 deg building chamfer next to a face read c just below cos 45 and the
+  // landing kept the old gravity on the face (10 fall/landing swaps, slow slide). Shallow now means <= 50 deg.
+  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else { stableSince = 0; return; } }
   const bool wall = std::fabs(n[1]) < 0.3f, top = n[1] > 0.99f;
   if (!wall && !top) { stop("slope_kept", n); return; }
   if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(b[i]); geN[i].store(n[i]); }

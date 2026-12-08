@@ -1,3 +1,14 @@
+# M21ct - shallow threshold 50 deg (45 deg chamfers count as shallow)
+
+- Runtime M21cs (log 20261209-074422 22:46:31-47, VERIFIED-RUNTIME, keyboard): 0.82 s after the LB ground wrap onto the
+  spawn face (guessed n -0.283,0,0.959) the walk check re-pinned to the probe surface (-0.707,0,0.707) (28.6 deg,
+  `mode=walk kind=wall`), face idle, no swaps. Walking on, the hero left that narrow 45 deg chamfer (`EDGE_WRAP skipped
+  lb_not_held`) and landed on the face (0,0,1) after 7.0 m and 5.1 m falls: `steep_lb_not_held` (45.0 deg, c just below
+  cos 45), the old 45 deg gravity stayed on that face: 10 fall/landing swaps and a slow slide (z 119.5 -> 119.4).
+- Change (one): shallow = up to 50 deg (cos 0.6428), so a 45 deg chamfer -> face step is followed automatically; a right
+  angle still needs LB.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ct PASS.
+
 # M21cs - re-pin while walking onto a shallow surface (owner spec 2026-12-09, step 2)
 
 - Change (one): the M21cr probe check also runs outside a landing window while the hero is pinned and grounded (air flag

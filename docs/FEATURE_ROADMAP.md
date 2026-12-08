@@ -54,7 +54,7 @@ wrap). The wrap must also start from the vanilla ground (ground -> wall), not on
 keeps the walk/sprint motion and moves seamlessly: no float, no position offset or jump.
 Owner 2026-12-08: clear R1-R6 in this order; implementation authorized, continue until the owner stops it.
 Owner spec 2026-12-09 (supersedes the LB-only wrap rule above for shallow angles): WS always keeps the surface the hero
-stands on level for camera and player. A shallow change of surface (default < 45 deg) is followed automatically; near a
+stands on level for camera and player. A shallow change of surface (Claude default <= 50 deg, so 45 deg chamfers count) is followed automatically; near a
 right angle the wrap happens only while LB is held; without LB gravity and camera stay unchanged.
 
 Proposed order (one problem at a time, each with its own log run):
