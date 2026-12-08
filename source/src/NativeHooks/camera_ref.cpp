@@ -720,6 +720,7 @@ std::atomic<std::uint64_t> wgiBTaps{0},wgiBDownMs{0};std::atomic<bool> wgiBDown{
 // M21e (owner 2026-11-26): LB (WGI LeftShoulder 0x400) replaces B as the edge-wrap button.
 std::atomic<bool> wgiLbDown{false};constexpr std::uint64_t kBTapMs=300;
 // M21l: game-only A press (the MOD's own A reading happens before it) and the hero machine's current state.
+std::atomic<float> gfPlaneDNow{0.f};  // M21bz: plane distance of the applied hero position (WS_GRAVITY_FORCE_SAMPLE plane_d)
 std::atomic<std::uint64_t> gcInjectUntilMs{0};std::atomic<std::uintptr_t> gHeroStateRva{0},gDetourStateRva{0},gHeroClassStateRva{0};std::atomic<std::uint64_t> gHeroStateMs{0};
 // M21ag-r2: gravity-tick counter and the tick count when the hero class machine entered HeroStateJump (keyboard jump rest).
 std::atomic<unsigned> gfTickNo{0}, gJumpEntryTick{0};
@@ -2926,6 +2927,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   }
   if(!gfL.walkoff.active)gfL.stop.limit(q,p0,n0,gfL.pinned,gfL.faceAir,gfL.stopPushFrame,qpcSec(now));
   float d = (q[0] - p0[0]) * n0[0] + (q[1] - p0[1]) * n0[1] + (q[2] - p0[2]) * n0[2];
+  gfPlaneDNow.store(d, std::memory_order_relaxed);
   if (d > 0.4f || gfL.t > 0.15f) gfL.left = true;   // M10t: back at the wall after 150 ms = landed on it
   bool locked = sgLocked.load(std::memory_order_relaxed);
   if (!gfL.walkoff.active && !gfL.faceAir && !gfL.stopPushFrame && (d < 0.f || (gfL.left && d < 0.05f))) {
@@ -3726,6 +3728,10 @@ std::atomic<unsigned> faLandFallRefused{0};
 bool faceLandFallRefuse(std::uintptr_t requested) {
   if (!requested || requested - wrRequestImage != 0xB44E0B0 || gHeroClassStateRva.load() != 0xB459DD0 || killed.load()) return false;
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;
+  // M21bz (log 20261208-235703 15:00:17-33, VERIFIED-RUNTIME): at the top edge (plane_d -0.84) the refusal kept the game in
+  // its landing for 16 s (3601 refusals) and movement keys had no effect. Only refuse while the hero is on the face plane.
+  const float pd = gfPlaneDNow.load(std::memory_order_relaxed);
+  if (!std::isfinite(pd) || std::fabs(pd) > 0.3f) return false;
   const unsigned n = faLandFallRefused.fetch_add(1);
   if (n < 20 || n % 200 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb44e0b0 reason=fall_from_face_landing n=%u stick=%.2f,%.2f", n + 1, wgiLx.load(), wgiLy.load());
   return true;

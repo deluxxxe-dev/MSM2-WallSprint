@@ -507,3 +507,6 @@ print('M21bx PASS')
 
 assert 'bool faceLandFallRefuse(std::uintptr_t requested)' in code and 'reason=fall_from_face_landing' in code and code.count('faceLandFallRefuse(requested)') == 2
 print('M21by PASS')
+
+assert 'gfPlaneDNow.store(d, std::memory_order_relaxed);' in code and 'std::fabs(pd) > 0.3f) return false;' in code
+print('M21bz PASS')

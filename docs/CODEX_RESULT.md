@@ -1,3 +1,16 @@
+# M21bz - face landing fall refusal only on the face plane
+
+- M21by runtime (log 20261208-235703, VERIFIED-RUNTIME, spawn face, keyboard): a standing Space jump on the face landed
+  (15:00:13.668 0xB459DD0) and reached the face idle 1.9 s later with no fall request (no flicker; M21by not involved).
+  D+Shift up the face: 36 `auto_jump_no_press` refusals, then the game's fall 0xB44E0B0 at the top edge (y=34.7,
+  plane_d -0.84) and landing 0xB459DD0; M21by refused the fall 3601 times in 16 s, the game stayed in its landing and A
+  (down the face) had no effect: worse than the old flicker.
+- Change (one): the per-frame plane distance of the applied position (`plane_d` of WS_GRAVITY_FORCE_SAMPLE) is published
+  as `gfPlaneDNow`; `faceLandFallRefuse` only refuses while |plane_d| <= 0.3 m.
+- Expected: the top-edge case returns to the pre-M21by behaviour (open: edge flicker); landings on the face plane (zip
+  landings) keep the refusal. Runtime check pending.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21bz PASS.
+
 # M21by - no fall/landing flicker after a face landing
 
 - M21bx runtime (log 20261208-231031 14:12:58-13:03, VERIFIED-RUNTIME, spawn face, keyboard): D+Shift up the face from
