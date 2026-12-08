@@ -1,3 +1,11 @@
+# M21bl-r3 - clamp also +0x94 / +0xE8 (2026-12-08)
+- M21bl-r2 runtime (log 20261208-191738, VERIFIED-RUNTIME): each time +0x88 lost our write, the game's value stood at manager +0x88,
+  +0x94, +0xDC, +0xE8 and +0x1F0 (obj hits were the manager itself through a self pointer); nothing in the camera object.
+  During the zip rise the game value was 1.4-1.9 m below the hero and was rewritten on consecutive frames.
+- Change (one): +0x94 and +0xE8 join the clamped copies (HYPOTHESIS: they are the previous-frame state the smoothing
+  starts from). Decision: WS_CAM_FOLLOW max_lag_m and the scan A_max drop to ~1 m -> camera follows; unchanged -> the
+  state is elsewhere (depth 2 / hero-side source).
+
 # M21bl-r2 - search for the game's internal follow state (2026-12-08)
 - M21bl-r1 runtime (log 20261208-190428, VERIFIED-RUNTIME): in MOD air most frames read our last write back at +0x88 (p == last_w),
   but every ~12-16 frames the game puts its own value there, ~3 m above the hero and moving slowly (y 39.44 -> 38.63

@@ -455,7 +455,7 @@ assert 'const float need = 0.75f * -fvy + 6.f;' in code and 'const bool streetNe
 assert 'if (streetNear) return allow; } }' in code and 'WS_GROUND_ENTRY event=fast_fall decision=%s' in code
 print("M21bk PASS")
 # M21bl: during MOD air the camera follow point (manager +0x88/+0xDC/+0x1F0) is kept within 1.0 m of the hero
-assert 'constexpr float kLag = 1.0f; constexpr unsigned kOffs[3] = {0x88, 0xDC, 0x1F0};' in code
+assert 'constexpr float kLag = 1.0f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};' in code
 assert 'gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
 assert 'if (l <= kLag || l > 30.f) continue;' in code and 'WS_CAM_FOLLOW event=air_end' in code
 print("M21bl PASS")

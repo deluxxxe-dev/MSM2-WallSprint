@@ -3283,7 +3283,7 @@ DWORD WINAPI gvSearch(void*) {
 // MOD air leave the hero behind / out of view. During MOD air (face air, released fall) the point is pulled to at most
 // 1.0 m from the final hero position of each SetPosition frame (the face-jump lag is kept). F8 stops it.
 extern std::atomic<std::uintptr_t> gmHero;
-namespace m21bl { constexpr float kLag = 1.0f; constexpr unsigned kOffs[3] = {0x88, 0xDC, 0x1F0};
+namespace m21bl { constexpr float kLag = 1.0f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};   // M21bl-r3: +0x94/+0xE8 held the game's value (r2)
 std::atomic<unsigned> frames{0}, writes{0}; std::atomic<float> maxLag{0.f}; std::uintptr_t okMgr{}; }
 void camFollowClamp(const float* hp) {
   using namespace m21bl;
