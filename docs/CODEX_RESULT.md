@@ -1,3 +1,9 @@
+# Engine reference update M21ao-M21cp (docs only)
+
+- `analysis/ENGINE_INTERNALS_REFERENCE.md` gains the dodge/charge class states, the mover ground height X+0x440 and
+  airborne flag X+0x45C, keyboard jump heights and the camera follow-point writer/mode findings, each with its evidence
+  class. Wisdoms sync: prepared on a separate Wisdoms branch (see the result line in the next report).
+
 # Runtime check: M21bk crash guard still not exercised (no code change)
 
 - No `WS_GROUND_ENTRY event=fast_fall` line in any local log since M21bk (VERIFIED-RUNTIME, grep of all logs).

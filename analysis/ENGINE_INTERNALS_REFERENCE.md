@@ -527,3 +527,37 @@ RVAs are module-relative for that build only.
   Windows.Gaming.Input (0 gamepads), so the game never sees it; WS tests use a MOD-side shared-memory pad override instead.
 - VERIFIED-RUNTIME: a second Overstrike started with WorkingDirectory=`Overstrike\` uses the stale
   `Overstrike\Mods Library`; only the instance with WorkingDirectory=`<game>` installs the current mods.
+
+## Hero states, ground height and camera follow findings M21ao-M21cp (2026-12-08..09, MSM2 v2.810, same build scope)
+Proof (MSM2-WallSprint, branch `codex/v01c20-edi-value-provenance`): `docs/CODEX_RESULT.md` sections M21ao-M21cp.
+
+### More hero class states (machine+0x70)
+| RVA | Meaning | Evidence |
+|---|---|---|
+| 0xB451430 | dodge (keyboard Left Alt / pad B); class name `HeroStateRoll` is HYPOTHESIS | VERIFIED-RUNTIME by key |
+| 0xB4596D0 | charge-jump hold (standing, keyboard Shift + Space held; release goes to `HeroStateJump` 0xB44F0A0) | VERIFIED-RUNTIME (M21co log 20261209-062214) |
+| 0xB44F4C0 | a second jump state seen after a running take-off | OBSERVED-CORRELATION |
+| 0xB458550 | entered with the aim mode; descriptor function 0x135AFF0 sits among `HeroStateAlertedIdle`/AimMode methods | VERIFIED-STATIC placement, name HYPOTHESIS |
+
+### Ground height and airborne flag in the mover
+- Mover X = the object whose +0x5F4 is the hero gravity block (see "Gravity block lookup").
+- VERIFIED-RUNTIME (M21cg/M21ci/M21cm, several face and roof sessions): X+0x440 (float) is the game's height above its
+  ground measured ALONG THE CURRENT HERO GRAVITY (also when the gravity is rotated onto a wall face): ~= -plane distance
+  (0.15-0.31 m) at face landings, 4.6-9.6 m over a real drop, 9999999 when no ground is found.
+- VERIFIED-RUNTIME: X+0x45C (u32) is the airborne flag: 0 or 1 = grounded/contact, 2 = airborne.
+- UNKNOWN: validity of X+0x440 10-30 m above the street in world gravity (no runtime line yet).
+
+### Jump heights (keyboard, owner PC)
+- VERIFIED-RUNTIME: a standing Space tap gives ~1.5 m; standing Shift + Space held 1.2 s gives a 40.3 m charge jump on the
+  street. A WS face charge launch along the face normal with the vanilla ground curve h(hold) (15 m at 0.5 s to 39 m at
+  >= 1.1 s) and v = sqrt(2 * 32 m/s^2 * h) reached 39.0 m / 21.2 m (1.2 s / 0.65 s holds) and landed back on the face.
+
+### Camera follow point
+- VERIFIED-STATIC: 0x1065E50(rcx = camera manager, rdx = manager+0x80, xmm2 = dt) writes the follow point at manager+0x88
+  (8-byte store 0x106620E, the no-blend path) from a local filled by 0x105F4D0(manager, out, mode = [manager+0x80], ...,
+  state = manager+0x94); 0x105F4D0 starts from the translation of the matrix at [[manager+0x10]] and adjusts it per mode.
+- VERIFIED-RUNTIME: that source matrix is the hero Transform; mode 0 on the ground and on a WS face hold, mode 3 in the
+  air; mode 3 holds the follow point at a fixed WORLD height (x/z follow), so motion along a wall face is not followed.
+  Writing mode 0 during a MOD air phase made the game follow the hero height (residual lag ~1 m along the face normal).
+- VERIFIED-RUNTIME (method): a one-shot DR0 hardware write watch on manager+0x88 across all threads (all restored) found a
+  single writer (68 writes in 1 s, return RVA 0x1066213). The watch was removed from the production build afterwards.
