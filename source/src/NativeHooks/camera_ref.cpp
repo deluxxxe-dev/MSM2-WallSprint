@@ -2525,7 +2525,12 @@ void blockedScanStep(const float* p){
   if(ms-since<200)return;
   float cp[6];const bool cok=msm2::readMemory(gbAddr-0x5F4+0x160,cp,sizeof cp)&&std::isfinite(cp[0]+cp[1]+cp[2]+cp[3]+cp[4]+cp[5]);
   const float* cn=cp+3;const float cl=cok ? cn[0]*cn[0]+cn[1]*cn[1]+cn[2]*cn[2]:0.f;
-  const float cd=cok ? std::hypot(cp[0]-p[0],cp[1]-p[1],cp[2]-p[2]):1e9f,c=cok ? cn[0]*n0[0]+cn[1]*n0[1]+cn[2]*n0[2]:1.f;
+  // M21eg (run 20261209-235626 15:08:11, VERIFIED-RUNTIME external read): walking down a wall (n -1,0,0) into the street
+  // with LB the contact was X+0x160 -241.606,1.000,85.420 n 0,1,0 while the feet were at -240.19,1.40,85.42: 1.47 m away,
+  // over the old 1.2 m limit, so no wrap. On a face the body stands along the face normal, so the contact may lie up to
+  // the body height out along it: the limit is now 1.2 m in the face plane with -0.5..2.0 m along the normal.
+  const float cdv[3]={cp[0]-p[0],cp[1]-p[1],cp[2]-p[2]},cdn=cdv[0]*n0[0]+cdv[1]*n0[1]+cdv[2]*n0[2];
+  const float cd=cok&&cdn>-0.5f&&cdn<2.f ? std::hypot(cdv[0]-cdn*n0[0],cdv[1]-cdn*n0[1],cdv[2]-cdn*n0[2]):1e9f,c=cok ? cn[0]*n0[0]+cn[1]*n0[1]+cn[2]*n0[2]:1.f;
   // M21dp (log 20261209-172445 08:28:50-52.4, VERIFIED-RUNTIME): walking up the chamfer n -0.707,0,0.707 with LB the hero
   // was stopped (state 0xB4451D0, HYPOTHESIS: under the stone band) and X+0x160 gave n 0.707,0,0.707 at 1.20 m, a face
   // square to the travel (up), not facing it; the wrap went there, found no wall (h 9.838) and WS was cancelled (fall to

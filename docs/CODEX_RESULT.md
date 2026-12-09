@@ -1,3 +1,17 @@
+# M21eg - LB wrap from a blocked walk into the street (contact distance in the face plane)
+
+- Runtime 20261209-235626 15:07:56-15:08:12 (VERIFIED-RUNTIME, keyboard RMB=LB + S): walking down a wall (n -1,0,0)
+  the hero stopped at the street (y 1.403, `WS_FACE_LOCOMOTION_DOWN event=end speed=0.000`) and stayed on the wall;
+  no `WS_FACE_BLOCKED_WRAP` line at all. External read of X+0x160 while pushing (same run): contact point
+  -241.606,1.000,85.420, normal 0,1,0; feet -240.19,1.40,85.42 -> 1.47 m, over the M21dh 1.2 m limit (along the face
+  normal 1.42 m, in the plane 0.40 m). The body stands along the face normal, so the street touches it there.
+- Also seen (OBSERVED-CORRELATION, 4 blocked scans in 3 runs): X+0x16C = 0,1,0 only when blocked against the street.
+- Change (one): the contact limit is 1.2 m in the face plane with -0.5..2.0 m along the face normal (was 1.2 m straight).
+  The facing-travel (< -0.5) and angle (> 50 deg) conditions are unchanged; without LB nothing changes.
+- Test environment note: an injected right click went to the Claude app window under the cursor (foreground changed,
+  `WS_KEYBOARD_LB down=0 src=both`), so RMB tests now first move the cursor over the game.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eg PASS.
+
 # M21ee - a pinned fall that does not move is cancelled like B
 
 - M21ed first run 20261209-232120 (VERIFIED-RUNTIME): 14:23:35.013 `downward_under` at y 8.18 -> underside transfer;
