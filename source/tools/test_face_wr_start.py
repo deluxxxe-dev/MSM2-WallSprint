@@ -402,7 +402,7 @@ assert 'float target=sp*std::fmin(1.f,float(0.8-t)/0.25f);' in code
 print('M21az-r3 PASS')
 # M21ba: a face landing that falls (game 0xB44E0B0, airborne flag 2, 0.02-0.6 m above its ground) is lowered onto that ground.
 assert 'landFallSettle(q,p0,n0,dt,qpcSec(now));' in code
-assert 'bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<0.6f&&gfL.lfsMoved<0.6f;' in code
+assert 'bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<kSettleMax&&gfL.lfsMoved<kSettleMax;' in code
 assert 'WS_FACE_LAND_SETTLE event=start' in code
 print('M21ba PASS')
 # M21bb: one MOD zip per face air; later game air actions of that air are refused.
@@ -633,3 +633,6 @@ print('M21dj PASS')
 assert 'WS_FACE_LAND_SETTLE event=step_gap h=%.3f gap_ms=%.0f state=0x%llx' in code
 assert 'if(gf==2&&std::isfinite(gh)&&gh>0.05f&&gh<0.6f)' in code and 'now-gapSince>=0.2' in code
 print('M21dk PASS')
+
+assert 'constexpr float kSettleMax=1.5f;' in code and 'h<kSettleMax&&gfL.lfsMoved<kSettleMax' in code and 'kSettleMax-gfL.lfsMoved' in code
+print('M21dl PASS')

@@ -2670,7 +2670,12 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
       if(!gfL.lfsOn&&stepLogs++<40) msm2::writeLog("WS_FACE_LAND_SETTLE event=step_gap h=%.3f gap_ms=%.0f state=0x%llx",gh,(now-gapSince)*1000.0,(unsigned long long)c); } }
   else if(!window) gapSince=0;
   if(window){msm2::readMemory(gbAddr-0x5F4+0x440,&h,4);msm2::readMemory(gbAddr-0x5F4+0x45C,&fl,1);}
-  bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<0.6f&&gfL.lfsMoved<0.6f;
+  // M21dl (log 20261209-155029 06:52:47.7-48.8 and 153529 06:37:51.4-52.5, VERIFIED-RUNTIME; owner R4 "zip landing lag
+  // sometimes"): a zip landed on the plane with the game's ground 1.216 m further in (flag 2); the 0.6 m cap kept the
+  // settle off, the game fell after 0.42 s, the fall detector released the hero after 0.7 s and it landed 0.42 s later
+  // (1.1 s from the zip landing to standing). The settle now covers up to 1.5 m (still only toward the game's own ground).
+  constexpr float kSettleMax=1.5f;
+  bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<kSettleMax&&gfL.lfsMoved<kSettleMax;
   if(!act){ if(gfL.lfsOn){gfL.lfsOn=false;
       msm2::writeLog("WS_FACE_LAND_SETTLE event=end reason=%s t=%.3f frames=%u moved_in=%.3f undone_down=%.3f h0=%.3f h=%.3f flag=%u state=0x%llx",
         !window ? (c!=0xB44E0B0&&c!=0xB459DD0 ? "state":"window") : fl!=2 ? "grounded_flag" : h<=0.02f ? "grounded_height" : "cap",
@@ -2685,7 +2690,7 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
     float dn[3]={un[1]*un[0],-1.f+un[1]*un[1],un[1]*un[2]},dl=std::hypot(dn[0],dn[1],dn[2]);
     if(dl>0.3f){const float* gs=gfL.walkFrame.gameStep; float dd=(gs[0]*dn[0]+gs[1]*dn[1]+gs[2]*dn[2])/(dl*dl);
       if(dd>0.f&&std::isfinite(dd)){for(int i=0;i<3;++i){q[i]-=dd*dn[i];} gfL.lfsUndone+=dd*dl;}}}
-  float v=std::fmin(2.f+9.8f*float(now-gfL.lfsStart),10.f), m=std::fmin(std::fmin(h,v*dt),0.6f-gfL.lfsMoved);
+  float v=std::fmin(2.f+9.8f*float(now-gfL.lfsStart),10.f), m=std::fmin(std::fmin(h,v*dt),kSettleMax-gfL.lfsMoved);
   if(m>0.f){for(int i=0;i<3;++i){q[i]-=m*un[i];p0[i]-=m*un[i];gfP0[i].store(p0[i]);} gfL.lfsMoved+=m;}
   ++gfL.lfsFrames; }
 float faceGuardY(float current, float desired) {

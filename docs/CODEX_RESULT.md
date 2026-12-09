@@ -1,3 +1,14 @@
+# M21dl - landing settle up to 1.5 m (R4 zip landing lag, second cause); M21dj runtime pass
+
+- M21dj VERIFIED-RUNTIME (20261209-155029 06:53:26.775): `WS_LAND_HANDOFF event=override since_face_land_ms=0
+  state=0xb45d6b0`, the game's landing 0xB459DD0 in the same frame as the MOD zip landing (before: 146-221 ms later).
+- Second zip lag cause (VERIFIED-RUNTIME, 155029 06:52:47.715 and 153529 06:37:51.357, same spot on the chamfer): the
+  game's ground was 1.216 m further in at the zip landing; hand-off skipped (> 1 m, M21cl) and the settle off (> 0.6 m);
+  game fall after 0.42 s, release after 0.7 s, contact landing 0.42 s later.
+- Change (one): settle cap 0.6 -> 1.5 m (`kSettleMax`), both for the height gate and the moved distance.
+- M21dk not exercised in 155029 (the route went through different face transfers; no `step_gap` event).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dl PASS (one older assertion updated).
+
 # M21dk - step-gap settle on the face (owner "drops off at an empty spot")
 
 - Runtime 20261209-153529 06:38:48.7-53.0 (VERIFIED-RUNTIME, keyboard S walk on the chamfer n -0.707,0,0.707, 3 s after a
