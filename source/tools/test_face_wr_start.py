@@ -609,3 +609,7 @@ print('M21dc PASS')
 
 assert 'if (++winSwaps >= 8 && tms - winStart >= 1500 && moved < 1.5f) { wgiBTaps.fetch_add(1); winSwaps = 0;' in code and 'tms - lastSwap > 500' in code and 'event=hang_cancel_like_b' in code
 print('M21dd PASS')
+
+assert 'if(zipLanding&&!stopFacingRun.load()&&airFacingRun.load()){gfL.stopRotation.begin(' in code and 'zipLandHold.store(true);' in code
+assert 'void airFacingEnd(const char* reason){zipLandHold.store(false);' in code and '"zip_hold_stick"' in code
+print('M21de PASS')

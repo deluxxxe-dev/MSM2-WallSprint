@@ -2420,9 +2420,9 @@ std::atomic<std::uintptr_t> airFacingTransform{0},airFacingHoldTransform{0};std:
 std::atomic<std::uint64_t> stopTraceStartMs{0};std::atomic<bool> stopTraceStarted{false},stopTraceFailure{false};std::atomic<unsigned> stopTraceSamples{0};
 void stopTraceMissing(const char* reason){if(!stopTraceFailure.exchange(true))msm2::writeLog("WS_STOP_TRACE event=unavailable reason=%s",reason);}
 void stopTracePoll(std::uint64_t now){auto start=stopTraceStartMs.load();if(start&&now>=start&&now-start>=1500&&!stopTraceSamples.load())stopTraceMissing(stopTraceStarted.load() ? "no_native_call":"episode_not_started");}
-std::atomic<bool> stopFacingRun{false};std::atomic<float> stopMaxUp{0},stopMaxFwd{0},stopExtended{0};
+std::atomic<bool> stopFacingRun{false},zipLandHold{false};std::atomic<float> stopMaxUp{0},stopMaxFwd{0},stopExtended{0};
 std::atomic<bool> airFacingRun{false};std::atomic<unsigned> airFacingWrites{0},airFacingOverwritten{0};std::atomic<float> airFacingMaxDev{0};
-void airFacingEnd(const char* reason){if(stopFacingRun.exchange(false))msm2::writeLog("WS_STOP_TRACE event=rotation writes=%u max_up_dev_deg=%.3f max_fwd_dev_deg=%.3f blend_s=0.2 extended_s=%.3f reason=%s",airFacingWrites.load(),stopMaxUp.load(),stopMaxFwd.load(),stopExtended.load(),reason);if(airFacingRun.exchange(false))msm2::writeLog("WS_FACE_AIR_FACING writes=%u overwritten_next_call=%u max_dev_deg=%.3f reason=%s",airFacingWrites.load(),airFacingOverwritten.load(),airFacingMaxDev.load(),reason);airFacingTransform.store(0);}
+void airFacingEnd(const char* reason){zipLandHold.store(false);if(stopFacingRun.exchange(false))msm2::writeLog("WS_STOP_TRACE event=rotation writes=%u max_up_dev_deg=%.3f max_fwd_dev_deg=%.3f blend_s=0.2 extended_s=%.3f reason=%s",airFacingWrites.load(),stopMaxUp.load(),stopMaxFwd.load(),stopExtended.load(),reason);if(airFacingRun.exchange(false))msm2::writeLog("WS_FACE_AIR_FACING writes=%u overwritten_next_call=%u max_dev_deg=%.3f reason=%s",airFacingWrites.load(),airFacingOverwritten.load(),airFacingMaxDev.load(),reason);airFacingTransform.store(0);}
 void airFacingBegin(const float* direction,const float* normal){
   airFacingEnd("new_air_phase");
   auto tr=airFacingHoldTransform.load();
@@ -2444,6 +2444,12 @@ void airFacingStep(){
   if(tr!=airFacingTransform.load()||gfL.gen!=airFacingGeneration.load()){airFacingEnd("phase_identity_changed");return;}
   float rows[12],target[12];if(!msm2::readMemory(tr,rows,48)){gfL.airFacing.previousWrite=false;return;}
   bool stop=stopFacingRun.load();
+  // M21de: the zip-landing hold ends at stick input, at a face change, or when the hero is no longer pinned.
+  if(stop&&zipLandHold.load()){
+    const float sx=wgiLx.load(),sy=wgiLy.load(),cn[3]={gfN0[0].load(),gfN0[1].load(),gfN0[2].load()};
+    const char* why=sx*sx+sy*sy>0.0625f ? "zip_hold_stick":FaceAirFacing::dot(cn,gfL.stopRotation.normal)<0.985f ? "zip_hold_face_changed":!gfPinnedNow.load() ? "zip_hold_unpinned":nullptr;
+    if(why){airFacingEnd(why);return;}
+  }
   if(stop){double priorHold=gfL.stopRotation.hold;float direction[3];bool continuing=gfL.stopRotation.target(qpcSec(qpcNow()),rows,direction);stopExtended.store(float(gfL.stopRotation.hold-0.4));
     if(!continuing){airFacingEnd("stop_blend_complete");return;}
     if(gfL.stopRotation.hold>priorHold)msm2::writeLog("WS_STOP_TRACE event=rotation_extended extended_s=%.3f total_window_s=%.3f",gfL.stopRotation.hold-0.4,gfL.stopRotation.hold+0.2);
@@ -3242,7 +3248,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     if (dq < landAt && !(ws::drive::wsFaceJumpHold.load() && !gfL.stopHop)) for (int i = 0; i < 3; ++i) q[i] -= dq * n0[i];
     else if (dq < landAt) for (int i = 0; i < 3; ++i) q[i] += (landAt - dq) * n0[i];
     if (gfL.stopHop ? gfL.faceAirT>=0.35f : (gfL.faceAirT > 0.1f && dq < landAt + 0.02f && vn <= 0.f)) {
-      airFacingStep();
+      airFacingStep(); const bool zipLanding = !gfL.stopHop && (gfL.zipUsedAir || faAirZipMs.load() != 0);
       if(gfL.stopHop){float landingD=facePlaneDistance(q,p0,n0);for(int i=0;i<3;++i)q[i]-=landingD*n0[i];} gfFaceLandingTime.store(qpcSec(now));gfL.fallIgnoreUntil=qpcSec(now)+0.5;gfL.faceAir = false; gfL.pinT = 0.f; gfL.fallGuard.resetMotion(); for (float& c : gfL.vg) c = 0.f; for (float& c : gfL.dash) c = 0.f;
       landCarryArm(n0,qpcSec(now));
       if(gfL.stopHop) { gfL.stopEpisode.landing=qpcSec(now);gfL.stopRotation.landing=qpcSec(now);gfL.stop.landed(qpcSec(now));gfL.stopHop=false;stopHopRun.store(false);gfL.standProbe.begin(qpcSec(now));
@@ -3258,7 +3264,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         if(ws::drive::wsFaceJumpHold.load()&&!gfL.stopHop&&(cs==0xB44F0A0||hs==0xB44F0A0)){gfL.landHold=true;std::memcpy(gfL.landP,q,12);gfL.landHoldStart=qpcSec(now);gfL.landAirEnd=0;}
         static unsigned holdLogs=0; if(holdLogs++<60)msm2::writeLog("WS_FACE_JUMP_HOLD event=%s class_state=0x%llx hero_state=0x%llx",gfL.landHold&&!gfL.landAirEnd ? "start":"not_started",(unsigned long long)cs,(unsigned long long)hs);
         faceJumpGravityLog("landing",0.0); if(gfL.landHold){lc::holdMs.store(GetTickCount64()); lc::x000Ms.store(GetTickCount64());}}
-      faceFacingLog("landing",true);if(!stopFacingRun.load())airFacingEnd("face_landing");faceJumpTrace("landing",q,n0,qpcSec(now),true); gfLogPlane("FACE_JUMP_LANDED"); msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP_LANDED t=%.2f", gfL.faceAirT); }
+      faceFacingLog("landing",true);
+      // M21de (owner video 13-29-24, log 20261209-132518 04:26:12.7/18.5/20.7/25.7; runtime 20261209-134805 04:52:04 and
+      // 20261209-140157 04:04:46, VERIFIED-RUNTIME): after a landing whose air had the zip, the game turned the hero within
+      // ~0.2-0.7 s to face sideways along the face (forward -> +-side, up component 0) and kept it; normal jump landings kept
+      // their facing. HYPOTHESIS: the game's zip air action keeps a world-horizontal heading, which on a wall is only +-side.
+      // The landing facing is now held (no blend to the game) until stick input, a face change or the pin ends.
+      if(zipLanding&&!stopFacingRun.load()&&airFacingRun.load()){gfL.stopRotation.begin(gfL.airFacing.forward,gfL.airFacing.up);stopMaxUp.store(0);stopMaxFwd.store(0);stopExtended.store(0);stopFacingRun.store(true);zipLandHold.store(true);
+        static unsigned zlLogs=0;if(zlLogs++<40)msm2::writeLog("WS_FACE_ZIP_LAND_FACING event=hold_start fwd=%.3f,%.3f,%.3f up=%.3f,%.3f,%.3f",gfL.airFacing.forward[0],gfL.airFacing.forward[1],gfL.airFacing.forward[2],gfL.airFacing.up[0],gfL.airFacing.up[1],gfL.airFacing.up[2]);}
+      else if(!stopFacingRun.load()){airFacingEnd("face_landing");}
+      faceJumpTrace("landing",q,n0,qpcSec(now),true); gfLogPlane("FACE_JUMP_LANDED"); msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP_LANDED t=%.2f", gfL.faceAirT); }
     if (gfL.faceAirT > 6.f) { airFacingEnd("air_timeout"); gfFaceLandingTime.store(qpcSec(now));faceJumpTrace("timeout",q,n0,qpcSec(now),true); gfL.faceAir = false; for (float& c : gfL.vg) c = 0.f; msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP_TIMEOUT"); }
   } else
   if (gfL.pinned && !sbBlendQpc.load(std::memory_order_relaxed)) {

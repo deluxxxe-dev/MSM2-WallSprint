@@ -1,3 +1,20 @@
+# M21de - hold the landing facing after a zip landing
+
+- Owner report 2026-12-09 (R3/R4): "whatever way the hero faces, after the landing it always faces left or right of the
+  face's ground". Video 13-29-24 (16.4 s, every 0.5 s inspected) and log 20261209-132518 (VERIFIED-RUNTIME):
+  - the landings that turned sideways all had the air zip (04:26:12.7, 18.5, 20.7, 25.7): e.g. 25.7 landed facing up
+    (forward -0.076,0.976,-0.204), 0.55 s later forward -0.349,0,-0.937 (pure face side, no up part);
+  - normal jump landings kept their facing (04:26:37.9 landed facing down and stayed down).
+  - Reproduced by Claude twice (runtime 20261209-134805 04:52:04, 20261209-140157 05:04:46): zip landing facing
+    -0.447 up / 0.894 side -> -0.707,0,-0.707 (side) and kept for 11 s.
+  - HYPOTHESIS: the game's zip air action keeps a world-horizontal heading; on a wall that can only be +-side.
+- Change (one): when the face landing follows an air with the zip, the air facing is not ended; the stop-rotation hold
+  keeps the landing forward with no blend to the game (`WS_FACE_ZIP_LAND_FACING event=hold_start`). It ends at stick
+  input (> 0.25), a face change (normal dot < 0.985) or when the hero is no longer pinned (`WS_STOP_TRACE event=rotation
+  reason=zip_hold_*`).
+- Open: whether the game turns the hero sideways again when the hold ends at stick input (walk direction then rules).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21de PASS.
+
 # M21dd-r1 - the hang cancel needs >= 1.5 s of swapping
 
 - Runtime 20261209-134805 (Claude, keyboard jump + air zip on the post face n -0.707,0,0.707, VERIFIED-RUNTIME):
