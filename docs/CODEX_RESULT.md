@@ -1,3 +1,14 @@
+# M21dh attempt and a bottom-edge finding (20261209-171616)
+
+- M21dh still not exercised: WS entry from the street only works by walking off a roof edge with LB (a wall touched from
+  the ground gives the vanilla crawl 0xB463C10), and no LB + blocked state on a face was reached.
+- New open item (VERIFIED-RUNTIME 08:18:53.284): LB + W walk down the chamfer n -0.707,0,0.707 of the post to its lower
+  end at y 8.3 (open space 7 m above the street below): ledge request dir -0.532,-0.659,-0.532 (down-diagonal, above the
+  -0.7 "downward" skip) -> side wrap guessed n -0.707,0,-0.707 -> no wall (h 31.115) -> cancel like B -> world fall to the
+  street (y 1.0). The right target would be the underside (n 0,-1,0, ceiling walk), which WS does not support (pure
+  downward edges are skipped). Not changed: skipping the wrap would keep the horizontal face gravity in the fall (31 m
+  sideways fall); the cancel to world gravity is the safer end until ceiling walking exists.
+
 # M21do runtime PASS (20261209-171153)
 
 - Keyboard LB + S walk (route start with RMB held, S 16 s): 08:14:08.481 ledge request dir 0.727,0.686,0.012 -> side
