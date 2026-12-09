@@ -1,3 +1,14 @@
+# M21da - walk-off waits while the game's ground is near
+
+- Log 20261209-111818 (VERIFIED-RUNTIME, test input): no `probe_far`; at the chamfer -> face step the game left ground
+  (air flag 2, ground 0.23 m along the face gravity) at 02:20:36.450 and the walk-off fired at 36.623, before the walk
+  re-pin's 150 ms stable-probe wait. Earlier walk re-pins there won this race by chance. The owner's short "floor" drops
+  (ground 0.39 m / 1.17 m, log 20261209-100555) start the same way. `WS_KEYBOARD_LB down=1 src=ll`: in this run
+  GetAsyncKeyState missed the injected right button and only the M21cy hook saw it.
+- Change (one): while pinned with air flag 2 and ground < 0.75 m, the walk-off detector waits up to 1 s
+  (`WS_FACE_FALL event=near_ground_wait ground_h`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21da PASS.
+
 # M21cz-r2 - re-pin distance check uses the target plane distance
 
 - Log 20261209-110713 (VERIFIED-RUNTIME, test input): with the 3 m hit-point limit the walk re-pin at the chamfer -> face

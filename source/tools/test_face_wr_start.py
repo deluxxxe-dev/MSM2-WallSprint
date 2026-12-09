@@ -596,3 +596,6 @@ print('M21cy PASS')
 
 assert 'const float pd = lok ? std::fabs((lc[0] - b[0]) * n[0]' in code and 'if (!(pd < 1.5f))' in code
 print('M21cz PASS')
+
+assert 'int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&' in code and 'nearGroundWait=ngMs-ngSince<1000;' in code
+print('M21da PASS')

@@ -2896,7 +2896,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     if(locoDown)gfLocoDownFrames.fetch_add(1,std::memory_order_relaxed);
     if(locoDown!=wasDown&&gfLocoDownLogs.fetch_add(1)<60)
       msm2::writeLog("WS_FACE_LOCOMOTION_DOWN event=%s speed=%.3f dir_cos=%.3f stick=%.2f limit=%.1f",locoDown ? "start":"end",gfL.locoDown.lastSpeed,gfL.locoDown.lastCos,gfL.locoDown.lastStick,FaceLocomotionDown::kLimit); }
-  int walkoffEvent=gfL.walkoff.step(!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
+  // M21da (owner report "many falls through the floor" 2026-12-09; logs 20261209-100555 01:41:19.8 ground 0.39 m and
+  // 01:41:43.4 ground 1.17 m, 20261209-111818 02:20:36.45 ground 0.23 m): the walk-off fired ~0.17 s after the game lost
+  // ground although a surface was right under the hero along the face gravity, before the walk re-pin (150 ms stable
+  // probe) could follow it. While the game's ground (air flag 2) is < 0.75 m away the walk-off waits, at most 1 s.
+  bool nearGroundWait=false;
+  { static std::uint64_t ngSince=0; static std::atomic<unsigned> ngLogs{0}; std::uint8_t fl=0xFF; float gh=-1.f; const std::uint64_t ngMs=GetTickCount64();
+    if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&fl,1);msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4);}
+    const bool ngNear=fl==2&&std::isfinite(gh)&&gh>0.f&&gh<0.75f&&gfL.pinned&&!gfL.faceAir;
+    if(!ngNear)ngSince=0;else{if(!ngSince){ngSince=ngMs;if(ngLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=near_ground_wait ground_h=%.3f",gh);}nearGroundWait=ngMs-ngSince<1000;} }
+  int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   if(walkoffEvent==1){
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
