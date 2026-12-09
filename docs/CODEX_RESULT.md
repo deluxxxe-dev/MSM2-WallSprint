@@ -1,3 +1,16 @@
+# M21dd-r1 - the hang cancel needs >= 1.5 s of swapping
+
+- Runtime 20261209-134805 (Claude, keyboard jump + air zip on the post face n -0.707,0,0.707, VERIFIED-RUNTIME):
+  - the zip landing re-pinned onto a slope (n -0.612,0.5,0.612); the hero then left that plane (plane_d 0.43 -> 0.68)
+    and the game swapped fall/landing once per frame;
+  - M21dd counted 8 swaps in 125 ms and cancelled like B at once (04:52:05.245).
+  - The owner's hang lasted 6 s with a swap every ~0.14 s.
+- Change: the swapping must last >= 1.5 s (a gap > 0.5 s or >= 1.5 m of travel restarts the window) before the cancel.
+- Also seen in this run (open, R3/R4): after the zip landing the hero turned to face sideways along the face
+  (forward -0.447 up / 0.894 side at landing -> -0.707,0,-0.707 within 0.7 s). Normal jumps kept their facing in
+  log 132518 (e.g. landing facing down at 04:26:37.9 stayed down).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dd PASS (assertion updated).
+
 # M21dd - cancel like B when the hero hangs in a fall/landing swap (pinned too)
 
 - Owner report 2026-12-09 "sometimes falls suddenly where there is nothing", video 13-24-38 (6.3 s, every 0.5 s
