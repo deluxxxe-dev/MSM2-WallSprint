@@ -393,7 +393,9 @@ void wrapForward(std::uintptr_t rdx) noexcept {
   if (w==30 && camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=writing block_fwd=%.3f,%.3f,%.3f new_fwd=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f", v[0], v[1], v[2], f[0], f[1], f[2], camUp[0], camUp[1], camUp[2]);
   std::memcpy(reinterpret_cast<void*>(rdx), f, 12);
 }
+namespace { void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept; }
 extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rdx, std::uintptr_t r8, std::uintptr_t r9) noexcept {
+  float r8In[3]{}; const bool r8Ok = r8 > 0x10000 && r8 < UINTPTR_MAX - 16 && msm2::readMemory(r8, r8In, sizeof r8In);   // M21dt diagnostic input
   if (kSetterYawLock) yawLock(rdx);
   exitBlend(r8);
   wrapForward(rdx);
@@ -415,6 +417,7 @@ extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rd
   unsigned ok = 0; std::uintptr_t ptr[2]{rdx, r8};
   for (int k = 0; k < 2; ++k) { float m[16]; if (ptr[k] > 0x10000 && ptr[k] < UINTPTR_MAX - 64 && msm2::readMemory(ptr[k], m, sizeof m)) { ok |= 1u << k; for (int i = 0; i < 16; ++i) setM[k][i].store(m[i], std::memory_order_relaxed); } }
   setMOk.store(ok, std::memory_order_relaxed);setMatrixMs.store(GetTickCount64());setMatrixOwner.store(rcx);setMatrixSeq.fetch_add(1,std::memory_order_release);setMatrixWriter.clear(std::memory_order_release);
+  zipCamDiag(rcx, r8, r8In, r8Ok, r9, outR9);
   return outR9;
 }
 namespace {
@@ -887,6 +890,22 @@ void kbStickLog(float x, float y, const char* src) {
 std::atomic<std::uint64_t> kbJumpMs{0}; std::atomic<bool> kbLbDown{false};
 // M21bb: GetTickCount64 of the jump press consumed as the MOD zip in the current face air (0 = none); cleared at takeoff/landing.
 std::atomic<std::uint64_t> faAirZipMs{0}; std::atomic<unsigned> kbLbLogs{0};
+// M21dt diagnostic (owner videos WEBZIP / ZIP-CAMERACONTROL, run 20261209-185450 09:57:21.47-22.1 captures): right after
+// the air zip starts the camera swings ~90 deg and back within ~0.4 s, while the game's hero up request turns from the
+// face normal to world up (WS_SET_GRAVITY_HERO, substituted). Every 2nd camera setter call in MOD face air (<= 150
+// lines per run): setter up input r8 before/after the MOD rate limit, view angles mover+0x2CC/+0x2D0, flags, view
+// forward manager+0xD44. Decides the fix: up input turning to world up -> keep it on the face normal in MOD air; angles
+// jumping with a steady up -> the game's zip re-aim of the view angles; neither -> the follow mode path.
+void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept {
+  static unsigned calls = 0, lines = 0; if (!gfFaceAirNow.load(std::memory_order_relaxed) || lines >= 150 || (calls++ & 1)) return;
+  float up[3]{NAN, NAN, NAN}, a[2]{NAN, NAN}, v[3]{NAN, NAN, NAN}; if (r8 > 0x10000 && r8 < UINTPTR_MAX - 16) msm2::readMemory(r8, up, sizeof up);
+  if (rcx > 0x10000 && rcx < UINTPTR_MAX - 0x400) msm2::readMemory(rcx + 0x2CC, a, sizeof a);
+  const std::uintptr_t m = ws_camref_this; if (m && m < UINTPTR_MAX - 0x1000) msm2::readMemory(m + 0xD44, v, sizeof v);
+  const std::uint64_t z = faAirZipMs.load(); ++lines;
+  msm2::writeLog("WS_ZIP_CAM up_in=%.3f,%.3f,%.3f up_ok=%u up_out=%.3f,%.3f,%.3f yaw=%.4f pitch=%.4f r9=%llu out_r9=%llu view=%.3f,%.3f,%.3f zip_age_ms=%lld state=0x%llx",
+    r8In[0], r8In[1], r8In[2], unsigned(r8Ok), up[0], up[1], up[2], a[0], a[1], (unsigned long long)r9, (unsigned long long)outR9, v[0], v[1], v[2],
+    z ? (long long)(GetTickCount64() - z) : -1ll, (unsigned long long)gHeroClassStateRva.load());
+}
 // M21cy (owner report 2026-12-09, log 20261209-100555 01:09-01:43): in 34 min of owner play with the right mouse held at
 // edges, WS_KEYBOARD_LB never logged down=1 (every edge: lb=0, lb_not_held); the injected test input was seen
 // by GetAsyncKeyState in every run. A low-level mouse hook sees the button at the input thread, before the game's input

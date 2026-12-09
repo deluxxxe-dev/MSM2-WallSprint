@@ -657,3 +657,6 @@ print('M21dr PASS')
 
 assert 'constexpr float kLag = 1.0f, kLagN = 0.35f;' in code and 'if (std::fabs(dn) > kLagN) { const float cut = dn - std::copysign(kLagN, dn);' in code
 print('M21ds PASS')
+
+assert 'WS_ZIP_CAM up_in=%.3f,%.3f,%.3f up_ok=%u up_out=%.3f,%.3f,%.3f' in code and 'zipCamDiag(rcx, r8, r8In, r8Ok, r9, outR9);' in code
+print('M21dt PASS')
