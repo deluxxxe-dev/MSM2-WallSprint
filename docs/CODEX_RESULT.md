@@ -1,3 +1,13 @@
+# M21eb / M21ec - the face zip direction from the live camera view
+
+- M21eb diagnostic, run 20261209-222634 (VERIFIED-RUNTIME): after 2 s of sideways walking (fresh model, 0.4 s) a D zip
+  went model dir -0.314,0.950,0 and the camera view +0xD44 projected on the face n 0,0,1 gave f -0.965,-0.264,0:
+  sy*f + sx*(f x n) matched at 0.999 (the other handedness -0.999). A W zip (model 0.28 s old) matched +f at 0.947.
+  The model flipped its handedness between the two zips (h 1 -> -1, mirror_agree 51/63): it is not reliable.
+- M21ec change (one): the zip direction is sy*f + sx*(f x n) from the live view when its projection on the face is
+  >= 0.35 (source `camera_view`); otherwise the old sources (camera map, model, facing) are used.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eb/M21ec PASS.
+
 # M21ea - an unrequested pinned fall at a corner starts the LB wrap
 
 - Run 20261209-214202 12:44:10.453-11.543 (VERIFIED-RUNTIME): LB side walk from the post chamfer toward the front face;

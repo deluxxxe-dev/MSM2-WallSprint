@@ -2837,9 +2837,22 @@ void faceZipImpulse(const float* n0,std::int64_t now){
       if (zr != gfL.zipSeen) { gfL.zipSeen = zr; gfL.zipUsedAir = true; float z[3]{}, velocity[3];
         for(int i=0;i<3;++i) velocity[i]=(gfL.walkoff.active ? gfL.vg[i] : gfL.airVel[i])+gfL.dash[i];
         bool fallback=false;
-        bool live=cameraLiveDirection(n0,wgiLx.load(),wgiLy.load(),z);
-        bool impulse=live||faceZipDirection(gfL.airMapping,wgiLx.load(),wgiLy.load(),n0,velocity,z,fallback);
-        const char* source=impulse ? (live ? "camera_live" : fallback ? gfL.airSource : "model") : "none";
+        // M21ec (run 20261209-222634 13:28:42.770 / 47.887, VERIFIED-RUNTIME): the camera view (manager +0xD44) projected on
+        // the face gave f; stick right D matched the fresh walk model at 0.999 with right = f x n, stick up W matched +f
+        // (0.947), while the model itself flipped its handedness between the two zips (h 1 -> -1) and can be seconds stale.
+        // Like the vanilla ground controls, the zip now goes sy*f + sx*(f x n) from the live camera when the view is not
+        // square to the face (projection >= 0.35); otherwise the old sources are used.
+        bool viewDir=false;
+        { const std::uintptr_t m=ws_camref_this; float v[3]{}; const float sx=wgiLx.load(),sy=wgiLy.load();
+          float nn[3]={n0[0],n0[1],n0[2]};
+          if(std::hypot(sx,sy)>0.2f&&m&&m<UINTPTR_MAX-0x1000&&msm2::readMemory(m+0xD44,v,12)&&std::isfinite(v[0]+v[1]+v[2])&&FaceAirFacing::unit(nn)){
+            const float vn=FaceAirFacing::dot(v,nn); float f[3]; for(int i=0;i<3;++i)f[i]=v[i]-vn*nn[i]; const float fl=std::hypot(f[0],f[1],f[2]);
+            if(fl>=0.35f&&fl<1.2f){ for(float& c:f)c/=fl; float r[3]; FaceAirFacing::cross(f,nn,r);
+              for(int i=0;i<3;++i){z[i]=sy*f[i]+sx*r[i];}
+              viewDir=FaceAirFacing::unit(z); } } }
+        bool live=!viewDir&&cameraLiveDirection(n0,wgiLx.load(),wgiLy.load(),z);
+        bool impulse=viewDir||live||faceZipDirection(gfL.airMapping,wgiLx.load(),wgiLy.load(),n0,velocity,z,fallback);
+        const char* source=impulse ? (viewDir ? "camera_view" : live ? "camera_live" : fallback ? gfL.airSource : "model") : "none";
         // M21ai (log 01:17:35 WS_FACE_ZIP source=none): a standing jump with a neutral stick had no direction and the zip did
         // nothing; like the ground web zip it now goes where the hero faces (Transform+0x20 in the face plane).
         if(!impulse){float fw[2]{},wk[2]{},none[3]{},up[3],side[3];bool ok=false;facingComponents(none,fw,wk,ok);float h=std::hypot(fw[0],fw[1]);

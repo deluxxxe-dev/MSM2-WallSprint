@@ -687,3 +687,6 @@ print('M21ea PASS')
 
 assert 'WS_ZIP_VIEW view=%.3f,%.3f,%.3f proj_len=%.3f' in code
 print('M21eb PASS')
+
+assert 'for(int i=0;i<3;++i){z[i]=sy*f[i]+sx*r[i];}' in code and '(viewDir ? "camera_view"' in code
+print('M21ec PASS')
