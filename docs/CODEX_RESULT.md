@@ -1,3 +1,14 @@
+# Runtime notes, runs 20261210-031047 / 031454 (M21eo build, no code change)
+
+- Side walk-off without LB from the lamp wall at y ~41-48 (both runs, VERIFIED-RUNTIME): face-gravity fall along -z,
+  landing on the building side n -0.939,0,0.344 (`steep_lb_not_held`), then land/release repeated every ~1.3 s while the
+  hero slid along it. Without input (031047 18:14:08.921) M21dd `hang_cancel_like_b` ended WS and the hero fell 40 m
+  to the street (world gravity). As specified (no LB = no near-right-angle transfer), noted for the owner.
+- With LB+A during the slide (031454 18:18:03-04.6): `ledge_skipped ground_near` twice, then `ledge_request` onto
+  n -1,0,0.002, then the landing re-pin (20 deg, automatic) onto n -0.939,0,0.344 at 18:18:06.134: the hero stood on the
+  building side with matching camera (screen checked). LB recovery: PASS. M21eo itself was not the path (no blocked
+  wrap request), still open for a runtime check.
+
 # M21eo - LB into a wall contact with no last travel direction
 
 - Run 20261210-025640 (VERIFIED-RUNTIME, keyboard, lamp wall n 0.102,0,0.995): W walk, jump, W+jump+zip (12.5 m up,
