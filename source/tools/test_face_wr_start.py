@@ -714,3 +714,5 @@ assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:1.f;
 print('M21ek PASS')
 assert 'if ((nr == 0xB440A50 || nr == 0xB4662B0) && gfOn.load() && !killed.load())' in code and 'WS_FACE_VANILLA_STATE event=cancel_like_b' in code
 print('M21el PASS')
+assert 'blockedScanStep(A);stuckStateStep(A);' in code and 'sx*sx+sy*sy<0.25f||st==0xB4519A0){since=0;return;}' in code and 'WS_FACE_STUCK_STATE event=cancel_like_b' in code
+print('M21em PASS')

@@ -1,3 +1,14 @@
+# M21em - stuck-state watchdog during a hold
+
+- Runtime 20261210-013717 16:39:39-16:40:15 (VERIFIED-RUNTIME, M21el build, keyboard): loco -> 0xB453400 -> jump
+  0xB44F0A0 -> 0xB455650, entry on n -0.250,0,0.968, then `face_transfer` onto n 0.002,0,1 at 16:39:41.826 with the game
+  still in 0xB455650. No further state change; S, then RMB+S, moved nothing for 30 s+ (p -147.128,15.961,199.631).
+  Third state the hold cannot run, after 0xB4662B0 (M21ej) and 0xB440A50 (M21el).
+- Change (one): while pinned in a hold (not face air, not walk-off), a stick >= 0.5 held for 1.5 s with the game never in
+  loco 0xB4519A0 and < 0.1 m of travel ends WS like B (`WS_FACE_STUCK_STATE event=cancel_like_b`). A hero blocked by an
+  obstacle stays in loco, so it is not affected.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21em PASS.
+
 # M21el - a vanilla perch or wall hang during a hold ends WS like B
 
 - Runtime 20261210-012110 (VERIFIED-RUNTIME, M21ek build, keyboard):

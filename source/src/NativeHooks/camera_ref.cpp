@@ -2576,6 +2576,21 @@ void blockedScanStep(const float* p){
     if(std::isfinite(l)&&std::fabs(l-1.f)<0.02f&&std::fabs(xs[i])<=1.f&&std::fabs(xs[i+1])<=1.f)len+=std::snprintf(line+len,sizeof(line)-len," %x:%.3f,%.3f,%.3f",i*4,xs[i],xs[i+1],xs[i+2]);}
   msm2::writeLog("%s",line);
 }
+// M21em (run 20261210-013717 16:39:42-16:40:15, VERIFIED-RUNTIME): after a face transfer the game stayed in 0xB455650 (an
+// air state) with the hold pinned; S, then RMB+S, moved nothing for 30 s+ (position fixed -147.128,15.961,199.631). Third
+// such state after the 0xB4662B0 hang (M21ej) and the 0xB440A50 perch (M21el). On a face a pushed stick takes the game to
+// its loco 0xB4519A0 at once (also when blocked by an obstacle), so: stick >= 0.5 for 1.5 s, never loco in that time and
+// < 0.1 m of travel -> the hold is stuck in a state it cannot run -> end WS like B.
+void stuckStateStep(const float* p){
+  static std::uint64_t since=0;static float p0[3]{};static std::atomic<unsigned> logs{0};
+  const std::uint64_t ms=GetTickCount64();const float sx=wgiLx.load(),sy=wgiLy.load();const std::uintptr_t st=gHeroClassStateRva.load();
+  if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||gfWalkoffActive.load()||killed.load()||sx*sx+sy*sy<0.25f||st==0xB4519A0){since=0;return;}
+  if(!since){since=ms;std::memcpy(p0,p,sizeof p0);return;}
+  if(std::hypot(p[0]-p0[0],p[1]-p0[1],p[2]-p0[2])>=0.1f){since=0;return;}
+  if(ms-since<1500)return;
+  since=0;wgiBTaps.fetch_add(1);
+  if(logs.fetch_add(1)<20)msm2::writeLog("WS_FACE_STUCK_STATE event=cancel_like_b state=0x%llx stick=%.2f,%.2f p=%.3f,%.3f,%.3f",(unsigned long long)st,sx,sy,p[0],p[1],p[2]);
+}
 void airFacingStep(){
   if(!faceFacingNativeTransform||!airFacingRun.load()||killed.load()||!gfOn.load()||!ws::drive::wsFaceAirFacing.load()||wsActiveNow(GetTickCount64())||!(gfFaceAirNow.load()||gfWalkoffActive.load()||stopFacingRun.load()))return;
   auto tr=faceFacingNativeTransform;if(!tr||tr>UINTPTR_MAX-48||gfL.gen!=gfGen.load())return;
@@ -3852,7 +3867,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       if(force){FaceFacingCallScope facingScope(tr);sp2HeroCalls.fetch_add(1,std::memory_order_relaxed);gmQpc.store(qpcNow(),std::memory_order_relaxed);static thread_local HeroFrameClock traceClock;static thread_local std::uintptr_t traceOwner=0;
         double traceNow=qpcSec(qpcNow());if(traceOwner!=tr){traceClock={};traceOwner=tr;}
         bool traceFrame=traceClock.step(traceNow,true);float gameRows[12]{};bool gameValid=msm2::readMemory(tr,gameRows,48);auto beforeWrites=airFacingWrites.load();
-        gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
+        gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
       if(captured){stateFrames.applied(B,Bn);frameLock.unlock();}
       if(force&&(Bn[0]!=B[0]||Bn[1]!=B[1]||Bn[2]!=B[2])){sp2Edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}
     }
