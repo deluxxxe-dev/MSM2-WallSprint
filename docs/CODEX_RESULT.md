@@ -1,3 +1,14 @@
+# Runtime M21da/M21db
+
+- Log 20261209-114155 02:44:04-35 (VERIFIED-RUNTIME, injected test input, standard route): every face step is now a walk
+  re-pin with no fall: face -> chamfer (28.6, `near_ground_wait 0.554`), chamfer -> face (45.0, wait at ground 0.139,
+  request in the same frame), and walking back face -> chamfer (45.0). No walk-off, no landing re-pin, fall/landing swaps
+  0 (before: 1 plus a 3.5-4.4 m drop at the chamfer -> face step). `near_skip` never logged.
+- Small: a second `request` line is logged ~25 ms after the first; the second does not start a transfer (geTransfer is
+  already set), only the log is duplicated.
+- Not verified: the owner's physical right button (needs `injected=0` with `src=ll|both` in an owner run) and the owner's
+  places with near-ground drops.
+
 # M21db - near-ground walk re-pin needs one stable frame (+ skip diagnostic)
 
 - Log 20261209-113037 (VERIFIED-RUNTIME, test input): M21da worked at the first step (`near_ground_wait ground_h=0.684`,
