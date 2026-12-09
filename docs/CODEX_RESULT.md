@@ -1,3 +1,15 @@
+# M21dv - injected (Parsec) mouse moves count as camera input
+
+- Owner run 20261209-173246 (VERIFIED-RUNTIME): every WS_MOUSE_LL event of the owner had injected=1 (Parsec). The
+  low-level mouse hook ignored injected WM_MOUSEMOVE, so the camera-input check (M7a angle hold, M21du zip centring)
+  never saw the owner's mouse look; M21du would have fought the owner's mouse during a zip.
+- Change (one): an injected move counts when its cursor point differs from the previous move's point.
+- Runtime 20261209-195628 09:58:44.45-44.96 (SendInput mouse during the zip, VERIFIED-RUNTIME): WS_ZIP_CENTRE start,
+  then `event=manual input=mouse` 71 ms later, end reason=manual after 4 writes; the game's own centring did not run
+  afterwards (pitch 0.177 -> 0.198, no swing), matching the owner's vanilla description (no centring while operated).
+  Not yet tested with the owner's real Parsec input or a pad right stick.
+- Checks: syntax check (-Werror) of camera_ref.cpp and actor_writer.cpp OK; tools/test_face_wr_start.py M21dv PASS.
+
 # M21dt / M21du - zip camera swing: diagnosis and MOD zip centring
 
 - M21dt diagnostic (runs 20261209-191018 and 192500, VERIFIED-RUNTIME): the camera setter up input r8 stays on the face
