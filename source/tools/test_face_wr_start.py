@@ -631,7 +631,7 @@ assert '(lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)' 
 print('M21dj PASS')
 
 assert 'WS_FACE_LAND_SETTLE event=step_gap h=%.3f gap_ms=%.0f state=0x%llx' in code
-assert 'if(gf==2&&std::isfinite(gh)&&gh>0.05f&&gh<0.6f)' in code and 'now-gapSince>=0.2' in code
+assert 'if(gf==2&&std::isfinite(gh)&&gh>0.05f&&gh<0.6f)' in code and 'now-gapSince>=gapWait' in code
 print('M21dk PASS')
 
 assert 'constexpr float kSettleMax=1.5f;' in code and 'h<kSettleMax&&gfL.lfsMoved<kSettleMax' in code and 'kSettleMax-gfL.lfsMoved' in code
@@ -678,3 +678,6 @@ print('M21dx PASS')
 
 assert 'else if (nowMs - geDsBackMs.load() < 1500) { static std::atomic<unsigned> ffLogs{0};' in code and 'action=face_fall' in code
 print('M21dy PASS')
+
+assert 'const double gapWait=c==0xB44E0B0?0.0:0.2;' in code and 'if(gapSince>0&&now-gapSince>=gapWait){' in code
+print('M21dz PASS')

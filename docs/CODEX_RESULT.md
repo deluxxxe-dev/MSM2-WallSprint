@@ -1,3 +1,11 @@
+# M21dz - a step gap fall on the face settles at once
+
+- Run 20261209-183334 09:35:56.057-56.349 (VERIFIED-RUNTIME): on the post face a step gap (game ground 0.098-0.132 m
+  further in) moved the game from locomotion straight into its fall 0xB44E0B0 with no state request (no veto, no
+  ledgeWrap call). The M21dk step settle waited 200 ms, so a 0.29 s fall pose played before the landing move.
+- Change (one): in the fall state the step settle starts at once; the landing states keep the 200 ms wait.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dz PASS.
+
 # M21dy - a failed way back keeps the face-gravity fall
 
 - Run 20261209-202436 (VERIFIED-RUNTIME): M21dw side wrap at 10:26:46.4 area worked; at the post bottom corner

@@ -2741,7 +2741,12 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   if(!window&&gfPinnedNow.load()&&!gfFaceAirNow.load()&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0||c==0xB44FD00)&&gbAddr>0x5F4&&dt>0.f&&dt<0.1f){
     float gh=-1.f; std::uint8_t gf=0; msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);
     if(gf==2&&std::isfinite(gh)&&gh>0.05f&&gh<0.6f){ if(gapSince==0) gapSince=now; } else gapSince=0;
-    if(gapSince>0&&now-gapSince>=0.2){ window=true; static unsigned stepLogs=0;
+    // M21dz (run 20261209-183334 09:35:56.057-56.349, VERIFIED-RUNTIME): a step gap on the post face (h 0.098-0.132)
+    // put the game straight from locomotion into its fall without a state request (no veto possible); the 200 ms wait
+    // made it a 0.29 s fall pose (settle 56.277, landing move 56.349). In the fall state the settle now starts at once;
+    // the landing states keep the 200 ms wait.
+    const double gapWait=c==0xB44E0B0?0.0:0.2;
+    if(gapSince>0&&now-gapSince>=gapWait){ window=true; static unsigned stepLogs=0;
       if(!gfL.lfsOn&&stepLogs++<40) msm2::writeLog("WS_FACE_LAND_SETTLE event=step_gap h=%.3f gap_ms=%.0f state=0x%llx",gh,(now-gapSince)*1000.0,(unsigned long long)c); } }
   else if(!window) gapSince=0;
   if(window){msm2::readMemory(gbAddr-0x5F4+0x440,&h,4);msm2::readMemory(gbAddr-0x5F4+0x45C,&fl,1);}
