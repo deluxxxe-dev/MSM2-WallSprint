@@ -1,3 +1,12 @@
+# M21dn runtime (20261209-165831)
+
+- Installed build verified (`plane_realign` string in scripts/WallSprint.dll). Same route, 7 zips: no stall, no
+  `stuck_release`, no hang cancel, 24 refusals in the whole run (161552: 201 in one stall). `plane_realign` did not fire:
+  the two large settles (08:00:53.887 h 1.479, 08:01:28.103 h 1.049) have no `end` line (the settle state was reset by
+  the following landing/transfer, HYPOTHESIS), so M21dn itself is not exercised yet; the stall did not recur.
+- Note: an Update-WS started inside a 600 s tool timeout hung without writing its log (no build); rerun in the
+  foreground fixed it. Check the installed .script time after every update.
+
 # M21dn - plane realign at the settle end (1.5 s stall after a large settle)
 
 - Runtime 20261209-161552 07:18:13.891-15.370 (VERIFIED-RUNTIME): the settle moved hero and plane 1.06 m in; the hero
