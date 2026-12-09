@@ -4334,7 +4334,19 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
   if (allow && requested == wrRequestImage + 0xB4635E0 && geArmedNow.load()) {
     static std::uint64_t winMs = 0; static unsigned refused = 0; static std::atomic<unsigned> crLogs{0}; const auto now = GetTickCount64();
     if (!winMs || now - winMs > 1500) { winMs = now; refused = 0; }
-    if (refused < 30) { ++refused; if (crLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=crawl_refused n=%u state=0x%llx", refused, (unsigned long long)gHeroClassStateRva.load()); return false; }
+    if (refused < 30) { ++refused; if (crLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=crawl_refused n=%u state=0x%llx", refused, (unsigned long long)gHeroClassStateRva.load());
+      // M21eq-r1 (run 20261210-035317 18:55:55.219-.350, VERIFIED-RUNTIME): the game asked for the crawl start every frame
+      // (30 refusals in 131 ms) and no WR request came from the run; the WR (and the entry) only came from the crawl start.
+      // The entry is started here from the mover contact (X+0x160 point, X+0x16C normal: present only while pushing into
+      // the wall, M21dh), so the game stays in its run while the gravity turns (standing entry).
+      if (now >= geVetoUntilMs.load() && gbAddr > 0x5F4) { float cp[6];
+        if (msm2::readMemory(gbAddr - 0x5F4 + 0x160, cp, sizeof cp) && std::isfinite(cp[0] + cp[1] + cp[2] + cp[3] + cp[4] + cp[5])) {
+          const float cl = std::sqrt(cp[3] * cp[3] + cp[4] * cp[4] + cp[5] * cp[5]);
+          if (cl > 0.98f && cl < 1.02f && std::fabs(cp[4] / cl) < 0.3f) {
+            for (int i = 0; i < 3; ++i) { geP[i].store(cp[i]); geN[i].store(cp[3 + i] / cl); }
+            geVetoUntilMs.store(now + 1500); geReqSeq.fetch_add(1);
+            if (geLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=request source=crawl_contact point=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", cp[0], cp[1], cp[2], cp[3] / cl, cp[4] / cl, cp[5] / cl); } } }
+      return false; }
   }
   if (requested != wrRequestImage + kWrStateRva) return allow;
   if (!wrCtxCaptured) wrCaptureContext(owner, context);

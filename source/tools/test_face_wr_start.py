@@ -726,3 +726,5 @@ assert 'if(quiet>=3&&originalDistance > -0.3f){active=false;historyReset();retur
 print('M21ep PASS')
 assert 'if (allow && requested == wrRequestImage + 0xB4635E0 && geArmedNow.load()) {' in code and 'WS_GROUND_ENTRY event=crawl_refused' in code and 'if (refused < 30)' in code
 print('M21eq PASS')
+assert 'WS_GROUND_ENTRY event=request source=crawl_contact' in code and 'if (now >= geVetoUntilMs.load() && gbAddr > 0x5F4) { float cp[6];' in code
+print('M21eq-r1 PASS')

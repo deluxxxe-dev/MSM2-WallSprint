@@ -1,3 +1,13 @@
+# M21eq-r1 - the refused crawl start starts the entry from the mover contact
+
+- M21eq runtime 20261210-035317 (VERIFIED-RUNTIME, same ledge sprint): 30 `crawl_refused` in 131 ms (18:55:55.219-.350,
+  state loco 0xB4519A0), then the crawl start was allowed and its WR request became the entry (55.376/55.437); the game
+  stayed in the crawl family (0xB463E40, 0xB465FB0, WR, 0xB465AB0, crawl idle 0xB463C10): still crouched. The WR request
+  only comes from the crawl start.
+- Change (one): at a refused crawl start the entry is requested from the mover contact (X+0x160 point, X+0x16C normal,
+  wall-like |n.y| < 0.3), log `WS_GROUND_ENTRY event=request source=crawl_contact`; the run state stays.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eq-r1 PASS.
+
 # M21eq - the crawl start is refused while the ground entry is armed
 
 - Run 20261210-033658 (VERIFIED-RUNTIME, keyboard): ALT (the game's dodge) on the face at y 25.5 -> `WS_DODGE_CANCEL
