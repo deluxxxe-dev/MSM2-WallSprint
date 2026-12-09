@@ -1,3 +1,16 @@
+# M21ds - face air camera: follow-point lag along the face normal clamped to 0.35 m
+
+- Owner videos WEBZIP.mp4 0.4-0.7 s and ZIP-CAMERACONTROL.mp4 0.8-1.1 s: the hero leaves the top of the screen when the
+  air zip starts. Reproduced in run 20261209-183656 09:43:21.75-22.09 (screen captures every ~0.1 s, VERIFIED-RUNTIME):
+  the zip (second jump press) starts at the face-jump peak (delta_n 1.8 m); the camera follow point (manager +0x88)
+  lagged 1.0 m (M21bl clamp) and, in about one trace sample in three, 1.8 m (the game's own mode-0 value held at the
+  take-off plane) below the hero along the face normal. In mode 1 (zip) the game follows the hero itself.
+- Change (one): during MOD air, the lag of the follow point along the face normal (gfN0) is clamped to 0.35 m; the 1.0 m
+  total lag clamp is kept.
+- Also seen (not changed yet): right after the zip start the camera swings ~90 degrees and back within ~0.4 s
+  (captures 22.20-22.51); body facing vs travel and the vanilla zip camera centring are still open.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ds PASS (two M21bl assertions updated).
+
 # M21dr - LB corner walk: near-ground fall request held up to 400 ms
 
 - Corner.mp4 1.6-3.6 s / 9.6-12.4 s = log 20261209-173246 08:34:43.900-44.345 (VERIFIED-RUNTIME): walking round a

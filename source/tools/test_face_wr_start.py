@@ -455,9 +455,9 @@ assert 'const float need = 0.75f * -fvy + 6.f;' in code and 'const bool streetNe
 assert 'if (streetNear) return allow; } }' in code and 'WS_GROUND_ENTRY event=fast_fall decision=%s' in code
 print("M21bk PASS")
 # M21bl: during MOD air the camera follow point (manager +0x88/+0xDC/+0x1F0) is kept within 1.0 m of the hero
-assert 'constexpr float kLag = 1.0f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};' in code
+assert 'constexpr float kLag = 1.0f, kLagN = 0.35f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};' in code
 assert 'gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
-assert 'if (l <= kLag || l > 30.f) continue;' in code and 'WS_CAM_FOLLOW event=air_end' in code
+assert 'if (l > 30.f) continue;' in code and 'WS_CAM_FOLLOW event=air_end' in code
 print("M21bl PASS")
 # M21bl-r1: follow point trace (before write / last write / mover current+desired)
 assert 'WS_CAM_FOLLOW_TRACE f=%u hero=' in code and 'extern std::atomic<std::uintptr_t> gmHero;' in code
@@ -654,3 +654,6 @@ print('M21dq PASS')
 
 assert 'event=near_fall_held ground_h=%.3f flag=%u max_ms=400' in code and 'if (wgiLbDown.load() && ms - nearSince < 400) {' in code
 print('M21dr PASS')
+
+assert 'constexpr float kLag = 1.0f, kLagN = 0.35f;' in code and 'if (std::fabs(dn) > kLagN) { const float cut = dn - std::copysign(kLagN, dn);' in code
+print('M21ds PASS')

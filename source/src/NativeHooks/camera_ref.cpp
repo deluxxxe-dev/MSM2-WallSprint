@@ -3546,7 +3546,7 @@ DWORD WINAPI gvSearch(void*) {
 // MOD air leave the hero behind / out of view. During MOD air (face air, released fall) the point is pulled to at most
 // 1.0 m from the final hero position of each SetPosition frame (the face-jump lag is kept). F8 stops it.
 extern std::atomic<std::uintptr_t> gmHero;
-namespace m21bl { constexpr float kLag = 1.0f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};   // M21bl-r3: +0x94/+0xE8 held the game's value (r2)
+namespace m21bl { constexpr float kLag = 1.0f, kLagN = 0.35f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};   // M21bl-r3: +0x94/+0xE8 held the game's value (r2)
 std::atomic<unsigned> frames{0}, writes{0}, modeForces{0}; std::atomic<float> maxLag{0.f}; std::uintptr_t okMgr{}; }
 void camFollowClamp(const float* hp) {
   using namespace m21bl;
@@ -3598,9 +3598,21 @@ void camFollowClamp(const float* hp) {
   for (unsigned o : kOffs) { float t[3]; if (!msm2::readMemory(m + o, t, 12) || !std::isfinite(t[0] + t[1] + t[2])) continue;
     const float d[3] = {t[0] - hp[0], t[1] - hp[1], t[2] - hp[2]}; const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     if (l > maxLag.load(std::memory_order_relaxed)) maxLag.store(l, std::memory_order_relaxed);
-    if (l <= kLag || l > 30.f) continue;   // > 30 m: not the follow point (other use of the field), leave it
-    const float s = kLag / l; volatile float* w = reinterpret_cast<volatile float*>(m + o);
-    for (int i = 0; i < 3; ++i) w[i] = hp[i] + d[i] * s;
+    if (l > 30.f) continue;   // > 30 m: not the follow point (other use of the field), leave it
+    // M21ds (owner videos WEBZIP.mp4 0.4-0.7 s / ZIP-CAMERACONTROL.mp4 0.8-1.1 s, reproduced in run 20261209-183656
+    // 09:43:21.75-22.09 with screen captures, VERIFIED-RUNTIME): at the face-jump peak (1.8 m off the face) where the
+    // air zip starts, the point lagged 1.0 m (our clamp) to 1.8 m (game frames) below the hero along the face normal and
+    // the hero left the top of the screen. The lag along the face normal is now clamped to 0.35 m (in-plane lag 1.0 m kept).
+    float c[3] = {d[0], d[1], d[2]}; bool changed = false;
+    const float fn[3] = {gfN0[0].load(std::memory_order_relaxed), gfN0[1].load(std::memory_order_relaxed), gfN0[2].load(std::memory_order_relaxed)};
+    const float fl = std::sqrt(fn[0] * fn[0] + fn[1] * fn[1] + fn[2] * fn[2]);
+    if (gfOn.load(std::memory_order_relaxed) && std::fabs(fl - 1.f) < 0.05f) { const float dn = c[0] * fn[0] + c[1] * fn[1] + c[2] * fn[2];
+      if (std::fabs(dn) > kLagN) { const float cut = dn - std::copysign(kLagN, dn); for (int i = 0; i < 3; ++i) c[i] -= cut * fn[i]; changed = true; } }
+    const float lc = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+    if (lc > kLag) { const float s = kLag / lc; for (int i = 0; i < 3; ++i) c[i] *= s; changed = true; }
+    if (!changed) continue;
+    volatile float* w = reinterpret_cast<volatile float*>(m + o);
+    for (int i = 0; i < 3; ++i) w[i] = hp[i] + c[i];
     writes.fetch_add(1, std::memory_order_relaxed); }
 }
 void camModeLog() {   // M21bo diagnostic: transitions of the follow mode [manager+0x80] with the MOD/game state (<= 120 lines)
