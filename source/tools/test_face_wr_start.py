@@ -639,3 +639,6 @@ print('M21dl PASS')
 
 assert 'now-land<1.5&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0||c==0xB45D6B0)' in code
 print('M21dm PASS')
+
+assert 'WS_FACE_LAND_SETTLE event=plane_realign d=%.3f' in code and 'if(d>0.02f&&d<0.6f){ for(int i=0;i<3;++i){p0[i]+=d*n[i]/nn0;gfP0[i].store(p0[i]);}' in code
+print('M21dn PASS')

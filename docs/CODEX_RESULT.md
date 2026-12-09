@@ -1,3 +1,13 @@
+# M21dn - plane realign at the settle end (1.5 s stall after a large settle)
+
+- Runtime 20261209-161552 07:18:13.891-15.370 (VERIFIED-RUNTIME): the settle moved hero and plane 1.06 m in; the hero
+  stopped at the real surface (game ground 0.072, flag 0) and drifted 0.09 m out over 1.6 s, the plane stayed inside the
+  wall (plane_d +0.24), the game requested its fall every frame (201 refusals) and the landing pose held 1.5 s until the
+  M21df release. HYPOTHESIS: the plane inside the wall makes the game's landing ask for the fall.
+- Change (one): when the settle ends on the ground (flag != 2 or h <= 0.02), the plane is moved out through the hero's
+  transform position if the hero is 0.02-0.6 m outside it. Log `WS_FACE_LAND_SETTLE event=plane_realign d=`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dn PASS.
+
 # M21dm / M21dk runtime check (20261209-161552)
 
 - M21dm VERIFIED-RUNTIME (07:18:13.572): zip landing 1.289 m above the game's ground on the chamfer; settle started 14 ms

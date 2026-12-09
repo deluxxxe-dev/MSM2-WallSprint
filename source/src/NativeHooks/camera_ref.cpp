@@ -2680,6 +2680,16 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   constexpr float kSettleMax=1.5f;
   bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<kSettleMax&&gfL.lfsMoved<kSettleMax;
   if(!act){ if(gfL.lfsOn){gfL.lfsOn=false;
+      // M21dn (log 20261209-161552 07:18:13.891-15.370, VERIFIED-RUNTIME): the settle moved the plane 1.06 m in, but the
+      // hero stopped at the real surface earlier (game ground 0.072, flag 0); the plane stayed ~0.2 m inside the wall
+      // (plane_d +0.24), the game asked for its fall every frame and the refusal held the landing pose for 1.5 s. When the
+      // settle ends on the ground, the plane is put back through the hero (0.02-0.6 m along the normal only).
+      if(fl!=2||h<=0.02f){ const std::uintptr_t htr=gfTransform.load(); float hp[3]{};
+        float nn0=std::sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
+        if(htr&&nn0>0.9f&&nn0<1.1f&&msm2::readMemory(htr+0x30,hp,12)&&std::isfinite(hp[0]+hp[1]+hp[2])){
+          float d=0.f; for(int i=0;i<3;++i) d+=(hp[i]-p0[i])*n[i]/nn0;
+          if(d>0.02f&&d<0.6f){ for(int i=0;i<3;++i){p0[i]+=d*n[i]/nn0;gfP0[i].store(p0[i]);}
+            msm2::writeLog("WS_FACE_LAND_SETTLE event=plane_realign d=%.3f",d);} } }
       msm2::writeLog("WS_FACE_LAND_SETTLE event=end reason=%s t=%.3f frames=%u moved_in=%.3f undone_down=%.3f h0=%.3f h=%.3f flag=%u state=0x%llx",
         !window ? (c!=0xB44E0B0&&c!=0xB459DD0 ? "state":"window") : fl!=2 ? "grounded_flag" : h<=0.02f ? "grounded_height" : "cap",
         now-gfL.lfsStart,gfL.lfsFrames,gfL.lfsMoved,gfL.lfsUndone,gfL.lfsH0,h,unsigned(fl),(unsigned long long)c);}
