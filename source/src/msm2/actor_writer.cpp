@@ -240,7 +240,11 @@ void logInputStack(){
 // module is pinned by camera_ref, so the hook procedure stays valid.
 std::atomic<std::uint64_t> lastMouseMoveMs{0};std::atomic<bool> mouseHookStarted{false};
 LRESULT CALLBACK mouseLowLevel(int code,WPARAM w,LPARAM l){
- if(code==HC_ACTION&&w==WM_MOUSEMOVE){auto* m=reinterpret_cast<const MSLLHOOKSTRUCT*>(l);if(m&&!(m->flags&LLMHF_INJECTED))lastMouseMoveMs.store(GetTickCount64(),std::memory_order_relaxed);}
+ // M21dv (owner runs 20261209-173246: every WS_MOUSE_LL event of the owner had injected=1, VERIFIED-RUNTIME): the owner
+ // plays through Parsec, whose mouse input is injected, so the camera-input check never saw the owner's mouse look.
+ // An injected move now counts when its cursor point differs from the previous move's point (a real displacement).
+ if(code==HC_ACTION&&w==WM_MOUSEMOVE){auto* m=reinterpret_cast<const MSLLHOOKSTRUCT*>(l);static LONG px=LONG_MIN,py=LONG_MIN;
+  if(m){const bool moved=m->pt.x!=px||m->pt.y!=py;px=m->pt.x;py=m->pt.y;if(!(m->flags&LLMHF_INJECTED)||moved)lastMouseMoveMs.store(GetTickCount64(),std::memory_order_relaxed);}}
  return CallNextHookEx(nullptr,code,w,l);
 }
 DWORD WINAPI mouseHookThread(void*){

@@ -664,3 +664,8 @@ print('M21dt PASS')
 assert 'void zipCentre(std::uintptr_t rcx) noexcept {' in code and 'zipCentre(rcx);   // M21du' in code and 'const float ty = std::atan2(d0, d2);' in code
 assert 'gfZipDir[i].store(z[i]);' in code and 'WS_ZIP_CENTRE event=start' in code
 print('M21du PASS')
+
+import os
+aw = open(os.path.join(os.path.dirname(__file__), '..', 'src', 'msm2', 'actor_writer.cpp'), encoding='utf-8').read()
+assert 'if(!(m->flags&LLMHF_INJECTED)||moved)lastMouseMoveMs.store(' in aw
+print('M21dv PASS')
