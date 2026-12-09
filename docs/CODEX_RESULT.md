@@ -15,6 +15,11 @@
   captures: the hero zips to screen right. 225745 14:00:00.321 after a mouse turn to yaw -0.990 (camera looking down
   the wall) -> dir side 0.979 / up 0.203; captures: the hero walks and zips to screen right, then the M21du centring
   turns the view to the travel (yaw -0.990 -> -2.544 in 0.6 s, no camera input). Stick-relative zip: PASS.
+- Landing facing (owner item "turns sideways at landing"), run 20261209-230106 14:03:24.4-27.1 (VERIFIED-RUNTIME): W
+  zip down the post face with the camera looking down it: zip dir -0.145,-0.979,-0.145 (camera_view), body forward at
+  the landing up -0.979 / side 0.205 (= zip), zip_hold_stick hand-off to the walk with W still held; captures: the hero
+  lands and walks on away from the camera, no sideways turn. HYPOTHESIS: the owner's sideways turn came from the stale
+  model zip direction differing from the game's camera-relative walk direction (fixed by M21ec). Owner run pending.
 
 # M21ea - an unrequested pinned fall at a corner starts the LB wrap
 
