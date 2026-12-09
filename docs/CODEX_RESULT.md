@@ -1,3 +1,15 @@
+# Runtime M21ek / M21em check (no code change)
+
+- Run 20261210-015147 (VERIFIED-RUNTIME, M21em build, keyboard, 24 screen captures at 100 ms): normal entry on the
+  wall n 0.015,0,1; S without LB to the foot (y 1.404), then from a standstill RMB+S: 16:54:11.980
+  `WS_FACE_BLOCKED_WRAP event=request kind=world_up ... blocked_ms=203`, `face_transfer`, `restore reason=wrap_world_up`;
+  the hero walked on along the street (y 0.85). M21ek: PASS.
+- Captures: while standing at the foot the camera sat against the hero's back (the street pushes it in, camera
+  collision); at the transfer the view turned within ~0.5 s and then kept looking up the wall (`WS_CAMERA_EXIT` pitch
+  0.17 -> -0.83 rad). The exit blend keeps the world view while the up turns to world up (M6y design); S walks toward
+  the camera, which was looking up the wall, so the upward view is the kept view (OBSERVED-CORRELATION, not changed).
+- M21ej / M21el / M21em were not triggered in this run (no hang, perch or stuck state occurred).
+
 # M21em - stuck-state watchdog during a hold
 
 - Runtime 20261210-013717 16:39:39-16:40:15 (VERIFIED-RUNTIME, M21el build, keyboard): loco -> 0xB453400 -> jump
