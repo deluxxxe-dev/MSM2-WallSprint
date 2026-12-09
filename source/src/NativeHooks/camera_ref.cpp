@@ -2456,12 +2456,23 @@ void blockedScanStep(const float* p){
   if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||gfWalkoffActive.load()||sx*sx+sy*sy<0.25f||gbAddr<=0x5F4){since=0;dumped=wrapped=lbLogged=false;return;}
   const float n0[3]={gfN0[0].load(),gfN0[1].load(),gfN0[2].load()};float dv[3]={p[0]-p0[0],p[1]-p0[1],p[2]-p0[2]};
   const float dn=dv[0]*n0[0]+dv[1]*n0[1]+dv[2]*n0[2];for(int i=0;i<3;++i)dv[i]-=dn*n0[i];
-  if(!since||std::hypot(dv[0],dv[1],dv[2])>=0.05f){since=ms;dumped=wrapped=lbLogged=false;std::memcpy(p0,p,sizeof p0);return;}
+  // M21dp: the in-plane direction of the last travel before the block (set whenever the hero moved >= 0.05 m).
+  static float lastDir[3]{};static bool lastDirOk=false;
+  {const float tl=std::hypot(dv[0],dv[1],dv[2]);
+   if(!since||tl>=0.05f){if(since&&tl>=0.05f&&tl<2.f){for(int i=0;i<3;++i)lastDir[i]=dv[i]/tl;lastDirOk=true;}else if(!since)lastDirOk=false;
+     since=ms;dumped=wrapped=lbLogged=false;std::memcpy(p0,p,sizeof p0);return;}}
   if(ms-since<200)return;
   float cp[6];const bool cok=msm2::readMemory(gbAddr-0x5F4+0x160,cp,sizeof cp)&&std::isfinite(cp[0]+cp[1]+cp[2]+cp[3]+cp[4]+cp[5]);
   const float* cn=cp+3;const float cl=cok ? cn[0]*cn[0]+cn[1]*cn[1]+cn[2]*cn[2]:0.f;
   const float cd=cok ? std::hypot(cp[0]-p[0],cp[1]-p[1],cp[2]-p[2]):1e9f,c=cok ? cn[0]*n0[0]+cn[1]*n0[1]+cn[2]*n0[2]:1.f;
-  const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f;
+  // M21dp (log 20261209-172445 08:28:50-52.4, VERIFIED-RUNTIME): walking up the chamfer n -0.707,0,0.707 with LB the hero
+  // was stopped (state 0xB4451D0, HYPOTHESIS: under the stone band) and X+0x160 gave n 0.707,0,0.707 at 1.20 m, a face
+  // square to the travel (up), not facing it; the wrap went there, found no wall (h 9.838) and WS was cancelled (fall to
+  // the street). The obstacle must face the last travel direction: dot(contact normal, travel) < -0.5.
+  const float facing=lastDirOk&&cok ? cn[0]*lastDir[0]+cn[1]*lastDir[1]+cn[2]*lastDir[2]:1.f;
+  const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&facing< -0.5f;
+  if(cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&!(facing< -0.5f)&&!wrapped){static std::uint64_t nfMs=0;static std::atomic<unsigned> nfLogs{0};
+    if(ms-nfMs>1000&&nfLogs.fetch_add(1)<40){nfMs=ms;msm2::writeLog("WS_FACE_BLOCKED_WRAP event=skipped reason=not_facing_travel n=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f dir_ok=%u facing=%.2f dist=%.2f",cn[0],cn[1],cn[2],lastDir[0],lastDir[1],lastDir[2],unsigned(lastDirOk),facing,cd);}}
   const std::uint64_t tms=geTransferMs.load(),hs=geHoldStartMs.load();const bool settling=(tms&&ms-tms<1000)||(hs&&ms-hs<1000);
   if(contact&&!wrapped&&!settling){
     if(!wgiLbDown.load()){if(!lbLogged&&wrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_BLOCKED_WRAP event=lb_not_held n=%.3f,%.3f,%.3f angle_deg=%.1f",cn[0],cn[1],cn[2],std::acos(std::fmax(-1.f,std::fmin(1.f,c)))*57.2958f);lbLogged=true;}
@@ -3848,6 +3859,15 @@ bool wrapSettleRefuse(std::uintptr_t requested) {
     return true; }
   if (ms >= until) return false;
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;
+  // M21dq (owner video Corner.mp4 19.2-20.4 s, log 20261209-173246 08:35:03.7-04.5, VERIFIED-RUNTIME): sprinting on after
+  // a wrap the hero never idled, so this window stayed open; at the next real edge the game's ground was gone
+  // (ground_h 9999999, flag 2) but its fall requests were refused here, the hero ran 8.1 m off the edge on the held plane
+  // and the wrap came 0.8 s late with no wall there (cancel like B, fall to the street). With the game's ground gone
+  // (flag 2, > 0.75 m) the window ends and the request goes on to the edge wrap / walk-off.
+  if (gbAddr > 0x5F4) { float gh = -1.f; std::uint8_t gfl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
+    if (gfl == 2 && (!std::isfinite(gh) || gh > 0.75f) && geSettleUntilMs.exchange(0)) {
+      msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=no_ground ground_h=%.3f refusals=%u lb=%u", gh, geSettleRefusals.load(), unsigned(wgiLbDown.load()));
+      return false; } }
   unsigned n = geSettleRefusals.fetch_add(1);
   if (n == 0 || n % 30 == 0) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_hold_refused n=%u left_ms=%llu lb=%u", n + 1, (unsigned long long)(until - ms), unsigned(wgiLbDown.load()));
   return true;

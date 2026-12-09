@@ -1,3 +1,30 @@
+# M21dq - wrap settle window ends when the game's ground is gone (sprint fall at the second corner)
+
+- Owner videos 2026-12-09 (all inspected start to end, 0.25-0.4 s frame sheets): Corner.mp4 (MOD LB walk/sprint round
+  a glass building), cRAEL-rEFERENCE.mp4 (vanilla crawl round corners: ~0.4-0.8 s, continuous, no pause, crawl pose
+  throughout), WEBZIP.mp4 / ZIP-CAMERACONTROL.mp4 (face zips), JumP Success.mp4 (face jumps, owner OK). Log of the test
+  session: 20261209-173246.
+- Corner.mp4 19.2-20.4 s = log 08:35:03.7-04.5 (VERIFIED-RUNTIME): after the wrap at 08:34:59.5 the hero sprinted on
+  without idling, so the M21au settle window (refuse the fall request until face idle or 20 s) stayed open; at the next
+  real edge the game's ground was gone (ground_h 9999999, flag 2) and 915 fall requests were refused; the hero ran 8.1 m
+  past the edge on the held plane until the settle ended by its own edge rule (0.8 s), the ledge wrap (overshoot 8.125,
+  back 0) found no wall (h 9.172) -> cancel like B -> fall to the street.
+- Change (one): in `wrapSettleRefuse`, a fall request with the game's ground gone (flag 2 and > 0.75 m or not finite)
+  ends the settle window and is passed on (edge wrap with LB, walk-off without). Log `settle_end reason=no_ground`.
+- Also found (not changed yet): the walk corner lag / fall pose at the wrap: M21di skips the first edge fall request
+  when the game's ground is still near (08:34:43.900 h 0.070 flag 1, 08:34:52.541 h 0.164 flag 2), so the game enters its
+  fall pose and the wrap starts 0.14-0.45 s later.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dq PASS.
+
+# M21dp - LB blocked wrap only toward an obstacle facing the travel
+
+- Runtime 20261209-172445 08:28:50-52.4 (VERIFIED-RUNTIME): first M21dh firing. Walking up the chamfer n -0.707,0,0.707
+  with LB, the hero stopped (state 0xB4451D0); X+0x160 gave n 0.707,0,0.707 at 1.20 m, square to the travel (up), not
+  facing it; the wrap went there, found no wall (h 9.838) -> cancel like B -> fall to the street.
+- Change (one): the travel direction before the block is kept (last in-plane move >= 0.05 m); the contact must face it
+  (dot < -0.5), else `WS_FACE_BLOCKED_WRAP event=skipped reason=not_facing_travel`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dp PASS (M21dg assertion updated).
+
 # M21dh attempt and a bottom-edge finding (20261209-171616)
 
 - M21dh still not exercised: WS entry from the street only works by walking off a roof edge with LB (a wall touched from
