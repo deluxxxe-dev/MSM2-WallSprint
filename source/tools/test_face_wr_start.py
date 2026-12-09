@@ -728,3 +728,5 @@ assert 'if (allow && requested == wrRequestImage + 0xB4635E0 && geArmedNow.load(
 print('M21eq PASS')
 assert 'WS_GROUND_ENTRY event=request source=crawl_contact' in code and 'if (now >= geVetoUntilMs.load() && gbAddr > 0x5F4) { float cp[6];' in code
 print('M21eq-r1 PASS')
+assert 'WS_GROUND_ENTRY event=crawl_context' in code and 'if (got || (msm2::readMemory(gbAddr - 0x5F4 + 0x160, cp, sizeof cp)' in code
+print('M21eq-r2 PASS')

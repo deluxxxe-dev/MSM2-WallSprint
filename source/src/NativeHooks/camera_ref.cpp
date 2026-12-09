@@ -4339,8 +4339,14 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
       // (30 refusals in 131 ms) and no WR request came from the run; the WR (and the entry) only came from the crawl start.
       // The entry is started here from the mover contact (X+0x160 point, X+0x16C normal: present only while pushing into
       // the wall, M21dh), so the game stays in its run while the gravity turns (standing entry).
-      if (now >= geVetoUntilMs.load() && gbAddr > 0x5F4) { float cp[6];
-        if (msm2::readMemory(gbAddr - 0x5F4 + 0x160, cp, sizeof cp) && std::isfinite(cp[0] + cp[1] + cp[2] + cp[3] + cp[4] + cp[5])) {
+      // M21eq-r2 (run 20261210-040713 19:09:54.433-.566, VERIFIED-RUNTIME): the crawl start was asked from the idle 0xB4595E0
+      // before any run, so there was no mover contact and no entry. The crawl request's context is tried like the WR
+      // request's (+0x2C point and normal), then the contact; the first refusals log what the context holds.
+      if (now >= geVetoUntilMs.load() && gbAddr > 0x5F4) { float cp[6]; bool got = false;
+        if (context > 0x10000 && msm2::readMemory(context + 0x2C, cp, sizeof cp) && std::isfinite(cp[0] + cp[1] + cp[2] + cp[3] + cp[4] + cp[5])) {
+          if (refused <= 3 && crLogs.load() < 40) msm2::writeLog("WS_GROUND_ENTRY event=crawl_context p=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", cp[0], cp[1], cp[2], cp[3], cp[4], cp[5]);
+          const float l = std::sqrt(cp[3] * cp[3] + cp[4] * cp[4] + cp[5] * cp[5]); got = l > 0.98f && l < 1.02f && std::fabs(cp[4] / l) < 0.3f; }
+        if (got || (msm2::readMemory(gbAddr - 0x5F4 + 0x160, cp, sizeof cp) && std::isfinite(cp[0] + cp[1] + cp[2] + cp[3] + cp[4] + cp[5]))) {
           const float cl = std::sqrt(cp[3] * cp[3] + cp[4] * cp[4] + cp[5] * cp[5]);
           if (cl > 0.98f && cl < 1.02f && std::fabs(cp[4] / cl) < 0.3f) {
             for (int i = 0; i < 3; ++i) { geP[i].store(cp[i]); geN[i].store(cp[3 + i] / cl); }

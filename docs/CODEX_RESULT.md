@@ -1,3 +1,13 @@
+# M21eq-r2 - the crawl start request's context is tried before the mover contact
+
+- M21eq-r1 runtime 20261210-040713 (VERIFIED-RUNTIME): the 30 refusals came at 19:09:54.433-.566 while the game was still
+  in idle 0xB4595E0 (before the run), with no mover contact, so no `source=crawl_contact` entry; the crawl family and the
+  old WR path followed again (crouched hold).
+- Change (one): at a refused crawl start the request's context (+0x2C point and normal, as for the WR request) is read
+  first (logged as `WS_GROUND_ENTRY event=crawl_context` for the first refusals), then the mover contact. HYPOTHESIS: the
+  crawl context has the same layout as the WR context (not verified).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eq-r2 PASS.
+
 # M21eq-r1 - the refused crawl start starts the entry from the mover contact
 
 - M21eq runtime 20261210-035317 (VERIFIED-RUNTIME, same ledge sprint): 30 `crawl_refused` in 131 ms (18:55:55.219-.350,
