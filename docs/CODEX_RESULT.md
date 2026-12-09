@@ -1,3 +1,15 @@
+# M21cv - walk re-pin also with a near ground in the game's air flag
+
+- Runtime M21cu build (log 20261209-091702 00:19:31-20:05, VERIFIED-RUNTIME, keyboard): regression route unchanged
+  (wrap -> walk re-pin onto the chamfer 28.6 deg -> landing re-pin onto (0,0,1) 47.1 deg). No concave corner was met,
+  so M21cu itself is still unchecked. New: walking D back along (0,0,1) to the shallow convex edge with the chamfer, the
+  hero stopped there in a 1.9 s fall/landing loop (`PINNED_FALL ground_h 0.33-0.57 air_flag 2`, plane_d -0.06..-0.30,
+  `fall_from_face_landing` refusals); the M21cs walk check needs air flag 0/1 and did not run.
+- Change (one): the walk check also accepts air flag 2 when the game ground (X+0x440) is 0-0.75 m away.
+- Also seen this session: the Steam Cloud sync failed once and Steam waited for a user answer (owner answered); the
+  scripted menu keys then reached a new-game difficulty screen (owner loaded the save by hand).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cv PASS.
+
 # M21cu - concave corners steeper than 50 deg wrap only with LB (owner spec 2026-12-09, step 3)
 
 - Change (one): in `wrSameFaceCallback` the M21c no-hop concave transfer onto another horizontal-normal face now needs LB

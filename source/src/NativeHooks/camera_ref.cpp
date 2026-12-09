@@ -2727,7 +2727,11 @@ void repinStep() {
   if (!gfPinnedNow.load() || gfFaceAirNow.load() || gbAddr <= 0x5F4) return;
   if (!landing) { const std::uint64_t tr = geTransferMs.load(), hs = geHoldStartMs.load();
     if ((tr && ms - tr < 1000) || (hs && ms - hs < 1000) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }
-    std::uint8_t fl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); if (fl > 1) { stableSince = 0; return; } }
+    // M21cv (log 20261209-091702 00:19:57-20:05): at a shallow convex edge (face -> 45 deg chamfer) the game kept a 1.9 s
+    // fall/landing loop with air flag 2 and its ground 0.33-0.57 m away along the gravity, so the grounded-only check never
+    // ran. A near ground (< 0.75 m) counts as standing for this check.
+    std::uint8_t fl = 0xFF; float gh = -1.f; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4);
+    if (fl > 1 && !(fl == 2 && std::isfinite(gh) && gh > 0.f && gh < 0.75f)) { stableSince = 0; return; } }
   float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;
   const float* n = b + 3; const float l = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
   if (!std::isfinite(l) || std::fabs(l - 1.f) > 0.02f || !std::isfinite(b[0] + b[1] + b[2])) { stableSince = 0; return; }
