@@ -1,3 +1,11 @@
+# Runtime M21ep build (run 20261210-033132, no code change)
+
+- Side walk-off without LB, then RMB+A during the slide: 18:34:23.025 landing re-pin with LB at 69.6 deg onto the
+  building side n -0.939,0,0.344 (VERIFIED-RUNTIME). S 8 s to the foot: one release and a contact landing
+  (18:34:56.685 / 57.009), face_state stayed pinned (22 lines). The -0.06 m case of M21ep was not reproduced (open).
+- Standstill RMB+S at the foot: 18:35:24.650 `BLOCKED_WRAP request kind=world_up` -> restore wrap_world_up, hero on the
+  street (y 1.0). M21ek PASS on a second face.
+
 # M21ep - a face fall that stops just inside the original plane still lands
 
 - Run 20261210-031454 (VERIFIED-RUNTIME): on the building side (after the LB recovery) W/D/jump fine, then S 10 s down:
