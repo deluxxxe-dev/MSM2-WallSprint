@@ -1,3 +1,13 @@
+# Runtime M21cx + log fix M21cx-r1
+
+- Log 20261209-095352 00:56:02-33 (VERIFIED-RUNTIME, keyboard, same route): three re-pins (chamfer 28.6, face 47.7, slope
+  23.0) with no fall/landing(-move) swap during any blend (landing-move -> fall swaps 0; before 3-5 per blend). The only
+  fall -> landing changes were the two real landings (contact_abort 0.09 m, walk-off fall 4.1 m). Actor Up ends at the
+  slope normal (0,-0.391,0.920).
+- The refusal log line came for every request (3 per frame) and used up its cap of 40 in the first blend.
+- Change M21cx-r1 (log only): `blend_fall_refused` is logged once per re-pin window.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+
 # M21cx - refuse the game's fall during a re-pin transfer blend
 
 - Evidence (logs 20261209-075607 / -094210, VERIFIED-RUNTIME): each re-pin transfer blend was followed by 3-5 fall /

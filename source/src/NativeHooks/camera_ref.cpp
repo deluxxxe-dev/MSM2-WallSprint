@@ -3693,8 +3693,8 @@ bool wrapSettleRefuse(std::uintptr_t requested) {
   // M21cx (log 20261209-094210 00:44:44.41-44.71, 00:44:30.5): during each re-pin transfer blend the game swapped fall /
   // landing move 3-5 times (face_state=other); the wrap settle window only opens at an edge-wrap pivot end. A re-pin opens
   // a 600 ms window of its own in which the fall request is refused.
-  if (ms < gfRepinBlendUntilMs.load()) { static std::atomic<unsigned> rbLogs{0};
-    if (rbLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=blend_fall_refused left_ms=%llu", (unsigned long long)(gfRepinBlendUntilMs.load() - ms));
+  if (const std::uint64_t rbu = gfRepinBlendUntilMs.load(); ms < rbu) { static std::atomic<std::uint64_t> rbLogged{0}; static std::atomic<unsigned> rbLogs{0};
+    if (rbLogged.exchange(rbu) != rbu && rbLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=blend_fall_refused left_ms=%llu", (unsigned long long)(rbu - ms));
     return true; }
   if (ms >= until) return false;
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;

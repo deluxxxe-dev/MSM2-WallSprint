@@ -587,5 +587,5 @@ assert 'stop("slope_kept", n)' not in code
 print('M21cw PASS')
 
 assert 'geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(ms + 600); }' in code
-assert 'if (ms < gfRepinBlendUntilMs.load()) { static std::atomic<unsigned> rbLogs{0};' in code
+assert 'if (const std::uint64_t rbu = gfRepinBlendUntilMs.load(); ms < rbu) {' in code and 'rbLogged.exchange(rbu) != rbu' in code
 print('M21cx PASS')
