@@ -4000,7 +4000,15 @@ bool ledgeWrap(std::uintptr_t requested) {
         return true; }
       return false; } }
   float d[3] = {gfEdgeDir[0].load(), gfEdgeDir[1].load(), gfEdgeDir[2].load()}; const char* why = nullptr;
-  if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
+  // M21dw (run 20261209-183656 09:39:11.515, VERIFIED-RUNTIME): LB sprint across the post chamfer moved the hero
+  // diagonally down (game steps up -0.13 / side -0.07 per frame, dir.y about -0.88) over a vertical side corner; the
+  // `downward` rule skipped the wrap, the fall played 0.45 s and the wrap came at the next request. With LB held and a
+  // horizontal share >= 0.4 the side edge is taken (horizontal part of the travel); M21cn still checks the wall after it.
+  const float hs = std::hypot(d[0], d[2]);
+  if (d[1] < -0.7f && wgiLbDown.load() && hs >= 0.4f) { static std::atomic<unsigned> ddLogs{0};
+    if (ddLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_side dir=%.3f,%.3f,%.3f horizontal=%.3f", d[0], d[1], d[2], hs);
+    d[1] = 0.f; d[0] /= hs; d[2] /= hs; }
+  else if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
   if (why) { if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=%s", why); return false; }
   for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(d[i]); }
   if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {

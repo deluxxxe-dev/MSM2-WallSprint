@@ -1,3 +1,14 @@
+# M21dw - LB diagonal-down travel over a side corner wraps sideways
+
+- Owner re-take logs 20261209-174559 / 174707 / 180219 inspected: vanilla crawl reference sessions (one WS entry and
+  one B cancel in 174707, no wraps/zips); nothing to act on.
+- Run 20261209-183656 09:39:11.515 (VERIFIED-RUNTIME): LB sprint across the post chamfer moved the hero diagonally
+  down (game steps up -0.13 / side -0.07 per frame); at a vertical side corner the `downward` rule (dir.y < -0.7)
+  skipped the wrap, a 0.45 s fall/landing played and the wrap came at the next request (sprint jump, dir.y -0.38).
+- Change (one): with LB held and a horizontal share >= 0.4 the downward travel takes the side edge (horizontal part);
+  log `downward_side`. Without LB or with steeper travel the old rule stays. M21cn still checks the wall after it.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dw PASS.
+
 # M21dv - injected (Parsec) mouse moves count as camera input
 
 - Owner run 20261209-173246 (VERIFIED-RUNTIME): every WS_MOUSE_LL event of the owner had injected=1 (Parsec). The
