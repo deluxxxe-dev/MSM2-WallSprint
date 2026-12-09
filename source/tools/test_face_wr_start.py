@@ -684,3 +684,6 @@ print('M21dz PASS')
 
 assert 'void fallWrapKick(){' in code and 'fallWrapKick();   // M21ea' in code and 'event=fall_kick ground_h=%.3f flag=%u started=%u' in code
 print('M21ea PASS')
+
+assert 'WS_ZIP_VIEW view=%.3f,%.3f,%.3f proj_len=%.3f' in code
+print('M21eb PASS')
