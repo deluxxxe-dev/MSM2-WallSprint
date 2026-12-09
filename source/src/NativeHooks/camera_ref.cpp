@@ -2766,9 +2766,12 @@ void repinStep() {
   // M21cz (log 20261209-100555 01:42:48.61): after a 123 m face fall the landing re-pin took a probe hit 33 m from the hero
   // (standoff 33.05), the transfer found no wall and WS was cancelled. The probe hit must be near the capsule's
   // low centre (X+0x190). M21cz-r1 (log 20261209-105517 01:57:33.77): the walk re-pin at the chamfer -> face step read
-  // 1.51 m, so the limit is 3 m.
-  { float lc[3]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x190, lc, sizeof lc) || !(std::hypot(b[0] - lc[0], b[1] - lc[1], b[2] - lc[2]) < 3.f)) {
-      static std::atomic<unsigned> farLogs{0}; if ((landing || stableSince) && farLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_REPIN event=probe_far mode=%s dist=%.2f", landing ? "landing" : "walk", std::hypot(b[0] - lc[0], b[1] - lc[1], b[2] - lc[2]));
+  // 1.51 m. M21cz-r2 (log 20261209-110713, walk re-pin there still blocked with 3 m): the check is the capsule's distance
+  // to the target plane (the transfer standoff), < 1.5 m.
+  { float lc[3]; const bool lok = msm2::readMemory(gbAddr - 0x5F4 + 0x190, lc, sizeof lc);
+    const float pd = lok ? std::fabs((lc[0] - b[0]) * n[0] + (lc[1] - b[1]) * n[1] + (lc[2] - b[2]) * n[2]) : 1e9f;
+    if (!(pd < 1.5f)) { static std::atomic<unsigned> farLogs{0}; static std::uint64_t farLogMs = 0;
+      if (ms - farLogMs > 1000 && farLogs.fetch_add(1) < 20) { farLogMs = ms; msm2::writeLog("WS_FACE_REPIN event=probe_far mode=%s plane_dist=%.2f", landing ? "landing" : "walk", pd); }
       stableSince = 0; return; } }
   if (!stableSince || !(n[0] * lastN[0] + n[1] * lastN[1] + n[2] * lastN[2] >= 0.9995f)) { stableSince = ms; std::memcpy(lastN, n, sizeof lastN); return; }
   if (ms - stableSince < 150) return;

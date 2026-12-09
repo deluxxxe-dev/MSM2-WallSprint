@@ -1,3 +1,12 @@
+# M21cz-r2 - re-pin distance check uses the target plane distance
+
+- Log 20261209-110713 (VERIFIED-RUNTIME, test input): with the 3 m hit-point limit the walk re-pin at the chamfer -> face
+  step still did not fire (walk-off without LB, then landing re-pin at 47.7 deg). The hit-point check logged only once per
+  stable period, so the distance there is not known.
+- Change: the check is now the capsule low centre's distance to the target plane (what the transfer uses as standoff),
+  < 1.5 m; `probe_far plane_dist` is logged at most once per second.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+
 # Runtime M21cy/M21cz + M21cz-r1
 
 - Log 20261209-105517 (VERIFIED-RUNTIME, injected test input): `WS_MOUSE_LL event=install ok=1`; the injected right button
