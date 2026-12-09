@@ -1,3 +1,21 @@
+# M21dg diagnostic - mover normals while the hero is blocked on a face
+
+- M21df runtime (20261209-143053, 20261209-143446): the street-level stuck case did not recur (the route went another
+  way); M21df stays runtime-unverified. Standard route: no false hang cancel, no stuck release.
+- 20261209-143053 05:33:26.376 (VERIFIED-RUNTIME): a walk re-pin onto the post chamfer (n -0.707,0,0.707) at its upper end
+  ended with the M21cn no-wall cancel (ground_h 2.51, flag 2); the hero had moved 2.3 m up past the request point
+  (vy 4.07) during the 328 ms blend. The rule was right (no wall there); no change.
+- M21cu concave check (20261209-143446 05:37:33-05:39:29, VERIFIED-RUNTIME, screenshot): walking down the big glass wall
+  (n 0,0,1, z 116.2) the hero stopped against a stone band (y 33.4). Without LB it stood there and could walk back (spec).
+  With LB, and with LB+Shift, nothing happened: the game made no wall-run request at the band (no WS_FACE_STATE_REQUEST
+  of the WR state, no WS_FACE_WR_SAME_FACE), and the concave transfer starts only from that request (and only for
+  |n.y| < 0.3). So a concave corner with a world-horizontal surface (band top, ledge, floor) cannot be wrapped yet.
+  Vertical concave corners did use the request before (log 20261209-033227: concave_lb_not_held angle 90.2).
+- Diagnostic (read-only): while pinned with stick > 0.5 and < 0.05 m travel for 400 ms, the unit 3-vectors of the mover X
+  (+0x000..+0x7FF) are logged once per blocked episode (`WS_FACE_BLOCKED_SCAN`, cap 10). Decision: a normal of the
+  blocking surface there -> LB concave wrap from it; none -> another contact source is needed.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dg PASS.
+
 # M21df - let the landing fall through when its refusal keeps the hero stuck
 
 - M21de runtime check (20261209-141918 05:21:11-16, Claude keyboard jump + air zip, VERIFIED-RUNTIME):

@@ -2437,6 +2437,23 @@ void faceAxesStoreCb(void* raw){auto& c=*static_cast<FaceAxesStore*>(raw);
   for(int row=0;row<3;++row)std::memcpy(reinterpret_cast<void*>(c.tr+16*row),c.rows+4*row,12); // Never store W.
   c.wrote=true;
 }
+// M21dg diagnostic (read-only; runtime 20261209-143446 05:37:33-05:39:29, VERIFIED-RUNTIME): walking down the wall n 0,0,1
+// the hero stopped against a stone band at y 33.4 (screenshot: the band juts out of the glass). With LB (and LB+Shift) the
+// game made no wall-run request there (the concave transfer starts only from that request, |n.y| < 0.3), so no wrap.
+// To find a contact normal of the blocking surface, every unit 3-vector in the mover X (gravity block - 0x5F4,
+// +0x000..+0x7FF) is logged once per blocked episode: pinned, stick > 0.5, < 0.05 m travel for 400 ms. Cap 10 dumps.
+void blockedScanStep(const float* p){
+  static std::uint64_t since=0;static float p0[3]{};static bool dumped=false;static std::atomic<unsigned> dumps{0};
+  const std::uint64_t ms=GetTickCount64();const float sx=wgiLx.load(),sy=wgiLy.load();
+  if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||sx*sx+sy*sy<0.25f||gbAddr<=0x5F4){since=0;dumped=false;return;}
+  if(!since||std::hypot(p[0]-p0[0],p[1]-p0[1],p[2]-p0[2])>=0.05f){since=ms;dumped=false;std::memcpy(p0,p,sizeof p0);return;}
+  if(dumped||ms-since<400||dumps.fetch_add(1)>=10)return;
+  dumped=true;static float xs[512];if(!msm2::readMemory(gbAddr-0x5F4,xs,sizeof(xs)))return;
+  char line[1800];int len=std::snprintf(line,sizeof(line),"WS_FACE_BLOCKED_SCAN lb=%u stick=%.2f,%.2f p=%.3f,%.3f,%.3f n0=%.3f,%.3f,%.3f units=",unsigned(wgiLbDown.load()),sx,sy,p[0],p[1],p[2],gfN0[0].load(),gfN0[1].load(),gfN0[2].load());
+  for(int i=0;i+2<512&&len>0&&len<int(sizeof(line))-48;++i){const float l=xs[i]*xs[i]+xs[i+1]*xs[i+1]+xs[i+2]*xs[i+2];
+    if(std::isfinite(l)&&std::fabs(l-1.f)<0.02f&&std::fabs(xs[i])<=1.f&&std::fabs(xs[i+1])<=1.f)len+=std::snprintf(line+len,sizeof(line)-len," %x:%.3f,%.3f,%.3f",i*4,xs[i],xs[i+1],xs[i+2]);}
+  msm2::writeLog("%s",line);
+}
 void airFacingStep(){
   if(!faceFacingNativeTransform||!airFacingRun.load()||killed.load()||!gfOn.load()||!ws::drive::wsFaceAirFacing.load()||wsActiveNow(GetTickCount64())||!(gfFaceAirNow.load()||gfWalkoffActive.load()||stopFacingRun.load()))return;
   auto tr=faceFacingNativeTransform;if(!tr||tr>UINTPTR_MAX-48||gfL.gen!=gfGen.load())return;
@@ -3576,7 +3593,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       if(force){FaceFacingCallScope facingScope(tr);sp2HeroCalls.fetch_add(1,std::memory_order_relaxed);gmQpc.store(qpcNow(),std::memory_order_relaxed);static thread_local HeroFrameClock traceClock;static thread_local std::uintptr_t traceOwner=0;
         double traceNow=qpcSec(qpcNow());if(traceOwner!=tr){traceClock={};traceOwner=tr;}
         bool traceFrame=traceClock.step(traceNow,true);float gameRows[12]{};bool gameValid=msm2::readMemory(tr,gameRows,48);auto beforeWrites=airFacingWrites.load();
-        gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
+        gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
       if(captured){stateFrames.applied(B,Bn);frameLock.unlock();}
       if(force&&(Bn[0]!=B[0]||Bn[1]!=B[1]||Bn[2]!=B[2])){sp2Edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}
     }

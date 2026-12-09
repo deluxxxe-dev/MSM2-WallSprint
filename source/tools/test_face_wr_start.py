@@ -616,3 +616,6 @@ print('M21de PASS')
 
 assert 'event=stuck_release reason=fall_from_face_landing' in code and 'else if (tms - epStart >= 1500) { epFree = true;' in code
 print('M21df PASS')
+
+assert 'airFacingStep();blockedScanStep(A);' in code and 'WS_FACE_BLOCKED_SCAN lb=%u' in code
+print('M21dg PASS')
