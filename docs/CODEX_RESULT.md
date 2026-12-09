@@ -1,3 +1,12 @@
+# Runtime M21cy/M21cz + M21cz-r1
+
+- Log 20261209-105517 (VERIFIED-RUNTIME, injected test input): `WS_MOUSE_LL event=install ok=1`; the injected right button
+  came through both sources (`WS_MOUSE_LL msg=0x204 injected=1`, `WS_KEYBOARD_LB down=1 src=both`). Whether the owner's
+  physical button is seen still needs an owner run (look for `injected=0` and `src=ll|both`).
+- M21cz blocked the walk re-pin at the chamfer -> face step (`probe_far dist=1.51`); the hero walked off and re-pinned by
+  landing instead. M21cz-r1: limit 3 m (the 33 m case stays refused).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+
 # M21cy / M21cz - owner report: falls off faces, right mouse held but no wrap
 
 - Owner report 2026-12-09: "many falls through the floor while walking in WS"; "with the right mouse held, leaving a face

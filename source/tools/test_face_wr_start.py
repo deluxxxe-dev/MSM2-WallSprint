@@ -594,5 +594,5 @@ assert 'HHOOK h = SetWindowsHookExW(WH_MOUSE_LL, llMouseProc, self, 0);' in code
 assert 'rmb = pid == GetCurrentProcessId() && (as || ll); }' in code
 print('M21cy PASS')
 
-assert 'std::hypot(b[0] - lc[0], b[1] - lc[1], b[2] - lc[2]) < 1.5f' in code
+assert 'std::hypot(b[0] - lc[0], b[1] - lc[1], b[2] - lc[2]) < 3.f' in code
 print('M21cz PASS')
