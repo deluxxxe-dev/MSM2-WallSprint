@@ -1,3 +1,12 @@
+# Runtime M21cw (no code change)
+
+- Log 20261209-094210 00:44:21-59 (VERIFIED-RUNTIME, keyboard, same route): wrap -> walk re-pin onto the chamfer (28.6)
+  -> walk re-pin onto (0,0,1) (47.3) -> walk-off without LB, 4.0 m fall, `same_surface` -> walking onto the surface
+  tilted 23 deg: `REPIN event=request mode=walk kind=slope n=0,-0.391,0.920` -> transfer (standoff 0.51) -> walking on it
+  (locomotion), face idle; Actor Up (0,-0.391,0.920); two small `contact_abort` landings, no 1.9 s loop (before: loop).
+  Fall/landing swaps in the whole run: 2 (M21cv run: 5 plus the loop).
+- Open: during each transfer blend the game swaps fall/landing-move 3-5 times in ~0.15-0.3 s (`face_state=other`).
+
 # M21cw - shallow re-pin follows any surface normal
 
 - Runtime M21cv (log 20261209-092918 00:31:35-32:19, VERIFIED-RUNTIME, keyboard): the chamfer -> face step now re-pins
