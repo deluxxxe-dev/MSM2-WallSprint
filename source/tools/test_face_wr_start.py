@@ -710,3 +710,5 @@ assert 'const bool deflected=lastDirOk&&sameStick&&nd[0]*lastDir[0]+nd[1]*lastDi
 print('M21ei PASS')
 assert 'if (gHeroClassStateRva.load() == 0xB4662B0) { static std::atomic<unsigned> hangLogs{0};' in code
 print('M21ej PASS')
+assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:1.f;' in code
+print('M21ek PASS')

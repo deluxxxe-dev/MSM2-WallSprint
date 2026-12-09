@@ -1,3 +1,15 @@
+# M21ek - LB wrap into the street from a standstill at the foot of a wall
+
+- Runtime 20261210-010741 (VERIFIED-RUNTIME, M21ej build, keyboard; normal entry from loco, M21ej itself not exercised):
+  - S without LB 16:09:52-55: `WS_FACE_BLOCKED_WRAP event=lb_not_held n=0.001,1.000,0.000` (x3), the hero stayed on
+    the wall at y 1.404 (spec). With M21ei the sideways slide no longer replaced the walk direction.
+  - From a standstill at the foot, RMB+S 16:10:11: `skipped reason=not_facing_travel dir_ok=0` -> no wrap.
+  - Walk up 12 m, then RMB+S down 16:11:21.250: `request kind=world_up ... blocked_ms=203`, `face_transfer`,
+    `restore reason=wrap_world_up`; the hero walked on along the street (y 0.85). M21ei: PASS with LB.
+- Change (one): without a last walk direction, a floor contact (n.y >= 0.7) is checked against world down in the face
+  plane (a floor contact appears only while pushing into it, M21dh).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ek PASS.
+
 # M21ej - no ground entry from the game's wall hang state 0xB4662B0
 
 - Runtime 20261210-005038 15:53:01-25 (VERIFIED-RUNTIME, keyboard Shift+W into the wall n 0,0,1): loco 0xB4519A0 ->

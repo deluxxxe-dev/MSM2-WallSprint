@@ -2550,7 +2550,14 @@ void blockedScanStep(const float* p){
   // was stopped (state 0xB4451D0, HYPOTHESIS: under the stone band) and X+0x160 gave n 0.707,0,0.707 at 1.20 m, a face
   // square to the travel (up), not facing it; the wrap went there, found no wall (h 9.838) and WS was cancelled (fall to
   // the street). The obstacle must face the last travel direction: dot(contact normal, travel) < -0.5.
-  const float facing=lastDirOk&&cok ? cn[0]*lastDir[0]+cn[1]*lastDir[1]+cn[2]*lastDir[2]:1.f;
+  // M21ek (run 20261210-010741 16:10:11, VERIFIED-RUNTIME): standing at the foot of a wall (n 0,0,1) and then pushing
+  // down into the street with LB gave `skipped reason=not_facing_travel dir_ok=0` (no walk before the push). Without a
+  // last direction, a floor contact (n.y >= 0.7, present only while pushing into it, M21dh) is taken against the
+  // world-down direction in the face plane.
+  float downIn[3]={-n0[1]*n0[0],-1.f-n0[1]*n0[1],-n0[1]*n0[2]};
+  {const float dl=std::hypot(downIn[0],downIn[1],downIn[2]);for(int i=0;i<3;++i)downIn[i]=dl>0.3f ? downIn[i]/dl:0.f;}
+  const float facing=lastDirOk&&cok ? cn[0]*lastDir[0]+cn[1]*lastDir[1]+cn[2]*lastDir[2]
+    :cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:1.f;
   const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&facing< -0.5f;
   if(cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&!(facing< -0.5f)&&!wrapped){static std::uint64_t nfMs=0;static std::atomic<unsigned> nfLogs{0};
     if(ms-nfMs>1000&&nfLogs.fetch_add(1)<40){nfMs=ms;msm2::writeLog("WS_FACE_BLOCKED_WRAP event=skipped reason=not_facing_travel n=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f dir_ok=%u facing=%.2f dist=%.2f",cn[0],cn[1],cn[2],lastDir[0],lastDir[1],lastDir[2],unsigned(lastDirOk),facing,cd);}}
