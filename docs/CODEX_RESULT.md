@@ -1,3 +1,13 @@
+# M21ee - a pinned fall that does not move is cancelled like B
+
+- M21ed first run 20261209-232120 (VERIFIED-RUNTIME): 14:23:35.013 `downward_under` at y 8.18 -> underside transfer;
+  the hero had dropped 1.3 m before the gravity turned, so M21cn saw the underside 1.736 m away (> 1.5) -> M21dx way
+  back -> settle refusals -> the pinned hero slid down the old plane to the street (y 1.603, z 119.19) and stayed 11 s
+  in the game's fall (ground 3.4 m away along the face gravity, `fall_kick started=0` every 1.5 s): stuck.
+- Change (one): a pinned game fall that has not moved (< 0.5 m/s) for 1.5 s with the game ground > 0.75 m away is
+  cancelled like B (log `stuck_fall`). The underside distance threshold is the next step.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ee PASS.
+
 # M21ed - LB straight-down travel wraps onto the underside (experiment)
 
 - Bottom-edge open item. Run 20261209-230458 (VERIFIED-RUNTIME): walking straight down the post face n 0,0,1 the face

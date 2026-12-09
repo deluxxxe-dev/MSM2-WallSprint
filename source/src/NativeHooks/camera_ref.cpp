@@ -2729,6 +2729,18 @@ void landCarryStep(float* q,const float* n,float dt,double now){
 bool ledgeWrap(std::uintptr_t requested); extern std::uintptr_t wrRequestImage;
 void fallWrapKick(){
   static std::uint64_t kickMs=0; static std::atomic<unsigned> kickLogs{0};
+  // M21ee (run 20261209-232120 14:23:36.4-47.3, VERIFIED-RUNTIME): after an M21dy face fall the pinned hero slid down the
+  // old plane to the street (y 1.603, z 119.19) and stayed 11 s in the game's fall with its ground 3.4 m away along the
+  // face gravity (flag 2): standing on the street, the walk-off detector (world-down acceleration) never released it.
+  // A pinned fall that has not moved (< 0.5 m/s) for 1.5 s with the game ground > 0.75 m away is cancelled like B.
+  { static std::uint64_t stillSince=0; const std::uint64_t ms=GetTickCount64();
+    const bool fallNow=gHeroClassStateRva.load()==0xB44E0B0&&gfPinnedNow.load()&&!gfFaceAirNow.load()&&gbAddr>0x5F4&&!killed.load();
+    float sp=99.f; if(gfL.walkFrame.gameValid&&gfL.frameDt>0.f){const float* g=gfL.walkFrame.gameStep; sp=std::hypot(g[0],g[1],g[2])/gfL.frameDt;}
+    float gh=-1.f; std::uint8_t gfl=0xFF; if(fallNow){msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);}
+    if(!fallNow||sp>=0.5f||gfl!=2||!std::isfinite(gh)||gh<=0.75f)stillSince=0;
+    else if(!stillSince)stillSince=ms;
+    else if(ms-stillSince>=1500){stillSince=0;wgiBTaps.fetch_add(1);static std::atomic<unsigned> sfLogs{0};
+      if(sfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=stuck_fall action=cancel_like_b ground_h=%.3f speed=%.3f",gh,sp);} }
   if(gHeroClassStateRva.load()!=0xB44E0B0||!gfPinnedNow.load()||gfFaceAirNow.load()||!wgiLbDown.load()||gbAddr<=0x5F4||!wrRequestImage||killed.load())return;
   const std::uint64_t ms=GetTickCount64(); if(ms-geLedgeWrapMs.load()<1500||ms-kickMs<1500)return;
   float gh=-1.f; std::uint8_t gfl=0xFF; msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);

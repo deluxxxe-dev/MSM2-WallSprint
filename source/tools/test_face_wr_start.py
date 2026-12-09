@@ -696,3 +696,6 @@ print('M21ec-r1 PASS')
 
 assert 'event=downward_under dir=%.3f,%.3f,%.3f' in code and 'd[0] = 0; d[1] = -1; d[2] = 0; }' in code
 print('M21ed PASS')
+
+assert 'WS_FACE_FALL event=stuck_fall action=cancel_like_b ground_h=%.3f speed=%.3f' in code
+print('M21ee PASS')
