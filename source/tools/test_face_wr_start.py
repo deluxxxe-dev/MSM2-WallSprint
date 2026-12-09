@@ -613,3 +613,6 @@ print('M21dd PASS')
 assert 'if(zipLanding&&!stopFacingRun.load()&&airFacingRun.load()){gfL.stopRotation.begin(' in code and 'zipLandHold.store(true);' in code
 assert 'void airFacingEnd(const char* reason){zipLandHold.store(false);' in code and '"zip_hold_stick"' in code
 print('M21de PASS')
+
+assert 'event=stuck_release reason=fall_from_face_landing' in code and 'else if (tms - epStart >= 1500) { epFree = true;' in code
+print('M21df PASS')

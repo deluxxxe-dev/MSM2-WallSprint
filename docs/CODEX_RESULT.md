@@ -1,3 +1,20 @@
+# M21df - let the landing fall through when its refusal keeps the hero stuck
+
+- M21de runtime check (20261209-141918 05:21:11-16, Claude keyboard jump + air zip, VERIFIED-RUNTIME):
+  `WS_FACE_ZIP_LAND_FACING event=hold_start fwd=-0.632,-0.450,-0.632`. The landing facing was kept for 4.5 s through the
+  landing and the face idle; one sample deviated (max_fwd_dev 14.9 deg, brief). The hold ended at the D key
+  (`zip_hold_stick`); the hero walked and stayed on its new facing, with no turn to the side. M21de: PASS (keyboard).
+- New finding (runtime 20261209-141448 05:17:13-47, VERIFIED-RUNTIME): in the standard route the hero walked down the
+  post face (n 0,0,1) to its lower end at street level, the walk-off released, and the contact landing (3.57 m) left it in
+  the landing 0xB459DD0. For 30 s the game asked for its fall 0xB44E0B0 and M21by refused it (> 1000 refusals,
+  plane_d -0.04..-0.30, ground_h 0.47-0.74, air flag 2). x stayed exactly -172.174 and the D/W keys did nothing.
+- Change (one): after >= 1.5 s of refusals (no gap > 0.5 s) with < 0.3 m of travel, the fall is let through for the rest of
+  that refusal episode (`WS_FACE_STATE_REFUSED event=stuck_release`). The M21dd-r1 hang cancel and the fall handling then
+  apply.
+- Open: the geometry at that lower end (HYPOTHESIS: the concave corner with the street) is not changed; the M21cu concave
+  LB-only check is still to do.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21df PASS.
+
 # M21de - hold the landing facing after a zip landing
 
 - Owner report 2026-12-09 (R3/R4): "whatever way the hero faces, after the landing it always faces left or right of the

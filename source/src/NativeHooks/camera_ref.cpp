@@ -3934,6 +3934,22 @@ bool faceLandFallRefuse(std::uintptr_t requested) {
   // its landing for 16 s (3601 refusals) and movement keys had no effect. Only refuse while the hero is on the face plane.
   const float pd = gfPlaneDNow.load(std::memory_order_relaxed);
   if (!std::isfinite(pd) || std::fabs(pd) > 0.3f) return false;
+  // M21df (runtime 20261209-141448 05:17:16-47, VERIFIED-RUNTIME): at the lower end of the post face (street level) the
+  // refusal ran for 30 s (> 1000 refusals, plane_d -0.04..-0.30, ground_h 0.47-0.74, air flag 2): the game stayed in its
+  // landing, x did not change at all and movement keys had no effect. When the refusals run without a > 0.5 s gap for
+  // >= 1.5 s and the hero moved < 0.3 m, the fall is let through for the rest of that episode (the M21dd hang cancel and
+  // the fall handling take over).
+  { static std::uint64_t epStart = 0, epLast = 0; static float epP[3]{}; static bool epFree = false; static std::atomic<unsigned> freeLogs{0};
+    const std::uint64_t tms = GetTickCount64(); float hp[3]{}; const std::uintptr_t htr = gfTransform.load();
+    const bool hok = htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2]);
+    if (!epStart || tms - epLast > 500) { epStart = tms; epFree = false; if (hok) std::memcpy(epP, hp, sizeof epP); }
+    epLast = tms;
+    if (epFree) return false;
+    const float moved = hok ? std::hypot(hp[0] - epP[0], hp[1] - epP[1], hp[2] - epP[2]) : 0.f;
+    if (moved >= 0.3f) { epStart = tms; if (hok) std::memcpy(epP, hp, sizeof epP); }
+    else if (tms - epStart >= 1500) { epFree = true;
+      if (freeLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_STATE_REFUSED event=stuck_release reason=fall_from_face_landing ms=%llu moved_m=%.2f plane_d=%.3f", (unsigned long long)(tms - epStart), moved, pd);
+      return false; } }
   const unsigned n = faLandFallRefused.fetch_add(1);
   // M21cb diagnostic (log 20261209 16:08:03-35, VERIFIED-RUNTIME): after the M21ca carry the hero landed on the parapet past
   // the top edge and the game kept its 1.8 s landing/fall loop there while the position shook 0.5 m along the normal.
