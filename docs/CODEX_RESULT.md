@@ -1,3 +1,15 @@
+# M21eo - LB into a wall contact with no last travel direction
+
+- Run 20261210-025640 (VERIFIED-RUNTIME, keyboard, lamp wall n 0.102,0,0.995): W walk, jump, W+jump+zip (12.5 m up,
+  `WS_FACE_ZIP ... source=camera_view`, landing facing hold), D/A: no cancel, no stuck. PASS.
+- Same run: D held 5 s walked off the side edge without LB (`EDGE_WRAP skipped reason=lb_not_held`), the hero fell
+  ~58 m along the face gravity, landed on a building side n -0.939,0,0.344 (`steep_lb_not_held`), slid once more and came
+  to rest against it with the old gravity (camera rolled 90 deg, as the spec keeps the face gravity). LB+W: ledge skipped
+  (ground near); LB+A: `BLOCKED_WRAP skipped reason=not_facing_travel dir_ok=0 facing=1.00`; LB+D: ledge wrap onto
+  n -0.995,0,0.102 at 18:00:52.465.
+- Change (one): with no last travel direction a non-floor contact (X+0x16C, present only while pushing) counts as faced.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eo PASS (M21ek assert relaxed to the prefix).
+
 # Runtime M21en-r1 (run 20261210-025126, no code change)
 
 - Base face entry at x -171.2, then W+A 0.9 s: walk re-pin 17:54:53.027 onto n 0,-0.342,0.940 (20 deg) at y 7.54;

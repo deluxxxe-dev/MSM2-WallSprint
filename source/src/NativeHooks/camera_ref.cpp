@@ -2557,7 +2557,11 @@ void blockedScanStep(const float* p){
   float downIn[3]={-n0[1]*n0[0],-1.f-n0[1]*n0[1],-n0[1]*n0[2]};
   {const float dl=std::hypot(downIn[0],downIn[1],downIn[2]);for(int i=0;i<3;++i)downIn[i]=dl>0.3f ? downIn[i]/dl:0.f;}
   const float facing=lastDirOk&&cok ? cn[0]*lastDir[0]+cn[1]*lastDir[1]+cn[2]*lastDir[2]
-    :cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:1.f;
+    :cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:cok ? -1.f:1.f;
+  // M21eo (run 20261210-025640 18:00:46.337, VERIFIED-RUNTIME): after a side walk-off without LB the hero landed against
+  // a building side 70 deg off (n -0.939,0,0.344, `steep_lb_not_held`) and LB+A into it gave `not_facing_travel dir_ok=0
+  // facing=1.00`: with no last travel direction, a non-floor contact was never taken. The contact normal is present only
+  // while pushing into an obstacle (M21dh), so without a last direction a non-floor contact counts as faced.
   const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&facing< -0.5f;
   if(cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&!(facing< -0.5f)&&!wrapped){static std::uint64_t nfMs=0;static std::atomic<unsigned> nfLogs{0};
     if(ms-nfMs>1000&&nfLogs.fetch_add(1)<40){nfMs=ms;msm2::writeLog("WS_FACE_BLOCKED_WRAP event=skipped reason=not_facing_travel n=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f dir_ok=%u facing=%.2f dist=%.2f",cn[0],cn[1],cn[2],lastDir[0],lastDir[1],lastDir[2],unsigned(lastDirOk),facing,cd);}}

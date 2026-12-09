@@ -710,7 +710,7 @@ assert 'const bool deflected=lastDirOk&&sameStick&&nd[0]*lastDir[0]+nd[1]*lastDi
 print('M21ei PASS')
 assert 'if (gHeroClassStateRva.load() == 0xB4662B0) { static std::atomic<unsigned> hangLogs{0};' in code
 print('M21ej PASS')
-assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:1.f;' in code
+assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:' in code
 print('M21ek PASS')
 assert 'if ((nr == 0xB440A50 || nr == 0xB4662B0) && gfOn.load() && !killed.load())' in code and 'WS_FACE_VANILLA_STATE event=cancel_like_b' in code
 print('M21el PASS')
@@ -720,3 +720,5 @@ assert 'geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); }' in code and 
 print('M21en PASS')
 assert '&& std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f;' in code
 print('M21en-r1 PASS')
+assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:cok ? -1.f:1.f;' in code
+print('M21eo PASS')
