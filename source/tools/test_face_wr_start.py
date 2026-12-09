@@ -712,3 +712,5 @@ assert 'if (gHeroClassStateRva.load() == 0xB4662B0) { static std::atomic<unsigne
 print('M21ej PASS')
 assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:1.f;' in code
 print('M21ek PASS')
+assert 'if ((nr == 0xB440A50 || nr == 0xB4662B0) && gfOn.load() && !killed.load())' in code and 'WS_FACE_VANILLA_STATE event=cancel_like_b' in code
+print('M21el PASS')

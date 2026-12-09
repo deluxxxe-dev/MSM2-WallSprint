@@ -4522,6 +4522,13 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
             msm2::writeLog("%s", line); } } } }
       // M21au: the post-wrap fall refusal ends when the game reaches its face idle (its ground is valid again).
       if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=idle refusals=%u", geSettleRefusals.load());
+      // M21el (run 20261210-012110 16:25:38.4-16:26:03, VERIFIED-RUNTIME, screenshot): walking on the face the game went
+      // landing move -> 0xB44F4C0 -> 0xB453400 (its short auto traversal, back to loco in ~0.55 s in 5 earlier holds) and
+      // this time on to a perch 0xB440A50 on a street lamp; the face gravity and tilted camera stayed and the stick moved
+      // nothing (like the 0xB4662B0 hang of M21ej). The hold cannot run those vanilla states: entering the perch
+      // 0xB440A50 or the wall hang 0xB4662B0 during a hold ends WS like B (world gravity, vanilla perch/hang).
+      if ((nr == 0xB440A50 || nr == 0xB4662B0) && gfOn.load() && !killed.load()) { static std::atomic<unsigned> perchLogs{0}; wgiBTaps.fetch_add(1);
+        if (perchLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_VANILLA_STATE event=cancel_like_b state=0x%llx from=0x%llx", (unsigned long long)nr, (unsigned long long)br); }
       // M21cg diagnostic (log 20261209-022615 17:29:13.895, VERIFIED-RUNTIME): on the parapet past the top edge S+Shift went
       // 0xB4519A0 -> 0xB44E0B0 after 90 ms and a 1.9 s landing/fall loop followed without passing the M21by refusal. Every
       // entry into the fall while pinned logs the source state, plane_d and the game's ground height/flag: near ground

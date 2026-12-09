@@ -1,3 +1,17 @@
+# M21el - a vanilla perch or wall hang during a hold ends WS like B
+
+- Runtime 20261210-012110 (VERIFIED-RUNTIME, M21ek build, keyboard):
+  - 16:23:39-56: an entry while rising (vy 7.14) walked over the top of a lower wall part (y ~22) and landed on a surface
+    90 deg off (`steep_lb_not_held n=-0.939,0,0.344`); with S the game swapped landing/fall 8 times in 1.5 s and the
+    existing M21dd guard ended WS (`hang_cancel_like_b`). Not stuck; the geometry there is not analysed (open).
+  - 16:25:37-16:26:03: after an entry at the wall foot, walking on the face went landing move -> 0xB44F4C0 ->
+    0xB453400 -> perch 0xB440A50 on a street lamp (y 7.44, screenshot: crouched, camera tilted). Face gravity stayed and
+    S/RMB+S moved nothing for 25 s. 0xB453400 during a hold went back to loco in ~0.55 s in 5 earlier runs.
+  - M21ek itself was not exercised in this run (the foot test was not reached).
+- Change (one): entering the perch 0xB440A50 or the hang 0xB4662B0 during a hold ends WS like B
+  (`WS_FACE_VANILLA_STATE event=cancel_like_b`), leaving the hero in the vanilla perch/hang with world gravity.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21el PASS.
+
 # M21ek - LB wrap into the street from a standstill at the foot of a wall
 
 - Runtime 20261210-010741 (VERIFIED-RUNTIME, M21ej build, keyboard; normal entry from loco, M21ej itself not exercised):
