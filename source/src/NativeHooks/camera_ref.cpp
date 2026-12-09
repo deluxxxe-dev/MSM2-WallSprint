@@ -2519,8 +2519,15 @@ void blockedScanStep(const float* p){
   const float dn=dv[0]*n0[0]+dv[1]*n0[1]+dv[2]*n0[2];for(int i=0;i<3;++i)dv[i]-=dn*n0[i];
   // M21dp: the in-plane direction of the last travel before the block (set whenever the hero moved >= 0.05 m).
   static float lastDir[3]{};static bool lastDirOk=false;
-  {const float tl=std::hypot(dv[0],dv[1],dv[2]);
-   if(!since||tl>=0.05f){if(since&&tl>=0.05f&&tl<2.f){for(int i=0;i<3;++i)lastDir[i]=dv[i]/tl;lastDirOk=true;}else if(!since)lastDirOk=false;
+  // M21eh (run 20261210-002132 15:24:35-38, VERIFIED-RUNTIME): at the foot of a wall (n 0,0,1) the hero, pushing down into
+  // the street with LB, slid sideways along it at ~0.5 m/s (x -151.5 -> -150.0), so every 200 ms window had >= 0.05 m of
+  // travel and the block was never seen. The block is now a lack of progress along the last direction walked at
+  // >= 1.5 m/s; slower travel neither renews that direction nor ends the window.
+  {const float tl=std::hypot(dv[0],dv[1],dv[2]);const std::uint64_t dt=since ? ms-since:0;
+   const bool fast=since&&tl>=0.05f&&tl<2.f&&dt>0&&tl*1000.f>=1.5f*float(dt);
+   if(fast){for(int i=0;i<3;++i)lastDir[i]=dv[i]/tl;lastDirOk=true;}
+   const float along=lastDirOk ? dv[0]*lastDir[0]+dv[1]*lastDir[1]+dv[2]*lastDir[2]:tl;
+   if(!since||along>=0.05f){if(!since)lastDirOk=false;
      since=ms;dumped=wrapped=lbLogged=false;std::memcpy(p0,p,sizeof p0);return;}}
   if(ms-since<200)return;
   float cp[6];const bool cok=msm2::readMemory(gbAddr-0x5F4+0x160,cp,sizeof cp)&&std::isfinite(cp[0]+cp[1]+cp[2]+cp[3]+cp[4]+cp[5]);

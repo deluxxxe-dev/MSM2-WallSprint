@@ -1,3 +1,13 @@
+# M21eh - blocked = no progress along the last fast walk direction
+
+- Runtime 20261210-002132 15:24:33-38 (VERIFIED-RUNTIME, M21eg build, keyboard RMB+S): walking down a wall (n 0,0,1)
+  into the street, the hero reached y 1.404 and then slid sideways along the street at ~0.5 m/s (x -151.5 -> -150.0)
+  while the key was held. Each 200 ms window had >= 0.05 m of travel, so no block, no `WS_FACE_BLOCKED_WRAP`.
+  A second push from the foot had a 0.40 m contact (M21eg limit passed) but `dir_ok=0` (no walk before it).
+- Change (one): the last travel direction is renewed only by travel >= 1.5 m/s, and the blocked window ends only on
+  >= 0.05 m of progress along that direction (slow sideways sliding no longer hides the block).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eh PASS.
+
 # M21eg - LB wrap from a blocked walk into the street (contact distance in the face plane)
 
 - Runtime 20261209-235626 15:07:56-15:08:12 (VERIFIED-RUNTIME, keyboard RMB=LB + S): walking down a wall (n -1,0,0)

@@ -704,3 +704,5 @@ assert 'const float wallMax = gfN0[1].load() < -0.9f ? 3.f : 1.5f;' in code
 print('M21ef PASS')
 assert 'cdn>-0.5f&&cdn<2.f ? std::hypot(cdv[0]-cdn*n0[0],cdv[1]-cdn*n0[1],cdv[2]-cdn*n0[2]):1e9f' in code
 print('M21eg PASS')
+assert 'const bool fast=since&&tl>=0.05f&&tl<2.f&&dt>0&&tl*1000.f>=1.5f*float(dt);' in code and 'if(!since||along>=0.05f){if(!since)lastDirOk=false;' in code
+print('M21eh PASS')
