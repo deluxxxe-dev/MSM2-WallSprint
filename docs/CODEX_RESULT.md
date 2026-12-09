@@ -1,3 +1,13 @@
+# Runtime M21dc
+
+- Log 20261209-131127 04:15:34-48 (VERIFIED-RUNTIME, injected test input, save at the owner's building): right mouse held,
+  diagonal walk along face (0.937,0,-0.349) to the vertical corner where the owner's first wrap failed (video 0-1.5 s):
+  `pivot_start` -> `pivot_end edits=69 blend_ms=328` -> hold start plane_d 0.000, game ground 0.135 m, air flag 0 ->
+  WALL_LANDED standoff 0.00; then a walk re-pin to (0,0,1) (20.5 deg) and 7 s more walking with no fall.
+  Before (same corner, owner): plane_d 1.136, ground 1.762 m, cancelled.
+- Not verified here: the owner's second case (re-wrap from a fall request after a far-off wrap); with the hero now on the
+  face after the pivot the game has no reason for that fall request, to be confirmed in owner play.
+
 # M21dc - the edge-wrap pivot runs again (statements were inside a comment since M21be-r1)
 
 - Owner report 2026-12-09 + video `Marvel's Spider-Man 2 - 2026-12-09 12-56-56.mp4` (30.6 s, every 0.5 s inspected) +
