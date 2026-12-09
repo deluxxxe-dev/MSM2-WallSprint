@@ -1,3 +1,22 @@
+# M21dt / M21du - zip camera swing: diagnosis and MOD zip centring
+
+- M21dt diagnostic (runs 20261209-191018 and 192500, VERIFIED-RUNTIME): the camera setter up input r8 stays on the face
+  normal through the whole jump and zip (no world-up turn reaches the camera). During the MOD air zip the game's own
+  centring moved the view angles mover+0x2CC/+0x2D0: 17 deg yaw for an up-the-face zip (191018) and 91 deg yaw / 63 deg
+  pitch in 0.6 s for a sideways-up zip (192500). This is the camera swing of the owner videos: the game aims as if the
+  travel were in its world frame (pitch toward the zip's world elevation) while the angles live in the face frame.
+- Mapping fitted from 192500 (two samples, within 0.1 rad, VERIFIED-RUNTIME correlation): with reference rows
+  r0,r1,r2 at mover+0x210 (r1 = face normal), view = cos(p)sin(y) r0 - sin(p) r1 + cos(p)cos(y) r2.
+- M21du change (one): while the face air has a MOD zip and no mouse / right-stick camera input, the yaw turns to the
+  zip direction (atan2(z.r0, z.r2), tau 0.12 s, <= 6 rad/s) and the pitch stays at its zip-start value, written every
+  setter call; camera input ends it for that zip (owner spec: vanilla centres only when the camera is not operated).
+- Runtime 20261209-193925 09:41:48.8-49.4 (captures, VERIFIED-RUNTIME): WS_ZIP_CENTRE start yaw -1.853 target 2.852,
+  end at landing yaw -3.415 (= target), pitch held 0.178, 28 writes; the camera stayed behind the hero along the zip
+  instead of swinging to the platform. Not yet tested: the camera-operated case (mouse during the zip), pad stick.
+- Note: on the post save a zip up the post face crosses the post top and the hero falls onto the next building
+  (geometry of this test spot, also before M21du).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dt/M21du PASS.
+
 # Runtime 2026-12-09 18:33-18:58 (Claude-run, keyboard SendInput, post save)
 
 - M21dr (run 20261209-183334 09:35:55.430-55.524, VERIFIED-RUNTIME): LB side walk round the post corner: near_fall_held
