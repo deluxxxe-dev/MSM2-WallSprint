@@ -3916,6 +3916,17 @@ bool ledgeWrap(std::uintptr_t requested) {
     msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
     if (gfl != 0xFF && (gfl != 2 || (std::isfinite(gh) && gh >= 0.f && gh < 0.75f))) { static std::atomic<unsigned> ngLogs{0}; static std::uint64_t ngLogMs = 0;
       if (ms - ngLogMs > 500 && ngLogs.fetch_add(1) < 40) { ngLogMs = ms; msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=ground_near ground_h=%.3f flag=%u", gh, unsigned(gfl)); }
+      // M21dr (owner video Corner.mp4 1.6-3.6 s / 9.6-12.4 s, log 20261209-173246 08:34:43.900-44.345, VERIFIED-RUNTIME):
+      // walking round a building corner with LB the game asked for its fall while its ground was still 0.07 m away (flag 1);
+      // the skip let the fall play (fall pose, contact abort, landing move) and the wrap came 0.45 s later at the next
+      // request. With LB held the fall request is now refused for up to 400 ms while the ground is near, so the hero stays
+      // pinned until the game's ground is gone and the wrap starts at once; after 400 ms the fall is allowed as before.
+      static std::uint64_t nearSince = 0, nearLast = 0; static std::atomic<unsigned> nhLogs{0};
+      if (ms - nearLast > 200) { nearSince = ms; }
+      nearLast = ms;
+      if (wgiLbDown.load() && ms - nearSince < 400) {
+        if (ms == nearSince && nhLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=near_fall_held ground_h=%.3f flag=%u max_ms=400", gh, unsigned(gfl));
+        return true; }
       return false; } }
   float d[3] = {gfEdgeDir[0].load(), gfEdgeDir[1].load(), gfEdgeDir[2].load()}; const char* why = nullptr;
   if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }

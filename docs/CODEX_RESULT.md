@@ -1,3 +1,14 @@
+# M21dr - LB corner walk: near-ground fall request held up to 400 ms
+
+- Corner.mp4 1.6-3.6 s / 9.6-12.4 s = log 20261209-173246 08:34:43.900-44.345 (VERIFIED-RUNTIME): walking round a
+  building corner with LB, the game asked for its fall with its ground still 0.07 m away (flag 1); M21di skipped the
+  wrap and let the fall play (fall pose, contact_abort land, landing move 0xB44FD00); the wrap started 0.45 s later at the
+  next fall request. This is the corner lag / jerk the owner saw (hero visibly airborne mid-wrap).
+- Change (one): in that ground_near case with LB held, the fall request is refused for up to 400 ms (log
+  `near_fall_held`), so the hero stays pinned until the game's ground is gone and the wrap starts at once; after 400 ms
+  the fall is allowed as before (M21di protection kept).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dr PASS.
+
 # M21dq - wrap settle window ends when the game's ground is gone (sprint fall at the second corner)
 
 - Owner videos 2026-12-09 (all inspected start to end, 0.25-0.4 s frame sheets): Corner.mp4 (MOD LB walk/sprint round

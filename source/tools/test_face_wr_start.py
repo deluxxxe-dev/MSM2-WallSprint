@@ -651,3 +651,6 @@ print('M21dp PASS')
 
 assert 'event=settle_end reason=no_ground ground_h=%.3f refusals=%u lb=%u' in code and 'if (gfl == 2 && (!std::isfinite(gh) || gh > 0.75f) && geSettleUntilMs.exchange(0))' in code
 print('M21dq PASS')
+
+assert 'event=near_fall_held ground_h=%.3f flag=%u max_ms=400' in code and 'if (wgiLbDown.load() && ms - nearSince < 400) {' in code
+print('M21dr PASS')
