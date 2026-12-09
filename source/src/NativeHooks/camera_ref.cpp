@@ -3814,7 +3814,12 @@ bool ledgeWrap(std::uintptr_t requested) {
       // uses it as the corner and ends 0.1 m off the new face; without one the M21ar offsets stay.
       const float out = back > 0.f ? 0.f : 0.3f, endSo = back > 0.f ? 0.1f : 0.4f;
       for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + (out - back) * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + endSo * d[i]); }
-      gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back;   // the pull-back is blended in over the swing (no snap) gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      // The pull-back is blended in over the swing (no snap).
+      // M21dc (owner video/log 20261209-124740 03:52:40-53:07): since M21be-r1 (165f6cb) the three statements below sat inside
+      // this comment, so the pivot never ran (no pivot_end in any wrap since); after every corner wrap the hero stood
+      // 1.0-1.27 m off the new face (game ground 1.29-1.54 m) and the M21cn no-wall check (>= 1.5 m) cancelled about half.
+      gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back;
+      gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
       camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f camera_turn_ms=2000 grounded_age_s=%.3f overshoot=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, gAge, ov, back); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);

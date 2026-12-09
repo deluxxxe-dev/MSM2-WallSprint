@@ -1,3 +1,22 @@
+# M21dc - the edge-wrap pivot runs again (statements were inside a comment since M21be-r1)
+
+- Owner report 2026-12-09 + video `Marvel's Spider-Man 2 - 2026-12-09 12-56-56.mp4` (30.6 s, every 0.5 s inspected) +
+  log 20261209-124740 (video 0 s ~ 03:52:39.3 UTC; owner via Parsec, right mouse seen `src=ll|both`). VERIFIED-RUNTIME:
+  - 0-1.5 s / 03:52:40.45: LB wrap round a vertical corner -> hold start plane_d 1.136, game ground 1.762 m (air flag 2)
+    -> `transfer_no_wall` -> cancel like B -> world fall to the street.
+  - 11.5-13.5 s / 03:52:51.18: wrap OK (ground 1.433 m < 1.5, pulled in), but the game kept requesting its fall for 1 s
+    (settle refused) and at 52.37 a second wrap started from that fall request on open face (grounded_age 0, overshoot 0)
+    -> ground 5.199 m -> `transfer_no_wall` -> cancel -> fall.
+  - 23-28 s / 03:53:02.11: wrap OK (ground 1.294 m); at 03:53:07.67 a walk-off without LB at the mesh edge (expected
+    behaviour, the hero keeps the face gravity in the air).
+  - Every corner wrap in logs 20261209-114155 / -124740: `pivot_start` but never `pivot_end`; hold start plane_d
+    1.02-1.27 m, game ground 1.29-1.54 m; 4 of 9 were cancelled by the 1.5 m no-wall rule.
+- Cause (VERIFIED-STATIC): since M21be-r1 (165f6cb, 2026-12-08) `gePivot.qpc0.store(0); gePivot.edits.store(0);
+  gePivot.on.store(true)` sat after the `//` comment on the same line, so the pivot (swing round the corner, end 0.1 m off
+  the new face) never ran; the wrap only rotated the gravity and left the hero ~1 m out.
+- Change (one): the statements are on their own line again. No other comment-swallowed statements found by a scan.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dc PASS.
+
 # Runtime M21da/M21db
 
 - Log 20261209-114155 02:44:04-35 (VERIFIED-RUNTIME, injected test input, standard route): every face step is now a walk

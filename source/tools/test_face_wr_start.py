@@ -602,3 +602,7 @@ print('M21da PASS')
 
 assert 'if (ms - stableSince < (nearAir ? 1u : 150u)) return;' in code and 'event=near_skip why=%s' in code
 print('M21db PASS')
+
+assert '      gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);' in code
+assert '// the pull-back is blended in over the swing (no snap) gePivot' not in code
+print('M21dc PASS')
