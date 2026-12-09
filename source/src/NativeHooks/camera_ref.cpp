@@ -4177,7 +4177,22 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
         if (!swap || !loose) swaps = 0;
         else { if (!swaps || tms - swapStart > 1000) { swapStart = tms; swaps = 0; }
           if (++swaps == 20) { wgiBTaps.fetch_add(1);
-            if (stuckLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=cancel_like_b swaps=%u ms=%llu", swaps, (unsigned long long)(tms - swapStart)); } } } }
+            if (stuckLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=cancel_like_b swaps=%u ms=%llu", swaps, (unsigned long long)(tms - swapStart)); } } }
+      // M21dd (owner video 13-24-38, log 20261209-132147 04:22:58.1-23:04.1): after a face-gravity fall the hero met a
+      // surface 90 deg off (n 0,0,-1, `steep_lb_not_held`), stayed pinned, and the game swapped fall 0xB44E0B0 <-> landing
+      // move 0xB44FD00 every ~0.14 s for 6 s while the hero hung in a fall pose (0.4-1.1 m moved per 2 s). M21cc needs an
+      // unpinned hero and 20 swaps/s. Any fall <-> landing (0xB459DD0 / 0xB44FD00) swap, pinned or not: >= 8 in 2 s with
+      // < 1.5 m of travel -> cancel like B.
+      { static std::uint64_t winStart = 0; static unsigned winSwaps = 0; static float winP[3]{}; static std::atomic<unsigned> hangLogs{0};
+        const bool fallSwap = (nr == 0xB44E0B0 && (br == 0xB459DD0 || br == 0xB44FD00)) || (br == 0xB44E0B0 && (nr == 0xB459DD0 || nr == 0xB44FD00));
+        const std::uint64_t tms = GetTickCount64(); float hp[3]{}; const std::uintptr_t htr = gfTransform.load();
+        const bool active = gfOn.load() && !gfFaceAirNow.load() && !gfWalkoffActive.load() && !killed.load() && tms >= gfRepinBlendUntilMs.load();
+        if (fallSwap && active && htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) {
+          if (!winSwaps || tms - winStart > 2000) { winStart = tms; winSwaps = 0; std::memcpy(winP, hp, sizeof winP); }
+          const float moved = std::hypot(hp[0] - winP[0], hp[1] - winP[1], hp[2] - winP[2]);
+          if (++winSwaps >= 8 && moved < 1.5f) { wgiBTaps.fetch_add(1); winSwaps = 0;
+            if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=hang_cancel_like_b swaps=8 ms=%llu moved_m=%.2f pinned=%u", (unsigned long long)(tms - winStart), moved, unsigned(gfPinnedNow.load())); } }
+        else if (!active) winSwaps = 0; } }
     if (now70 != before && scLogs.fetch_add(1) < 400) { std::uintptr_t bv = 0, av = 0; if (before) msm2::readMemory(before, &bv, 8); if (now70) msm2::readMemory(now70, &av, 8);
       unsigned st = gfWalkoffActive.load() ? 1u : stopHopRun.load() ? 3u : gfFaceAirNow.load() ? 2u : gfPinnedNow.load() ? 0u : 4u;
       msm2::writeLog("WS_FACE_STATE_CHANGE from=0x%llx from_vt=0x%llx to=0x%llx to_vt=0x%llx hold=%u face_state=%s lb=%u stick=%.2f,%.2f rt=%.2f read_only=1",

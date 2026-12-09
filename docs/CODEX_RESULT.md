@@ -1,3 +1,22 @@
+# M21dd - cancel like B when the hero hangs in a fall/landing swap (pinned too)
+
+- Owner report 2026-12-09 "sometimes falls suddenly where there is nothing", video 13-24-38 (6.3 s, every 0.5 s
+  inspected), log 20261209-132147 04:22:55-23:06 (VERIFIED-RUNTIME):
+  - 04:22:56.41 walking on the glass face (0.937,0,-0.349) 6.5 m before its corner (no edge, no LB): the game left ground
+    (no near ground, so no M21da wait) and the walk-off released; `probe_clean no_pushback`, contact 1.85 m behind the
+    hold plane, then (game ground 13.3 m) a second release and a 12.7 m face-gravity fall into the building line, landing
+    on a surface 90 deg off (n 0,0,-1, `steep_lb_not_held`). HYPOTHESIS: the game's collision has a gap/recess there
+    (the video shows the hero passing the glass at 1.0-1.5 s).
+  - 04:22:58.1-23:04.1: pinned there, the game swapped fall 0xB44E0B0 <-> landing move 0xB44FD00 every ~0.14 s and the
+    hero hung in a fall pose (video 3.0-4.5 s, identical frames). M21cc did not fire (needs unpinned, 20 swaps/s, landing
+    0xB459DD0 only).
+  - The `WS_SET_GRAVITY input=0,1,0` at 04:22:56.105 targeted new blocks (0x...c5074/c57f4), not the hero block
+    (0x...c1474): unrelated spawns.
+- Change (one): any fall <-> landing (0xB459DD0 / 0xB44FD00) swap, pinned or not, outside the face air / walk-off / re-pin
+  blend: >= 8 swaps within 2 s with < 1.5 m travel -> cancel like B (`WS_FACE_LAND_STUCK event=hang_cancel_like_b`).
+- Open: the mid-face drop itself (collision gap HYPOTHESIS) is not changed.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dd PASS.
+
 # Owner check M21dc: OK
 
 - Owner 2026-12-09: "tested, no problem" (corner wraps with the right mouse, via Parsec). Log 20261209-131127 (owner part

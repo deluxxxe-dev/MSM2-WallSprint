@@ -606,3 +606,6 @@ print('M21db PASS')
 assert '      gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);' in code
 assert '// the pull-back is blended in over the swing (no snap) gePivot' not in code
 print('M21dc PASS')
+
+assert 'if (++winSwaps >= 8 && moved < 1.5f) { wgiBTaps.fetch_add(1); winSwaps = 0;' in code and 'event=hang_cancel_like_b' in code
+print('M21dd PASS')
