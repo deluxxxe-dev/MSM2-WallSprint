@@ -1,3 +1,12 @@
+# Runtime M21en-r1 (run 20261210-025126, no code change)
+
+- Base face entry at x -171.2, then W+A 0.9 s: walk re-pin 17:54:53.027 onto n 0,-0.342,0.940 (20 deg) at y 7.54;
+  at rest the mover contact stayed at y 8.75 z 119.00 (normal 0,-0.940,-0.342, the slab lip; same contact point in all
+  three runs), air flag 1/2; 17:54:58.469 `hang_cancel_like_b` (the hero was > 1 m from the base face: after the cancel
+  it fell straight down at z 119.3), as M21en-r1 specifies. Way back within 1 m not reproduced yet (open).
+- Open: why the hero stands out at the slab lip (z 119) on these overhang faces is not understood (geometry of the
+  post's lower edge unknown; the root positions do not fit a plane through the re-pin point).
+
 # M21en runtime + M21en-r1
 
 - Run 20261210-023611 (VERIFIED-RUNTIME): same chamfer at x -181: walk re-pin 17:40:21.221, rest, 17:40:26.266
