@@ -1,3 +1,22 @@
+# M21cy / M21cz - owner report: falls off faces, right mouse held but no wrap
+
+- Owner report 2026-12-09: "many falls through the floor while walking in WS"; "with the right mouse held, leaving a face
+  edge just fell". Log 20261209-100555 01:09:30-01:43:21 (owner play, keyboard/mouse; VERIFIED-RUNTIME):
+  - `WS_KEYBOARD_LB down=1` never appeared in the owner part (every edge: `lb=0`, `EDGE_WRAP skipped lb_not_held`); in all
+    earlier runs it appeared only for the injected test input. The game's mouse path is not GetRawInputData (count frozen
+    at 102 during play).
+  - 11 walk-off releases. 6 were at real edges (ground along gravity 26-9999999 m) and fell 12-123 m because LB was
+    not seen; 2 had ground 0.35-1.17 m away (short 0.1-1.65 m drops); the rest started in the air.
+  - 01:42:48.61: after a 123 m fall the landing re-pin used a probe hit 33 m away (`standoff=33.053`) -> transfer_no_wall
+    -> WS cancelled.
+- M21cy (one change, input): a low-level mouse hook (WH_MOUSE_LL thread) tracks the right button as a second source next
+  to GetAsyncKeyState; `WS_KEYBOARD_LB down=%u src=async|ll|both`, first 40 button events logged as `WS_MOUSE_LL` with the
+  injected flag. HYPOTHESIS: the hook sees the owner's physical button; it needs an owner run.
+- M21cz (one change, re-pin): the probe hit must be within 1.5 m of the capsule low centre (X+0x190), else
+  `WS_FACE_REPIN event=probe_far`.
+- Open: the near-ground short drops (ground 0.35-1.17 m) are not changed yet.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cy/M21cz PASS.
+
 # Runtime M21cx + log fix M21cx-r1
 
 - Log 20261209-095352 00:56:02-33 (VERIFIED-RUNTIME, keyboard, same route): three re-pins (chamfer 28.6, face 47.7, slope

@@ -325,7 +325,7 @@ print("PASS: M21aj keyboard stick counts as moving in the landing move (no undon
 assert "gfL.landHold=false;gfL.stop.active=false;gfL.cameraLiveUsed=false;" in code and "&& !gfL.landHold && !gfL.stopHop; kbPrevCs" not in code
 print("PASS: M21ak a jump entry during the landing hold starts the face jump")
 # M21al: the right mouse button (game ability modifier = pad LB action) is the wrap button too; shipped EDGE_WRAP=1.
-assert 'rmb = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;' in code
+assert 'const bool as = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0, ll = llRmbDown.load();' in code
 assert 'wgiLbDown.store(lb || kbLbDown.load());' in code and 'wgiLbDown.store(kbLbDown.load());' in code
 print("PASS: M21al right mouse button holds the edge wrap like LB (keyboard/mouse play)")
 # M21am: with LB held the walk-off wrap takes the last walking direction (1.5 s) and the game's fall request starts it.
@@ -589,3 +589,10 @@ print('M21cw PASS')
 assert 'geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(ms + 600); }' in code
 assert 'if (const std::uint64_t rbu = gfRepinBlendUntilMs.load(); ms < rbu) {' in code and 'rbLogged.exchange(rbu) != rbu' in code
 print('M21cx PASS')
+
+assert 'HHOOK h = SetWindowsHookExW(WH_MOUSE_LL, llMouseProc, self, 0);' in code
+assert 'rmb = pid == GetCurrentProcessId() && (as || ll); }' in code
+print('M21cy PASS')
+
+assert 'std::hypot(b[0] - lc[0], b[1] - lc[1], b[2] - lc[2]) < 1.5f' in code
+print('M21cz PASS')

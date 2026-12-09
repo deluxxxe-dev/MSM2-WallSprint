@@ -887,7 +887,31 @@ void kbStickLog(float x, float y, const char* src) {
 std::atomic<std::uint64_t> kbJumpMs{0}; std::atomic<bool> kbLbDown{false};
 // M21bb: GetTickCount64 of the jump press consumed as the MOD zip in the current face air (0 = none); cleared at takeoff/landing.
 std::atomic<std::uint64_t> faAirZipMs{0}; std::atomic<unsigned> kbLbLogs{0};
+// M21cy (owner report 2026-12-09, log 20261209-100555 01:09-01:43): in 34 min of owner play with the right mouse held at
+// edges, WS_KEYBOARD_LB never logged down=1 (every edge: lb=0, lb_not_held); the injected test input was seen
+// by GetAsyncKeyState in every run. A low-level mouse hook sees the button at the input thread, before the game's input
+// path; it is an extra source next to GetAsyncKeyState. The first button events are logged with their injected flag.
+std::atomic<bool> llRmbDown{false}; std::atomic<unsigned> llBtnLogs{0};
+LRESULT CALLBACK llMouseProc(int code, WPARAM wp, LPARAM lp) {
+  if (code == HC_ACTION) {
+    const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(lp);
+    if (wp == WM_RBUTTONDOWN) llRmbDown.store(true); else if (wp == WM_RBUTTONUP) llRmbDown.store(false);
+    if (wp != WM_MOUSEMOVE && wp != WM_MOUSEWHEEL && wp != WM_MOUSEHWHEEL && llBtnLogs.fetch_add(1) < 40)
+      msm2::writeLog("WS_MOUSE_LL msg=0x%x data=0x%x injected=%u", unsigned(wp), unsigned(m->mouseData >> 16), unsigned((m->flags & LLMHF_INJECTED) != 0)); }
+  return CallNextHookEx(nullptr, code, wp, lp);
+}
+DWORD WINAPI llMouseThread(void*) {
+  HMODULE self = nullptr; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&llMouseProc), &self);
+  HHOOK h = SetWindowsHookExW(WH_MOUSE_LL, llMouseProc, self, 0);
+  msm2::writeLog("WS_MOUSE_LL event=install ok=%u err=%lu", unsigned(h != nullptr), h ? 0UL : GetLastError());
+  if (!h) return 0;
+  for (;;) { MSG msg; while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+    if (killed.load()) { break; }
+    MsgWaitForMultipleObjects(0, nullptr, FALSE, 100, QS_ALLINPUT); }
+  UnhookWindowsHookEx(h); llRmbDown.store(false); return 0;
+}
 DWORD WINAPI kbThread(void*) {
+  if (HANDLE t = CreateThread(nullptr, 0, llMouseThread, nullptr, 0, nullptr)) CloseHandle(t);
   for (;;) { Sleep(8); if (killed.load()) { wgiLx.store(0); wgiLy.store(0); return 0; }
     { static bool prevSpace = false; bool sp = false;
       if (ws::drive::wsKeyboardStick.load(std::memory_order_relaxed)) { HWND w = GetForegroundWindow(); DWORD pid = 0; if (w) GetWindowThreadProcessId(w, &pid);
@@ -896,10 +920,11 @@ DWORD WINAPI kbThread(void*) {
       prevSpace = sp;
       // M21al: the right mouse button is the keyboard/mouse binding of the game's ability modifier, the action of the pad LB
       // (owner key map 2026-12-08); held, it is the edge wrap button like LB.
-      bool rmb = false;
+      bool rmb = false; const char* rmbSrc = "none";
       if (ws::drive::wsKeyboardStick.load(std::memory_order_relaxed)) { HWND w = GetForegroundWindow(); DWORD pid = 0; if (w) GetWindowThreadProcessId(w, &pid);
-        rmb = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0; }
-      if (kbLbDown.exchange(rmb) != rmb && kbLbLogs.fetch_add(1) < 100) msm2::writeLog("WS_KEYBOARD_LB down=%u", unsigned(rmb)); }
+        const bool as = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0, ll = llRmbDown.load(); rmbSrc = as && ll ? "both" : as ? "async" : ll ? "ll" : "none";
+        rmb = pid == GetCurrentProcessId() && (as || ll); }
+      if (kbLbDown.exchange(rmb) != rmb && kbLbLogs.fetch_add(1) < 100) msm2::writeLog("WS_KEYBOARD_LB down=%u src=%s", unsigned(rmb), rmbSrc); }
     if (GetTickCount64() - wgiLastReadMs.load() < 100) { continue; }   // the pad reading path stores the stick and LB
     wgiLbDown.store(kbLbDown.load());
     float x, y; kbStick(x, y); wgiLx.store(x); wgiLy.store(y); kbStickLog(x, y, "poll"); }
@@ -2738,6 +2763,12 @@ void repinStep() {
   const float* n = b + 3; const float l = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
   if (!std::isfinite(l) || std::fabs(l - 1.f) > 0.02f || !std::isfinite(b[0] + b[1] + b[2])) { stableSince = 0; return; }
   for (int k = 1; k < 9; ++k) { const float* m = b + 3 + 3 * k; if (!(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0.996f)) { stableSince = 0; return; } }
+  // M21cz (log 20261209-100555 01:42:48.61): after a 123 m face fall the landing re-pin took a probe hit 33 m from the hero
+  // (standoff 33.05), the transfer found no wall and WS was cancelled. The probe hit must be within 1.5 m of the capsule's
+  // low centre (X+0x190).
+  { float lc[3]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x190, lc, sizeof lc) || !(std::hypot(b[0] - lc[0], b[1] - lc[1], b[2] - lc[2]) < 1.5f)) {
+      static std::atomic<unsigned> farLogs{0}; if ((landing || stableSince) && farLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_REPIN event=probe_far mode=%s dist=%.2f", landing ? "landing" : "walk", std::hypot(b[0] - lc[0], b[1] - lc[1], b[2] - lc[2]));
+      stableSince = 0; return; } }
   if (!stableSince || !(n[0] * lastN[0] + n[1] * lastN[1] + n[2] * lastN[2] >= 0.9995f)) { stableSince = ms; std::memcpy(lastN, n, sizeof lastN); return; }
   if (ms - stableSince < 150) return;
   const float c = n[0] * gfN0[0].load() + n[1] * gfN0[1].load() + n[2] * gfN0[2].load();
