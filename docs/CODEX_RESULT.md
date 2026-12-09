@@ -1,3 +1,9 @@
+# Owner check M21dc: OK
+
+- Owner 2026-12-09: "tested, no problem" (corner wraps with the right mouse, via Parsec). Log 20261209-131127 (owner part
+  after Claude's run): 5 wraps with `pivot_end` (4 by the owner), 0 `transfer_no_wall`; every hold start plane_d -0.03..0.16,
+  game ground 0.00-0.21 m. 3 walk re-pins, 3 near-ground waits.
+
 # Runtime M21dc
 
 - Log 20261209-131127 04:15:34-48 (VERIFIED-RUNTIME, injected test input, save at the owner's building): right mouse held,
