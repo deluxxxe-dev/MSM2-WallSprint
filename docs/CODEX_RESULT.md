@@ -1,3 +1,18 @@
+# M21di - no face wrap on a fall request while the game ground is near
+
+- Runtime 20261209-150816 (Claude: entry on the post, then LB + S for 10 s, VERIFIED-RUNTIME; the same sequence in
+  20261209-150421 06:06:35.8):
+  - S walked down the chamfer (n -0.707,0,0.707) onto the post front (n 0,0,1, walk re-pin 06:10:21.03);
+  - 0.5 s later the game asked for its fall while its ground was 0.145 m away with the grounded flag 0
+    (`WS_FACE_PINNED_FALL ... ground_h=0.145 air_flag=0`, M21da `near_ground_wait`);
+  - with LB the edge wrap took that request as the edge (06:10:21.562 `ledge_request dir=0.879,0.477,0 n=1,0,0`), found
+    no wall (`transfer_no_wall h=2.373`) and WS was cancelled like B; the hero fell to the street.
+- Change (one): in the face hold a fall request with the game ground near (flag != 2 or ground_h < 0.75) does not start
+  the edge wrap (`WS_FACE_EDGE_WRAP event=ledge_skipped reason=ground_near`). A real edge (flag 2, no ground near) still
+  wraps.
+- M21dh (LB blocked wrap) is in the build too and still needs its runtime check (no blocked + LB state was reached).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21di PASS.
+
 # M21dh - LB wrap onto the surface the hero is blocked by (mover contact normal)
 
 - M21dg runtime (20261209-144946): no `WS_FACE_BLOCKED_SCAN` came, because the hero shook 0.15 m along the face normal
