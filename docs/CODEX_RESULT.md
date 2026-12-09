@@ -1,3 +1,17 @@
+# M21en - a hang right after a shallow face transfer goes back to the previous face
+
+- Run 20261210-021527 (VERIFIED-RUNTIME): base face n 0,0,1 (z 115.3) under the post, climbing x -177..-180: walk re-pin
+  onto n 0,-0.391,0.920 (23 deg) at y 8.6. External read of the mover (X+0x160/0x16C/0x440/0x45C) at rest there:
+  contact normal 0,-1,0 at y 9.00 (the slab underside), ground_h -0.19..-0.31, air flag 1/2. The face is a ~0.45 m
+  chamfer between the base face and the underside, too narrow to stand. The game swapped fall/landing for 1.5 s and
+  M21dd-r1 cancelled like B (17:21:25.072 and 17:23:58.195); the hero fell to the street (face gravity lost).
+- Change (one): a hang within 8 s of a shallow (<= 50 deg) face transfer requests the transfer back to the face it came
+  from (normal and plane point kept at the transfer start), log `WS_FACE_LAND_STUCK event=hang_way_back`. Once per 10 s;
+  a second hang still cancels like B.
+- Same run, M21ej VERIFIED-RUNTIME: 17:23:26.430 `WS_GROUND_ENTRY event=refused reason=hang_state state=0xb4662b0`; the
+  game then went to its own wall run 0xB467FD0 and WS started from it (armed test=2) on the same face.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21en PASS (M21dd assert updated).
+
 # Runtime notes, run 20261210-015950 (no code change)
 
 - Building corner at (-174, 1, 173.4) (VERIFIED-RUNTIME 16:56:45-48 of run 015147): standstill RMB+S on the wall

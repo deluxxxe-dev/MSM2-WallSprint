@@ -607,7 +607,7 @@ assert '      gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(tr
 assert '// the pull-back is blended in over the swing (no snap) gePivot' not in code
 print('M21dc PASS')
 
-assert 'if (++winSwaps >= 8 && tms - winStart >= 1500 && moved < 1.5f) { wgiBTaps.fetch_add(1); winSwaps = 0;' in code and 'tms - lastSwap > 500' in code and 'event=hang_cancel_like_b' in code
+assert 'if (++winSwaps >= 8 && tms - winStart >= 1500 && moved < 1.5f) { winSwaps = 0;' in code and 'tms - lastSwap > 500' in code and 'event=hang_cancel_like_b' in code
 print('M21dd PASS')
 
 assert 'if(zipLanding&&!stopFacingRun.load()&&airFacingRun.load()){gfL.stopRotation.begin(' in code and 'zipLandHold.store(true);' in code
@@ -716,3 +716,5 @@ assert 'if ((nr == 0xB440A50 || nr == 0xB4662B0) && gfOn.load() && !killed.load(
 print('M21el PASS')
 assert 'blockedScanStep(A);stuckStateStep(A);' in code and 'sx*sx+sy*sy<0.25f||st==0xB4519A0){since=0;return;}' in code and 'WS_FACE_STUCK_STATE event=cancel_like_b' in code
 print('M21em PASS')
+assert 'geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); }' in code and 'fc >= 0.6428f && fc < 0.985f' in code and 'WS_FACE_LAND_STUCK event=hang_way_back' in code and '(!wayBackMs || tms - wayBackMs > 10000)' in code
+print('M21en PASS')
