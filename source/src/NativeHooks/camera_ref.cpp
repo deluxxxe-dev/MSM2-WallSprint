@@ -4079,6 +4079,14 @@ bool ledgeWrap(std::uintptr_t requested) {
     for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
     if (ddLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_side dir=%.3f,%.3f,%.3f horizontal=%.3f", d[0], d[1], d[2], hs);
     d[1] = 0.f; d[0] /= hs; d[2] /= hs; }
+  // M21ed (bottom-edge open item, run 20261209-230458 14:07:10.658, VERIFIED-RUNTIME): walking straight down the post
+  // face n 0,0,1 the face ends at y ~8 over the 4 m deep underside of the panel (the base face sits at z 115.3), and the
+  // walk-off fell along the face gravity. With LB held, straight-down travel now wraps onto the underside (n 0,-1,0,
+  // the top-edge rule mirrored); M21cn checks the surface after it and M21dx/M21dy take the way back / face fall.
+  else if (d[1] < -0.7f && wgiLbDown.load() && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> duLogs{0};
+    for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
+    if (duLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_under dir=%.3f,%.3f,%.3f", d[0], d[1], d[2]);
+    d[0] = 0; d[1] = -1; d[2] = 0; }
   else if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
   if (why) { if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=%s", why); return false; }
   for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(d[i]); }

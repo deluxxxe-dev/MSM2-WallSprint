@@ -693,3 +693,6 @@ print('M21ec PASS')
 
 assert 'WS_ZIP_VIEW event=from_angles yaw=%.4f view_in_face=%.3f,%.3f,%.3f' in code
 print('M21ec-r1 PASS')
+
+assert 'event=downward_under dir=%.3f,%.3f,%.3f' in code and 'd[0] = 0; d[1] = -1; d[2] = 0; }' in code
+print('M21ed PASS')

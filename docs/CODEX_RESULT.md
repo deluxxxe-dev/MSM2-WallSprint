@@ -1,3 +1,13 @@
+# M21ed - LB straight-down travel wraps onto the underside (experiment)
+
+- Bottom-edge open item. Run 20261209-230458 (VERIFIED-RUNTIME): walking straight down the post face n 0,0,1 the face
+  ends at y ~8 over the ~4 m deep underside of the panel (the base face is at z 115.3); the walk-off fell along the
+  face gravity onto the base face.
+- Change (one): with LB held, travel with dir.y < -0.7 (and horizontal share < 0.4, else M21dw) wraps onto the underside
+  n 0,-1,0 (the top-edge rule mirrored, ceiling walk), log `downward_under`. M21cn checks the surface after the wrap;
+  no surface -> M21dx way back -> M21dy face-gravity fall. Without LB the old downward skip stays.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ed PASS.
+
 # Runtime M21cu concave corner check (no code change)
 
 - Without LB, run 20261209-230458 14:07:08.4-16.5 (VERIFIED-RUNTIME, keyboard W down the post face n 0,0,1 with the
