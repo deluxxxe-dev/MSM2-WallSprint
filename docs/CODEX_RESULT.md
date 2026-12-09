@@ -1,3 +1,18 @@
+# M21di runtime check and open items (Claude, 2026-12-09)
+
+- M21di PASS (runtime 20261209-152046 06:23:00.172, same LB + S sequence as 150816): `ledge_skipped reason=ground_near
+  ground_h=0.114 flag=0`; the hero kept walking along the face n 0,0,1 for 13 m (x -182 -> -168.5) with no cancel.
+- Same run, chained LB wraps round the stone band and its pillars near (-147..-153, 30.8, 116.2..119.9): ground wrap
+  -> n 1,0,0 -> re-pin 45 deg -> n 0,0,1 -> re-pin 45 deg -> ledge wrap -> n -0.707,0,0.707 -> re-pin n 0,0,1, all with
+  a wall seen (ground_h <= 0.79), no cancel (VERIFIED-RUNTIME, keyboard).
+- Open (found in this run, not changed yet):
+  - Top edge walked diagonally (06:23:58.411, dir 0.715,0.699,0): d.y 0.699 is just under the 0.7 top threshold, so the
+    side wrap (n 1,0,0) was chosen; no wall (h 17.9) -> cancel like B. The edge type is guessed from the walk direction.
+  - Real side edge of a thin face (06:23:03.669, x -168.2): no wall square to the walk direction (h 48.3) -> cancel like B
+    (M21cn as designed; the face may be a thin board).
+  - M21dh (LB blocked wrap): not yet exercised in game (no LB + blocked state reached in 3 runs).
+  - M21df (stuck landing release) and M21dd-r1 (hang cancel): not reproduced since.
+
 # M21di - no face wrap on a fall request while the game ground is near
 
 - Runtime 20261209-150816 (Claude: entry on the post, then LB + S for 10 s, VERIFIED-RUNTIME; the same sequence in
