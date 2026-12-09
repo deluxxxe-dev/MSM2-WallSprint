@@ -10,6 +10,11 @@
 - Runtime 20261209-224039 (VERIFIED-RUNTIME): manager +0xD44 read 0,0,0 in that session (14 of 16 WS_ZIP_CAM lines), so
   the zip fell back to the model (source=model). M21ec-r1: when +0xD44 is not a unit vector the view comes from the
   setter mover yaw +0x2CC and rows +0x210 (M21dt fit, in-face part sin(y) r0 + cos(y) r2); log `from_angles`.
+- Runtime (DLL with r1, VERIFIED-RUNTIME, keyboard D + double Space on the post face n -0.707,0,0.707):
+  225432 13:56:52.193 yaw -2.331 (camera along the face) -> `source=camera_view` dir up 1.000 (= the fresh model),
+  captures: the hero zips to screen right. 225745 14:00:00.321 after a mouse turn to yaw -0.990 (camera looking down
+  the wall) -> dir side 0.979 / up 0.203; captures: the hero walks and zips to screen right, then the M21du centring
+  turns the view to the travel (yaw -0.990 -> -2.544 in 0.6 s, no camera input). Stick-relative zip: PASS.
 
 # M21ea - an unrequested pinned fall at a corner starts the LB wrap
 
