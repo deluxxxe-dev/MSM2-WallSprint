@@ -393,13 +393,14 @@ void wrapForward(std::uintptr_t rdx) noexcept {
   if (w==30 && camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=writing block_fwd=%.3f,%.3f,%.3f new_fwd=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f", v[0], v[1], v[2], f[0], f[1], f[2], camUp[0], camUp[1], camUp[2]);
   std::memcpy(reinterpret_cast<void*>(rdx), f, 12);
 }
-namespace { void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept; }
+namespace { void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept; void zipCentre(std::uintptr_t rcx) noexcept; }
 extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rdx, std::uintptr_t r8, std::uintptr_t r9) noexcept {
   float r8In[3]{}; const bool r8Ok = r8 > 0x10000 && r8 < UINTPTR_MAX - 16 && msm2::readMemory(r8, r8In, sizeof r8In);   // M21dt diagnostic input
   if (kSetterYawLock) yawLock(rdx);
   exitBlend(r8);
   wrapForward(rdx);
   if (!exitBlendStart.load(std::memory_order_relaxed) && !camUpTurning.load(std::memory_order_relaxed) && !gbAirCam.load(std::memory_order_relaxed)) angleHold(rcx); // the hold would undo the re-expressed angles while the up turns; M10p: off while airborne in wall gravity (re-centering)
+  zipCentre(rcx);   // M21du
   setR9.store(r9, std::memory_order_relaxed);
   std::uintptr_t outR9 = r9;
   // M21bc (owner log 20261208-112636 02:28:12-18, VERIFIED-RUNTIME): every setter call during the face hold had the preserve
@@ -890,6 +891,42 @@ void kbStickLog(float x, float y, const char* src) {
 std::atomic<std::uint64_t> kbJumpMs{0}; std::atomic<bool> kbLbDown{false};
 // M21bb: GetTickCount64 of the jump press consumed as the MOD zip in the current face air (0 = none); cleared at takeoff/landing.
 std::atomic<std::uint64_t> faAirZipMs{0}; std::atomic<unsigned> kbLbLogs{0};
+std::atomic<float> gfZipDir[3]{};   // M21du: world direction of the current MOD face zip
+// M21du (owner spec 2026-12-09: the vanilla zip centres the camera on the travel when the camera is not operated, not
+// while it is; run 20261209-192500 09:27:21.9-22.5, M21dt diagnostic, VERIFIED-RUNTIME): during the MOD face zip the
+// game's own centring turned the view angles mover+0x2CC/+0x2D0 by 91 deg yaw and 63 deg pitch in 0.6 s (the camera
+// swing in the owner videos and captures). Fitted from the same samples: in the reference rows r0,r1,r2 at mover+0x210
+// (r1 = face normal) the view is cos(p)sin(y) r0 - sin(p) r1 + cos(p)cos(y) r2 (two samples within 0.1 rad). While the
+// face air has a MOD zip and there is no mouse / right-stick camera input, the yaw turns to the zip direction
+// (y = atan2(z.r0, z.r2), time constant 0.12 s, <= 6 rad/s) and the pitch stays at its value at the zip start; both are
+// written every setter call so the game's centring cannot move them. Camera input ends it for that zip. F8 stops it.
+void zipCentre(std::uintptr_t rcx) noexcept {
+  static bool on = false, manualSeen = false; static float cy = 0.f, cp = 0.f; static double lastT = 0.; static unsigned writes = 0, logs = 0; static std::uint64_t zipId = 0;
+  const std::uint64_t z = faAirZipMs.load(std::memory_order_relaxed);
+  auto stop = [&](const char* why) { if (on && logs < 80) { ++logs; msm2::writeLog("WS_ZIP_CENTRE event=end reason=%s writes=%u yaw=%.4f pitch=%.4f", why, writes, cy, cp); } on = false; };
+  if (!z || !gfFaceAirNow.load(std::memory_order_relaxed) || killed.load(std::memory_order_relaxed) || !rcx || rcx > UINTPTR_MAX - 0x400) { stop(!z ? "no_zip" : "air_end"); if (!z) manualSeen = false; return; }
+  if (z != zipId) { stop("new_zip"); zipId = z; manualSeen = false; }
+  float rx = 0, ry = 0, th = ws::settings::stickManualThreshold.load(std::memory_order_relaxed);
+  const bool stick = msm2::writer::readRightStickInput(rx, ry) && rx * rx + ry * ry > th * th;
+  const bool kbm = msm2::writer::mouseMovedWithin(ws::settings::mouseManualMs.load(std::memory_order_relaxed));
+  if (stick || kbm) { if (!manualSeen && logs < 80) { ++logs; msm2::writeLog("WS_ZIP_CENTRE event=manual input=%s", stick ? "stick" : "mouse"); } manualSeen = true; stop("manual"); return; }
+  if (manualSeen) return;
+  float a[2], r[9]; if (!msm2::readMemory(rcx + 0x2CC, a, sizeof a) || !msm2::readMemory(rcx + 0x210, r, sizeof r)) return;
+  if (!std::isfinite(a[0]) || !std::isfinite(a[1]) || std::fabs(a[0]) > 100.f || std::fabs(a[1]) > 10.f) return;
+  for (int k = 0; k < 3; ++k) { const float l = std::hypot(r[3 * k], r[3 * k + 1], r[3 * k + 2]); if (!(l > 0.95f && l < 1.05f)) return; }
+  const float d[3] = {gfZipDir[0].load(), gfZipDir[1].load(), gfZipDir[2].load()};
+  const float d0 = d[0] * r[0] + d[1] * r[1] + d[2] * r[2], d2 = d[0] * r[6] + d[1] * r[7] + d[2] * r[8];
+  if (!(std::hypot(d0, d2) > 0.2f)) return;
+  const float ty = std::atan2(d0, d2);
+  LARGE_INTEGER q{}, f{}; QueryPerformanceCounter(&q); QueryPerformanceFrequency(&f); const double t = double(q.QuadPart) / double(f.QuadPart);
+  if (!on) { on = true; cy = a[0]; cp = a[1]; lastT = t; writes = 0;
+    if (logs < 80) { ++logs; msm2::writeLog("WS_ZIP_CENTRE event=start yaw=%.4f pitch=%.4f target_yaw=%.4f dir=%.3f,%.3f,%.3f", a[0], a[1], ty, d[0], d[1], d[2]); } }
+  const float dt = float(std::fmin(0.1, std::fmax(0.0, t - lastT))); lastT = t;
+  float dy = std::remainder(ty - cy, 6.28318530718f); float step = dy * (1.f - std::exp(-dt / 0.12f)); const float mx = 6.f * dt;
+  step = std::fmax(-mx, std::fmin(mx, step)); cy += step;
+  MEMORY_BASIC_INFORMATION mi{}; if (!VirtualQuery(reinterpret_cast<void*>(rcx + 0x2CC), &mi, sizeof mi) || mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) return;
+  const float w[2]{cy, cp}; std::memcpy(reinterpret_cast<void*>(rcx + 0x2CC), w, sizeof w); ++writes;
+}
 // M21dt diagnostic (owner videos WEBZIP / ZIP-CAMERACONTROL, run 20261209-185450 09:57:21.47-22.1 captures): right after
 // the air zip starts the camera swings ~90 deg and back within ~0.4 s, while the game's hero up request turns from the
 // face normal to world up (WS_SET_GRAVITY_HERO, substituted). Every 2nd camera setter call in MOD face air (<= 150
@@ -2789,7 +2826,7 @@ void faceZipImpulse(const float* n0,std::int64_t now){
         // the landing ended the air; like the ground web zip it also lifts (0.8 m along the face normal) in the face-jump air.
         if(impulse&&gfL.faceAir&&!gfL.walkoff.active){float vn=0,lift=std::sqrt(2.f*kGfG*0.8f);for(int i=0;i<3;++i)vn+=gfL.vg[i]*n0[i];
           if(vn<lift)for(int i=0;i<3;++i)gfL.vg[i]+=(lift-vn)*n0[i];}
-        if(impulse){for(int i=0;i<3;++i)gfL.dash[i]=z[i]*18.f;
+        if(impulse){for(int i=0;i<3;++i){gfL.dash[i]=z[i]*18.f;gfZipDir[i].store(z[i]);}
           if(airFacingRun.load())gfL.airFacing.target(z,n0);else airFacingBegin(z,n0);}
         faceFacingLog("zip");
         faceInputLog("WS_FACE_ZIP",n0,impulse ? gfL.dash : z,source,qpcSec(now),fallback);

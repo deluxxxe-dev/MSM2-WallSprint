@@ -660,3 +660,7 @@ print('M21ds PASS')
 
 assert 'WS_ZIP_CAM up_in=%.3f,%.3f,%.3f up_ok=%u up_out=%.3f,%.3f,%.3f' in code and 'zipCamDiag(rcx, r8, r8In, r8Ok, r9, outR9);' in code
 print('M21dt PASS')
+
+assert 'void zipCentre(std::uintptr_t rcx) noexcept {' in code and 'zipCentre(rcx);   // M21du' in code and 'const float ty = std::atan2(d0, d2);' in code
+assert 'gfZipDir[i].store(z[i]);' in code and 'WS_ZIP_CENTRE event=start' in code
+print('M21du PASS')
