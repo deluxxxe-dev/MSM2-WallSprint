@@ -690,3 +690,6 @@ print('M21eb PASS')
 
 assert 'for(int i=0;i<3;++i){z[i]=sy*f[i]+sx*r[i];}' in code and '(viewDir ? "camera_view"' in code
 print('M21ec PASS')
+
+assert 'WS_ZIP_VIEW event=from_angles yaw=%.4f view_in_face=%.3f,%.3f,%.3f' in code
+print('M21ec-r1 PASS')

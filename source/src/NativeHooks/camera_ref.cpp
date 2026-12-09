@@ -2845,7 +2845,17 @@ void faceZipImpulse(const float* n0,std::int64_t now){
         bool viewDir=false;
         { const std::uintptr_t m=ws_camref_this; float v[3]{}; const float sx=wgiLx.load(),sy=wgiLy.load();
           float nn[3]={n0[0],n0[1],n0[2]};
-          if(std::hypot(sx,sy)>0.2f&&m&&m<UINTPTR_MAX-0x1000&&msm2::readMemory(m+0xD44,v,12)&&std::isfinite(v[0]+v[1]+v[2])&&FaceAirFacing::unit(nn)){
+          // M21ec-r1 (run 20261209-224039 13:42:58.8-59.1, VERIFIED-RUNTIME): +0xD44 read 0,0,0 in that session (14 of 16
+          // samples). Then the view comes from the camera setter mover (setter rcx): yaw +0x2CC and reference rows +0x210 with
+          // the M21dt fit view = cos(p)sin(y) r0 - sin(p) r1 + cos(p)cos(y) r2 (its in-face part is sin(y) r0 + cos(y) r2).
+          bool vOk=m&&m<UINTPTR_MAX-0x1000&&msm2::readMemory(m+0xD44,v,12)&&std::isfinite(v[0]+v[1]+v[2]);
+          if(vOk){const float vl=std::hypot(v[0],v[1],v[2]);vOk=vl>0.9f&&vl<1.1f;}
+          if(!vOk){const std::uintptr_t mv=setRcx.load();float ya[2],rr[9];
+            if(mv&&mv<UINTPTR_MAX-0x400&&msm2::readMemory(mv+0x2CC,ya,sizeof ya)&&msm2::readMemory(mv+0x210,rr,sizeof rr)&&std::isfinite(ya[0])&&std::fabs(ya[0])<100.f){
+              bool rowsOk=true;for(int k=0;k<3;++k){const float l=std::hypot(rr[3*k],rr[3*k+1],rr[3*k+2]);rowsOk=rowsOk&&l>0.95f&&l<1.05f;}
+              if(rowsOk){for(int i=0;i<3;++i)v[i]=std::sin(ya[0])*rr[i]+std::cos(ya[0])*rr[6+i];vOk=true;
+                static std::atomic<unsigned> vaLogs{0};if(vaLogs.fetch_add(1)<40)msm2::writeLog("WS_ZIP_VIEW event=from_angles yaw=%.4f view_in_face=%.3f,%.3f,%.3f",ya[0],v[0],v[1],v[2]);}}}
+          if(std::hypot(sx,sy)>0.2f&&vOk&&FaceAirFacing::unit(nn)){
             const float vn=FaceAirFacing::dot(v,nn); float f[3]; for(int i=0;i<3;++i)f[i]=v[i]-vn*nn[i]; const float fl=std::hypot(f[0],f[1],f[2]);
             if(fl>=0.35f&&fl<1.2f){ for(float& c:f)c/=fl; float r[3]; FaceAirFacing::cross(f,nn,r);
               for(int i=0;i<3;++i){z[i]=sy*f[i]+sx*r[i];}
