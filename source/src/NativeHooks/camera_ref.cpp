@@ -2152,7 +2152,9 @@ constexpr std::uint64_t kBCancelBlockMs=1500,kTransferSettleMs=1000;
 // face transfer onto the face whose normal is the in-plane travel direction (the face around the edge).
 // M21h: last pinned on-face position and in-plane travel direction (game thread), used when the game starts its
 // ledge state at a face edge.
-std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gfEdgeValid{false};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
+std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gfEdgeValid{false};
+// M21dx: the face and edge point of the last M21dw downward_side wrap, for the way back when it finds no wall.
+std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},geDsBackMs{0};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
 // M21be: last hero position the game reported grounded (gravity block flag 0) during a pinned face hold.
 std::atomic<float> geGroundedP[3]{}; std::atomic<double> geGroundedT{0.0};
@@ -2988,6 +2990,14 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
             for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(i == 1 ? 1.f : 0.f); }
             geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=top_retry dir_y=%.3f p=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), ey, gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()); }
+          // M21dx (run 20261209-201114 10:13:27.326-27.675, VERIFIED-RUNTIME): a M21dw downward_side wrap at the bottom of
+          // the post face (diagonal-down sprint) found no wall (h 42.142) and was cancelled like B (street fall); before M21dw
+          // that edge was skipped as downward and the hero stayed in WS. Such a wrap now goes back to the face it left
+          // (same transfer request), and downward_side stays off for 3 s so the old downward rule applies there.
+          else if (nowMs - geDsMs.load() < 1500 && nowMs - geDsBackMs.load() > 3000 && !geTransfer.load()) { geDsBackMs.store(nowMs);
+            for (int i = 0; i < 3; ++i) { geP[i].store(geDsP[i].load()); geN[i].store(geDsN[i].load()); }
+            geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
+            msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=back_to_face n=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), geDsN[0].load(), geDsN[1].load(), geDsN[2].load()); }
           else { wgiBTaps.fetch_add(1);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=cancel_like_b", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); } } } }
       if (!gfL.launched && !jumped && di < 0.8f && gfL.hopArc.solve(di)) {
@@ -4005,7 +4015,8 @@ bool ledgeWrap(std::uintptr_t requested) {
   // `downward` rule skipped the wrap, the fall played 0.45 s and the wrap came at the next request. With LB held and a
   // horizontal share >= 0.4 the side edge is taken (horizontal part of the travel); M21cn still checks the wall after it.
   const float hs = std::hypot(d[0], d[2]);
-  if (d[1] < -0.7f && wgiLbDown.load() && hs >= 0.4f) { static std::atomic<unsigned> ddLogs{0};
+  if (d[1] < -0.7f && wgiLbDown.load() && hs >= 0.4f && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> ddLogs{0};
+    for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
     if (ddLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_side dir=%.3f,%.3f,%.3f horizontal=%.3f", d[0], d[1], d[2], hs);
     d[1] = 0.f; d[0] /= hs; d[2] /= hs; }
   else if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }

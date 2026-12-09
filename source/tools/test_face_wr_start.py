@@ -670,5 +670,8 @@ aw = open(os.path.join(os.path.dirname(__file__), '..', 'src', 'msm2', 'actor_wr
 assert 'if(!(m->flags&LLMHF_INJECTED)||moved)lastMouseMoveMs.store(' in aw
 print('M21dv PASS')
 
-assert 'if (d[1] < -0.7f && wgiLbDown.load() && hs >= 0.4f) {' in code and 'event=downward_side dir=%.3f,%.3f,%.3f horizontal=%.3f' in code
+assert 'event=downward_side dir=%.3f,%.3f,%.3f horizontal=%.3f' in code
 print('M21dw PASS')
+
+assert 'action=back_to_face n=%.3f,%.3f,%.3f' in code and 'hs >= 0.4f && ms - geDsBackMs.load() > 3000)' in code
+print('M21dx PASS')

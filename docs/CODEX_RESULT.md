@@ -1,3 +1,13 @@
+# M21dx - a downward_side wrap that finds no wall goes back to its face
+
+- Run 20261209-201114 (VERIFIED-RUNTIME): M21dw at 10:13:24.517 wrapped a diagonal-down sprint over the post side corner
+  with no fall (n -0.707,0,0.707 -> 0.707,0,0.707; before M21dw a 0.45 s fall). At 10:13:27.326 the same rule fired at
+  the bottom of the post face (n 0,0,1, y 8.0): no wall (h 42.142) -> cancel like B -> street fall (regression: before,
+  that edge was skipped as downward and the hero stayed in WS).
+- Change (one): within 1.5 s of a downward_side wrap, transfer_no_wall goes back to the face it left (same transfer
+  request, log `action=back_to_face`) and downward_side stays off for 3 s there.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dw/M21dx PASS.
+
 # M21dw - LB diagonal-down travel over a side corner wraps sideways
 
 - Owner re-take logs 20261209-174559 / 174707 / 180219 inspected: vanilla crawl reference sessions (one WS entry and
