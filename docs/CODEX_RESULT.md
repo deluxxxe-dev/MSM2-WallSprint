@@ -1,3 +1,13 @@
+# M21ea - an unrequested pinned fall at a corner starts the LB wrap
+
+- Run 20261209-214202 12:44:10.453-11.543 (VERIFIED-RUNTIME): LB side walk from the post chamfer toward the front face;
+  the game went from locomotion into its fall with no state request (ground_h 0.218, flag 2). ledgeWrap and the M21dz
+  step settle never ran (ground 1.0 m away 0.26 s later, rising to 1.9 m: an edge, not a step); the fall slid the hero
+  world-down for 1.09 s until the fall detector release and a landing on the front face.
+- Change (one): while that pinned fall runs with LB held and no wrap for 1.5 s, the face frame calls the wrap once the
+  game's ground is gone (flag 2, >= 0.75 m); log `fall_kick`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ea PASS.
+
 # M21dz - a step gap fall on the face settles at once
 
 - Run 20261209-183334 09:35:56.057-56.349 (VERIFIED-RUNTIME): on the post face a step gap (game ground 0.098-0.132 m

@@ -2721,6 +2721,21 @@ void landCarryStep(float* q,const float* n,float dt,double now){
 // owner's 02:28:00 slide). For 1.5 s after a face landing, while the game is in that fall and reports 0.02-0.6 m above its
 // ground, the MOD lowers the hero (and the plane) along the face normal toward that ground and removes the game's
 // world-down in-plane step; at most 0.6 m per landing.
+// M21ea (run 20261209-214202 12:44:10.453-11.543, VERIFIED-RUNTIME): LB side walk from the post chamfer n -0.707,0,0.707
+// toward the front face: the game went from locomotion straight into its fall with no state request (ground_h 0.218,
+// flag 2), so ledgeWrap never ran; the fall slid the hero world-down 1.09 s (ground 0.2 -> 1.9 m) until the fall detector
+// release and a landing on the front face. While that pinned fall runs with LB held and no wrap for 1.5 s, the wrap is
+// started from the face frame once the game's ground is gone (flag 2, >= 0.75 m, the M21di edge threshold).
+bool ledgeWrap(std::uintptr_t requested); extern std::uintptr_t wrRequestImage;
+void fallWrapKick(){
+  static std::uint64_t kickMs=0; static std::atomic<unsigned> kickLogs{0};
+  if(gHeroClassStateRva.load()!=0xB44E0B0||!gfPinnedNow.load()||gfFaceAirNow.load()||!wgiLbDown.load()||gbAddr<=0x5F4||!wrRequestImage||killed.load())return;
+  const std::uint64_t ms=GetTickCount64(); if(ms-geLedgeWrapMs.load()<1500||ms-kickMs<1500)return;
+  float gh=-1.f; std::uint8_t gfl=0xFF; msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);
+  if(gfl!=2||!std::isfinite(gh)||gh<0.75f)return;
+  kickMs=ms; const bool started=ledgeWrap(wrRequestImage+0xB44E0B0);
+  if(kickLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=fall_kick ground_h=%.3f flag=%u started=%u",gh,unsigned(gfl),unsigned(started));
+}
 void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   double land=gfFaceLandingTime.load(); std::uintptr_t c=gHeroClassStateRva.load();
   float h=-1.f; std::uint8_t fl=0;
@@ -3485,6 +3500,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         else{gfL.landHold=false;msm2::writeLog("WS_FACE_JUMP_HOLD event=end state=0x%llx",(unsigned long long)gHeroClassStateRva.load());}}}
     landCarryStep(q,n0,dt,qpcSec(now));
     landFallSettle(q,p0,n0,dt,qpcSec(now));
+    fallWrapKick();   // M21ea
     float dq = (q[0] - p0[0]) * n0[0] + (q[1] - p0[1]) * n0[1] + (q[2] - p0[2]) * n0[2];
     // M10z-r13: no 0.6 m cap (game-native face jump)
     float want = dq < -0.05f ? -0.05f : dq > 40.f ? 40.f : dq; for (int i = 0; i < 3; ++i) q[i] += (want - dq) * n0[i];

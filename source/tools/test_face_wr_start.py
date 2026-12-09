@@ -681,3 +681,6 @@ print('M21dy PASS')
 
 assert 'const double gapWait=c==0xB44E0B0?0.0:0.2;' in code and 'if(gapSince>0&&now-gapSince>=gapWait){' in code
 print('M21dz PASS')
+
+assert 'void fallWrapKick(){' in code and 'fallWrapKick();   // M21ea' in code and 'event=fall_kick ground_h=%.3f flag=%u started=%u' in code
+print('M21ea PASS')
