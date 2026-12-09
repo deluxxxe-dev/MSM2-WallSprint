@@ -1,3 +1,21 @@
+# M21dh - LB wrap onto the surface the hero is blocked by (mover contact normal)
+
+- M21dg runtime (20261209-144946): no `WS_FACE_BLOCKED_SCAN` came, because the hero shook 0.15 m along the face normal
+  while blocked at a street corner (-108.66,2.386,36.65 on a wall n 0,0,1). M21dg-r1: the travel is measured in the face
+  plane only.
+- Evidence (OBSERVED-CORRELATION, Claude, external read-only ReadProcessMemory of the mover X = gravity block - 0x5F4
+  while the game ran, keyboard A pushed into that corner):
+  - idle: no unit vector at X+0x16C;
+  - pushing into the corner: X+0x160 point -108.200,2.387,37.948, X+0x16C normal -1,0,0 (a vertical wall 0.46 m to the
+    right of the hero), copies at +0x3E8/+0x3F4 and +0x46C/+0x478; an earlier push read n -0.565,0.825,0.025;
+  - after the release the normal is gone.
+- Change (one): while pinned, LB held, stick > 0.5 and < 0.05 m in-plane travel for 200 ms, a contact normal at X+0x16C
+  steeper than 50 deg to the face, with its point within 1.2 m, requests the face transfer onto it (n.y >= 0.7 -> world
+  up with the wrap hold, as the re-pin). Not within 1 s of a transfer or a hold start. Without LB: log only
+  (`WS_FACE_BLOCKED_WRAP event=lb_not_held`), the hero stands against it (owner spec).
+- Open: the contact layout is a correlation from two pushes; the in-game wrap is to be checked next.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dg/M21dh PASS.
+
 # M21dg diagnostic - mover normals while the hero is blocked on a face
 
 - M21df runtime (20261209-143053, 20261209-143446): the street-level stuck case did not recur (the route went another

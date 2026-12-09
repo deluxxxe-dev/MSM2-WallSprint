@@ -619,3 +619,7 @@ print('M21df PASS')
 
 assert 'airFacingStep();blockedScanStep(A);' in code and 'WS_FACE_BLOCKED_SCAN lb=%u' in code
 print('M21dg PASS')
+
+assert 'const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f;' in code and 'WS_FACE_BLOCKED_WRAP event=request' in code
+assert 'if(!wgiLbDown.load()){if(!lbLogged' in code
+print('M21dh PASS')

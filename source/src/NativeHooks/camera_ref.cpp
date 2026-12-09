@@ -2440,16 +2440,39 @@ void faceAxesStoreCb(void* raw){auto& c=*static_cast<FaceAxesStore*>(raw);
 // M21dg diagnostic (read-only; runtime 20261209-143446 05:37:33-05:39:29, VERIFIED-RUNTIME): walking down the wall n 0,0,1
 // the hero stopped against a stone band at y 33.4 (screenshot: the band juts out of the glass). With LB (and LB+Shift) the
 // game made no wall-run request there (the concave transfer starts only from that request, |n.y| < 0.3), so no wrap.
-// To find a contact normal of the blocking surface, every unit 3-vector in the mover X (gravity block - 0x5F4,
-// +0x000..+0x7FF) is logged once per blocked episode: pinned, stick > 0.5, < 0.05 m travel for 400 ms. Cap 10 dumps.
+// Every unit 3-vector in the mover X (gravity block - 0x5F4, +0x000..+0x7FF) is logged once per blocked episode.
+// M21dg-r1 (runtime 20261209-144946 05:52:28-05:53:40): the hero shook 0.15 m along the face normal while blocked at a
+// street corner, so the travel is measured in the face plane only.
+// M21dh (same run, external read-only reads of X while pushing A into that corner, OBSERVED-CORRELATION): only while the
+// hero pushed into an obstacle X+0x160 held a contact point and X+0x16C its unit normal (copies at +0x3E8/+0x3F4 and
+// +0x46C/+0x478): point -108.200,2.387,37.948 n -1,0,0 (a wall 0.46 m to the right of the hero at -108.660,2.386,36.649);
+// on a slope-faced obstacle n -0.565,0.825,0.025; gone after the key release. With LB held, a blocked hero whose contact
+// normal is steeper than 50 deg to the face (and within 1.2 m) now transfers onto that surface like a concave wrap
+// (n.y >= 0.7 -> world up, as the re-pin); without LB nothing changes (it stands against it, owner spec).
+extern std::atomic<std::uint64_t> gfRepinBlendUntilMs;
 void blockedScanStep(const float* p){
-  static std::uint64_t since=0;static float p0[3]{};static bool dumped=false;static std::atomic<unsigned> dumps{0};
+  static std::uint64_t since=0;static float p0[3]{};static bool dumped=false,wrapped=false,lbLogged=false;static std::atomic<unsigned> dumps{0},wrapLogs{0};
   const std::uint64_t ms=GetTickCount64();const float sx=wgiLx.load(),sy=wgiLy.load();
-  if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||sx*sx+sy*sy<0.25f||gbAddr<=0x5F4){since=0;dumped=false;return;}
-  if(!since||std::hypot(p[0]-p0[0],p[1]-p0[1],p[2]-p0[2])>=0.05f){since=ms;dumped=false;std::memcpy(p0,p,sizeof p0);return;}
+  if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||gfWalkoffActive.load()||sx*sx+sy*sy<0.25f||gbAddr<=0x5F4){since=0;dumped=wrapped=lbLogged=false;return;}
+  const float n0[3]={gfN0[0].load(),gfN0[1].load(),gfN0[2].load()};float dv[3]={p[0]-p0[0],p[1]-p0[1],p[2]-p0[2]};
+  const float dn=dv[0]*n0[0]+dv[1]*n0[1]+dv[2]*n0[2];for(int i=0;i<3;++i)dv[i]-=dn*n0[i];
+  if(!since||std::hypot(dv[0],dv[1],dv[2])>=0.05f){since=ms;dumped=wrapped=lbLogged=false;std::memcpy(p0,p,sizeof p0);return;}
+  if(ms-since<200)return;
+  float cp[6];const bool cok=msm2::readMemory(gbAddr-0x5F4+0x160,cp,sizeof cp)&&std::isfinite(cp[0]+cp[1]+cp[2]+cp[3]+cp[4]+cp[5]);
+  const float* cn=cp+3;const float cl=cok ? cn[0]*cn[0]+cn[1]*cn[1]+cn[2]*cn[2]:0.f;
+  const float cd=cok ? std::hypot(cp[0]-p[0],cp[1]-p[1],cp[2]-p[2]):1e9f,c=cok ? cn[0]*n0[0]+cn[1]*n0[1]+cn[2]*n0[2]:1.f;
+  const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f;
+  const std::uint64_t tms=geTransferMs.load(),hs=geHoldStartMs.load();const bool settling=(tms&&ms-tms<1000)||(hs&&ms-hs<1000);
+  if(contact&&!wrapped&&!settling){
+    if(!wgiLbDown.load()){if(!lbLogged&&wrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_BLOCKED_WRAP event=lb_not_held n=%.3f,%.3f,%.3f angle_deg=%.1f",cn[0],cn[1],cn[2],std::acos(std::fmax(-1.f,std::fmin(1.f,c)))*57.2958f);lbLogged=true;}
+    else{const bool top=cn[1]>=0.7f;const float worldUp[3]={0.f,1.f,0.f};const float* tn=top ? worldUp:cn;
+      if(!geTransfer.exchange(true)){for(int i=0;i<3;++i){geP[i].store(cp[i]);geN[i].store(tn[i]);}
+        if(top){geWrapHold.store(true);geLedgeWrapMs.store(ms);}
+        geVetoUntilMs.store(ms+1500);geReqSeq.fetch_add(1);gfRepinBlendUntilMs.store(ms+600);wrapped=true;
+        if(wrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_BLOCKED_WRAP event=request kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f dist=%.2f angle_deg=%.1f blocked_ms=%llu",top ? "world_up":std::fabs(cn[1])<0.3f ? "wall":"slope",cn[0],cn[1],cn[2],cp[0],cp[1],cp[2],cd,std::acos(std::fmax(-1.f,std::fmin(1.f,c)))*57.2958f,(unsigned long long)(ms-since));}}}
   if(dumped||ms-since<400||dumps.fetch_add(1)>=10)return;
   dumped=true;static float xs[512];if(!msm2::readMemory(gbAddr-0x5F4,xs,sizeof(xs)))return;
-  char line[1800];int len=std::snprintf(line,sizeof(line),"WS_FACE_BLOCKED_SCAN lb=%u stick=%.2f,%.2f p=%.3f,%.3f,%.3f n0=%.3f,%.3f,%.3f units=",unsigned(wgiLbDown.load()),sx,sy,p[0],p[1],p[2],gfN0[0].load(),gfN0[1].load(),gfN0[2].load());
+  char line[1800];int len=std::snprintf(line,sizeof(line),"WS_FACE_BLOCKED_SCAN lb=%u stick=%.2f,%.2f p=%.3f,%.3f,%.3f n0=%.3f,%.3f,%.3f units=",unsigned(wgiLbDown.load()),sx,sy,p[0],p[1],p[2],n0[0],n0[1],n0[2]);
   for(int i=0;i+2<512&&len>0&&len<int(sizeof(line))-48;++i){const float l=xs[i]*xs[i]+xs[i+1]*xs[i+1]+xs[i+2]*xs[i+2];
     if(std::isfinite(l)&&std::fabs(l-1.f)<0.02f&&std::fabs(xs[i])<=1.f&&std::fabs(xs[i+1])<=1.f)len+=std::snprintf(line+len,sizeof(line)-len," %x:%.3f,%.3f,%.3f",i*4,xs[i],xs[i+1],xs[i+2]);}
   msm2::writeLog("%s",line);
