@@ -7,6 +7,11 @@
 - Change (one): a pinned game fall that has not moved (< 0.5 m/s) for 1.5 s with the game ground > 0.75 m away is
   cancelled like B (log `stuck_fall`). The underside distance threshold is the next step.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ee PASS.
+- Runtime 20261209-233447 (VERIFIED-RUNTIME): same route; underside wrap 14:37:01.237, no surface at the check (h 1.515,
+  vy -5.77 at the start), way back; the hero had meanwhile risen under the panel (y 8.85, z 116.47), then slid down the
+  old plane to the street: 14:37:05.091 `stuck_fall ... speed=0.044` -> B cancel -> landing -> idle on the street at
+  14:37:07.630 (was 11 s+ stuck). M21ee: PASS.
+- M21ef change (one): for an underside hold (n.y < -0.9) the no-wall limit is 3 m instead of 1.5 m.
 
 # M21ed - LB straight-down travel wraps onto the underside (experiment)
 

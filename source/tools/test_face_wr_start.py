@@ -699,3 +699,6 @@ print('M21ed PASS')
 
 assert 'WS_FACE_FALL event=stuck_fall action=cancel_like_b ground_h=%.3f speed=%.3f' in code
 print('M21ee PASS')
+
+assert 'const float wallMax = gfN0[1].load() < -0.9f ? 3.f : 1.5f;' in code
+print('M21ef PASS')
