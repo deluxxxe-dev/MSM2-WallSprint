@@ -7,6 +7,11 @@
 - Change (one): while that pinned fall runs with LB held and no wrap for 1.5 s, the face frame calls the wrap once the
   game's ground is gone (flag 2, >= 0.75 m); log `fall_kick`.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ea PASS.
+- Runtime (DLL 22:02:58, VERIFIED-RUNTIME): M21dz verified - 220610 13:08:20.495 step gap fall (h 0.047-0.064) settled
+  at once (`step_gap gap_ms=0`), landing move 70 ms later (was 0.29 s in 183334). Corner falls 220859 13:11:07.383
+  (h 0.411) and 221132 13:13:44.509 (h 0.480): settle at once, the walk re-pin onto n 0,0,1 110 ms later, 329 ms
+  transfer blend, landing move after 0.67 s (was 1.09 s with a fall-detector release in 214202). The ground stayed
+  under 0.75 m, so M21ea did not fire (not yet runtime-verified). Remaining: the fall pose during that transfer blend.
 
 # M21dz - a step gap fall on the face settles at once
 
