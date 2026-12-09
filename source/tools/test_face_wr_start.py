@@ -718,3 +718,5 @@ assert 'blockedScanStep(A);stuckStateStep(A);' in code and 'sx*sx+sy*sy<0.25f||s
 print('M21em PASS')
 assert 'geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); }' in code and 'fc >= 0.6428f && fc < 0.985f' in code and 'WS_FACE_LAND_STUCK event=hang_way_back' in code and '(!wayBackMs || tms - wayBackMs > 10000)' in code
 print('M21en PASS')
+assert '&& std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f;' in code
+print('M21en-r1 PASS')

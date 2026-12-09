@@ -4588,7 +4588,8 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
             static std::uint64_t wayBackMs = 0; const std::uint64_t trMs = geTransferMs.load();
             float fn[3], fp[3]; for (int i = 0; i < 3; ++i) { fn[i] = geFromN[i].load(); fp[i] = geFromP[i].load(); }
             const float fc = fn[0] * gfN0[0].load() + fn[1] * gfN0[1].load() + fn[2] * gfN0[2].load(), fl = std::hypot(fn[0], fn[1], fn[2]);
-            const bool back = gfPinnedNow.load() && trMs && tms - trMs < 8000 && (!wayBackMs || tms - wayBackMs > 10000) && fl > 0.99f && fl < 1.01f && fc >= 0.6428f && fc < 0.985f && std::isfinite(fp[0] + fp[1] + fp[2]);
+            const bool back = gfPinnedNow.load() && trMs && tms - trMs < 8000 && (!wayBackMs || tms - wayBackMs > 10000) && fl > 0.99f && fl < 1.01f && fc >= 0.6428f && fc < 0.985f && std::isfinite(fp[0] + fp[1] + fp[2])
+              && std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f;   // M21en-r1: 20261210-023611 17:40:26 the old face was 2.53 m away -> transfer_no_wall
             if (back && !geTransfer.exchange(true)) { wayBackMs = tms;
               for (int i = 0; i < 3; ++i) { geP[i].store(fp[i]); geN[i].store(fn[i]); }
               geVetoUntilMs.store(tms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(tms + 600);

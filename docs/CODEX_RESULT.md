@@ -1,3 +1,12 @@
+# M21en runtime + M21en-r1
+
+- Run 20261210-023611 (VERIFIED-RUNTIME): same chamfer at x -181: walk re-pin 17:40:21.221, rest, 17:40:26.266
+  `hang_way_back n=0,0,1 since_transfer_ms=4969`, transfer back with standoff 2.531 m (the hero stood at z 117.83, the
+  base face is at z 115.33; mover contact normal 0,-0.921,-0.391 at y 8.75 z 119.00), then 17:40:26.659
+  `transfer_no_wall h=1.820 ... cancel_like_b`. M21en fired but could not help at that distance (0.5 s later cancel).
+- M21en-r1 (one change): the way back only when the hero is < 1 m from the old face plane; else cancel like B at once.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21en-r1 PASS.
+
 # M21en - a hang right after a shallow face transfer goes back to the previous face
 
 - Run 20261210-021527 (VERIFIED-RUNTIME): base face n 0,0,1 (z 115.3) under the post, climbing x -177..-180: walk re-pin
