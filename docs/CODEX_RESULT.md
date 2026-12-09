@@ -1,3 +1,13 @@
+# M21dm - landing settle also in the zip air state; M21dl runtime pass
+
+- M21dl VERIFIED-RUNTIME (20261209-160316 07:05:37.958): same chamfer spot, `WS_FACE_LAND_SETTLE event=start h=1.458`,
+  hand-off and landing 0.64 s after the zip landing (before 1.1 s). The settle only began at 38.406 because the game
+  stayed in its zip air 0xB45D6B0 for 0.43 s.
+- Same run, not changed: a zip that ended past the face's real end (07:05:55.7, game ground 4.04 m, no LB) fell 4 m along
+  the face gravity to the next surface (no-LB spec: no wrap); M21dj hand-off at landing again at 07:06:06.170 and 16.653.
+- Change (one): the landing settle window includes 0xB45D6B0.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dm PASS (M21cd assertion updated).
+
 # M21dl - landing settle up to 1.5 m (R4 zip landing lag, second cause); M21dj runtime pass
 
 - M21dj VERIFIED-RUNTIME (20261209-155029 06:53:26.775): `WS_LAND_HANDOFF event=override since_face_land_ms=0

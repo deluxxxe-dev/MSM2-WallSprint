@@ -519,7 +519,7 @@ print('M21cb PASS')
 assert 'WS_FACE_LAND_STUCK event=cancel_like_b' in code and 'if (++swaps == 20) { wgiBTaps.fetch_add(1);' in code
 print('M21cc PASS')
 
-assert '(c==0xB44E0B0||c==0xB459DD0)&&gbAddr>0x5F4' in code
+assert '(c==0xB44E0B0||c==0xB459DD0||c==0xB45D6B0)&&gbAddr>0x5F4' in code
 print('M21cd PASS')
 
 assert '// M21ce (log 20261209 16:44:59.878' in code and 'M21ba/M21cd settle window never opened' in code
@@ -636,3 +636,6 @@ print('M21dk PASS')
 
 assert 'constexpr float kSettleMax=1.5f;' in code and 'h<kSettleMax&&gfL.lfsMoved<kSettleMax' in code and 'kSettleMax-gfL.lfsMoved' in code
 print('M21dl PASS')
+
+assert 'now-land<1.5&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0||c==0xB45D6B0)' in code
+print('M21dm PASS')

@@ -2655,7 +2655,10 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   // M21cd (log 20261209 16:32:56-33:06, VERIFIED-RUNTIME): past the top edge the hero landed on the parapet 0.35-0.43 m
   // above the game's ground (flag 2); M21by keeps the game in its landing 0xB459DD0, so this settle (fall state only) never
   // ran and the hero shook 0.13 m along the normal in a 1.8 s landing/fall loop. The settle also runs in the landing.
-  bool window=land>0&&now-land<1.5&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0)&&gbAddr>0x5F4&&dt>0.f&&dt<0.1f;
+  // M21dm (log 20261209-160316 07:05:37.958-38.406, VERIFIED-RUNTIME): after a zip landing 1.458 m above the game's ground
+  // the game stayed in its zip air 0xB45D6B0 for 0.43 s (hand-off skipped above 1 m), so the settle waited for the fall
+  // state. The landing window also covers the zip air state.
+  bool window=land>0&&now-land<1.5&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0||c==0xB45D6B0)&&gbAddr>0x5F4&&dt>0.f&&dt<0.1f;
   // M21dk (log 20261209-153529 06:38:48.7-53.0, VERIFIED-RUNTIME): walking on the face 3 s after a landing, the hero
   // reached a part of the face whose real surface lies 0.55 m further in (game ground X+0x440 = 0.546-0.547, flag 2,
   // constant over 3 m of travel: a parallel step, not an edge). The plane kept the hero 0.55 m above it: fall/landing-move
