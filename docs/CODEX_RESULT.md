@@ -1,3 +1,17 @@
+# M21eq - the crawl start is refused while the ground entry is armed
+
+- Run 20261210-033658 (VERIFIED-RUNTIME, keyboard): ALT (the game's dodge) on the face at y 25.5 -> `WS_DODGE_CANCEL
+  event=b_tap` -> B cancel -> landing on the wall ledge at y 9 (M21ao keyboard dodge cancel: PASS). Then Shift+W from the
+  ledge into the wall 0.5 m away: loco 18:40:26.588 -> crawl start 0xB4635E0 (26.616) -> 0xB463E40 -> 0xB465FB0 -> WR
+  0xB467FD0 -> old WR path `armed test=2` -> 0xB465AB0 -> crawl idle 0xB463C10, hold start 28.515: the hero stayed
+  crouched (screen) and W moved it in the crawl (0xB4635E0/0xB463E40, ~2 m/s).
+- An automatic A in the crawl (M21l, `WALLSPRINT_WS_CRAWL_STAND`) was switched off by the owner (M21n: the automatic jump
+  to stand looked unnatural), so it is not used. Tried and reverted before commit: the same A from the per-frame step.
+- Change (one): in the entry callback (no hold, entry armed) the crawl start request 0xB4635E0 is refused, so the run goes
+  on to the game's WR request = the standing ground entry; at most 30 refusals per 1.5 s (no freeze), log
+  `WS_GROUND_ENTRY event=crawl_refused`. HYPOTHESIS until the runtime check.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eq PASS.
+
 # Runtime M21ep build (run 20261210-033132, no code change)
 
 - Side walk-off without LB, then RMB+A during the slide: 18:34:23.025 landing re-pin with LB at 69.6 deg onto the

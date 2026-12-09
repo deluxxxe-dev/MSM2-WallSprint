@@ -4326,6 +4326,16 @@ bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t request
 bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "entry");
   if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
+  // M21eq (run 20261210-033658 18:40:26.616, VERIFIED-RUNTIME): a sprint from a ledge into a wall 0.5 m away went loco ->
+  // crawl start 0xB4635E0 within 28 ms, then the game's WR from the crawl -> the old WR path -> the hold stayed in the crawl
+  // (crouched, ~2 m/s). The automatic A that stood the hero up was turned off by the owner (M21n: unnatural jump). With the
+  // entry armed the crawl start is refused so the run goes on to the game's WR request (the standing ground entry);
+  // after 30 refusals within 1.5 s it is allowed again (no freeze, M21j).
+  if (allow && requested == wrRequestImage + 0xB4635E0 && geArmedNow.load()) {
+    static std::uint64_t winMs = 0; static unsigned refused = 0; static std::atomic<unsigned> crLogs{0}; const auto now = GetTickCount64();
+    if (!winMs || now - winMs > 1500) { winMs = now; refused = 0; }
+    if (refused < 30) { ++refused; if (crLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=crawl_refused n=%u state=0x%llx", refused, (unsigned long long)gHeroClassStateRva.load()); return false; }
+  }
   if (requested != wrRequestImage + kWrStateRva) return allow;
   if (!wrCtxCaptured) wrCaptureContext(owner, context);
   auto ms = GetTickCount64();

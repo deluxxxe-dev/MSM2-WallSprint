@@ -724,3 +724,5 @@ assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:cok 
 print('M21eo PASS')
 assert 'if(quiet>=3&&originalDistance > -0.3f){active=false;historyReset();return 2;}return 0;}' in code
 print('M21ep PASS')
+assert 'if (allow && requested == wrRequestImage + 0xB4635E0 && geArmedNow.load()) {' in code and 'WS_GROUND_ENTRY event=crawl_refused' in code and 'if (refused < 30)' in code
+print('M21eq PASS')
