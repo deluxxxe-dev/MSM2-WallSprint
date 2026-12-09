@@ -581,3 +581,7 @@ assert 'if (std::isfinite(c) && c < 0.6428f && !wgiLbDown.load()) { static std::
 print('M21cu PASS')
 
 print('M21cv PASS')
+
+assert 'const bool top = n[1] >= 0.7f; const float worldUp[3] = {0.f, 1.f, 0.f}; const float* tn = top ? worldUp : n;' in code
+assert 'stop("slope_kept", n)' not in code
+print('M21cw PASS')

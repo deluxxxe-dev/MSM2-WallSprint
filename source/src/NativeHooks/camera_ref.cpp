@@ -2743,15 +2743,17 @@ void repinStep() {
   // M21ct (log 20261209-074422 22:46:41.99): a 45 deg building chamfer next to a face read c just below cos 45 and the
   // landing kept the old gravity on the face (10 fall/landing swaps, slow slide). Shallow now means <= 50 deg.
   if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else { stableSince = 0; return; } }
-  const bool wall = std::fabs(n[1]) < 0.3f, top = n[1] > 0.99f;
-  if (!wall && !top) { stop("slope_kept", n); return; }
-  if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(b[i]); geN[i].store(n[i]); }
+  // M21cw (log 20261209-092918 00:31:56-32:18): a shallow surface tilted 23 deg down from the face (n 0,-0.391,0.920) was
+  // `slope_kept` and the hero looped fall/landing on it. The owner spec follows every shallow change, so any normal is a
+  // target; one within ~45 deg of world up (n.y >= 0.7) is ordinary ground: world up, and the hold ends after the blend.
+  const bool top = n[1] >= 0.7f; const float worldUp[3] = {0.f, 1.f, 0.f}; const float* tn = top ? worldUp : n;
+  if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(b[i]); geN[i].store(tn[i]); }
     if (top) { geWrapHold.store(true); geLedgeWrapMs.store(ms); }
     geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
   if (landing) { gfRepinArmMs.store(0); }
   stableSince = 0;
   if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=request mode=%s kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f angle_deg=%.1f since_land_ms=%llu",
-    landing ? "landing" : "walk", top ? "world_up" : "wall", n[0], n[1], n[2], b[0], b[1], b[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, landing ? (unsigned long long)(ms - arm) : 0ULL);
+    landing ? "landing" : "walk", top ? "world_up" : std::fabs(n[1]) < 0.3f ? "wall" : "slope", n[0], n[1], n[2], b[0], b[1], b[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, landing ? (unsigned long long)(ms - arm) : 0ULL);
 }
 void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   auto tr = gfTransform.load(std::memory_order_relaxed);

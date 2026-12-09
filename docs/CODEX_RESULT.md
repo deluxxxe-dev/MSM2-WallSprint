@@ -1,3 +1,14 @@
+# M21cw - shallow re-pin follows any surface normal
+
+- Runtime M21cv (log 20261209-092918 00:31:35-32:19, VERIFIED-RUNTIME, keyboard): the chamfer -> face step now re-pins
+  while walking (`REPIN mode=walk n=0,0,1 angle_deg=47.6`, no walk-off fall; before M21cv it needed a 3.4 m fall). Later
+  the hero reached a surface tilted 23 deg down from the face (n 0,-0.391,0.920): `slope_kept` every ~170 ms (20 log
+  lines) and a 1.9 s fall/landing loop there (`PINNED_FALL ground_h 0.22 air_flag 2`).
+- Change (one): a shallow target is no longer limited to walls / world up. n.y >= 0.7 (within ~45 deg of world up) is
+  ordinary ground: target world up with the wrap hold flag, so the hold ends after the blend (M21an); any other normal is
+  followed as it is (`kind=slope` in the log when |n.y| >= 0.3).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cw PASS.
+
 # M21cv - walk re-pin also with a near ground in the game's air flag
 
 - Runtime M21cu build (log 20261209-091702 00:19:31-20:05, VERIFIED-RUNTIME, keyboard): regression route unchanged
