@@ -566,12 +566,12 @@ print('M21cq-r1 PASS')
 assert '  gfRepinArmMs.store(GetTickCount64());' in code
 assert 'if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; }' in code
 assert 'float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;' in code
-assert 'if (c >= 0.985f) { if (landing) stop("same_surface", n); return; }' in code
+assert 'if (c >= 0.985f) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }' in code
 assert code.count('  repinStep();') == 1
 print('M21cr PASS')
 
 assert 'if ((tr && ms - tr < 1000) || (hs && ms - hs < 1000) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }' in code
-assert 'if (fl > 1 && !(fl == 2 && std::isfinite(gh) && gh > 0.f && gh < 0.75f)) { stableSince = 0; return; } }' in code
+assert 'if (fl > 1 && !(fl == 2 && std::isfinite(gh) && gh > 0.f && gh < 0.75f)) { stableSince = 0; return; }' in code and 'nearAir = fl == 2; }' in code
 print('M21cs PASS')
 
 assert 'if (c < 0.6428f) { if (landing) {' in code and 'if (c < 0.7071f)' not in code
@@ -599,3 +599,6 @@ print('M21cz PASS')
 
 assert 'int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&' in code and 'nearGroundWait=ngMs-ngSince<1000;' in code
 print('M21da PASS')
+
+assert 'if (ms - stableSince < (nearAir ? 1u : 150u)) return;' in code and 'event=near_skip why=%s' in code
+print('M21db PASS')

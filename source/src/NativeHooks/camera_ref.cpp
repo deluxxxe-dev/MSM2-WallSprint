@@ -2752,17 +2752,23 @@ void repinStep() {
   if (killed.load() || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) { if (landing) stop("disabled", nullptr); return; }
   if (landing && ms - arm > 1500) { stop("expired", nullptr); return; }
   if (!gfPinnedNow.load() || gfFaceAirNow.load() || gbAddr <= 0x5F4) return;
+  // M21db: walking with the game's ground near but air flag 2 (M21da wait), the stable wait is one frame.
+  bool nearAir = false;
+  // M21db diagnostic: why a near-ground walk frame did not re-pin (rate limited).
+  auto diag = [&](const char* why, const float* dn, float dc) { static std::uint64_t dMs = 0; static std::atomic<unsigned> dLogs{0};
+    if (nearAir && ms - dMs > 100 && dLogs.fetch_add(1) < 60) { dMs = ms; msm2::writeLog("WS_FACE_REPIN event=near_skip why=%s n=%.3f,%.3f,%.3f c=%.3f", why, dn ? dn[0] : 0.f, dn ? dn[1] : 0.f, dn ? dn[2] : 0.f, dc); } };
   if (!landing) { const std::uint64_t tr = geTransferMs.load(), hs = geHoldStartMs.load();
     if ((tr && ms - tr < 1000) || (hs && ms - hs < 1000) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }
     // M21cv (log 20261209-091702 00:19:57-20:05): at a shallow convex edge (face -> 45 deg chamfer) the game kept a 1.9 s
     // fall/landing loop with air flag 2 and its ground 0.33-0.57 m away along the gravity, so the grounded-only check never
     // ran. A near ground (< 0.75 m) counts as standing for this check.
     std::uint8_t fl = 0xFF; float gh = -1.f; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4);
-    if (fl > 1 && !(fl == 2 && std::isfinite(gh) && gh > 0.f && gh < 0.75f)) { stableSince = 0; return; } }
+    if (fl > 1 && !(fl == 2 && std::isfinite(gh) && gh > 0.f && gh < 0.75f)) { stableSince = 0; return; }
+    nearAir = fl == 2; }
   float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;
   const float* n = b + 3; const float l = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
   if (!std::isfinite(l) || std::fabs(l - 1.f) > 0.02f || !std::isfinite(b[0] + b[1] + b[2])) { stableSince = 0; return; }
-  for (int k = 1; k < 9; ++k) { const float* m = b + 3 + 3 * k; if (!(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0.996f)) { stableSince = 0; return; } }
+  for (int k = 1; k < 9; ++k) { const float* m = b + 3 + 3 * k; if (!(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0.996f)) { diag("mixed_normals", m, n[0] * m[0] + n[1] * m[1] + n[2] * m[2]); stableSince = 0; return; } }
   // M21cz (log 20261209-100555 01:42:48.61): after a 123 m face fall the landing re-pin took a probe hit 33 m from the hero
   // (standoff 33.05), the transfer found no wall and WS was cancelled. The probe hit must be near the capsule's
   // low centre (X+0x190). M21cz-r1 (log 20261209-105517 01:57:33.77): the walk re-pin at the chamfer -> face step read
@@ -2770,13 +2776,13 @@ void repinStep() {
   // to the target plane (the transfer standoff), < 1.5 m.
   { float lc[3]; const bool lok = msm2::readMemory(gbAddr - 0x5F4 + 0x190, lc, sizeof lc);
     const float pd = lok ? std::fabs((lc[0] - b[0]) * n[0] + (lc[1] - b[1]) * n[1] + (lc[2] - b[2]) * n[2]) : 1e9f;
-    if (!(pd < 1.5f)) { static std::atomic<unsigned> farLogs{0}; static std::uint64_t farLogMs = 0;
+    if (!(pd < 1.5f)) { diag("probe_far", n, pd); static std::atomic<unsigned> farLogs{0}; static std::uint64_t farLogMs = 0;
       if (ms - farLogMs > 1000 && farLogs.fetch_add(1) < 20) { farLogMs = ms; msm2::writeLog("WS_FACE_REPIN event=probe_far mode=%s plane_dist=%.2f", landing ? "landing" : "walk", pd); }
       stableSince = 0; return; } }
   if (!stableSince || !(n[0] * lastN[0] + n[1] * lastN[1] + n[2] * lastN[2] >= 0.9995f)) { stableSince = ms; std::memcpy(lastN, n, sizeof lastN); return; }
-  if (ms - stableSince < 150) return;
+  if (ms - stableSince < (nearAir ? 1u : 150u)) return;
   const float c = n[0] * gfN0[0].load() + n[1] * gfN0[1].load() + n[2] * gfN0[2].load();
-  if (c >= 0.985f) { if (landing) stop("same_surface", n); return; }
+  if (c >= 0.985f) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }
   // M21ct (log 20261209-074422 22:46:41.99): a 45 deg building chamfer next to a face read c just below cos 45 and the
   // landing kept the old gravity on the face (10 fall/landing swaps, slow slide). Shallow now means <= 50 deg.
   if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else { stableSince = 0; return; } }

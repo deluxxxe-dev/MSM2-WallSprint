@@ -1,3 +1,13 @@
+# M21db - near-ground walk re-pin needs one stable frame (+ skip diagnostic)
+
+- Log 20261209-113037 (VERIFIED-RUNTIME, test input): M21da worked at the first step (`near_ground_wait ground_h=0.684`,
+  then walk re-pin to the chamfer). At the chamfer -> face step the wait began at ground 0.143 m but ended after 0.31 s
+  (ground no longer near) without a re-pin, and the hero fell 4.4 m (landing re-pin 47.6 deg).
+- Change (one): in walk mode with air flag 2 and ground < 0.75 m the stable-probe wait is one frame instead of 150 ms.
+  Diagnostic: `WS_FACE_REPIN event=near_skip why=mixed_normals|same_surface|probe_far` (near-ground frames, every
+  100 ms, cap 60).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21db PASS.
+
 # M21da - walk-off waits while the game's ground is near
 
 - Log 20261209-111818 (VERIFIED-RUNTIME, test input): no `probe_far`; at the chamfer -> face step the game left ground
