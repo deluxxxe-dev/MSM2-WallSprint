@@ -1,3 +1,19 @@
+# Runtime notes, run 20261210-015950 (no code change)
+
+- Building corner at (-174, 1, 173.4) (VERIFIED-RUNTIME 16:56:45-48 of run 015147): standstill RMB+S on the wall
+  n -0.27,0,0.96 -> ledge transfer to the side face n -0.96,0,-0.27, `settle_end reason=no_ground`, way back, then
+  `transfer_no_wall ... action=cancel_like_b` -> B cancel -> landing on the street. Ends safely; no hang.
+- Slanted canopy south of the post, x -178.6 (VERIFIED-RUNTIME 17:08:47-17:11:23): sprint entry on the base face
+  n 0,0,1 at z 115.3, climb, slope repin (23 deg, no LB) onto n 0,-0.391,0.920: PASS for the shallow rule.
+  Open: after the stick was released on that face the game state flickered fall/landing every frame for ~0.2 s
+  (08.731-08.939, `PINNED_FALL ... ground_h=-0.558`, `LAND_HANDOFF override`), then settled. Open: the camera sat at
+  the hero's head under the canopy looking at the sky (camera collision), no view of the face.
+- Same face, walking up: blocked by n 0,1,0 at 113 deg -> `lb_not_held` (no wrap), as specified; RMB+W -> world_up wrap
+  (17:11:23.295, point -176.56,9.00,118.60) -> restore. PASS. Open (HYPOTHESIS, WS cause not shown): with W still held
+  the hero walked on to (-181.2, 9, 112.8), behind the base face line, fell into a closed ground-floor space of the
+  building and could not leave (owner: needs a checkpoint load). Position samples in the log were too sparse to see
+  where the hero crossed the facade.
+
 # Runtime M21ek / M21em check (no code change)
 
 - Run 20261210-015147 (VERIFIED-RUNTIME, M21em build, keyboard, 24 screen captures at 100 ms): normal entry on the
