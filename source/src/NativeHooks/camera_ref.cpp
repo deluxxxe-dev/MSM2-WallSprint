@@ -1834,7 +1834,10 @@ struct FaceWalkoff {
     valid=valid&&std::isfinite(std::hypot(delta[0],delta[1],delta[2]))&&std::isfinite(dt)&&dt>=0.005f&&dt<=0.1f;
     float speed=valid ? std::fmax(0.f,-delta[1]/dt) : 0.f;
     if(active){++frames;elapsed+=valid ? dt : 0.f;quiet=valid&&speed<2.f ? std::min(3u,quiet+1) : 0;
-      if(quiet>=3&&originalDistance > -0.05f){active=false;historyReset();return 2;}return 0;}
+      // M21ep (run 20261210-031454 18:19:26.684, VERIFIED-RUNTIME): at the foot of a face the release came with the hero
+      // 0.06 m inside the original plane (street contact); it then stood and walked with plane_d -0.06 for 30 s and the
+      // hold stayed `released` (no re-pin, no guards). Landing now allows up to 0.3 m inside; a real walk-off falls metres.
+      if(quiet>=3&&originalDistance > -0.3f){active=false;historyReset();return 2;}return 0;}
     if(!eligible||!valid){historyReset();return 0;}
     if(now<0)now=detector.clock+dt;
     if(detector.push(now,-delta[1],dt)){

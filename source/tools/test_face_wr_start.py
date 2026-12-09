@@ -722,3 +722,5 @@ assert '&& std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] 
 print('M21en-r1 PASS')
 assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:cok ? -1.f:1.f;' in code
 print('M21eo PASS')
+assert 'if(quiet>=3&&originalDistance > -0.3f){active=false;historyReset();return 2;}return 0;}' in code
+print('M21ep PASS')

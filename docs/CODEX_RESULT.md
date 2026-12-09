@@ -1,3 +1,14 @@
+# M21ep - a face fall that stops just inside the original plane still lands
+
+- Run 20261210-031454 (VERIFIED-RUNTIME): on the building side (after the LB recovery) W/D/jump fine, then S 10 s down:
+  walk re-pin 18.7 deg onto n -0.779,0,0.626 at y 4.8 (18:19:24.338), and at the foot 18:19:26.684 `FACE_FALL release
+  ... v_u=0 v_plane=0 plane_d=-0.050`. The hero stood at y 1.494 (air flag 0, ground 0.065 m, external read) with
+  plane_d -0.06 for 30 s and the hold stayed `face_state=released` even while walking up 6.6 m afterwards: FaceWalkoff
+  lands only when the hero is > -0.05 m from the original plane.
+- Change (one): the quiet landing allows up to 0.3 m inside the original plane.
+- Checks: syntax check (-Werror) OK; test_face_wr_start.py M21ep PASS; test_face_walkoff.py (deep quiet-landing refusal at
+  -1 m) and test_face_locomotion_down.py PASS.
+
 # Runtime notes, runs 20261210-031047 / 031454 (M21eo build, no code change)
 
 - Side walk-off without LB from the lamp wall at y ~41-48 (both runs, VERIFIED-RUNTIME): face-gravity fall along -z,
