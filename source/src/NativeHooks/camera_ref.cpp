@@ -2656,6 +2656,19 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   // above the game's ground (flag 2); M21by keeps the game in its landing 0xB459DD0, so this settle (fall state only) never
   // ran and the hero shook 0.13 m along the normal in a 1.8 s landing/fall loop. The settle also runs in the landing.
   bool window=land>0&&now-land<1.5&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0)&&gbAddr>0x5F4&&dt>0.f&&dt<0.1f;
+  // M21dk (log 20261209-153529 06:38:48.7-53.0, VERIFIED-RUNTIME): walking on the face 3 s after a landing, the hero
+  // reached a part of the face whose real surface lies 0.55 m further in (game ground X+0x440 = 0.546-0.547, flag 2,
+  // constant over 3 m of travel: a parallel step, not an edge). The plane kept the hero 0.55 m above it: fall/landing-move
+  // loop every 140 ms, then the M21df release and the M21dd hang cancel ended WS and the hero dropped 10 m (the owner's
+  // "drops off at an empty spot"). The same settle now also runs outside the landing window when the pinned hero has
+  // been in that gap (flag 2, 0.05-0.6 m) for 200 ms in the fall, landing or landing-move state.
+  static double gapSince=0;
+  if(!window&&gfPinnedNow.load()&&!gfFaceAirNow.load()&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0||c==0xB44FD00)&&gbAddr>0x5F4&&dt>0.f&&dt<0.1f){
+    float gh=-1.f; std::uint8_t gf=0; msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);
+    if(gf==2&&std::isfinite(gh)&&gh>0.05f&&gh<0.6f){ if(gapSince==0) gapSince=now; } else gapSince=0;
+    if(gapSince>0&&now-gapSince>=0.2){ window=true; static unsigned stepLogs=0;
+      if(!gfL.lfsOn&&stepLogs++<40) msm2::writeLog("WS_FACE_LAND_SETTLE event=step_gap h=%.3f gap_ms=%.0f state=0x%llx",gh,(now-gapSince)*1000.0,(unsigned long long)c); } }
+  else if(!window) gapSince=0;
   if(window){msm2::readMemory(gbAddr-0x5F4+0x440,&h,4);msm2::readMemory(gbAddr-0x5F4+0x45C,&fl,1);}
   bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<0.6f&&gfL.lfsMoved<0.6f;
   if(!act){ if(gfL.lfsOn){gfL.lfsOn=false;

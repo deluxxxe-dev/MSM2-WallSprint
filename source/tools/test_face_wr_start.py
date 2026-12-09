@@ -629,3 +629,7 @@ print('M21di PASS')
 
 assert '(lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)' in code
 print('M21dj PASS')
+
+assert 'WS_FACE_LAND_SETTLE event=step_gap h=%.3f gap_ms=%.0f state=0x%llx' in code
+assert 'if(gf==2&&std::isfinite(gh)&&gh>0.05f&&gh<0.6f)' in code and 'now-gapSince>=0.2' in code
+print('M21dk PASS')

@@ -1,3 +1,18 @@
+# M21dk - step-gap settle on the face (owner "drops off at an empty spot")
+
+- Runtime 20261209-153529 06:38:48.7-53.0 (VERIFIED-RUNTIME, keyboard S walk on the chamfer n -0.707,0,0.707, 3 s after a
+  zip landing): the game's ground X+0x440 stayed 0.546-0.547 m (flag 2) while the hero moved 3 m along the face, so a
+  parallel surface lies 0.55 m further in (a step, not an edge: an edge would make the height grow with travel). The plane
+  kept the hero above it: fall/landing-move loop every 140 ms (fall refused), M21df `stuck_release` at 51.511, M21dd
+  `hang_cancel_like_b` at 53.011, WS ended and the hero dropped 10 m. Same symptom as the owner's mid-face drop.
+  This run is also the first runtime firing of M21df and M21dd-r1 (both as designed, but the end result is a drop).
+- M21dj (zip air hand-off) was not exercised in that run: zips 1, 3, 5, 6 had the game landing before the MOD landing,
+  zip 2 had the game ground 1.2 m away (no hand-off by M21cl) and fell 0.4 s to the next surface.
+- Change (one): the M21ba/M21cd landing settle (lower hero and plane along the normal toward the game's ground, <= 0.6 m)
+  also runs outside the landing window when the pinned hero (not face air, no walk-off) has been 0.05-0.6 m above the
+  game's ground with flag 2 for 200 ms in the fall, landing or landing-move state. Log `WS_FACE_LAND_SETTLE event=step_gap`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dk PASS.
+
 # M21dj - zip landing hand-off (R4 web zip landing lag)
 
 - Owner R4 "web zip: sometimes a lag until the landing" (video 13-29-24), log 20261209-132518 (VERIFIED-RUNTIME):
