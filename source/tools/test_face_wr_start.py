@@ -267,7 +267,7 @@ lp=code.split("std::uintptr_t lpDetour(",1)[1].split("void jlInstall(",1)[0]
 assert "writeMemory" not in lp and "auto r = lpOrig(s, a2, a3, a4);" in lp and "lpLogs.load(std::memory_order_relaxed) >= 1500" in lp
 # M21af-r8 landing hand-off: only false->true, only in the face hold, in the jump state, after the MOD's face landing of this air; F8 first.
 assert lp.index("killed.load") < lp.index("r = (r & ~std::uintptr_t(0xFF)) | 1u;")
-assert "(r & 0xFF) == 0 && am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0)" in lp and "if (fl >= am)" in lp
+assert "(r & 0xFF) == 0 && am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)" in lp and "if (fl >= am)" in lp
 assert "ffLandMs.store(GetTickCount64());\n  gfRepinArmMs.store(GetTickCount64());\n  msm2::writeLog(\"WS_FACE_FALL event=land" in code
 print("PASS: M21af-r8 landing hand-off (face hold + jump state + MOD face landing this air; no memory write; F8)")
 assert "fe->BeginAddress == kLandPredRva" in code and "!std::strcmp(hash, kLandPredSha)" in code
@@ -480,7 +480,7 @@ assert 'md == 3) { *reinterpret_cast<volatile std::uint32_t*>(m + 0x80) = 0; mod
 assert 'mode_forces=%u max_lag_m=%.2f' in code
 print("M21bp PASS")
 # M21bq: landing hand-off also in the game's fall state (after face zips)
-assert '(lpState == 0xB44F0A0 || lpState == 0xB44E0B0)' in code and 'since_face_land_ms=%lld state=0x%llx write=0' in code
+assert '(lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)' in code and 'since_face_land_ms=%lld state=0x%llx write=0' in code
 print("M21bq PASS")
 # M21br: the first air-action request of a face-air zip press is allowed (game zip pose), MOD zip still requested
 assert 'if (air) { faPoseAllowed.fetch_add(1); return false; }' in code and 'air ? "allowed_zip_pose" : "refused_zip"' in code
@@ -626,3 +626,6 @@ print('M21dh PASS')
 
 assert 'event=ledge_skipped reason=ground_near' in code and "(gfl != 2 || (std::isfinite(gh) && gh >= 0.f && gh < 0.75f))" in code
 print('M21di PASS')
+
+assert '(lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)' in code
+print('M21dj PASS')

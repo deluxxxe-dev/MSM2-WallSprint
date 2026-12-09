@@ -1,3 +1,16 @@
+# M21dj - zip landing hand-off (R4 web zip landing lag)
+
+- Owner R4 "web zip: sometimes a lag until the landing" (video 13-29-24), log 20261209-132518 (VERIFIED-RUNTIME):
+  - zip -> MOD face landing was steady at 0.57-0.61 s (13 zips in 4 logs);
+  - after the MOD landing the game stayed in its zip air 0xB45D6B0 for 14-70 ms (04:26:18.5, 25.7, 37.9, 43.4) or
+    146-221 ms (12.700 -> 12.921, 20.699 -> 20.851, 23.088 -> 23.261, 45.710 -> 45.871, 47.992 -> 48.138);
+  - in the slow cases the slot-26 land predicate (`WS_LAND_PRED`) returned false while the state's vertical speed j25c
+    was still positive (3.3 -> 1.3 -> -0.07) and then true by itself; the M21bq hand-off covered only 0xB44F0A0/0xB44E0B0.
+  - The predicate does run in 0xB45D6B0 (43 calls in that log; 05:21:11.774 in 20261209-141918 returned true itself).
+- Change (one): the hand-off also covers 0xB45D6B0 (same conditions: face hold, MOD face landing of this air, game
+  ground <= 1 m, no walk-off).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dj PASS (two older assertions updated).
+
 # M21di runtime check and open items (Claude, 2026-12-09)
 
 - M21di PASS (runtime 20261209-152046 06:23:00.172, same LB + S sequence as 150816): `ledge_skipped reason=ground_near

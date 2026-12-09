@@ -3682,7 +3682,11 @@ std::uintptr_t lpDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, 
   // M21ch (log 20261209-030638 18:09:18.8-19.5, VERIFIED-RUNTIME): air start 29.7 s and face landing 12.4 s old, a real
   // walk-off fall (7 m along the face gravity) got the hand-off every frame: 26 fall/landing swaps in 0.66 s. During an
   // active walk-off the MOD has not landed this fall; no hand-off then.
-  if ((r & 0xFF) == 0 && am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0)) {
+  // M21dj (owner R4 "web zip: landing lag sometimes", video 13-29-24, log 20261209-132518, VERIFIED-RUNTIME): after the
+  // MOD's zip landing the game stayed in its zip air 0xB45D6B0 for 14-221 ms; in the slow cases (04:26:12.700 -> 12.921,
+  // 47.992 -> 48.138) this predicate kept returning false while the state's vertical speed (j25c) was still positive, then
+  // true by itself. The predicate runs in 0xB45D6B0 (43 calls in that log), so the hand-off covers it too.
+  if ((r & 0xFF) == 0 && am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)) {
     auto fl = ffLandMs.load();
     // M21cl (log 20261209-044744 20:03:21.4-24.0, VERIFIED-RUNTIME): the hero held on the face plane past its real end had
     // the game's ground 6.8-7.1 m away (X+0x440, face-gravity height); the hand-off returned every fall to the landing
