@@ -6,6 +6,10 @@
 - Change (one): within 1.5 s of a way back, transfer_no_wall logs `action=face_fall` and leaves the fall along the
   original face gravity (the pre-M21dw outcome; owner must-have 2) instead of the B cancel.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dy PASS.
+- Runtime 20261209-203823 (VERIFIED-RUNTIME): 10:40:31.969 downward_side side wrap with no fall (y 25.5);
+  10:40:34.471 bottom corner downward_side -> no wall -> back_to_face -> no wall (h 1.718) -> `action=face_fall`, no B
+  cancel; the hero came down the face and walked on at y 1.53 until a later plain side corner with no wall
+  (10:40:36.498, the existing M21bd cancel_like_b rule, unchanged).
 
 # M21dx - a downward_side wrap that finds no wall goes back to its face
 
