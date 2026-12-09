@@ -1,3 +1,13 @@
+# Runtime M21cu concave corner check (no code change)
+
+- Without LB, run 20261209-230458 14:07:08.4-16.5 (VERIFIED-RUNTIME, keyboard W down the post face n 0,0,1 with the
+  camera looking down it): the face ends at y ~8 (walk-off, face-gravity fall, release, landing on the inner face
+  z 115.3, `REPIN same_surface`), then walking on into the street (concave 90 deg): no transfer, the hero stayed
+  pinned at y 1.403 on the face (no game WR request, so no `concave_lb_not_held` line; outcome as specified).
+- With LB, run 20261209-230756 14:10:13.658 (VERIFIED-RUNTIME): same route with RMB (LB) pressed before the street:
+  `GROUND_ENTRY event=start n=0,1,0 from=-0.015,0,1 source=face_transfer`, the hero then stood and walked on the street
+  (y 1.0) with world gravity. M21cu: PASS for both cases on this corner.
+
 # M21eb / M21ec - the face zip direction from the live camera view
 
 - M21eb diagnostic, run 20261209-222634 (VERIFIED-RUNTIME): after 2 s of sideways walking (fresh model, 0.4 s) a D zip
