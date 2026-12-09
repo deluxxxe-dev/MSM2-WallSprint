@@ -1,3 +1,17 @@
+# M21dm / M21dk runtime check (20261209-161552)
+
+- M21dm VERIFIED-RUNTIME (07:18:13.572): zip landing 1.289 m above the game's ground on the chamfer; settle started 14 ms
+  after the MOD landing, hand-off and the game's landing at 125 ms (M21dl run: 0.64 s; before both: 1.1 s); moved 1.06 m.
+- M21dj again at landing (since_face_land_ms=0) for 4 of 7 zips; 2 zips ended past the face's real end (ground ~4 m,
+  no LB) and fell 0.55-0.61 s along the face gravity to the next surface (no-LB spec).
+- M21dk first firing (07:18:15.600): `step_gap h=0.352 gap_ms=208`, settled 0.305 m and the fall/landing flicker ended;
+  no hang cancel, WS kept.
+- Open (found here, not changed): after the 1.06 m settle (ended grounded_flag h 0.072 flag 0) the game requested its
+  fall every frame for 1.5 s with flag 0, ground_h 0.14 and plane_d +0.24; `fall_from_face_landing` refused it (201
+  refusals) until the M21df release at 15.370, then M21dk settled. A 1.5 s stall in the landing pose after that zip.
+- Open: the top-edge diagonal (dir y 0.699 < 0.7 -> side wrap -> no wall -> cancel) needs a better edge-type signal than
+  the walk direction; not changed yet.
+
 # M21dm - landing settle also in the zip air state; M21dl runtime pass
 
 - M21dl VERIFIED-RUNTIME (20261209-160316 07:05:37.958): same chamfer spot, `WS_FACE_LAND_SETTLE event=start h=1.458`,
