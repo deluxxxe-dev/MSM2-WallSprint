@@ -1,9 +1,18 @@
+# M21dy - a failed way back keeps the face-gravity fall
+
+- Run 20261209-202436 (VERIFIED-RUNTIME): M21dw side wrap at 10:26:46.4 area worked; at the post bottom corner
+  (10:26:49.419, y 7.96) downward_side found no wall (h 45.026), M21dx went back to the face (10:26:49.761), which
+  also had no wall (h 1.598, the hero was past the corner) -> cancel like B -> world gravity street landing.
+- Change (one): within 1.5 s of a way back, transfer_no_wall logs `action=face_fall` and leaves the fall along the
+  original face gravity (the pre-M21dw outcome; owner must-have 2) instead of the B cancel.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dy PASS.
+
 # M21dx - a downward_side wrap that finds no wall goes back to its face
 
 - Run 20261209-201114 (VERIFIED-RUNTIME): M21dw at 10:13:24.517 wrapped a diagonal-down sprint over the post side corner
   with no fall (n -0.707,0,0.707 -> 0.707,0,0.707; before M21dw a 0.45 s fall). At 10:13:27.326 the same rule fired at
-  the bottom of the post face (n 0,0,1, y 8.0): no wall (h 42.142) -> cancel like B -> street fall (regression: before,
-  that edge was skipped as downward and the hero stayed in WS).
+  the bottom of the post face (n 0,0,1, y 8.0): no wall (h 42.142) -> cancel like B -> street fall (before M21dw that
+  spot was a downward skip and the hero fell along the face gravity, run 183656 09:39:14.727).
 - Change (one): within 1.5 s of a downward_side wrap, transfer_no_wall goes back to the face it left (same transfer
   request, log `action=back_to_face`) and downward_side stays off for 3 s there.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dw/M21dx PASS.

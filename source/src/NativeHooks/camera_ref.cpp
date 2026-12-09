@@ -2998,6 +2998,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
             for (int i = 0; i < 3; ++i) { geP[i].store(geDsP[i].load()); geN[i].store(geDsN[i].load()); }
             geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=back_to_face n=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), geDsN[0].load(), geDsN[1].load(), geDsN[2].load()); }
+          // M21dy (run 20261209-202436 10:26:49.761-50.206, VERIFIED-RUNTIME): at the post face bottom corner the way back
+          // found no wall either (h 1.598) and was cancelled like B (world gravity, street landing). Before M21dw that spot
+          // was a downward skip and the hero fell along the face gravity (run 183656 09:39:14.727), which the owner's must-have
+          // keeps until a new WS or B. A failed way back now leaves that face-gravity fall instead of the B cancel.
+          else if (nowMs - geDsBackMs.load() < 1500) { static std::atomic<unsigned> ffLogs{0};
+            if (ffLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=face_fall", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); }
           else { wgiBTaps.fetch_add(1);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=cancel_like_b", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); } } } }
       if (!gfL.launched && !jumped && di < 0.8f && gfL.hopArc.solve(di)) {

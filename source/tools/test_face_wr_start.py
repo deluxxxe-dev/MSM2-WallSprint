@@ -675,3 +675,6 @@ print('M21dw PASS')
 
 assert 'action=back_to_face n=%.3f,%.3f,%.3f' in code and 'hs >= 0.4f && ms - geDsBackMs.load() > 3000)' in code
 print('M21dx PASS')
+
+assert 'else if (nowMs - geDsBackMs.load() < 1500) { static std::atomic<unsigned> ffLogs{0};' in code and 'action=face_fall' in code
+print('M21dy PASS')
