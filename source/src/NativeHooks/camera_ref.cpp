@@ -2525,7 +2525,15 @@ void blockedScanStep(const float* p){
   // >= 1.5 m/s; slower travel neither renews that direction nor ends the window.
   {const float tl=std::hypot(dv[0],dv[1],dv[2]);const std::uint64_t dt=since ? ms-since:0;
    const bool fast=since&&tl>=0.05f&&tl<2.f&&dt>0&&tl*1000.f>=1.5f*float(dt);
-   if(fast){for(int i=0;i<3;++i)lastDir[i]=dv[i]/tl;lastDirOk=true;}
+   // M21ei (run 20261210-003638 15:39:51-53, VERIFIED-RUNTIME, no LB): at the foot of a wall (n -0.113,0,0.994) the hero
+   // was turned by the street into a sideways slide at ~2.4 m/s with the stick unchanged, and that slide became the
+   // last direction (dir 0.994,0,0.113, facing 0.00). A turn of more than 60 deg with the same stick is a deflection by
+   // the obstacle, not a new walk direction, so it does not renew the direction.
+   static float lastSx=0.f,lastSy=0.f;
+   if(fast){float nd[3];for(int i=0;i<3;++i)nd[i]=dv[i]/tl;
+     const bool sameStick=std::fabs(sx-lastSx)<0.1f&&std::fabs(sy-lastSy)<0.1f;
+     const bool deflected=lastDirOk&&sameStick&&nd[0]*lastDir[0]+nd[1]*lastDir[1]+nd[2]*lastDir[2]<0.5f;
+     if(!deflected){std::memcpy(lastDir,nd,sizeof lastDir);lastDirOk=true;lastSx=sx;lastSy=sy;}}
    const float along=lastDirOk ? dv[0]*lastDir[0]+dv[1]*lastDir[1]+dv[2]*lastDir[2]:tl;
    if(!since||along>=0.05f){if(!since)lastDirOk=false;
      since=ms;dumped=wrapped=lbLogged=false;std::memcpy(p0,p,sizeof p0);return;}}

@@ -1,3 +1,16 @@
+# M21ei - a deflected slide does not renew the walk direction
+
+- Runtime 20261210-003638 (VERIFIED-RUNTIME, M21eh build, keyboard):
+  - With LB (RMB+S) 15:39:12.681: `WS_FACE_BLOCKED_WRAP event=request kind=world_up n=0.001,1.000,0.000 dist=0.40
+    blocked_ms=203`, then `GROUND_ENTRY ... source=face_transfer` and `WS_GRAVITY_TEST restore reason=wrap_world_up`;
+    the hero walked on along the street (y 0.85). M21eg + M21eh: PASS (concave wrap into the street with LB).
+  - Without LB (S only) 15:39:51-53: the hero stayed on the wall at y 1.40 (spec: no wrap without LB). But the street
+    turned it into a sideways slide at ~2.4 m/s (wall n -0.113,0,0.994), and that slide became the last direction
+    (`skipped reason=not_facing_travel dir=0.994,-0.000,0.113 facing=0.00`): with LB this foot would not wrap.
+- Change (one): a fast travel that turns more than 60 deg from the last direction with the stick unchanged (< 0.1 per
+  axis) is a deflection by the obstacle and does not renew the direction.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ei PASS (M21dp assert updated to the new store).
+
 # M21eh - blocked = no progress along the last fast walk direction
 
 - Runtime 20261210-002132 15:24:33-38 (VERIFIED-RUNTIME, M21eg build, keyboard RMB+S): walking down a wall (n 0,0,1)

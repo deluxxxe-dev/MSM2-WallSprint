@@ -646,7 +646,7 @@ print('M21dn PASS')
 assert 'action=top_retry dir_y=%.3f' in code and 'ey > 0.3f && ey <= 0.7f && nowMs - topTryMs > 3000 && !geTransfer.load()' in code
 print('M21do PASS')
 
-assert 'c<0.6428f&&facing< -0.5f;' in code and 'reason=not_facing_travel' in code and 'lastDir[i]=dv[i]/tl;lastDirOk=true;' in code
+assert 'c<0.6428f&&facing< -0.5f;' in code and 'reason=not_facing_travel' in code and 'std::memcpy(lastDir,nd,sizeof lastDir);lastDirOk=true;' in code
 print('M21dp PASS')
 
 assert 'event=settle_end reason=no_ground ground_h=%.3f refusals=%u lb=%u' in code and 'if (gfl == 2 && (!std::isfinite(gh) || gh > 0.75f) && geSettleUntilMs.exchange(0))' in code
@@ -706,3 +706,5 @@ assert 'cdn>-0.5f&&cdn<2.f ? std::hypot(cdv[0]-cdn*n0[0],cdv[1]-cdn*n0[1],cdv[2]
 print('M21eg PASS')
 assert 'const bool fast=since&&tl>=0.05f&&tl<2.f&&dt>0&&tl*1000.f>=1.5f*float(dt);' in code and 'if(!since||along>=0.05f){if(!since)lastDirOk=false;' in code
 print('M21eh PASS')
+assert 'const bool deflected=lastDirOk&&sameStick&&nd[0]*lastDir[0]+nd[1]*lastDir[1]+nd[2]*lastDir[2]<0.5f;' in code
+print('M21ei PASS')
