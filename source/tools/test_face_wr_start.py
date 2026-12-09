@@ -708,3 +708,5 @@ assert 'const bool fast=since&&tl>=0.05f&&tl<2.f&&dt>0&&tl*1000.f>=1.5f*float(dt
 print('M21eh PASS')
 assert 'const bool deflected=lastDirOk&&sameStick&&nd[0]*lastDir[0]+nd[1]*lastDir[1]+nd[2]*lastDir[2]<0.5f;' in code
 print('M21ei PASS')
+assert 'if (gHeroClassStateRva.load() == 0xB4662B0) { static std::atomic<unsigned> hangLogs{0};' in code
+print('M21ej PASS')

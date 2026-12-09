@@ -1,3 +1,13 @@
+# M21ej - no ground entry from the game's wall hang state 0xB4662B0
+
+- Runtime 20261210-005038 15:53:01-25 (VERIFIED-RUNTIME, keyboard Shift+W into the wall n 0,0,1): loco 0xB4519A0 ->
+  0xB453400 -> 0xB4662B0 (screenshot: vanilla upright wall hang), then the WR request 0xB467FD0 from it became a ground
+  entry (`hold_no_hop ... air_flag=2 state=0xb4662b0`, first time in all logs). Every later WR request was refused as
+  same face, the game stayed in 0xB4662B0 and S/A moved nothing for 20 s+ (position fixed -153.800,4.775,199.558).
+- Change (one): while the game state is 0xB4662B0 the WR request is not turned into a ground entry (the game's WR is
+  kept, `WS_GROUND_ENTRY event=refused reason=hang_state`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ej PASS.
+
 # M21ei - a deflected slide does not renew the walk direction
 
 - Runtime 20261210-003638 (VERIFIED-RUNTIME, M21eh build, keyboard):

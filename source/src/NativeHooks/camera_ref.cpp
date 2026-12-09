@@ -4302,6 +4302,12 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
   auto ms = GetTickCount64();
   if (ms < geVetoUntilMs.load()) { wrVetoFired = true; return false; }
   if (!geArmedNow.load() || !context) return allow;
+  // M21ej (run 20261210-005038 15:53:02-25, VERIFIED-RUNTIME): a sprint into a wall went loco -> 0xB453400 -> 0xB4662B0
+  // and the WR request from 0xB4662B0 became a ground entry; the game then stayed in 0xB4662B0 (vanilla wall hang pose,
+  // every WR request refused as same face) and the stick moved nothing for 20 s+. From that state the game's WR is kept.
+  if (gHeroClassStateRva.load() == 0xB4662B0) { static std::atomic<unsigned> hangLogs{0};
+    if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=hang_state state=0xb4662b0");
+    return allow; }
   // M21n: the M21m deferral is removed: 0xB454950 is the web swing (RT held), not a sprint jump; the swing entry now ends
   // the swing by giving the game RT = 0 for a moment (below).
   float pn[6]; if (!msm2::readMemory(context + 0x2C, pn, sizeof pn)) return allow;
