@@ -5,6 +5,9 @@
   ledgeWrap call). The M21dk step settle waited 200 ms, so a 0.29 s fall pose played before the landing move.
 - Change (one): in the fall state the step settle starts at once; the landing states keep the 200 ms wait.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21dz PASS.
+- Runtime 20261209-205618 / 205907 (DLL 20:55:47): the 0.1 m step gap was not reproduced. 205618 10:58:27.244 had a
+  pinned fall at ground_h 0.011 flag 0 (below the 0.05 m settle band) that the game ended itself after 42 ms; 205907
+  stopped before the corner. M21dz is not yet runtime-verified.
 
 # M21dy - a failed way back keeps the face-gravity fall
 
