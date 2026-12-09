@@ -1,3 +1,12 @@
+# M21do runtime PASS (20261209-171153)
+
+- Keyboard LB + S walk (route start with RMB held, S 16 s): 08:14:08.481 ledge request dir 0.727,0.686,0.012 -> side
+  pivot n 1,0,0.016 -> hold ground_h 41.101 flag 2 -> `transfer_no_wall ... action=top_retry dir_y=0.686` -> world-up
+  transfer 08:14:08.969 -> game fall 0.12 s -> landing move -> locomotion on the top at y 33.000 (z 116.6), walking on.
+  No cancel (VERIFIED-RUNTIME). Before (152046): cancel like B and a 1.1 s fall onto the same top.
+- Same run, unchanged by design: 08:14:22.205 horizontal side ledge wrap (dir 1,-0.013,0) found no wall (h 5.142) ->
+  cancel like B (M21cn; direction y below 0.3, no top retry).
+
 # M21do - top retry after a side ledge wrap finds no wall
 
 - Runtime 20261209-152046 06:23:58.411-59.490 (VERIFIED-RUNTIME): LB walk up-right on n 0,0,1, ledge request with dir
