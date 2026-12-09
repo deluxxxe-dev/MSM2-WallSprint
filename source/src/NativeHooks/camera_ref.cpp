@@ -897,13 +897,16 @@ std::atomic<std::uint64_t> faAirZipMs{0}; std::atomic<unsigned> kbLbLogs{0};
 // forward manager+0xD44. Decides the fix: up input turning to world up -> keep it on the face normal in MOD air; angles
 // jumping with a steady up -> the game's zip re-aim of the view angles; neither -> the follow mode path.
 void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept {
-  static unsigned calls = 0, lines = 0; if (!gfFaceAirNow.load(std::memory_order_relaxed) || lines >= 150 || (calls++ & 1)) return;
+  // M21dt-r1: also 2.5 s after the zip (landing hold), with the reference rows mover+0x210 (yaw/pitch frame) to fit the
+  // yaw/pitch -> view mapping needed for a zip centring.
+  const std::uint64_t zz = faAirZipMs.load(); const bool afterZip = zz && GetTickCount64() - zz < 2500;
+  static unsigned calls = 0, lines = 0; if (!(gfFaceAirNow.load(std::memory_order_relaxed) || afterZip) || lines >= 200 || (calls++ & 1)) return;
   float up[3]{NAN, NAN, NAN}, a[2]{NAN, NAN}, v[3]{NAN, NAN, NAN}; if (r8 > 0x10000 && r8 < UINTPTR_MAX - 16) msm2::readMemory(r8, up, sizeof up);
   if (rcx > 0x10000 && rcx < UINTPTR_MAX - 0x400) msm2::readMemory(rcx + 0x2CC, a, sizeof a);
   const std::uintptr_t m = ws_camref_this; if (m && m < UINTPTR_MAX - 0x1000) msm2::readMemory(m + 0xD44, v, sizeof v);
-  const std::uint64_t z = faAirZipMs.load(); ++lines;
-  msm2::writeLog("WS_ZIP_CAM up_in=%.3f,%.3f,%.3f up_ok=%u up_out=%.3f,%.3f,%.3f yaw=%.4f pitch=%.4f r9=%llu out_r9=%llu view=%.3f,%.3f,%.3f zip_age_ms=%lld state=0x%llx",
-    r8In[0], r8In[1], r8In[2], unsigned(r8Ok), up[0], up[1], up[2], a[0], a[1], (unsigned long long)r9, (unsigned long long)outR9, v[0], v[1], v[2],
+  const std::uint64_t z = faAirZipMs.load(); ++lines; float rf[9]{NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN}; if (rcx > 0x10000 && rcx < UINTPTR_MAX - 0x400) msm2::readMemory(rcx + 0x210, rf, sizeof rf);
+  msm2::writeLog("WS_ZIP_CAM up_in=%.3f,%.3f,%.3f up_ok=%u up_out=%.3f,%.3f,%.3f yaw=%.4f pitch=%.4f r9=%llu out_r9=%llu ref=%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f view=%.3f,%.3f,%.3f zip_age_ms=%lld state=0x%llx",
+    r8In[0], r8In[1], r8In[2], unsigned(r8Ok), up[0], up[1], up[2], a[0], a[1], (unsigned long long)r9, (unsigned long long)outR9, rf[0], rf[1], rf[2], rf[3], rf[4], rf[5], rf[6], rf[7], rf[8], v[0], v[1], v[2],
     z ? (long long)(GetTickCount64() - z) : -1ll, (unsigned long long)gHeroClassStateRva.load());
 }
 // M21cy (owner report 2026-12-09, log 20261209-100555 01:09-01:43): in 34 min of owner play with the right mouse held at
