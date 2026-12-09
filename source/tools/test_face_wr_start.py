@@ -642,3 +642,6 @@ print('M21dm PASS')
 
 assert 'WS_FACE_LAND_SETTLE event=plane_realign d=%.3f' in code and 'if(d>0.02f&&d<0.6f){ for(int i=0;i<3;++i){p0[i]+=d*n[i]/nn0;gfP0[i].store(p0[i]);}' in code
 print('M21dn PASS')
+
+assert 'action=top_retry dir_y=%.3f' in code and 'ey > 0.3f && ey <= 0.7f && nowMs - topTryMs > 3000 && !geTransfer.load()' in code
+print('M21do PASS')

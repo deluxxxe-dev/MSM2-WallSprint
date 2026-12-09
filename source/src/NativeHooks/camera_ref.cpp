@@ -2908,8 +2908,18 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // face transfer -> cancel like B.
         const std::uint64_t tms = geTransferMs.load(), nowMs = GetTickCount64();
         const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= 0.f && gh < 1.5f);
-        if (tms && nowMs - tms < 1000 && gfl != 0xFF && !wallSeen) { wgiBTaps.fetch_add(1);
-          msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=cancel_like_b", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); } } }
+        // M21do (log 20261209-152046 06:23:58.411-59.490, VERIFIED-RUNTIME): walking up-right (dir 0.715,0.699,0) the edge type
+        // was guessed from the walk direction (top only above 0.7): side wrap -> no wall (h 17.888) -> cancel; the hero then
+        // landed on the top 1.1 s later (y 34.30), so it was a top edge. A side ledge wrap whose walk direction rose more
+        // than 0.3 now tries the top (world up, same request as a top ledge wrap) once instead of the cancel.
+        if (tms && nowMs - tms < 1000 && gfl != 0xFF && !wallSeen) {
+          static std::uint64_t topTryMs = 0; const float ey = gfEdgeDir[1].load();
+          if (nowMs - geLedgeWrapMs.load() < 1500 && ey > 0.3f && ey <= 0.7f && nowMs - topTryMs > 3000 && !geTransfer.load()) { topTryMs = nowMs;
+            for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(i == 1 ? 1.f : 0.f); }
+            geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
+            msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=top_retry dir_y=%.3f p=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), ey, gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()); }
+          else { wgiBTaps.fetch_add(1);
+            msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=cancel_like_b", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); } } } }
       if (!gfL.launched && !jumped && di < 0.8f && gfL.hopArc.solve(di)) {
         gfL.launched=true;gfL.stop.start();gfL.stopHop=true;stopHopRun.store(true);gfL.stopHopTakeoff=qpcSec(now);gfL.stopEpisode.begin(qpcSec(now)-double(ms>=lastWsMs.load() ? ms-lastWsMs.load():0)/1000.0,wgiPresses.load());++gfL.stopTraceId;stopTraceStarted.store(true);gfL.stopTrace={};
         gfL.pinned=true;gfL.faceAir=true;gfL.faceAirT=0.f;gfL.pinPresses=wgiPresses.load();

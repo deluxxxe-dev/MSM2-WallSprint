@@ -1,3 +1,14 @@
+# M21do - top retry after a side ledge wrap finds no wall
+
+- Runtime 20261209-152046 06:23:58.411-59.490 (VERIFIED-RUNTIME): LB walk up-right on n 0,0,1, ledge request with dir
+  0.715,0.699,0 (top only above 0.7) -> side pivot to n 1,0,0 -> hold with game ground 17.888 m (flag 2) -> M21cn cancel
+  like B; 1.1 s later the hero landed on the top (y 33.39 -> 34.30): the edge was a top edge.
+- Change (one): when the M21cn no-wall check fires within 1.5 s of a ledge wrap whose walk direction y was 0.3-0.7, one
+  top request (world up at the same edge point, as a top ledge wrap sets it) replaces the cancel (at most once per 3 s;
+  not while a transfer runs). Log `transfer_no_wall ... action=top_retry`. Otherwise the cancel is unchanged.
+- HYPOTHESIS: the world-up transfer from the side hold lands the hero on the top as a direct top wrap does.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21do PASS.
+
 # M21dn runtime (20261209-165831)
 
 - Installed build verified (`plane_realign` string in scripts/WallSprint.dll). Same route, 7 zips: no stall, no
