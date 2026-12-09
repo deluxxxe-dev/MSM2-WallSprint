@@ -585,3 +585,7 @@ print('M21cv PASS')
 assert 'const bool top = n[1] >= 0.7f; const float worldUp[3] = {0.f, 1.f, 0.f}; const float* tn = top ? worldUp : n;' in code
 assert 'stop("slope_kept", n)' not in code
 print('M21cw PASS')
+
+assert 'geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(ms + 600); }' in code
+assert 'if (ms < gfRepinBlendUntilMs.load()) { static std::atomic<unsigned> rbLogs{0};' in code
+print('M21cx PASS')

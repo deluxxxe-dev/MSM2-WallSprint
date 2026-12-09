@@ -2665,6 +2665,8 @@ std::atomic<std::uint64_t> ffLandMs{0};   // M21af-r8: GetTickCount64 of the MOD
 // surface (< 45 deg) is followed automatically, a near right angle only while LB is held - without LB gravity and camera
 // stay): GetTickCount64 of a face-gravity fall contact landing.
 std::atomic<std::uint64_t> gfRepinArmMs{0};
+// M21cx: end of the window in which the game's fall request is refused around a re-pin transfer blend.
+std::atomic<std::uint64_t> gfRepinBlendUntilMs{0};
 float gfRestRing[8][3]{}; bool gfRestOk[8]{};   // M21ag-r2: positions written by the last 8 gravity ticks (tick thread only)
 double gfRestWalkT[8]{}; float gfRestWalkV[8][3]{};
 // M21am: the last in-plane walking direction/speed while pinned (tick thread), for the LB wrap direction at a walk-off.
@@ -2749,7 +2751,7 @@ void repinStep() {
   const bool top = n[1] >= 0.7f; const float worldUp[3] = {0.f, 1.f, 0.f}; const float* tn = top ? worldUp : n;
   if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(b[i]); geN[i].store(tn[i]); }
     if (top) { geWrapHold.store(true); geLedgeWrapMs.store(ms); }
-    geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
+    geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(ms + 600); }
   if (landing) { gfRepinArmMs.store(0); }
   stableSince = 0;
   if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=request mode=%s kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f angle_deg=%.1f since_land_ms=%llu",
@@ -3687,7 +3689,14 @@ constexpr std::uintptr_t kLedgeStateRva = 0xB45E2B0;
 // its face idle 0xB4595E0 (seen to end the requests in the same log at 00:51:50), the hold ends, or 20 s.
 bool wrapSettleRefuse(std::uintptr_t requested) {
   if (!requested || requested - wrRequestImage != 0xB44E0B0 || !ws::drive::wsWrapPivot.load(std::memory_order_relaxed) || killed.load()) return false;
-  const std::uint64_t ms = GetTickCount64(), until = geSettleUntilMs.load(); if (ms >= until) return false;
+  const std::uint64_t ms = GetTickCount64(), until = geSettleUntilMs.load();
+  // M21cx (log 20261209-094210 00:44:44.41-44.71, 00:44:30.5): during each re-pin transfer blend the game swapped fall /
+  // landing move 3-5 times (face_state=other); the wrap settle window only opens at an edge-wrap pivot end. A re-pin opens
+  // a 600 ms window of its own in which the fall request is refused.
+  if (ms < gfRepinBlendUntilMs.load()) { static std::atomic<unsigned> rbLogs{0};
+    if (rbLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=blend_fall_refused left_ms=%llu", (unsigned long long)(gfRepinBlendUntilMs.load() - ms));
+    return true; }
+  if (ms >= until) return false;
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;
   unsigned n = geSettleRefusals.fetch_add(1);
   if (n == 0 || n % 30 == 0) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_hold_refused n=%u left_ms=%llu lb=%u", n + 1, (unsigned long long)(until - ms), unsigned(wgiLbDown.load()));

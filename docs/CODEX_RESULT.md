@@ -1,3 +1,12 @@
+# M21cx - refuse the game's fall during a re-pin transfer blend
+
+- Evidence (logs 20261209-075607 / -094210, VERIFIED-RUNTIME): each re-pin transfer blend was followed by 3-5 fall /
+  landing(-move) swaps within 0.15-0.3 s (`face_state=other`). The wrap settle refusal (M21au) only opens at an edge-wrap
+  pivot end; during the blend the entry callback is active and calls `wrapSettleRefuse`.
+- Change (one): a re-pin request opens a 600 ms window in which `wrapSettleRefuse` refuses the fall 0xB44E0B0
+  (`WS_FACE_REPIN event=blend_fall_refused left_ms`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21cx PASS.
+
 # Runtime M21cw (no code change)
 
 - Log 20261209-094210 00:44:21-59 (VERIFIED-RUNTIME, keyboard, same route): wrap -> walk re-pin onto the chamfer (28.6)
