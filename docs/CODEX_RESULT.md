@@ -1,3 +1,17 @@
+# Runtime 2026-12-09 18:33-18:58 (Claude-run, keyboard SendInput, post save)
+
+- M21dr (run 20261209-183334 09:35:55.430-55.524, VERIFIED-RUNTIME): LB side walk round the post corner: near_fall_held
+  (ground_h 0.439 flag 2), no fall state, re-pin onto n 0,0,1 94 ms later. PASS for this corner. A later step gap on the
+  new face (09:35:56.057, flag 0 h 0.098) still entered the game's fall through a path that does not reach ledgeWrap
+  (state change logged before any ledgeWrap call): open (mid-face ground loss).
+- M21dq (run 20261209-183656 09:39:11.515, VERIFIED-RUNTIME): LB side sprint (Shift) on the post: settle_end
+  reason=no_ground ground_h 0.789 after 111 refusals; the request went on to ledgeWrap, which skipped it as `downward`,
+  so a 0.45 s fall/landing played before the pivot (0.1 s later via the sprint-jump request). The glass-building
+  corner of the owner video was not reproduced from this save.
+- M21ds (run 20261209-185450 09:57:21.1-22.1, screen captures, VERIFIED-RUNTIME for this run): at the jump peak / zip
+  start the hero stayed fully in frame (before the change, run 183656: cut at the top edge). The camera swing right
+  after the zip start (mode 1, ~0.4 s) is still there: open.
+
 # M21ds - face air camera: follow-point lag along the face normal clamped to 0.35 m
 
 - Owner videos WEBZIP.mp4 0.4-0.7 s and ZIP-CAMERACONTROL.mp4 0.8-1.1 s: the hero leaves the top of the screen when the
