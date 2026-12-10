@@ -1,3 +1,16 @@
+# Runtime: M21ew / -r1 / -r2 PASS (standing and walking on the cornice underside)
+
+- Run 20261210-140513 (VERIFIED-RUNTIME, keyboard).
+  - Shift+W entry on the post base face, then a walk re-pin onto the underside n -0.002,-0.351,0.936 (20.5 deg, 05:07:05.611).
+  - The hold stayed on that face for 50 s: idle 0xB4595E0 and loco 0xB4519A0 alternated with W pulses (05:07:08.9-55.9).
+    - No fall/landing swap.
+    - No REAPPROACH.
+    - No hang cancel.
+  - Logs: `OVERHANG event=fall_refused` (flag 0-2, ground_h -0.15..0.11), `event=walkoff_wait` (ground_h 0.04-0.07).
+  - The pulses walked him past the underside's far edge. The game's ground was gone (9999999), so the stuck-fall cancel ended WS at 05:07:55.938 (`cancel_like_b`), and he landed on the cornice top at y 9.0.
+  - That end is the existing no-LB convex-edge behavior (the open owner question), not M21ew.
+- Before M21ew, the same face hung within 1-5 s in all 16 recorded entries.
+
 # M21ew-r2 - on a downward-facing face with the game's ground near, the walk-off waits
 
 - Runtime M21ew/-r1 (VERIFIED-RUNTIME):
