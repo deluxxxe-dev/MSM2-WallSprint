@@ -1,3 +1,14 @@
+# R4 zip distance: vanilla reference measured (no code change)
+
+- Vanilla air zip on a roof, run 20261210-161639 (VERIFIED-RUNTIME, 18 ms external reads of the hero transform +0x30, keyboard W + Space + Space):
+  - Horizontal speed 7.4 m/s at the jump, then 15.3 / 16.0 / 16.1 m/s in the three 0.465 s spans after the zip, with no decay until the hero left the roof.
+  - Vertical +4.5 m/s, then falling.
+- MOD face zip: 18 m/s along the face with exponential decay (tau 0.5 s, `faceAirStep`), plus the walk velocity.
+  - About 6.3 m from the zip itself in the remaining 0.6 s of air.
+  - Totals 10-13.6 m from takeoff in every direction (117 logged zips, see M21ey).
+- Conclusion: the direction dependence is gone (M21bb one zip per air, M21ec/M21ey direction). The face zip does not cover more distance than the vanilla zip over the same time.
+- Owner check left: whether the face zip should keep the vanilla 16 m/s without decay (longer zips), or stay as is.
+
 # Analysis (no code change): corner fall pose and the side-edge plane creep
 
 - Corner fall pose, run 20261209-221132 13:13:44.509-45.185 (VERIFIED-RUNTIME, LB side walk round the 45 deg post chamfer):
