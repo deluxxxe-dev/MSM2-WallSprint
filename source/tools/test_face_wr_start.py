@@ -801,5 +801,5 @@ assert 'if(std::fabs(n0[1])>=0.3f){const float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[
 print('M21fr-b PASS')
 assert 'event=pivot_start source=walkoff' in code and 'if(std::fabs(n0[1])>=0.3f&&ws::drive::wsWrapPivot.load(std::memory_order_relaxed)&&!gePivot.on.load()){' in code
 print('M21fs PASS')
-assert '-sm*gePivot.lift*gePivot.from[i]' in code and 'gePivot.lift=0.35f;' in code and code.count('gePivot.lift = 0.f;')==2
+assert '-sm*gePivot.lift*gePivot.from[i]' in code and 'gePivot.lift=0.5f;' in code and 'gePivot.k[i]=gfWrap.p[i]-gfWrap.dir[i]*back-so*n0[i];' in code and code.count('gePivot.lift = 0.f;')==2
 print('M21ft PASS')

@@ -1,3 +1,12 @@
+# M21ft-r1 - walk-off pivot corner at the pulled-back edge, lift 0.5 m
+
+- Run 20261211-014412 16:50:05-08.6 (VERIFIED-RUNTIME, DLL 01:44 with M21ft, keyboard): same LB route.
+  - Same pivot as before: `pivot_start source=walkoff k=-165.609,8.847,120.199 standoff=0.353`, then `pivot_end edits=64`, then `GRAVITY_TEST start n=-0.007,0,1.000`.
+  - The hold plane (point 9.197,120.599) was 1.35 m off the front face (game ground 1.35, flag 2). The hero fell 4.6 m along it (28-30 m/s) onto a lower ledge (y 4.33).
+  - On this path the edge lies behind the release point by the detector delay (back_m 0.23, the same pull-back the plane uses), not the M21ar 0.3 m out.
+- Change (one): the corner is the pulled-back release point (no +0.3); the lift is 0.5 m (the corner was 0.21 m below the real underside, y 9.06).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ft PASS.
+
 # M21ft - the walk-off pivot ends 0.35 m onto the new face
 
 - Run 20261211-011951 16:32:51-55 (VERIFIED-RUNTIME, DLL 00:49 with M21fs, keyboard), cornice slope, then RMB(LB)+W 3.5 s:

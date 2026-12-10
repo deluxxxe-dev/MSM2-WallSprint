@@ -3587,8 +3587,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
               // below the real underside (y 9.06; hero 8.94): no front face under the feet (game ground 1.37 m, flag 2), the
               // game's world fall took him 2.8 m down and the face gravity then pulled him to the post face. The end point is now
               // lifted 0.35 m onto the new face (along -n0, blended in over the swing).
-              for(int i=0;i<3;++i){gePivot.k[i]=gfWrap.p[i]-so*n0[i]+0.3f*d[i];gePivot.e[i]=e[i]/el;gePivot.from[i]=n0[i];gePivot.to[i]=d[i];geP[i].store(gePivot.k[i]+0.4f*d[i]-0.35f*n0[i]);}
-              gePivot.so=0.4f;gePivot.so0=so;gePivot.back=0.f;gePivot.lift=0.35f;gePivot.qpc0.store(0);gePivot.edits.store(0);gePivot.on.store(true,std::memory_order_release);
+              // M21ft-r1 (run 20261211-014412 16:50:07.175-08.5, VERIFIED-RUNTIME): with the M21ar +0.3 m the pivot ended 1.35 m
+              // off the front face (game ground 1.35, flag 2) and the hero fell 4.6 m along it. On this path the edge lies behind
+              // the release point by the detector delay (back_m 0.23, the same pull-back as the plane), not 0.3 m out. The corner
+              // is now the pulled-back release point; the lift is 0.5 m (the corner was 0.21 m below the real underside).
+              for(int i=0;i<3;++i){gePivot.k[i]=gfWrap.p[i]-gfWrap.dir[i]*back-so*n0[i];gePivot.e[i]=e[i]/el;gePivot.from[i]=n0[i];gePivot.to[i]=d[i];geP[i].store(gePivot.k[i]+0.4f*d[i]-0.5f*n0[i]);}
+              gePivot.so=0.4f;gePivot.so0=so;gePivot.back=0.f;gePivot.lift=0.5f;gePivot.qpc0.store(0);gePivot.edits.store(0);gePivot.on.store(true,std::memory_order_release);
               camWrapTurnUntilMs.store(GetTickCount64()+2000);camWrapTurnCalls.store(0);camFwdArm.store(true);
               msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start source=walkoff k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f",gePivot.k[0],gePivot.k[1],gePivot.k[2],gePivot.e[0],gePivot.e[1],gePivot.e[2],so); } }
           geWrapHold.store(true);geLedgeWrapMs.store(GetTickCount64());
