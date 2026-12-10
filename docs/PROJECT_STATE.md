@@ -17,6 +17,15 @@ Runtime-verified today (keyboard, Claude):
   - 50 s stable; before this, 16 of 16 entries hung or fell.
 
 Open (code):
+- Added later on 2026-12-10, built but not runtime-triggered yet:
+  - M21ex: the way back needs the hero within 2.5 m of the transfer point.
+  - M21ez: total 2 m cap on the landing settle over a fall/landing swap chain.
+  - M21fa: slow-burst hang window.
+  - M21ey (zip direction from the camera yaw) is VERIFIED-RUNTIME (W/D zips follow the walk).
+- Zip landing just past a side edge (lamp wall x -159):
+  - The game swaps fall/landing and a plane follow still creeps 0.05 m steps toward the side-face contact.
+  - It now ends by the hang path (M21fa) instead of 14 s.
+  - The creeping follow path is not identified yet.
 - M21en/M21es way-back paths: built, not yet triggered in game.
 - M21ep -0.06 foot case: not reproduced.
 - Fall pose during corner transfer blends: the game is already in its fall; the MOD can only refuse requests.

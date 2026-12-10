@@ -7,6 +7,9 @@
 - Change (one): a second, slow window: >= 16 swaps over >= 3 s, gaps up to 2 s, < 2 m of travel.
   - It ends the hang the same way (M21en/M21es way back, else cancel like B). Log `slow_hang`.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fa PASS (the M21dd assert updated to the new condition).
+- Runtime (DLL 16:16, run 20261210-161731, VERIFIED-RUNTIME): W, D and A zips on the lamp wall all landed on the face, mid-wall (D at x -153.5).
+  - The corner landing did not repeat, so `slow_hang` / `chain_cap` were not triggered: no runtime proof yet.
+  - After the A zip (landing y 62) the game asked for its vanilla state 0xB440A50 at the top edge, and the M21h rule ended WS like B (07:19:28.374, existing behaviour).
 
 # M21ey runtime + M21ez - total cap on the landing settle while the game swaps fall / landing
 
