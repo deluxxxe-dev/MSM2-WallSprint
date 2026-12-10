@@ -1,3 +1,14 @@
+# M21fp - LB turns have no angle cap; transfers level the camera
+
+- Owner instruction (2026-12-10, during the M21fo update): with LB held, the turn may be more than 90 deg. After the turn, gravity must point straight under the player and the camera must be level.
+- Changes (one requirement, two places):
+  - Walk re-pin: the M21fo 90 deg cap is removed. With LB any stable probe surface is taken; without LB the 50 deg limit stays.
+  - Transfers (walk re-pin, blocked wrap, way back) now also arm the M21bc 2 s camera turn (preserve flags off, so the view follows the turned reference up).
+    - Before, only ground entries and the edge-wrap pivot armed it. After a transfer the view kept its world orientation while the up turned.
+  - Gravity: a transfer already sets the hold normal (gbN) as the face gravity up (`WS_GRAVITY_TEST start n=...`). To check at runtime.
+- M21fo was not deployed (the update was stopped). It ships with M21fp.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fo/M21fp PASS (the M21fd assert was updated).
+
 # M21fo - with LB held, the walk re-pin also takes 50-90 deg
 
 - Run 20261210-230108 14:07:07-16 (VERIFIED-RUNTIME, DLL 22:53, keyboard): post entry onto the cornice slope (n 0,-0.351,0.936), then RMB(LB)+W 1.5 s.

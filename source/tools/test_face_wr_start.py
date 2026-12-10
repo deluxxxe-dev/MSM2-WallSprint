@@ -765,7 +765,7 @@ assert 'M21eb WS_ZIP_VIEW comparison' in code and 'zvLogs' not in code
 print('M21fb PASS')
 assert 'M21fc (run' in code
 print('M21fc PASS')
-assert 'else if (!gePivot.on.load()) camFwdArm.store(true);' in code and 'M21fd (run' in code
+assert 'else if (!gePivot.on.load()) { camFwdArm.store(true);' in code and 'M21fd (run' in code
 print('M21fd PASS')
 assert 'action=half_retry n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f' in code and 'M21fe (run 20261210-173720' in code
 print('M21fe PASS')
@@ -789,5 +789,7 @@ assert 'diag("majority", n, float(bestC));' in code and 'M21fm (run 20261210-220
 print('M21fm PASS')
 assert 'WS_FACE_EDGE_WRAP event=probe_target n=%.3f,%.3f,%.3f count=%d' in code and 'M21fn (run 20261210-223810' in code
 print('M21fn PASS')
-assert 'else if (!(wgiLbDown.load() && c >= 0.f)) { stableSince = 0; return; } }' in code and 'M21fo (run 20261210-230108' in code
+assert 'M21fo (run 20261210-230108' in code
 print('M21fo PASS')
+assert '} } else if (!wgiLbDown.load()) { stableSince = 0; return; } }' in code and 'else if (!gePivot.on.load()) { camFwdArm.store(true); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); }' in code
+print('M21fp PASS')

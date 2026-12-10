@@ -3148,7 +3148,9 @@ void repinStep() {
   // under it in the M21ew walk-off wait, probe 8x 0,-1,0. The LB blocked wrap needs the hero blocked, which it was not, and
   // the walk re-pin stopped at 50 deg (the turn is 67 deg). Owner spec: near right angles only with LB. While LB is held
   // the walk re-pin now also takes a stable probe surface 50-90 deg from the hold.
-  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else if (!(wgiLbDown.load() && c >= 0.f)) { stableSince = 0; return; } }
+  // M21fp (owner 2026-12-10: "with LB the turn may be more than 90 deg; after it gravity straight under the player and the
+  // camera level"): the M21fo 90 deg cap is removed; with LB any stable probe surface is taken.
+  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else if (!wgiLbDown.load()) { stableSince = 0; return; } }
   // M21cw (log 20261209-092918 00:31:56-32:18): a shallow surface tilted 23 deg down from the face (n 0,-0.391,0.920) was
   // `slope_kept` and the hero looped fall/landing on it. The owner spec follows every shallow change, so any normal is a
   // target; one within ~45 deg of world up (n.y >= 0.7) is ordinary ground: world up, and the hold ends after the blend.
@@ -5249,7 +5251,10 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         // re-pinned onto the 45 deg chamfer -0.707,0,0.707; the held A then walked the hero 2 m down the chamfer (y 6.07 ->
         // 3.36) and only 0.8 m sideways (camera map 180/0/90 -> 171/9/142). A face transfer turned the up but not the M21bf
         // forward input. Transfers that are not an edge wrap (the wrap armed it at its pivot) now arm it too.
-        else if (!gePivot.on.load()) camFwdArm.store(true);
+        // M21fp (owner 2026-12-10): after a turn the camera must be level on the new surface. Transfers (walk re-pin, blocked
+        // wrap, way back) did not arm the M21bc camera turn, so the view kept its world orientation (preserve flags) while
+        // the up turned; only ground entries and the edge-wrap pivot armed it. Transfers now arm it as well.
+        else if (!gePivot.on.load()) { camFwdArm.store(true); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); }
         if (ws::drive::wsEntryNoJump.load() && gHeroStateRva.load() == 0xB454950) { geRtMaskUntilMs.store(GetTickCount64() + 1200);
           msm2::writeLog("WS_GROUND_ENTRY event=swing_end rt_mask_ms=1200"); }
         msm2::writeLog("WS_GROUND_ENTRY event=start test=%u n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f source=%s standoff=%.3f vy=%.2f", gbTests, gbN[0], gbN[1], gbN[2], from[0], from[1], from[2], transfer ? "face_transfer" : "ground_or_air", gbPlaneStandoff, vOk ? vy : 0.f);
