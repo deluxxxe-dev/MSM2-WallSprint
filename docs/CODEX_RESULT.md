@@ -1,6 +1,6 @@
 # M21fc - the walk re-pin after a wrap waits 300 ms instead of 1 s
 
-- Ground-equivalent sprint check, run 20261210-165451 (VERIFIED-RUNTIME, lamp wall n 0,0,1, keyboard, 1.6 s each):
+- Ground-equivalent sprint check, run 20261210-165431 (VERIFIED-RUNTIME, lamp wall n 0,0,1, keyboard, 1.6 s each):
   - Shift+S 13.4 m, Shift+W 13.5 m, Shift+A 15.6 m (about 8.4-9.7 m/s). No auto jump mid-face.
   - Past the left edge, Shift+A (no LB) got `EDGE_LEAP allowed ground_h=1.819` (M21cj), then the face-gravity flight to the building across (spec without LB).
 - LB wrap check, run 20261210-165702 07:58:20.6-23.9 (VERIFIED-RUNTIME), RMB+Shift+A round the same edge:
