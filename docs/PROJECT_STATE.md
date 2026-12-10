@@ -16,7 +16,16 @@ Runtime-verified today (keyboard, Claude):
   - The game's fall there is refused, the plane steps out at flag 1, and the walk-off waits.
   - 50 s stable; before this, 16 of 16 entries hung or fell.
 
+Later on 2026-12-10 (M21fb-M21fe, commits c3961e4..14a187e):
+- M21fb removed the M21eb `WS_ZIP_VIEW view=` diagnostic (smoke PASS).
+- M21fc: the walk re-pin after a wrap waits 300 ms after the hold start instead of 1 s. LB wrap at the lamp wall's 66 deg edge reaches the real side face 0.49 s after the hold (was 1.2 s). PASS.
+- M21fd: walk re-pin and concave transfers also arm the M21bf forward re-expression. The forward stays constant through repeated transfers. Built and running; the level side walk across the cornice slope was seen.
+- M21fe: a side ledge wrap with no wall retries the half turn once before the B cancel (45 deg post-chamfer edge; the square guess had dropped the hero inside the post). Built, not triggered yet.
+- Runtime PASS: directional jumps and air input (matches the vanilla street jump within ~10 %), LB wrap over the lamp wall top onto the roof, LB walk down into the street (blocked wrap world_up), Shift sprint in four directions.
+- Analysis: the face walk direction follows the camera yaw about the face normal (4.5-15 deg seen with the keyboard). Camera-relative, not a bug.
+
 Open (code):
+- Post corner under the cornice: LB+A along the post face stops at x -182.2 when the hero is at y 7.75-9.1. The probe there mixes the cornice, chamfer and bevel normals, so no re-pin runs, and the contact is empty. Reproduction depends on the camera yaw.
 - Added later on 2026-12-10, built but not runtime-triggered yet:
   - M21ex: the way back needs the hero within 2.5 m of the transfer point.
   - M21ez: total 2 m cap on the landing settle over a fall/landing swap chain.
@@ -41,7 +50,7 @@ Open (owner decisions / play feel):
 - R6 residual 1 m zip camera lag.
 - Parsec/pad input check, Wisdoms merge, key map, stale c38 copy.
 
-Kept diagnostics (capped, still used by open items): M21bt/bv/cb/cg/ci/cm, M21db near_skip, M21dt WS_ZIP_CAM, M21eb WS_ZIP_VIEW.
+Kept diagnostics (capped, still used by open items): M21bt/bv/cb/cg/ci/cm, M21db near_skip, M21dt WS_ZIP_CAM (M21eb removed in M21fb).
 
 # CURRENT POSITION (read this first) — 2026-11-04
 
