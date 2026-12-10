@@ -18,6 +18,11 @@
 - M21ff-r1 (one change): the hold is skipped only while a MOD zip is in the face air (`faAirZipMs` set and `gfFaceAirNow`), where M21du centres the camera.
   - In a plain face jump the hold now keeps the camera. The hold re-captures after the zip, since its 300 ms gap check resets it.
   - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ff PASS (assert updated).
+- M21ff-r1 runtime (DLL 19:11, run 20261210-191158 10:13:17-33, VERIFIED-RUNTIME), same sequence:
+  - Neutral zip: up 6.2 m.
+  - S zip: the yaw moved only -3.04 -> -2.82 (12 deg; it was 80-100 deg). Takeoff v up -4.80 / side -1.39, zip landing up -11.26 / side -3.41: down the wall. PASS.
+  - Jump + W zip: M21du had centred the camera on the S zip (yaw 0.388, view down the wall), so W (camera forward) zipped down -9.37. Camera-relative, as specified.
+  - A plain S walk afterwards went up the wall (toward the camera). `angle_hold_writes=1390`. No cancel or hang.
 
 # Analysis (no code change) - the walk direction on a face follows the camera yaw about the face normal
 
