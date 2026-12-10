@@ -799,3 +799,5 @@ assert 'gfLastWalk.speed>1.f&&gfEdgeN[0].load()*n0[0]+gfEdgeN[1].load()*n0[1]+gf
 print('M21fr PASS')
 assert 'if(std::fabs(n0[1])>=0.3f){const float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];for(int i=0;i<3;++i){d[i]-=dn*n0[i];}' in code
 print('M21fr-b PASS')
+assert 'event=pivot_start source=walkoff' in code and 'if(std::fabs(n0[1])>=0.3f&&ws::drive::wsWrapPivot.load(std::memory_order_relaxed)&&!gePivot.on.load()){' in code
+print('M21fs PASS')

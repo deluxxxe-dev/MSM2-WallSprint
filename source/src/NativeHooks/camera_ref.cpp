@@ -3574,6 +3574,19 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         else{
           gfWrap.requested=true;float back=gfWrap.speed*std::fmin(0.2f,std::fmax(0.f,gfWrap.delay));
           for(int i=0;i<3;++i){geP[i].store(gfWrap.p[i]-gfWrap.dir[i]*back);geN[i].store(d[i]);}
+          // M21fs (run 20261211-003158 15:37:23.874-24.263, VERIFIED-RUNTIME): the LB wrap from the cornice underside (n 0,-1,0)
+          // to its front face (n 0,0,1) had no pivot on this walk-off path: during the 328 ms up blend nothing held the hero
+          // and the game's world fall dropped him 4.4 m (y 9.06 -> 4.63, vy -16), below the thin front face; the M21cn no-wall
+          // check then cancelled (h 4.216). From a non-vertical face the M21ar pivot now swings the hero round the edge
+          // (axis n0 x d through the release point on the old plane, real face assumed 0.3 m further out, end standoff 0.4).
+          if(std::fabs(n0[1])>=0.3f&&ws::drive::wsWrapPivot.load(std::memory_order_relaxed)&&!gePivot.on.load()){
+            const float e[3]={n0[1]*d[2]-n0[2]*d[1],n0[2]*d[0]-n0[0]*d[2],n0[0]*d[1]-n0[1]*d[0]};const float el=std::hypot(e[0],e[1],e[2]);
+            float so=(gfWrap.p[0]-p0[0])*n0[0]+(gfWrap.p[1]-p0[1])*n0[1]+(gfWrap.p[2]-p0[2])*n0[2];so=std::fmin(0.6f,std::fmax(0.f,std::isfinite(so)?so:0.f));
+            if(el>0.3f&&std::isfinite(el)){
+              for(int i=0;i<3;++i){gePivot.k[i]=gfWrap.p[i]-so*n0[i]+0.3f*d[i];gePivot.e[i]=e[i]/el;gePivot.from[i]=n0[i];gePivot.to[i]=d[i];geP[i].store(gePivot.k[i]+0.4f*d[i]);}
+              gePivot.so=0.4f;gePivot.so0=so;gePivot.back=0.f;gePivot.qpc0.store(0);gePivot.edits.store(0);gePivot.on.store(true,std::memory_order_release);
+              camWrapTurnUntilMs.store(GetTickCount64()+2000);camWrapTurnCalls.store(0);camFwdArm.store(true);
+              msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start source=walkoff k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f",gePivot.k[0],gePivot.k[1],gePivot.k[2],gePivot.e[0],gePivot.e[1],gePivot.e[2],so); } }
           geWrapHold.store(true);geLedgeWrapMs.store(GetTickCount64());
           if(!geTransfer.exchange(true)){geVetoUntilMs.store(GetTickCount64()+1500);geReqSeq.fetch_add(1);}
           for(int i=0;i<3;++i)gfL.vg[i]=0.f;

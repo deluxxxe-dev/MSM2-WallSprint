@@ -1,3 +1,15 @@
+# M21fs - pivot for the walk-off LB wrap from a non-vertical face
+
+- Run 20261211-003158 15:37:22-24 (VERIFIED-RUNTIME, DLL 00:31 with M21fr, keyboard), cornice slope, then RMB(LB)+W 4 s:
+  - The walk re-pin took the underside (`n=0,-1,0 angle_deg=67.0`).
+  - M21fq/M21fr worked: `armed source=ring speed=2.15 dir=-0.007,0,1.000`, then `request ... n=-0.007,0.000,1.000` (the cornice front face). The target is right now.
+  - During the 328 ms ground-entry up blend nothing held the hero (no pivot on the walk-off request path). The game's world fall dropped him 4.4 m (y 9.06 -> 4.63, velocity_estimate y -16.4), below the thin front face.
+  - `transfer_no_wall h=4.216 ... action=cancel_like_b`, and the hero dropped to the street.
+- Change (one): from a non-vertical face (|n.y| >= 0.3) the walk-off wrap request starts the M21ar pivot (`pivot_start source=walkoff`).
+  - It swings round the axis n0 x d through the release point on the old plane; the real face is assumed 0.3 m further out; end standoff 0.4.
+  - It also arms the M21bc camera turn.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fs PASS.
+
 # M21fr - LB edge wrap off a non-vertical face: walk direction of the current face, in-plane target
 
 - Run 20261211-001527 15:20:40-46 (VERIFIED-RUNTIME, DLL 00:14 with M21fq, keyboard), cornice slope, then RMB(LB)+W:
