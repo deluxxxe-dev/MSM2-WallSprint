@@ -1,3 +1,12 @@
+# M21fn - side ledge wrap target from the probe when it sees the next face
+
+- Case: run 20261210-223810 13:42:51.997 (M21fm run 3 below). At the post chamfer -> side edge (35 deg convex), the ledge wrap used the horizontal travel direction (-0.707,0,-0.707, the square guess); the real face is -0.985,0,0.174. The no-wall chain dropped the hero 3.6 m.
+- Change (one): for a side ledge wrap (horizontal target), `ledgeWrap` reads the probe X+0x1C0 first.
+  - It looks for the largest group (>= 3 of 9, matching within 5 deg) of side normals (|y| < 0.3) that differ from the old face by > 15 deg and point along the travel (dot > 0.3).
+  - If found, the group's normal replaces the square guess (`EDGE_WRAP event=probe_target`). The pivot uses it unchanged.
+  - Top/bottom edges and the no-probe case are as before.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fn PASS.
+
 # M21fm - walk re-pin uses the majority probe normal
 
 - Run 20261210-220856 13:14:05-13:14:27 (VERIFIED-RUNTIME, DLL 22:08, keyboard), post entry at y 8.45, then RMB(LB)+A held 7 s:

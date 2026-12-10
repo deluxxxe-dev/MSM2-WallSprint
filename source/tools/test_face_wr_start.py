@@ -787,3 +787,5 @@ assert 'WS_FACE_FALL event=down_face_push lb=0' in code and 'M21fl (run 20261210
 print('M21fl PASS')
 assert 'diag("majority", n, float(bestC));' in code and 'M21fm (run 20261210-220856' in code
 print('M21fm PASS')
+assert 'WS_FACE_EDGE_WRAP event=probe_target n=%.3f,%.3f,%.3f count=%d' in code and 'M21fn (run 20261210-223810' in code
+print('M21fn PASS')

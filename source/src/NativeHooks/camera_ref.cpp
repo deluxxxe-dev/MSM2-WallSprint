@@ -4298,6 +4298,21 @@ bool ledgeWrap(std::uintptr_t requested) {
     d[0] = 0; d[1] = -1; d[2] = 0; }
   else if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
   if (why) { if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=%s", why); return false; }
+  // M21fn (run 20261210-223810 13:42:51.997-53.534, VERIFIED-RUNTIME): an LB walk off the post chamfer -0.707,0,0.707 took
+  // the square guess -0.707,0,-0.707 (the travel direction); the real face was -0.985,0,0.174 (35 deg). transfer_no_wall,
+  // back_to_face and face_fall followed and the hero dropped 3.6 m before a walk re-pin found the face. For a side edge
+  // the probe X+0x1C0 is read first: a group of >= 3 matching side normals that differ from the old face (> 15 deg) and
+  // point along the travel (dot > 0.3) is used as the target.
+  if (d[1] == 0.f && gbAddr > 0x5F4) { float pb[30]; const float no0[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
+    if (msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, pb, sizeof pb)) { int best = -1, bestC = 0;
+      for (int k = 0; k < 9; ++k) { const float* m = pb + 3 + 3 * k; const float ml = std::hypot(m[0], m[1], m[2]);
+        if (!(ml > 0.98f && ml < 1.02f) || std::fabs(m[1]) >= 0.3f) continue;
+        if (m[0] * no0[0] + m[1] * no0[1] + m[2] * no0[2] > 0.966f || m[0] * d[0] + m[2] * d[2] <= 0.3f) continue;
+        int c = 0; for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) ++c; }
+        if (c > bestC) { bestC = c; best = k; } }
+      if (best >= 0 && bestC >= 3) { const float* m = pb + 3 + 3 * best; const float hl = std::hypot(m[0], m[2]);
+        static std::atomic<unsigned> ptLogs{0}; if (ptLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=probe_target n=%.3f,%.3f,%.3f count=%d square=%.3f,%.3f,%.3f", m[0] / hl, 0.f, m[2] / hl, bestC, d[0], d[1], d[2]);
+        d[0] = m[0] / hl; d[2] = m[2] / hl; } } }
   for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(d[i]); }
   if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {
     float q[3] = {gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()}, no[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
