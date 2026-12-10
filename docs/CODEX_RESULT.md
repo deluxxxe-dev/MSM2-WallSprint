@@ -7,6 +7,10 @@
   - Result: `transfer_no_wall` -> cancel like B -> a 50 m drop to the street.
 - Change (one): `faceWayBack` (M21en/M21es) also needs the hero within 2.5 m of the transfer point (the re-pin point of the new face, stored at the transfer as `geToP`).
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ex PASS (M21en asserts relaxed to the new statement shape).
+- Runtime (DLL 15:23, run 20261210-152420, VERIFIED-RUNTIME): Shift+W 5 s up the lamp wall from y 31.9. There was no chamfer transfer before the top, so the way back was not exercised.
+  - The hero ran over the top (y ~55) and flew 1.4 s along the face gravity (walk-off release, v_plane 10).
+  - He landed upright on the facade across the street at y 72.6 (`face_transfer` n 0,0,1, screenshot).
+  - No `no_ground_way_back`, no cancel. The exact 150745 sequence (chamfer re-pin, then top fall within 3 s) is not reproduced yet.
 
 # Runtime: M21ew / -r1 / -r2 PASS (standing and walking on the cornice underside)
 
