@@ -24,6 +24,13 @@ Later on 2026-12-10 (M21fb-M21fe, commits c3961e4..14a187e):
 - Runtime PASS: directional jumps and air input (matches the vanilla street jump within ~10 %), LB wrap over the lamp wall top onto the roof, LB walk down into the street (blocked wrap world_up), Shift sprint in four directions.
 - Analysis: the face walk direction follows the camera yaw about the face normal (4.5-15 deg seen with the keyboard). Camera-relative, not a bug.
 
+Later on 2026-12-10 (M21ff-M21fh, commits 0224fb4..9a552fd):
+- M21ff/-r1: the WALLSPRINT_CAMERA_AUTOCENTER=0 angle hold now runs on faces. Before, gbAirCam kept it off for the whole face hold (angle_hold_writes 0). It now stays off only during a MOD zip in the face air.
+  - Runtime PASS: the S zip goes down the wall (the camera turned 12 deg instead of 80-100), walk directions stay constant, the LB wrap camera turn still works, and the mouse releases the hold.
+- M21fg was reverted in M21fg-r2. Its probe check dropped the cornice slope stand, because the probe saw no slope normal while the hero stood on the slope.
+- M21fg-r1: a pinned hold whose game stays in its fall for 3 s, with the hero moving < 0.3 m, is cancelled like B. Safety net; seen firing once.
+- M21fh: flag-1 plane step-outs are capped at 0.8 m per hold. They had moved the plane 1.43 m out under the cornice underside, and the landing then hung for 20 s. Slope walking and the stand were runtime-checked; the cap itself has not triggered yet.
+
 Open (code):
 - Post corner under the cornice: LB+A along the post face stops at x -182.2 when the hero is at y 7.75-9.1. The probe there mixes the cornice, chamfer and bevel normals, so no re-pin runs, and the contact is empty. Reproduction depends on the camera yaw.
 - Added later on 2026-12-10, built but not runtime-triggered yet:
