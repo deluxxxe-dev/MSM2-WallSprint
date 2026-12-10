@@ -7,6 +7,11 @@
 - Also checked: the 0.85 m drift during the slope stand (run 20261210-202022) was the W press carrying the hero up the slope for ~1 s until the underside stopped it at y 9.00. After that, game_pos stayed within +-0.03 m. Not a separate bug.
 - Change (one): the flag-1 step-outs of one hold (keyed on `gfContactGen`) stop at 0.8 m in total; the next one logs `WS_FACE_PLANE_STEP event=flag1_cap`. Flag-0 steps are unchanged.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fh PASS (the M21ew-r1 assert was updated to the new condition).
+- Runtime (DLL 20:44, run 20261210-204502 11:49:42-11:50:40, VERIFIED-RUNTIME, keyboard, no LB): post entry, then the walk re-pin onto the cornice slope.
+  - W W: the hero stopped at the underside (y 9.07). S went back down and re-pinned to the post face. A/D walked 2.6-2.7 m along the face.
+  - Back on the slope: A A D D A gave 3.3-3.7 m each along the slope; W stopped again at the underside.
+  - 36 `fall_refused`, 0 stuck/cancel, game idle 0xB4595E0 after each move.
+  - No flag-1 step-out happened in this run (two flag-0 steps at the entry), so the cap itself was not exercised. The walk out of run 192653 did not reproduce.
 
 # M21fg-r2 - the M21fg probe check is reverted (the M21fg-r1 stuck cancel stays)
 
