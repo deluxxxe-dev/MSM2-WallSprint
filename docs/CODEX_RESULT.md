@@ -7,6 +7,10 @@
 - Change (one): `faceFallContact` keeps the last three contact_abort times/positions. When all three fall within 5 s and 0.5 m, the hold ends like B. Log: `WS_FACE_FALL event=contact_abort_repeat`. Same end, ~3 s sooner.
 - Open: why the game pushes the hero back there (HYPOTHESIS: the capsule rests on the corner trim while the game's ground ray misses it).
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fk PASS; tools/test_face_walkoff.py PASS.
+- Runtime (DLL 21:45, run 20261210-214620 12:48:50-57, VERIFIED-RUNTIME), high zip (y 22) past the side edge:
+  - `no_wall ground_h=20.645` at 50.277, then one release at 50.674 (0.40 s) with no `game_fall_ended` land. M21fj PASS.
+  - The face fall flew 25 m and landed (contact). Two more release/contact cycles (6.8 m, 8.0 m falls) followed on the next building's surfaces.
+  - The low case (contact_abort repeat) did not reproduce, so M21fk has not triggered yet.
 
 # M21fj - the walk-off quiet landing needs 0.2 s of walk-off
 
