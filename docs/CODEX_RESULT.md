@@ -5,7 +5,7 @@
   - The hero walked out onto the street (z 207.4), then standing idle. M21eo: PASS.
   - M21ep (the release left at plane_d -0.06): the hero stayed pinned at the foot, so it did not reproduce and is still not directly verified.
 - 20261210-111242 (VERIFIED-RUNTIME): the landing-move entry on the ledge kept refusing the crawl start (`on_face=1` at n=150 in 0xB44FD00), then the run went up the face and the hero transferred onto the 20 deg face n 0.344,0,0.939 standing. M21eq-r6: PASS.
-- 20261210-111527 (VERIFIED-RUNTIME): B cancel from y 27.7 with W held.
+- 20261210-111458 (VERIFIED-RUNTIME): B cancel from y 27.7 with W held.
   - The hero fell to the street in 1.4 s. The 1.5 s B block covered almost all of the fall, and no WR request came in the 0.6 s after it.
   - No `fast_fall` line. The M21bk vanilla-WR branch still needs a fast fall that is not a B cancel (e.g. a swing into a wall); it has not been reached by the keyboard tests so far.
 
