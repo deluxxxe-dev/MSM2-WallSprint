@@ -767,3 +767,5 @@ assert 'M21fc (run' in code
 print('M21fc PASS')
 assert 'else if (!gePivot.on.load()) camFwdArm.store(true);' in code and 'M21fd (run' in code
 print('M21fd PASS')
+assert 'action=half_retry n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f' in code and 'M21fe (run 20261210-173720' in code
+print('M21fe PASS')

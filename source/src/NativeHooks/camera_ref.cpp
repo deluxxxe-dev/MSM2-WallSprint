@@ -3160,6 +3160,23 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           // keeps until a new WS or B. A failed way back now leaves that face-gravity fall instead of the B cancel.
           else if (nowMs - geDsBackMs.load() < 1500) { static std::atomic<unsigned> ffLogs{0};
             if (ffLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=face_fall", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); }
+          // M21fe (run 20261210-173720 08:47:55.691-57.398, VERIFIED-RUNTIME, owner: the hero ended inside the building): an LB
+          // side ledge wrap at the vertical edge between the post chamfer (-0.707,0,0.707) and the post face (0,0,1), 45 deg,
+          // took the square guess 0.707,0,0.707 (no face there): `transfer_no_wall h 7.723 flag 2` -> cancel like B; the
+          // face gravity of the guess pulled the hero 1 m into the post and the world fall ended on the floor inside it. A
+          // side ledge wrap with no wall now retries once onto the half turn (old normal + guess, here exactly 0,0,1)
+          // through the hero position before any cancel.
+          else if (nowMs - geLedgeWrapMs.load() < 1500 && std::fabs(ey) <= 0.3f && !geTransfer.load() && [&] {
+                     static std::uint64_t halfTryMs = 0; if (nowMs - halfTryMs < 3000) return false;
+                     float o[3] = {geFromN[0].load(), geFromN[1].load(), geFromN[2].load()}, g[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()}, h2[3];
+                     for (int i = 0; i < 3; ++i) { h2[i] = o[i] + g[i]; } const float hl = std::hypot(h2[0], h2[1], h2[2]);
+                     if (!(hl > 0.5f) || std::fabs(h2[1] / hl) >= 0.3f) { return false; } for (float& c : h2) { c /= hl; }
+                     if (!(o[0] * h2[0] + o[1] * h2[1] + o[2] * h2[2] < 0.985f)) return false;   // under 10 deg: no half turn to try
+                     halfTryMs = nowMs;
+                     for (int i = 0; i < 3; ++i) { geP[i].store(p[i]); geN[i].store(h2[i]); }
+                     geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
+                     msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=half_retry n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), h2[0], h2[1], h2[2], o[0], o[1], o[2]);
+                     return true; }()) {}
           else { wgiBTaps.fetch_add(1);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=cancel_like_b", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); } } } }
       if (!gfL.launched && !jumped && di < 0.8f && gfL.hopArc.solve(di)) {

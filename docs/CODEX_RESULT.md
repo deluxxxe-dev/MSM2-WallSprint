@@ -1,3 +1,18 @@
+# M21fe - a side ledge wrap with no wall retries the half turn before the B cancel
+
+- Run 20261210-173720 08:47:53.5-57.4 (VERIFIED-RUNTIME, DLL 17:36, LB+D walk on the post chamfer -0.707,0,0.707 back toward the post face 0,0,1 at y ~7.1).
+  - The D walk climbed as it went (y 5.7 -> 7.1 over 5 m).
+  - At the vertical edge between the two faces (45 deg, convex) the walk re-pin did not run: the probe there also holds the cornice underside normals. The game ended its ground (`PINNED_FALL`, 55.678).
+  - The LB ledge wrap took the square guess n 0.707,0,0.707 (`pivot_start edge 0,1,0`), then `transfer_no_wall h 7.723 flag 2 action=cancel_like_b`.
+  - After the cancel the hero moved 1 m into the post (z 114.3 -> 112.9, behind both faces) and fell to y 1.0 inside the building.
+  - The owner saw the inside (outside visible as through glass, empty tiles) and spotted the wall clip.
+- Change (one): in the M21cn/M21do no-wall chain, a side ledge wrap (walk dir |y| <= 0.3) that finds no wall retries once, before the B cancel.
+  - The retry target is the half turn: normalize(old normal from the transfer + guessed normal), through the hero position. Here that is exactly 0,0,1.
+  - It needs the half turn to be >= 10 deg from the old face. There is a 3 s cooldown, and a second no-wall still cancels like B.
+  - Log `transfer_no_wall ... action=half_retry n=... from=...`.
+- Not changed: the square guess itself. The probe point does not update while standing, so no probe normal could be confirmed at the ledge moment.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fe PASS.
+
 # M21fd - a face transfer also turns the camera forward input (M21bf)
 
 - Run 20261210-171919 08:25:36.6-41.5 (VERIFIED-RUNTIME, DLL 17:10, keyboard). LB (RMB) + A side walk on the post face n 0,0,1 at y 6.07:
