@@ -2162,7 +2162,7 @@ std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},ge
 // M21be: last hero position the game reported grounded (gravity block flag 0) during a pinned face hold.
 std::atomic<float> geGroundedP[3]{}; std::atomic<double> geGroundedT{0.0};
 std::atomic<std::uint64_t> geSettleUntilMs{0}, geSettleStartMs{0}; std::atomic<unsigned> geSettleRefusals{0}, geSettleShiftLogs{0}; std::atomic<float> geSettleShift{0.f};
-struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},delay{},dir[3]{},speed{}; } gfWrap; std::atomic<bool> geWrapHold{false},geForceHold{false};std::atomic<std::uint64_t> geWsExitMs{0};std::atomic<float> geFromN[3]{},geFromP[3]{};std::atomic<std::uint64_t> geTransferMs{0}; std::atomic<unsigned> gfWrapLogs{0};
+struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},delay{},dir[3]{},speed{}; } gfWrap; std::atomic<bool> geWrapHold{false},geForceHold{false};std::atomic<std::uint64_t> geWsExitMs{0};std::atomic<float> geFromN[3]{},geFromP[3]{},geToP[3]{};std::atomic<std::uint64_t> geTransferMs{0}; std::atomic<unsigned> gfWrapLogs{0};
 // M21ap (owner 2026-12-08 R2, log 20261208-072039): during the 0.25 s gravity turn of an LB wrap the hero position was not
 // controlled; the game walked it on past the edge and the new hold started 0.86-1.44 m off the new face (float). While the
 // pivot runs, every hero SetPosition keeps only the game's motion along the edge line and puts the hero at the old
@@ -2780,7 +2780,12 @@ bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs) {
   float fn[3], fp[3]; for (int i = 0; i < 3; ++i) { fn[i] = geFromN[i].load(); fp[i] = geFromP[i].load(); }
   const float fc = fn[0] * gfN0[0].load() + fn[1] * gfN0[1].load() + fn[2] * gfN0[2].load(), fl = std::hypot(fn[0], fn[1], fn[2]);
   const bool back = gfPinnedNow.load() && trMs && tms - trMs < maxSinceMs && (!wb || tms - wb > 10000) && fl > 0.99f && fl < 1.01f && fc >= 0.6428f && fc < 0.985f && std::isfinite(fp[0] + fp[1] + fp[2])
-    && std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f;   // M21en-r1: 20261210-023611 17:40:26 the old face was 2.53 m away -> transfer_no_wall
+    && std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f
+    && std::hypot(hp[0] - geToP[0].load(), hp[1] - geToP[1].load(), hp[2] - geToP[2].load()) < 2.5f;   // M21en-r1: 20261210-023611 17:40:26 the old face was 2.53 m away -> transfer_no_wall
+  // M21ex (run 20261210-150745 06:09:10.873, VERIFIED-RUNTIME): 2.97 s after a re-pin from the lamp chamfer (n 0.344,0,0.939)
+  // onto the main wall at y 31.7, the hero had walked up to y 54.9 and the game fell at the roof edge; the old (infinite)
+  // plane was 0.6 m away, so the way back sent him to a face that is not there (transfer_no_wall -> cancel, 50 m drop).
+  // The way back now also needs the hero within 2.5 m of the transfer point.
   if (!back || geTransfer.exchange(true)) return false;
   geWayBackMs.store(tms);
   for (int i = 0; i < 3; ++i) { geP[i].store(fp[i]); geN[i].store(fn[i]); }
@@ -5089,7 +5094,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         if (!std::isfinite(sd) || std::fabs(sd) > 3.f) { farPlane = true; static std::atomic<unsigned> farLogs{0};
           if (farLogs.fetch_add(1) < 20) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=far_plane standoff=%.3f n=%.3f,%.3f,%.3f", sd, geN[0].load(), geN[1].load(), geN[2].load()); } }
       if (!farPlane && (transfer || (gbState == 0 && !wsNow))) {
-        float from[3] = {0, 1, 0}; if (transfer) { std::memcpy(from, gbN, sizeof from); gfSummary("face_transfer"); for (int i = 0; i < 3; ++i) { geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); } geTransferMs.store(GetTickCount64()); }
+        float from[3] = {0, 1, 0}; if (transfer) { std::memcpy(from, gbN, sizeof from); gfSummary("face_transfer"); for (int i = 0; i < 3; ++i) { geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); geToP[i].store(geP[i].load()); } geTransferMs.store(GetTickCount64()); }
         for (int i = 0; i < 3; ++i) gbFrom[i] = from[i];
         for (int i = 0; i < 3; ++i) { gbN[i] = geN[i].load(); gbPlane[i] = geP[i].load(); }
         gbPlaneFromWall = true; gbPlaneStandoff = (hero.position[0] - gbPlane[0]) * gbN[0] + (hero.position[1] - gbPlane[1]) * gbN[1] + (hero.position[2] - gbPlane[2]) * gbN[2];

@@ -1,3 +1,13 @@
+# M21ex - the way back needs the hero near the transfer point
+
+- Run 20261210-150745 06:09:07.880-11.4 (VERIFIED-RUNTIME, keyboard Shift+W up the lamp wall):
+  - A walk re-pin moved the hero from the lamp chamfer (n 0.344,0,0.939) onto the main wall (n 0,0,1) at y 31.7.
+  - He kept running up to y 54.9, where the game fell at the roof edge (ground gone, flag 2).
+  - 2.97 s after the transfer, M21es `no_ground_way_back` sent him back to the chamfer normal. That infinite plane was 0.6 m away, but the face itself ends 23 m lower.
+  - Result: `transfer_no_wall` -> cancel like B -> a 50 m drop to the street.
+- Change (one): `faceWayBack` (M21en/M21es) also needs the hero within 2.5 m of the transfer point (the re-pin point of the new face, stored at the transfer as `geToP`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ex PASS (M21en asserts relaxed to the new statement shape).
+
 # Runtime: M21ew / -r1 / -r2 PASS (standing and walking on the cornice underside)
 
 - Run 20261210-140513 (VERIFIED-RUNTIME, keyboard).
