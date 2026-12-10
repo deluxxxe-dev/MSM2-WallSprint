@@ -3028,6 +3028,15 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
     if(!wgiLbDown.load()&&gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f){
       if(carryLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=contact_carried t=%.3f v_plane=%.3f plane_d=%.4f game_push_u=%.4f",gfL.walkoff.elapsed,planar,distance,along);
       return false; } }
+  // M21fk (run 20261210-213340 12:35:33.672-40.140, VERIFIED-RUNTIME): a zip landed 1.4 m past the lamp wall's side edge
+  // low on the wall (x -159.7, y 5.8); each face fall release was pushed back within 0.1 m (contact_abort at 33.791,
+  // 35.278, 37.092, 38.725, 40.123) and the hero hovered there 6.5 s until the M21dd hang cancel dropped it to the street.
+  // The third contact_abort within 5 s and 0.5 m now ends the hold like B at once (same end, ~3 s sooner).
+  if(contact==1){ static double abT[3]{}; static float abP[3][3]{}; static unsigned abN=0; const double tn=qpcSec(now);
+    const unsigned k=abN%3; abT[k]=tn; for(int i=0;i<3;++i)abP[k][i]=actual[i]; ++abN;
+    if(abN>=3){ bool same=true; for(int j=0;j<3;++j){ if(tn-abT[j]>5.0||std::hypot(actual[0]-abP[j][0],actual[1]-abP[j][1],actual[2]-abP[j][2])>0.5f) same=false; }
+      if(same){ abN=0; wgiBTaps.fetch_add(1); static std::atomic<unsigned> abLogs{0};
+        if(abLogs.fetch_add(1)<20) msm2::writeLog("WS_FACE_FALL event=contact_abort_repeat count=3 window_s=5 action=cancel_like_b p=%.3f,%.3f,%.3f",actual[0],actual[1],actual[2]); } } }
   airFacingStep();airFacingEnd(contact==1 ? "contact_abort":"contact");
   for(int i=0;i<3;++i)out[i]=contact==1 ? actual[i] : gfL.probe.before[i];
   if(contact==1)setFaceDistance(out,gfL.probe.plane,gfL.probe.normal,0.f);

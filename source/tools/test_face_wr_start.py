@@ -781,3 +781,5 @@ assert 'WS_FACE_JUMP_LAND event=no_wall ground_h=%.3f flag=2' in code and 'M21fi
 print('M21fi PASS')
 assert 'if(quiet>=3&&elapsed>=0.2f&&originalDistance > -0.3f)' in code
 print('M21fj PASS')
+assert 'WS_FACE_FALL event=contact_abort_repeat count=3 window_s=5 action=cancel_like_b' in code
+print('M21fk PASS')

@@ -1,3 +1,13 @@
+# M21fk - the third contact_abort at one spot within 5 s ends the hold like B
+
+- Run 20261210-213340 12:35:31.6-40.2 (VERIFIED-RUNTIME, DLL 21:33, lamp wall low at y 6, A + jump + zip from x -153.1):
+  - The zip landed 1.4 m past the side edge at x -159.7: `JUMP_LAND event=no_wall ground_h=3.301`.
+  - Each face fall release was pushed back within 0.1 m (`land reason=contact_abort` at 33.791, 35.278, 37.092, 38.725, 40.123). The hero hovered there 6.5 s until the M21dd hang cancel dropped it to the street.
+- M21fj runtime in the same run: no `game_fall_ended` land right after a release (the five ends were all contact aborts).
+- Change (one): `faceFallContact` keeps the last three contact_abort times/positions. When all three fall within 5 s and 0.5 m, the hold ends like B. Log: `WS_FACE_FALL event=contact_abort_repeat`. Same end, ~3 s sooner.
+- Open: why the game pushes the hero back there (HYPOTHESIS: the capsule rests on the corner trim while the game's ground ray misses it).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fk PASS; tools/test_face_walkoff.py PASS.
+
 # M21fj - the walk-off quiet landing needs 0.2 s of walk-off
 
 - Run 20261210-210525 12:07:19.404-19.889 (VERIFIED-RUNTIME, DLL 21:04): after the M21fi no-wall zip landing, the first release came as the game's fall began (window speed 3.0).
