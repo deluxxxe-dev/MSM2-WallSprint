@@ -1,3 +1,16 @@
+# M21ft - the walk-off pivot ends 0.35 m onto the new face
+
+- Run 20261211-011951 16:32:51-55 (VERIFIED-RUNTIME, DLL 00:49 with M21fs, keyboard), cornice slope, then RMB(LB)+W 3.5 s:
+  - The walk re-pin took the underside (`n=0,-1,0 angle_deg=67.0`).
+  - M21fs ran: `pivot_start source=walkoff k=-174.841,8.936,120.230 edge=-1,0,0`, then `pivot_end edits=66 blend_ms=329`, then `GRAVITY_TEST start n=0.004,0,1.000`.
+    - The gravity is the front-face normal; the camera turn ran (`camera_turn_calls=26`, WRAP_FWD cam_up turning 0,-0.803,0.596).
+  - The pivot ended on the edge line itself, 0.12 m below the real underside (y 9.06; hero y 8.94). There was no front face under the feet (game ground 1.37 m, flag 2).
+    - The game's world fall took the hero 2.8 m down (FALL_UNDO speed 21-31).
+    - The face gravity (-z) then pulled him 5 m onto the post face (z 115.4, y 6.7).
+- Change (one): the walk-off pivot's end point is lifted 0.35 m onto the new face (along -n0, blended in with the swing; new `GePivot::lift`, 0 for the other pivots).
+- Separate problem (open): the relaunch helper's profile Enter hit an empty slot and started a new game in slot 6 (`slot6-autosave.save` 01:06). Slot 1 (autosave 00:50) is untouched. The helper now hovers slot 1 first. Slot 6 is left as it is.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ft PASS (two pivot-formula asserts updated).
+
 # M21fs - pivot for the walk-off LB wrap from a non-vertical face
 
 - Run 20261211-003158 15:37:22-24 (VERIFIED-RUNTIME, DLL 00:31 with M21fr, keyboard), cornice slope, then RMB(LB)+W 4 s:
