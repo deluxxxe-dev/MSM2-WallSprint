@@ -1,3 +1,16 @@
+# Runtime check - LB wraps at the top and bottom of the lamp wall (no code change)
+
+- DLL 18:14 (M21fe), keyboard, RMB = LB, VERIFIED-RUNTIME.
+- Top, run 20261210-182735: RMB+Shift+W for 6 s from y 31.9.
+  - 09:29:00.120 `ledge_request n 0,1,0` at y 62.8 -> 328 ms blend -> `world_up_end` -> `GRAVITY_TEST restore reason=wrap_world_up`.
+  - The hero then ran 20 m onto the roof (end -158.6, 61.0, 179.4). PASS.
+- Bottom, run 20261210-182931: RMB+S for 6 s from y 23.3.
+  - 09:30:55.229 at the foot: `BLOCKED_WRAP request kind=world_up dist 0.40 blocked_ms 203` -> `world_up_end` -> street.
+  - The held S then walked away from the wall on the street, and W walked back to it (no WS entry without Shift). PASS.
+- Side zip near the left edge, run 20261210-182531: the A zip landed on the same face 11.5 m along (no side-edge landing, no hang).
+  - The following walk-offs without LB flew along the face gravity (55 m and 31 m) to the next building (spec: no wrap without LB).
+  - M21fa `slow_hang` stays without runtime proof.
+
 # M21fe - a side ledge wrap with no wall retries the half turn before the B cancel
 
 - Run 20261210-173720 08:47:53.5-57.4 (VERIFIED-RUNTIME, DLL 17:36, LB+D walk on the post chamfer -0.707,0,0.707 back toward the post face 0,0,1 at y ~7.1).
