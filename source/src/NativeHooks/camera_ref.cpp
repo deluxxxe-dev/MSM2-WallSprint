@@ -2173,6 +2173,8 @@ constexpr std::uint64_t kBCancelBlockMs=1500,kTransferSettleMs=1000;
 std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gfEdgeValid{false};
 // M21fy: last top wrap that found no top (world-up ground far); top wraps near it are held at the edge for 3 s.
 std::atomic<float> geNoTopP[3]{};std::atomic<std::uint64_t> geNoTopMs{0};
+// M21ga: parallel face behind a top edge (probe at the top wrap): point, normal, time.
+std::atomic<float> geSetBackP[3]{},geSetBackN[3]{};std::atomic<std::uint64_t> geSetBackMs{0};
 // M21dx: the face and edge point of the last M21dw downward_side wrap, for the way back when it finds no wall.
 std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},geDsBackMs{0};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
@@ -4411,11 +4413,17 @@ bool ledgeWrap(std::uintptr_t requested) {
     // at y 14.2 had no top (game ground 13.4 m below after the turn) and the hero fell to the street. Log the probe groups
     // at every top wrap to tell a real top (billboard roof, run 20261211-025612) from no top.
     { float pb[30]; static std::atomic<unsigned> tgLogs{0};
-      if (gbAddr > 0x5F4 && tgLogs.load() < 40 && msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, pb, sizeof pb)) { tgLogs.fetch_add(1); char buf[400]; int at = 0;
+      if (gbAddr > 0x5F4 && msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, pb, sizeof pb)) { const bool tgLog = tgLogs.fetch_add(1) < 40; char buf[400]; int at = 0;
         for (int k = 0; k < 9 && at < 340; ++k) { const float* m = pb + 3 + 3 * k; int c = 0; bool dup = false;
           for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) { ++c; if (j < k) dup = true; } }
           if (!dup) at += std::snprintf(buf + at, sizeof buf - at, "%s%.3f,%.3f,%.3f:%d", at ? ";" : "", m[0], m[1], m[2], c); }
-        msm2::writeLog("WS_FACE_EDGE_WRAP event=top_probe point=%.3f,%.3f,%.3f edge_p=%.3f,%.3f,%.3f groups=%s", pb[0], pb[1], pb[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load(), buf); } } }
+        if (tgLog) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_probe point=%.3f,%.3f,%.3f edge_p=%.3f,%.3f,%.3f groups=%s", pb[0], pb[1], pb[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load(), buf);
+        // M21ga: keep a face parallel to the old one 0.3-4 m behind the edge (>= 5 of 9 probe normals) for the no-top case.
+        { const float on[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()}; int par = 0;
+          for (int k = 0; k < 9; ++k) { const float* m = pb + 3 + 3 * k; if (m[0] * on[0] + m[1] * on[1] + m[2] * on[2] >= 0.996f) ++par; }
+          const float back = (gfEdgeP[0].load() - pb[0]) * on[0] + (gfEdgeP[1].load() - pb[1]) * on[1] + (gfEdgeP[2].load() - pb[2]) * on[2];
+          if (par >= 5 && std::isfinite(back) && back > 0.3f && back < 4.f) { for (int i = 0; i < 3; ++i) { geSetBackP[i].store(pb[i]); geSetBackN[i].store(on[i]); } geSetBackMs.store(GetTickCount64()); }
+          else geSetBackMs.store(0); } } } }
   else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
   if (why) { if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=%s", why); return false; }
   // M21fn (run 20261210-223810 13:42:51.997-53.534, VERIFIED-RUNTIME): an LB walk off the post chamfer -0.707,0,0.707 took
@@ -5397,7 +5405,18 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       // again (16.9 m), cancel like B, street fall. The way back now uses the edge's own face (gfEdgeN).
       const float wuBackN[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
       const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 5.f && std::fabs(wuBackN[1]) < 0.99f && std::hypot(wuBackN[0], wuBackN[1], wuBackN[2]) > 0.9f;
-      if (wuNoTop) {
+      // M21ga (run 20261211-064552 21:52:16-21, VERIFIED-RUNTIME): above the cornice wall top (y 14.3) there is no top but the
+      // billboard chamfer face, parallel and 1.47 m behind (top_probe 9x -0.707,0,0.707), which LB+W climbs to y 25. With
+      // no top and such a set-back face from the top probe (< 2 s old), the transfer goes onto it instead of back.
+      const bool wuSetBack = wuNoTop && GetTickCount64() - geSetBackMs.load() < 2000 &&
+        geSetBackN[0].load() * wuBackN[0] + geSetBackN[1].load() * wuBackN[1] + geSetBackN[2].load() * wuBackN[2] > 0.996f;
+      if (wuSetBack) {
+        for (int i = 0; i < 3; ++i) { geP[i].store(geSetBackP[i].load()); geN[i].store(wuBackN[i]); }
+        geSetBackMs.store(0);
+        geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=set_back_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], geSetBackP[0].load(), geSetBackP[1].load(), geSetBackP[2].load());
+        gbState = 2;
+      } else if (wuNoTop) {
         for (int i = 0; i < 3; ++i) { geNoTopP[i].store(gfEdgeP[i].load()); geP[i].store(gfEdgeP[i].load()); geN[i].store(wuBackN[i]); }
         geNoTopMs.store(GetTickCount64());
         geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);

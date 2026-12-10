@@ -824,3 +824,5 @@ assert 'else if(gfL.walkoff.elapsed<0.35f||gePivot.on.load()||geTransfer.load())
 print('M21fy-r1/M21fz PASS')
 assert 'geN[i].store(wuBackN[i]); }' in code and 'const float wuBackN[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};' in code
 print('M21fy-r2 PASS')
+assert 'action=set_back_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f' in code and 'if (par >= 5 && std::isfinite(back) && back > 0.3f && back < 4.f)' in code
+print('M21ga PASS')

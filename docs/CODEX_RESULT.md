@@ -1,3 +1,12 @@
+# M21ga - no top but a set-back parallel face: transfer onto it
+
+- Run 20261211-064552 21:52:16-21 (VERIFIED-RUNTIME): from the side face (-0.985,0,0.174, y 13.2) LB+W climbed onto -0.707,0,0.707 and on to y 25.
+  - So above the cornice wall top (y 14.3) there is no flat top. Instead there is the billboard chamfer face, parallel and 1.47 m behind; the top_probe of the earlier runs saw it (9x -0.707,0,0.707 at 1.47 m).
+- Change (one): at a top wrap, the probe's parallel face 0.3-4 m behind the edge (>= 5 of 9 normals) is kept.
+  - If the world-up blend then finds no top (> 5 m), the transfer goes onto that face (same normal, plane at the probe point; `world_up_no_top ... action=set_back_face`) instead of back to the old face.
+  - The probe read at top wraps is no longer capped with its log.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ga PASS.
+
 # M21fy-r2 - the no-top way back goes to the face walked on
 
 - Run 20261211-062831 21:34:35.0-36.4 (VERIFIED-RUNTIME): at the cornice wall -0.707,0,0.707 top edge (y 14.3) the travel had dir.y 0.691, so the edge was taken as a side edge.
