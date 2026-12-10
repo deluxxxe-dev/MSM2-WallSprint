@@ -9,6 +9,10 @@
   - The standoff/angle/stable checks after it are unchanged. Landing re-pins still need all 9 to match.
   - Log `near_skip why=majority` (only in the near-air case, like the other near_skip lines).
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fm PASS.
+- Runtime run 1 (DLL 22:24, run 20261210-222531, VERIFIED-RUNTIME): the Shift+W entry carried on into the slope re-pin (51.779) and up to the slope/underside corner (y 8.97).
+  - With LB+A held, the game's loco steps were 0 for 5.4 s (13:31:57.9-32:03.3, plane_d -0.23, state 0xB4519A0, no MOD event), then the hero moved 8 m and walk re-pinned to the post face.
+  - `near_skip why=majority n=0,-1,0 c=5` was seen once (the underside group, which did not pass the later checks).
+  - The chamfer corner was not reached in this run.
 
 # M21fl - on a downward-facing face the game's world-down push is no face-fall contact
 
