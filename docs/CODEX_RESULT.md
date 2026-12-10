@@ -1,5 +1,9 @@
 # M21fy-r1 / M21fz - no-top limit 5 m; no B-like cancel during a wrap pivot
 
+- Runtime check (run 20261211-062234 21:27:34-47, VERIFIED-RUNTIME, DLL with M21fy-r1/M21fz): slope, then underside, then the walk-off pivot onto the billboard front, then LB+W up to the top.
+  - `world_up_end blend_ms=329 ground_h=1.677 flag=2` (real top kept); then a WS entry on the building wall behind (y 38.5).
+  - No B-like cancel during the pivot (only `fall_on`).
+
 - Run 20261211-060418 21:10:10.6-12.6 (VERIFIED-RUNTIME, M21fy): at the real billboard top (y 33.8) the hero was still rising (vy 5.9 m/s).
   - The game ground after the up blend read 1.664 m, so M21fy sent him back to the face (`world_up_no_top ground_h=1.664`).
   - He then walked up the face plane above the billboard (no surface there) to y 37, and the same happened again (ground_h 3.657).
