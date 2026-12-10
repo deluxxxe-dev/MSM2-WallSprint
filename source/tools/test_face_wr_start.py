@@ -716,7 +716,7 @@ assert 'if ((nr == 0xB440A50 || nr == 0xB4662B0) && gfOn.load() && !killed.load(
 print('M21el PASS')
 assert 'blockedScanStep(A);stuckStateStep(A);' in code and 'sx*sx+sy*sy<0.25f||st==0xB4519A0){since=0;return;}' in code and 'WS_FACE_STUCK_STATE event=cancel_like_b' in code
 print('M21em PASS')
-assert 'geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); }' in code and 'fc >= 0.6428f && fc < 0.985f' in code and 'WS_FACE_LAND_STUCK event=hang_way_back' in code and '(!wayBackMs || tms - wayBackMs > 10000)' in code
+assert 'geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); }' in code and 'fc >= 0.6428f && fc < 0.985f' in code and 'WS_FACE_LAND_STUCK event=hang_way_back' in code and '(!wb || tms - wb > 10000)' in code
 print('M21en PASS')
 assert '&& std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f;' in code
 print('M21en-r1 PASS')
@@ -739,3 +739,5 @@ print('M21eq-r5 PASS')
 print('M21eq-r6 PASS')
 assert '((debounceEvent&2)||jumpEnd||forceHold) && gHeroClassStateRva.load() == 0xB4507C0) {' in code and 'gbEnd("wr_top_vault", now, true);' in code
 print('M21er PASS')
+assert 'bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs) {' in code and 'if (faceWayBack(hp, tms, 8000)) {' in code and 'faceWayBack(hp,ms,3000)' in code and 'WS_FACE_FALL event=no_ground_way_back' in code
+print('M21es PASS')

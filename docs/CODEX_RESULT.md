@@ -1,3 +1,22 @@
+# M21es - a no-ground fall right after a shallow transfer goes back to the previous face
+
+- Run 20261210-113808 (VERIFIED-RUNTIME, keyboard, post base face n 0,0,1 at z 115.33):
+  - Shift+W entry (02:41:53.570), then W up the face.
+  - 02:42:05.691: walk re-pin onto the chamfer n 0,-0.391,0.920 (23 deg) at y 8.6.
+  - 0.7 s later (06.398) the game went into its fall 0xB44E0B0 with no ground (ground_h 9999999, flag 2).
+  - The pinned hero stayed in that fall 3.4 s (moved +x 6.7 m while W was held) until `stuck_fall action=cancel_like_b` (09.776).
+  - This is the chamfer item again, in its fall form instead of the hang form.
+- Change (one):
+  - The M21en way back is now a shared `faceWayBack` (same rules: pinned, shallow previous face, within 1 m of it, once per 10 s).
+  - In a pinned fall with no ground (flag 2, > 0.75 m) within 3 s of a transfer, it runs at once: `WS_FACE_FALL event=no_ground_way_back`.
+  - A second such fall within 10 s keeps the stuck-fall cancel.
+- HYPOTHESIS: walking on into the slab underside (67 deg from the chamfer, no LB) is what removed the game's ground.
+- Also from 20261210-113509 02:36:35-45 (top edge, no LB, Shift+W): `EDGE_LEAP allowed` let the game leap over the top at 9.9 m/s up the face.
+  - The face gravity then carried the hero 83 m across the roof (z 199.6 -> 116.2) and up to y 100, because the face gravity does not slow the upward motion.
+  - It landed on another wall, n 0,0,1 (`ground_entry` test 1), pinned and standing.
+  - This matches the M21cr spec (no LB: gravity unchanged). The 40 m rise is listed for the owner.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21es PASS (M21en assertion updated).
+
 # M21er - a WR that ends by climbing over the top ends WS (no hold)
 
 - Run 20261210-095356 00:56:18-29 (VERIFIED-RUNTIME, towall): Shift+W from the street.

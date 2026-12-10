@@ -2775,6 +2775,21 @@ void landCarryStep(float* q,const float* n,float dt,double now){
 // flag 2), so ledgeWrap never ran; the fall slid the hero world-down 1.09 s (ground 0.2 -> 1.9 m) until the fall detector
 // release and a landing on the front face. While that pinned fall runs with LB held and no wrap for 1.5 s, the wrap is
 // started from the face frame once the game's ground is gone (flag 2, >= 0.75 m, the M21di edge threshold).
+// M21en/M21es: one way back to the face the last shallow (<= 50 deg) transfer came from, while the hero is still within
+// 1 m of that face; at most once per 10 s (shared by the hang and the no-ground fall paths).
+std::atomic<std::uint64_t> geWayBackMs{0};
+bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs) {
+  const std::uint64_t trMs = geTransferMs.load(), wb = geWayBackMs.load();
+  float fn[3], fp[3]; for (int i = 0; i < 3; ++i) { fn[i] = geFromN[i].load(); fp[i] = geFromP[i].load(); }
+  const float fc = fn[0] * gfN0[0].load() + fn[1] * gfN0[1].load() + fn[2] * gfN0[2].load(), fl = std::hypot(fn[0], fn[1], fn[2]);
+  const bool back = gfPinnedNow.load() && trMs && tms - trMs < maxSinceMs && (!wb || tms - wb > 10000) && fl > 0.99f && fl < 1.01f && fc >= 0.6428f && fc < 0.985f && std::isfinite(fp[0] + fp[1] + fp[2])
+    && std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f;   // M21en-r1: 20261210-023611 17:40:26 the old face was 2.53 m away -> transfer_no_wall
+  if (!back || geTransfer.exchange(true)) return false;
+  geWayBackMs.store(tms);
+  for (int i = 0; i < 3; ++i) { geP[i].store(fp[i]); geN[i].store(fn[i]); }
+  geVetoUntilMs.store(tms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(tms + 600);
+  return true;
+}
 bool ledgeWrap(std::uintptr_t requested); extern std::uintptr_t wrRequestImage;
 void fallWrapKick(){
   static std::uint64_t kickMs=0; static std::atomic<unsigned> kickLogs{0};
@@ -2786,6 +2801,13 @@ void fallWrapKick(){
     const bool fallNow=gHeroClassStateRva.load()==0xB44E0B0&&gfPinnedNow.load()&&!gfFaceAirNow.load()&&gbAddr>0x5F4&&!killed.load();
     float sp=99.f; if(gfL.walkFrame.gameValid&&gfL.frameDt>0.f){const float* g=gfL.walkFrame.gameStep; sp=std::hypot(g[0],g[1],g[2])/gfL.frameDt;}
     float gh=-1.f; std::uint8_t gfl=0xFF; if(fallNow){msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);}
+    // M21es (run 20261210-113808 02:42:05.706-09.776, VERIFIED-RUNTIME): 0.7 s after a walk re-pin onto the post chamfer
+    // (n 0,-0.391,0.920, 23 deg) the game went into its fall with no ground (ground_h 9999999, flag 2); the hero stayed in
+    // that fall 3.4 s until this stuck-fall cancel. Within 3 s of a shallow transfer such a fall goes back to the face the
+    // hero came from at once (M21en way back, within 1 m of it).
+    if(fallNow&&gfl==2&&(!std::isfinite(gh)||gh>0.75f)){const std::uintptr_t htr=gfTransform.load();float hp[3]{};
+      if(htr&&msm2::readMemory(htr+0x30,hp,12)&&std::isfinite(hp[0]+hp[1]+hp[2])&&faceWayBack(hp,ms,3000)){stillSince=0;static std::atomic<unsigned> wbLogs{0};
+        if(wbLogs.fetch_add(1)<20)msm2::writeLog("WS_FACE_FALL event=no_ground_way_back n=%.3f,%.3f,%.3f since_transfer_ms=%llu ground_h=%.3f",geFromN[0].load(),geFromN[1].load(),geFromN[2].load(),(unsigned long long)(ms-geTransferMs.load()),gh);}}
     if(!fallNow||sp>=0.5f||gfl!=2||!std::isfinite(gh)||gh<=0.75f)stillSince=0;
     else if(!stillSince)stillSince=ms;
     else if(ms-stillSince>=1500){stillSince=0;wgiBTaps.fetch_add(1);static std::atomic<unsigned> sfLogs{0};
@@ -4650,14 +4672,8 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
             // 0,-1,0 (the slab underside 0.15 m above), the air flag 1/2, and the hang cancel ended WS (world gravity, the
             // hero fell to the street). A hang within 8 s of a shallow (<= 50 deg) face transfer goes back to the face it
             // came from instead, once; a second hang within 10 s still cancels like B.
-            static std::uint64_t wayBackMs = 0; const std::uint64_t trMs = geTransferMs.load();
-            float fn[3], fp[3]; for (int i = 0; i < 3; ++i) { fn[i] = geFromN[i].load(); fp[i] = geFromP[i].load(); }
-            const float fc = fn[0] * gfN0[0].load() + fn[1] * gfN0[1].load() + fn[2] * gfN0[2].load(), fl = std::hypot(fn[0], fn[1], fn[2]);
-            const bool back = gfPinnedNow.load() && trMs && tms - trMs < 8000 && (!wayBackMs || tms - wayBackMs > 10000) && fl > 0.99f && fl < 1.01f && fc >= 0.6428f && fc < 0.985f && std::isfinite(fp[0] + fp[1] + fp[2])
-              && std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f;   // M21en-r1: 20261210-023611 17:40:26 the old face was 2.53 m away -> transfer_no_wall
-            if (back && !geTransfer.exchange(true)) { wayBackMs = tms;
-              for (int i = 0; i < 3; ++i) { geP[i].store(fp[i]); geN[i].store(fn[i]); }
-              geVetoUntilMs.store(tms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(tms + 600);
+            const std::uint64_t trMs = geTransferMs.load(); float fn[3]; for (int i = 0; i < 3; ++i) fn[i] = geFromN[i].load();
+            if (faceWayBack(hp, tms, 8000)) {
               if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=hang_way_back n=%.3f,%.3f,%.3f since_transfer_ms=%llu ms=%llu moved_m=%.2f", fn[0], fn[1], fn[2], (unsigned long long)(tms - trMs), (unsigned long long)(tms - winStart), moved); }
             else { wgiBTaps.fetch_add(1);
             if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=hang_cancel_like_b swaps=8 ms=%llu moved_m=%.2f pinned=%u", (unsigned long long)(tms - winStart), moved, unsigned(gfPinnedNow.load())); } } }
