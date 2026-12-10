@@ -1,3 +1,18 @@
+# M21eq runtime - standing entry from the ledge and from the street (crawl start refused)
+
+- Runs on the M21eq-r5 build, lamp wall n (0, 0, 1). All three cases below are VERIFIED-RUNTIME PASS: no crawl state, standing pose, no `FACE_FALL release`, no `STUCK`.
+  - 20261210-105049: ledge (y 9), Shift+W.
+    - The game's WR request became the entry (01:52:13.955, standoff 0.51); one `crawl_refused_entry`.
+    - The game stayed in its run 0xB4519A0 up the face to y 21.4, then standing idle 0xB4595E0, pinned.
+  - 20261210-105244: ledge, Shift+W. This is the case that failed in run 040713.
+    - The crawl start came from idle before any run; `crawl_context p=-148.420,10.000,199.577 n=0.002,0,1` → `request source=crawl_contact` → start (standoff 0.40).
+    - The hero ran up to y 16.8, then idle.
+  - 20261210-105432: street, walk (no Shift) into the wall.
+    - `crawl_context` → `crawl_contact` entry (standoff 0.60).
+    - The game asked for the crawl start every frame for the whole walk up the face (`on_face=1`, about 210 refusals per second, 01:56:27.0-30.0).
+    - The hero walked up standing to y 7.0, then idle, pinned.
+- Still open: why the game keeps asking for the crawl start while walking on the face (HYPOTHESIS: its wall probe still sees the face ahead). The refusal costs nothing visible.
+
 # M21eq-r5 - no cap on the crawl refusal while the hero runs or idles on the face
 
 - M21eq-r4 runtime 20261210-103201 (VERIFIED-RUNTIME): from the street the crawl context now reads right
