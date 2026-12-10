@@ -3429,7 +3429,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // followed plane; REAPPROACH unpinned him every 1 s and the fall got through each time (1 Hz fall/landing cycle). On a
     // downward-facing face flag 1 with the game's ground within 0.3 m also counts as standing there.
     float sgh = 99.f; if (sf == 1 && n0[1] < -0.2f) msm2::readMemory(gbAddr - 0x5F4 + 0x440, &sgh, 4);
-    if ((sf == 0 || (sf == 1 && n0[1] < -0.2f && std::isfinite(sgh) && std::fabs(sgh) < 0.3f)) && nn > 0.8f && std::isfinite(nn)) {
+    // M21fh (run 20261210-192653 10:32:57.787-57.925, VERIFIED-RUNTIME): on the cornice slope (n 0,-0.391,0.920) a held W
+    // slid the hero along the flat underside; four flag-1 steps (0.34-0.37 m) moved the plane 1.43 m out with him, and the
+    // game then stayed in its landing under the underside for 20+ s. M21ew-r1 needed 0.71 m. The flag-1 step-outs of one
+    // hold now stop at 0.8 m in total (flag 0 steps are unchanged).
+    static unsigned f1Gen = 0; static float f1Out = 0.f;
+    if (f1Gen != gfContactGen.load()) { f1Gen = gfContactGen.load(); f1Out = 0.f; }
+    const bool f1Cap = sf == 1 && f1Out + restD > 0.8f;
+    if (f1Cap) { static std::atomic<unsigned> capLogs{0}; if (capLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_PLANE_STEP event=flag1_cap d=%.3f total=%.3f", restD, f1Out); }
+    if (!f1Cap && (sf == 0 || (sf == 1 && n0[1] < -0.2f && std::isfinite(sgh) && std::fabs(sgh) < 0.3f)) && nn > 0.8f && std::isfinite(nn)) {
+      if (sf == 1) f1Out += restD;
       for (int i = 0; i < 3; ++i) { p0[i] += restD * n0[i] / nn; gfP0[i].store(p0[i]); }
       static std::atomic<unsigned> stepLogs{0};
       if (stepLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_PLANE_STEP event=out d=%.3f flag=%u", restD, unsigned(sf));

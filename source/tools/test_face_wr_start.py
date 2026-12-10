@@ -444,7 +444,7 @@ print("M21bg PASS")
 assert 'if(s>=1.0f && std::isfinite(h+s)) {' in code
 print("M21bg-r1 PASS")
 # M21bh: grounded 0.3-1.5 m outside the plane moves the plane out (step out) instead of REAPPROACH
-assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if ((sf == 0 || (sf == 1 && n0[1] < -0.2f' in code
+assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if (!f1Cap && (sf == 0 || (sf == 1 && n0[1] < -0.2f' in code
 assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=%u' in code and '      restD = 0.f;\n    }\n  }\n  if (gfL.reapproach.step(' in code
 print("M21bh PASS")
 # M21bj: read-only camera follow-target scan (camera manager + depth-1 objects), reported after each face air
@@ -775,3 +775,5 @@ assert 'event=fall_allowed reason=ground_not_held_face' not in code and 'reverte
 print('M21fg-r2 PASS')
 assert 'WS_FACE_PINNED_FALL event=stuck_cancel ms=3000' in code and 'M21fg-r1 (run 20261210-194520' in code
 print('M21fg-r1 PASS')
+assert 'WS_FACE_PLANE_STEP event=flag1_cap' in code and 'const bool f1Cap = sf == 1 && f1Out + restD > 0.8f;' in code
+print('M21fh PASS')

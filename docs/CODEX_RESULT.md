@@ -1,3 +1,13 @@
+# M21fh - flag-1 plane step-outs capped at 0.8 m per hold
+
+- Cause of the walk out under the cornice underside (run 20261210-192653 10:32:57.787-57.925, VERIFIED-RUNTIME): four `WS_FACE_PLANE_STEP event=out` steps with flag 1 (d 0.34-0.37 m) moved the held slope plane 1.43 m out with the hero.
+  - These steps are the M21ew-r1 rule (on a downward-facing face, flag 1 with the game's ground within 0.3 m counts as standing).
+  - A held W had slid the hero along the flat underside, and the game then stayed in its landing.
+  - M21ew-r1's own case needed 0.71 m.
+- Also checked: the 0.85 m drift during the slope stand (run 20261210-202022) was the W press carrying the hero up the slope for ~1 s until the underside stopped it at y 9.00. After that, game_pos stayed within +-0.03 m. Not a separate bug.
+- Change (one): the flag-1 step-outs of one hold (keyed on `gfContactGen`) stop at 0.8 m in total; the next one logs `WS_FACE_PLANE_STEP event=flag1_cap`. Flag-0 steps are unchanged.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fh PASS (the M21ew-r1 assert was updated to the new condition).
+
 # M21fg-r2 - the M21fg probe check is reverted (the M21fg-r1 stuck cancel stays)
 
 - Run 20261210-200426 11:09:31.6-35.9 (VERIFIED-RUNTIME, DLL 20:03): post entry, then the W walk re-pin onto the cornice slope n 0,-0.391,0.920 (31.597).
