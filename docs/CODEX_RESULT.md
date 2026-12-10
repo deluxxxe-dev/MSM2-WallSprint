@@ -1,3 +1,24 @@
+# Runtime analysis: the game cannot stand still on a downward-facing face (no code change)
+
+- Run 20261210-131039 (VERIFIED-RUNTIME, keyboard):
+  - Post chamfer n -0.707,0,0.707. Walking up, the head met the slab n 0,-1,0 at y 8.45 (`BLOCKED_WRAP lb_not_held`); the hero stood there stably (idle 0xB4595E0, 10 s+).
+  - A later W climb was taken by the walk re-pin onto the cornice underside n -0.665,-0.342,0.664 (20 deg, 04:14:16.236).
+  - After the stick was released the game went idle -> fall -> landing swaps (21.6). `hang_cancel_like_b` followed at 23.321; the hero fell to the street.
+  - The M21en way back was not taken. The hero was about 1.47 m off the chamfer plane (computed from the entry point; the old-face point is not logged).
+- All entries onto faces with n.y < -0.03 in the last 120 logs (outcome = first end event after the entry):
+  - n.y -0.34 to -0.54: 16 entries.
+    - 0 settled.
+    - 9 ended in `hang_cancel_like_b`, `stuck_fall` or `cancel_like_b`.
+    - 1 ended in `hang_way_back`.
+    - 2 ended in a hold restore.
+    - 4 walked on to another face.
+  - No entries between n.y -0.03 and -0.34 are on record, so the threshold is unknown.
+- History: before M21cw the walk re-pin kept the old face on this 23 deg underside (`slope_kept`), and the hero still looped fall/landing (20261209-092918). Neither following nor keeping the face lets the hero stand there.
+- HYPOTHESIS: the game classifies a contact with a downward world normal as a ceiling, whatever gravity the MOD substitutes, so it never keeps idle or loco grounded on it. Not verified: needs the game's ground/ceiling classification (static analysis) or a mild-overhang test face.
+- Open (owner decision with that finding): what WS does at an overhang reached by a shallow change.
+  - Today: follow, then a hang or stuck-fall cancel, so the hero falls with world gravity.
+  - Alternatives: block the walk before it (the hero stays below, like the slab case), or a way back from any distance.
+
 # M21ev - cleanup: remove the M21dg blocked-scan dump
 
 - The once-per-block unit-vector dump `WS_FACE_BLOCKED_SCAN` (10 per process, ~1.8 KB each) found the contact layout.
