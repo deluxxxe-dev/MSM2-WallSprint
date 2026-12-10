@@ -1,3 +1,14 @@
+# Runtime: M21bk vanilla_wr branch PASS; M21er-r1 PASS with the default ini
+
+- Run 20261210-123724 (VERIFIED-RUNTIME, keyboard, ground entry on).
+- Setup: WS on the lamp wall at y 34.1, then dodge (B cancel), then Shift+W held through the fall.
+  - The B block (1.5 s) vetoed 162 WR requests.
+  - At its end: `WS_GROUND_ENTRY event=fast_fall decision=vanilla_wr vy=-16.86 ground_h=16.30 flag=2 need_m=18.6` (03:39:05.307). The game started its WR 0xB467FD0.
+  - This resolves the M21bk UNKNOWN: X+0x440 is valid 16 m above the ground (flag 2).
+  - No crash. The game was alive afterwards.
+- The vanilla WR ran up to the roof (0xB4507C0 at 07.558). `WS_GRAVITY_TEST restore test=2 reason=wr_top_vault` (07.961): M21er-r1 also works with the default ini.
+- Keyboard note: the vanilla WR needs Shift (sprint) held toward the wall; W alone gave no WR request.
+
 # Runtime: M21em PASS; walk-off from the lamp ledge crosses the street (spec); M21bk still not reached
 
 - Run 20261210-123258 (VERIFIED-RUNTIME, keyboard, ground entry on).
