@@ -1,3 +1,18 @@
+# M21fl - on a downward-facing face the game's world-down push is no face-fall contact
+
+- Run 20261210-215206 12:57:31-12:58:08 (VERIFIED-RUNTIME, DLL 21:45, keyboard), post entry at y 8.5, then RMB(LB)+A held 7 s:
+  - The hero passed the post corner under the cornice this time: walk re-pins slope -> bevel -0.457,-0.764,0.456 (33.156) -> flat underside 0,-1,0 (34.041).
+  - It then walked off the underside's edge.
+  - With LB, the releases ended in `contact_abort` 2-3 ms later (game_push_u 0.24 and 0.76), so the ledge wrap (`armed source=carry lb=1`) never ran.
+  - After LB was released, each release "landed" (`contact`, original_plane_d -1.67..-1.80) and the hero rose from y 9.8 to ~35 in 27 cycles, until the M21fg-r1 `stuck_cancel` at 08.133.
+- Cause (VERIFIED-STATIC + runtime): `faceFallContact` reads a step along +up as a push from the surface. On a face with up.y < 0, the game's own world-down fall is such a step.
+- Change (one): in `faceFallContact`, when up.y < -0.2:
+  - With LB the fall goes on (`down_face_push lb=1 action=fall_on`), so the ledge wrap can take it.
+  - Without LB the hold ends like B (`down_face_push lb=0 action=cancel_like_b`, once per 500 ms).
+  - Interim for the open owner decision on no-LB walks past a convex edge onto an upward-gravity fall.
+- Post corner open item: passing the corner was seen this run (same recipe as before). Not changed.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fl PASS; tools/test_face_walkoff.py PASS.
+
 # M21fk - the third contact_abort at one spot within 5 s ends the hold like B
 
 - Run 20261210-213340 12:35:31.6-40.2 (VERIFIED-RUNTIME, DLL 21:33, lamp wall low at y 6, A + jump + zip from x -153.1):

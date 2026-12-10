@@ -3024,6 +3024,17 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   // top edge, the game fell, and the face under the hero's back pushed it out 31 ms later (contact_abort): the hero stayed
   // at the edge in a 1.8 s landing/fall loop and could not move. While the walk still carries the hero along the face
   // (> 2 m/s) in the first 0.35 s of the fall, that push does not land it, so it carries past the edge like on a roof.
+  // M21fl (run 20261210-215206 12:57:35.8-12:58:08.1, VERIFIED-RUNTIME): pinned on the flat cornice underside (n 0,-1,0)
+  // the hero walked off its edge. The game's own world-down fall moves the hero along +up on a downward-facing face, which
+  // read as a push from the surface: with LB the release ended in contact_abort 2-3 ms later (game_push_u 0.24/0.76), so the
+  // LB ledge wrap never ran; without LB each release "landed" (contact) 1.7 m higher, and the hero rose from y 9.8 to ~35 in
+  // 27 cycles until the M21fg-r1 stuck cancel. On a face with up.y < -0.2 that push is no contact: with LB the fall goes on
+  // (the ledge wrap takes it); without LB the hold ends like B.
+  if(up[1]< -0.2f){ static std::atomic<unsigned> upLogs{0};
+    static std::uint64_t upCancelMs=0;
+    if(!wgiLbDown.load()){ const std::uint64_t um=GetTickCount64(); if(um-upCancelMs<500) return false; upCancelMs=um; wgiBTaps.fetch_add(1); if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=0 up=%.3f,%.3f,%.3f game_push_u=%.4f action=cancel_like_b",up[0],up[1],up[2],along); }
+    else if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 up=%.3f,%.3f,%.3f game_push_u=%.4f action=fall_on",up[0],up[1],up[2],along);
+    return false; }
   { static std::atomic<unsigned> carryLogs{0}; const float planar=gfFallPlanar.load();
     if(!wgiLbDown.load()&&gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f){
       if(carryLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=contact_carried t=%.3f v_plane=%.3f plane_d=%.4f game_push_u=%.4f",gfL.walkoff.elapsed,planar,distance,along);

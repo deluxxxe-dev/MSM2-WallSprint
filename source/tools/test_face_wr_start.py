@@ -783,3 +783,5 @@ assert 'if(quiet>=3&&elapsed>=0.2f&&originalDistance > -0.3f)' in code
 print('M21fj PASS')
 assert 'WS_FACE_FALL event=contact_abort_repeat count=3 window_s=5 action=cancel_like_b' in code
 print('M21fk PASS')
+assert 'WS_FACE_FALL event=down_face_push lb=0' in code and 'M21fl (run 20261210-215206' in code
+print('M21fl PASS')
