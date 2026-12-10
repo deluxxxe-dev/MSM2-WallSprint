@@ -4355,15 +4355,33 @@ bool crawlEntryRefuse(std::uintptr_t requested) {
   if (refused == 1 || refused % 150 == 0) { if (logs.fetch_add(1) < 60) msm2::writeLog("WS_GROUND_ENTRY event=crawl_refused_entry n=%u state=0x%llx on_face=%u hold_ms=%lld", refused, (unsigned long long)st, unsigned(onFaceLoco), hs ? (long long)(now - hs) : -1ll); }
   return true;
 }
+// M21ew (run 20261210-131039 04:14:19.672-23.321, VERIFIED-RUNTIME): pinned on the cornice underside n -0.665,-0.342,0.664
+// (reached by a 20 deg walk re-pin) the game went idle 0xB4595E0 and 95 ms later asked for its fall 0xB44E0B0 with its
+// ground right there (ground_h -0.002, flag 1); allowed, it swapped fall/landing until the hang cancel ended WS (hero to the
+// street). In the last 120 logs no entry onto a face with n.y <= -0.34 settled (16 entries). On a downward-facing face
+// (n.y < -0.2) the fall request is refused while the hold is pinned and the game's ground is near (flag 0/1, or flag 2 with
+// -0.6..0.75 m); a real edge (ground gone) still reaches ledgeWrap and the walk-off.
+bool overhangFallRefuse(std::uintptr_t requested) {
+  if (requested != wrRequestImage + 0xB44E0B0 || killed.load() || gbAddr <= 0x5F4) return false;
+  if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load() || !(gfN0[1].load() < -0.2f)) return false;
+  float gh = -1.f; std::uint8_t fl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1);
+  if (!(fl <= 1 || (fl == 2 && std::isfinite(gh) && gh > -0.6f && gh < 0.75f))) return false;
+  static std::uint64_t winMs = 0; static unsigned refused = 0; static std::atomic<unsigned> logs{0}; const std::uint64_t ms = GetTickCount64();
+  if (!winMs || ms - winMs > 2000) { winMs = ms; refused = 0; }
+  if (++refused == 1 || refused % 100 == 0) { if (logs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_OVERHANG event=fall_refused n=%u ny=%.3f ground_h=%.3f flag=%u state=0x%llx", refused, gfN0[1].load(), gh, unsigned(fl), (unsigned long long)gHeroClassStateRva.load()); }
+  return true;
+}
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
   faceReqLog(requested, allow, "hold");
   if (crawlEntryRefuse(requested)) return false;
+  if (overhangFallRefuse(requested)) return false;
   if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
 }
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "veto");
   if (crawlEntryRefuse(requested)) return false;
+  if (overhangFallRefuse(requested)) return false;
   if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested == wrRequestImage + kWrStateRva) { wrVetoFired = true; if (!wrCtxCaptured) wrCaptureContext(owner, context); return false; }

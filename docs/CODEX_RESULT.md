@@ -1,3 +1,17 @@
+# M21ew - refuse the game's fall on a downward-facing face while its ground is near
+
+- Evidence: run 20261210-131039 04:14:19.672 (VERIFIED-RUNTIME). On the cornice underside n -0.665,-0.342,0.664 the game went idle, then 95 ms later asked for its fall with its ground right there (`PINNED_FALL ... ground_h=-0.002 air_flag=1`).
+  - Allowed, that fall became the fall/landing loop that ended in `hang_cancel_like_b`.
+  - It is the same failure as the 16-entry table in the previous section.
+- Change (one): `overhangFallRefuse` in the hold and veto callbacks refuses the fall request 0xB44E0B0 when all of these hold:
+  - pinned, not in the face air, not walking off, no stop hop;
+  - face n.y < -0.2;
+  - the game's ground is near (flag 0/1, or flag 2 with -0.6..0.75 m).
+  - Log: `WS_FACE_OVERHANG event=fall_refused n= ny= ground_h= flag= state=` (first and every 100th refusal per 2 s window, cap 60).
+  - A real edge (ground gone) is not refused, so the ledge wrap and the walk-off still get the request.
+- HYPOTHESIS to check in game: with the fall refused, the game keeps idle/loco on the underside.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ew PASS.
+
 # Runtime analysis: the game cannot stand still on a downward-facing face (no code change)
 
 - Run 20261210-131039 (VERIFIED-RUNTIME, keyboard):

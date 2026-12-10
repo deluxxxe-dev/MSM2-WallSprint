@@ -741,3 +741,6 @@ assert 'const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && g
 print('M21et PASS')
 assert 'if (br == 0xB467FD0 && nr == 0xB4507C0) gWrTopVaultMs.store(GetTickCount64());' in code
 print('M21er-r1 PASS')
+assert 'bool overhangFallRefuse(std::uintptr_t requested) {' in code and '!(gfN0[1].load() < -0.2f)' in code and 'WS_FACE_OVERHANG event=fall_refused' in code
+assert code.count('if (overhangFallRefuse(requested)) return false;') == 2
+print('M21ew PASS')
