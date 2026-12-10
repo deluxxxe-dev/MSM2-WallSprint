@@ -1,3 +1,23 @@
+# M21ew-r2 - on a downward-facing face with the game's ground near, the walk-off waits
+
+- Runtime M21ew/-r1 (VERIFIED-RUNTIME):
+  - Run 20261210-134632:
+    - Base face, walk re-pin onto n 0,-0.391,0.920 (04:48:35.179). Fall refused from 35.744, plane step-out at flag 1 (`PLANE_STEP event=out d=0.355 flag=1`).
+    - W was still held, so the hero walked past the underside edge. The ground was gone (9999999), so that fall was not refused (as designed).
+    - The stuck-fall cancel then dropped him onto the cornice top at y 9.0, not the street.
+  - Run 20261210-134917:
+    - Walk re-pin onto n 0,-0.457,0.890 (27 deg, 04:52:53.377). The fall was refused and the plane stepped out at flag 1 (d 0.451, 0.358).
+    - The game then stayed idle 0xB4595E0 for 11 s with no swap and no REAPPROACH.
+    - From 04:52:55.6 the game moved the hero world-down 0.21 m per frame (`FALL_UNDO speed_over_9`, flag 1, ground_h -0.29), and the fall guard undid it.
+    - At 04:53:04.399 the walk-off fired (`release reason=world_down_window_acceleration`), followed by fall/landing swaps.
+- So on the underside the game applies its world fall even in idle. This fits the HYPOTHESIS that it does not count that contact as ground.
+- Change (one): the walk-off waits (no time limit) while all of these hold:
+  - pinned, face n.y < -0.2;
+  - the game's ground is near (flag 0/1, |h| < 0.6 m).
+  - Log: `WS_FACE_OVERHANG event=walkoff_wait ground_h= flag=`.
+  - A real edge (ground gone, flag 2) still releases.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ew-r2 PASS.
+
 # M21ew-r1 - on a downward-facing face the plane steps out to the hero at flag 1 (no 1 Hz REAPPROACH)
 
 - Runtime M21ew (run 20261210-132925, VERIFIED-RUNTIME, post base face -> walk re-pin onto n 0,-0.391,0.920):

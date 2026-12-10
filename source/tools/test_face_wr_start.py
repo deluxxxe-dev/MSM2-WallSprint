@@ -746,3 +746,5 @@ assert code.count('if (overhangFallRefuse(requested)) return false;') == 2
 print('M21ew PASS')
 assert '(sf == 1 && n0[1] < -0.2f && std::isfinite(sgh) && std::fabs(sgh) < 0.3f)' in code and 'event=out d=%.3f flag=%u' in code
 print('M21ew-r1 PASS')
+assert 'const bool oh=gfL.pinned&&!gfL.faceAir&&n0[1]< -0.2f&&fl<=1&&std::isfinite(gh)&&std::fabs(gh)<0.6f;' in code and 'WS_FACE_OVERHANG event=walkoff_wait' in code and 'ohWas=oh;if(oh)nearGroundWait=true;' in code
+print('M21ew-r2 PASS')

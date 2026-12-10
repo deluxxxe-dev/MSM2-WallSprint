@@ -3223,7 +3223,15 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   { static std::uint64_t ngSince=0; static std::atomic<unsigned> ngLogs{0}; std::uint8_t fl=0xFF; float gh=-1.f; const std::uint64_t ngMs=GetTickCount64();
     if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&fl,1);msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4);}
     const bool ngNear=fl==2&&std::isfinite(gh)&&gh>0.f&&gh<0.75f&&gfL.pinned&&!gfL.faceAir;
-    if(!ngNear)ngSince=0;else{if(!ngSince){ngSince=ngMs;if(ngLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=near_ground_wait ground_h=%.3f",gh);}nearGroundWait=ngMs-ngSince<1000;} }
+    if(!ngNear)ngSince=0;else{if(!ngSince){ngSince=ngMs;if(ngLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=near_ground_wait ground_h=%.3f",gh);}nearGroundWait=ngMs-ngSince<1000;}
+    // M21ew-r2 (run 20261210-134917 04:52:55.6-04:53:04.4, VERIFIED-RUNTIME): standing on the cornice underside (ny -0.457)
+    // with its fall refused (M21ew) the game kept moving the hero world-down 0.21 m per frame (FALL_UNDO speed_over_9, flag
+    // 1, ground_h -0.29) and after 9 s the walk-off fired (world-down window acceleration). On a downward-facing face with
+    // the game's ground near (flag 0/1, |h| < 0.6 m) the walk-off waits (no time limit); a real edge has no ground near.
+    { static std::atomic<unsigned> ohLogs{0}; static bool ohWas=false;
+      const bool oh=gfL.pinned&&!gfL.faceAir&&n0[1]< -0.2f&&fl<=1&&std::isfinite(gh)&&std::fabs(gh)<0.6f;
+      if(oh&&!ohWas&&ohLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_OVERHANG event=walkoff_wait ground_h=%.3f flag=%u",gh,unsigned(fl));
+      ohWas=oh;if(oh)nearGroundWait=true; } }
   int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   if(walkoffEvent==1){
