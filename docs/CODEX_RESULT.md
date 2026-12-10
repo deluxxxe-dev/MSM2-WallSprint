@@ -1,3 +1,14 @@
+# M21fg-r2 - the M21fg probe check is reverted (the M21fg-r1 stuck cancel stays)
+
+- Run 20261210-200426 11:09:31.6-35.9 (VERIFIED-RUNTIME, DLL 20:03): post entry, then the W walk re-pin onto the cornice slope n 0,-0.391,0.920 (31.597).
+  - At 32.417, 0.8 s later, while the hero stood on the slope: `fall_allowed reason=ground_not_held_face probe_same=0` (ground_h -0.237, flag 1). The probe X+0x1C0 held no slope normal although the hero stood on the slope.
+  - The game fell. 3 s later the M21fg-r1 `stuck_cancel` ended the hold and the hero dropped to the street (y 1.0).
+  - A regression: the M21ew slope stand had been stable.
+- Change (one): the M21fg probe condition is removed; `overhangFallRefuse` is back to M21ew/M21ew-r2.
+  - The M21fg-r1 3 s stuck-fall cancel stays as a safety net. Here it worked as written: the hero did not stay stuck.
+- Open again: walking out from the slope under the flat underside leaves the game in its landing (run 20261210-192653). The probe X+0x1C0 cannot tell whether the hero stands on the held face there.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fg-r2 PASS, M21fg-r1 PASS.
+
 # M21fg - the M21ew fall refusal needs the ground under the feet to be the held face
 
 - Case: the finding below (run 20261210-192653). The M21ew refusal kept the game in its landing for 20+ s against the flat cornice underside, a concave 67 deg turn from the held slope.
