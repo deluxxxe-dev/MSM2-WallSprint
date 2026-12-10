@@ -11,6 +11,9 @@
   - The blend is still excluded, and the probe normal must stay 150 ms.
   - The old face is > 45 deg from the new plane, so the re-pin cannot go back to it.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fc PASS (the M21cs assert updated).
+- Runtime (DLL 17:10, run 20261210-171053 08:12:15.6-17.1, VERIFIED-RUNTIME), same RMB+Shift+A wrap at y=40.6:
+  - Wrap onto -1,0,0.003, then `hold_no_hop` at 16.007. The walk re-pin to -0.939,0,0.344 (19.9 deg) came at 16.499, 0.49 s after the hold (was 1.2 s).
+  - Second blend 328 ms, `hold_no_hop ground_h=0.000 flag 0`, idle at 17.058. No fall, no cancel. PASS.
 
 # M21fb - remove the M21eb zip view diagnostic
 
