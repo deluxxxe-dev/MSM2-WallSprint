@@ -5,7 +5,7 @@
   - The pivot onto the chamfer -0.741,0,0.672 followed 0.6 s later. It is not yet known whether that normal is a real surface.
 - Run 20261211-045135 20:00:18-22 (VERIFIED-RUNTIME, keyboard RMB(LB)+A): on the cornice underside the hero went onto the bevel (n -0.629,-0.456,0.629), then reached its top edge (`ledge_request ... dir=-0.607,0.794,-0.032 n=0,1,0`).
   - The up-travel rule turned the gravity to world up in the air at y 11.6; the hero fell to the chamfer at y 4.
-  - An earlier run (20261211-044xxx 19:50:55) re-pinned onto the cornice wall -0.707,0,0.707 at the same place instead.
+  - An earlier run (20261211-044515 19:50:55) re-pinned onto the cornice wall -0.707,0,0.707 at the same place instead.
 - Change (one, M21fw): the world-up guess for up-travel at an edge is kept only for (near-)vertical old faces (|n.y| < 0.3).
   - From a non-vertical face the probe X+0x1C0 must show >= 3 matching normals that differ from the old face by > 15 deg and point along the travel (dot > 0.3). That normal becomes the target (`top_nonvertical_probe`).
   - Otherwise no wrap is started (`ledge_skipped reason=top_nonvertical_no_probe`).
