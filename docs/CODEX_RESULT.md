@@ -1,3 +1,18 @@
+# M21ew-r1 - on a downward-facing face the plane steps out to the hero at flag 1 (no 1 Hz REAPPROACH)
+
+- Runtime M21ew (run 20261210-132925, VERIFIED-RUNTIME, post base face -> walk re-pin onto n 0,-0.391,0.920):
+  - `WS_FACE_OVERHANG event=fall_refused` started at 04:31:29.038 (ground_h -0.201, flag 1).
+  - The 70/s fall/landing swap became a 1 Hz cycle: landing 0xB459DD0 for ~0.85 s, then fall for ~0.15 s.
+  - There was no hang cancel; the screenshot shows the hero standing on the underside. S walked him back down onto the base face (walk re-pin, 04:31:59.138).
+- Cause of the cycle: `WS_GRAVITY_FORCE_REAPPROACH d=0.713 reason=off_followed_plane_gt_0.3m_0.2s` once per second.
+  - The hero stood 0.71 m outside the followed plane with flag 1, and M21bh's step-out only accepts flag 0.
+  - REAPPROACH unpins the hero, and the fall request is allowed while unpinned (`face_state=other` at each fall).
+- Change (one): in the M21bh step-out, flag 1 with the game's ground within 0.3 m also counts as standing, on a downward-facing face (n.y < -0.2) only. `WS_FACE_PLANE_STEP` now logs the flag.
+- VERIFIED-STATIC lead for the HYPOTHESIS that the game treats downward normals as a ceiling:
+  - dumpbin scan of Spider-Man2.exe .text: 24 byte stores to `[reg+45Ch]` (the mover air flag X+0x45C).
+  - 16 of them cluster at RVA 0xBFAACC-0xC02DD4, the likely ground-classification code to read next.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ew-r1 PASS (M21bh assert updated).
+
 # M21ew - refuse the game's fall on a downward-facing face while its ground is near
 
 - Evidence: run 20261210-131039 04:14:19.672 (VERIFIED-RUNTIME). On the cornice underside n -0.665,-0.342,0.664 the game went idle, then 95 ms later asked for its fall with its ground right there (`PINNED_FALL ... ground_h=-0.002 air_flag=1`).

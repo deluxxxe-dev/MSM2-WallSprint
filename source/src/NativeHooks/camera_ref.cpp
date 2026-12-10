@@ -3363,10 +3363,15 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if (gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4) {
     std::uint8_t sf = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &sf, 1);
     const float nn = n0[0] * n0[0] + n0[1] * n0[1] + n0[2] * n0[2];
-    if (sf == 0 && nn > 0.8f && std::isfinite(nn)) {
+    // M21ew-r1 (run 20261210-132925 04:31:29-38, VERIFIED-RUNTIME): with the overhang fall refused (M21ew) the hero stood on
+    // the cornice underside (ny -0.391) with the game in its landing state, flag 1, ground_h -0.18, 0.71 m outside the
+    // followed plane; REAPPROACH unpinned him every 1 s and the fall got through each time (1 Hz fall/landing cycle). On a
+    // downward-facing face flag 1 with the game's ground within 0.3 m also counts as standing there.
+    float sgh = 99.f; if (sf == 1 && n0[1] < -0.2f) msm2::readMemory(gbAddr - 0x5F4 + 0x440, &sgh, 4);
+    if ((sf == 0 || (sf == 1 && n0[1] < -0.2f && std::isfinite(sgh) && std::fabs(sgh) < 0.3f)) && nn > 0.8f && std::isfinite(nn)) {
       for (int i = 0; i < 3; ++i) { p0[i] += restD * n0[i] / nn; gfP0[i].store(p0[i]); }
       static std::atomic<unsigned> stepLogs{0};
-      if (stepLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_PLANE_STEP event=out d=%.3f flag=0", restD);
+      if (stepLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_PLANE_STEP event=out d=%.3f flag=%u", restD, unsigned(sf));
       restD = 0.f;
     }
   }

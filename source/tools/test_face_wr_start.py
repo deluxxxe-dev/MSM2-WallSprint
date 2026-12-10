@@ -444,8 +444,8 @@ print("M21bg PASS")
 assert 'if(s>=1.0f && std::isfinite(h+s)) {' in code
 print("M21bg-r1 PASS")
 # M21bh: grounded 0.3-1.5 m outside the plane moves the plane out (step out) instead of REAPPROACH
-assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if (sf == 0 && nn > 0.8f && std::isfinite(nn)) {' in code
-assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=0' in code and '      restD = 0.f;\n    }\n  }\n  if (gfL.reapproach.step(' in code
+assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if ((sf == 0 || (sf == 1 && n0[1] < -0.2f' in code
+assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=%u' in code and '      restD = 0.f;\n    }\n  }\n  if (gfL.reapproach.step(' in code
 print("M21bh PASS")
 # M21bj: read-only camera follow-target scan (camera manager + depth-1 objects), reported after each face air
 assert 'void m21CamTarget(const msm2::Snapshot& hero, std::uint64_t now) {' in code and '  m21CamTarget(snapshot, now);' in code and 'WS_CAM_TARGET cand=%s%u off=0x%x' in code
@@ -744,3 +744,5 @@ print('M21er-r1 PASS')
 assert 'bool overhangFallRefuse(std::uintptr_t requested) {' in code and '!(gfN0[1].load() < -0.2f)' in code and 'WS_FACE_OVERHANG event=fall_refused' in code
 assert code.count('if (overhangFallRefuse(requested)) return false;') == 2
 print('M21ew PASS')
+assert '(sf == 1 && n0[1] < -0.2f && std::isfinite(sgh) && std::fabs(sgh) < 0.3f)' in code and 'event=out d=%.3f flag=%u' in code
+print('M21ew-r1 PASS')
