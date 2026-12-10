@@ -1,3 +1,16 @@
+# Finding (no code change) - stuck in the landing state against the flat cornice underside (concave 67 deg, no LB)
+
+- Run 20261210-192653 10:32:30-10:33:20 (VERIFIED-RUNTIME, DLL 19:11, keyboard, no LB), post face entry at y 8.45:
+  - W 0.6 s led to a walk re-pin onto the cornice slope n 0,-0.391,0.920 (23 deg, 44.487).
+  - Short S/A/D presses then moved the hero 2 m out, under the flat cornice underside (n 0,-1,0).
+  - Slope -> flat underside is a concave 67 deg turn, so no re-pin without LB. The probe there holds only 0,-1,0 and 0,0,1.
+- From 10:32:57.3 the game stayed in its landing 0xB459DD0 for 20+ s.
+  - Its ground was the flat underside 0.12-0.16 m away along the slope gravity (flag 2).
+  - The M21ew refusal (`OVERHANG fall_refused` 60, `walkoff_wait` 40) kept refusing its fall. The landing settle restarted every ~240 ms (0.025 m each, 25 starts).
+  - The plane follow had moved the held plane out with the hero (`FORCE_PLANE changed ... ws_position_minus_0.5n`, plane_d -0.03), about 2 m off the real slope.
+  - A then did not move the hero (no loco state); D moved it 0.6 m. B still cancels.
+- Open: M21ew refuses on any near ground, not only on the held face. HYPOTHESIS: restricting it to a ground whose probe normal matches the held normal would let the game's fall/slide resolve this concave corner. Not changed yet (the 50 s underside stand of M21ew must keep working).
+
 # M21ff - the camera angle hold also runs while standing/walking on a face
 
 - Zip check, run 20261210-184343 09:45:05-18 (VERIFIED-RUNTIME, DLL 18:14, lamp wall, keyboard):
