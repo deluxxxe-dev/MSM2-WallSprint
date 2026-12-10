@@ -4,6 +4,7 @@
 - M21ec settled that question, and M21ey (yaw/rows first, VERIFIED-RUNTIME W/D zips = walk direction) closed it.
 - Change (one): the block is removed. `WS_ZIP_VIEW event=from_angles` (M21ec-r1) stays.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fb PASS (the M21eb assert now checks the removal).
+- Runtime smoke (DLL 16:46, run 20261210-164856, VERIFIED-RUNTIME): W and D zips on the lamp wall: `from_angles` -> `camera_view` dir 0.995/0.101 and 0.947/0.322, landings 11.69/1.18 and 10.92/3.67; no `WS_ZIP_VIEW view=` line, no hang/cancel.
 
 # Finding (no code change): slow walk on the cornice underside
 
