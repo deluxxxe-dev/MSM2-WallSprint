@@ -4361,7 +4361,9 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
       // before any run, so there was no mover contact and no entry. The crawl request's context is tried like the WR
       // request's (+0x2C point and normal), then the contact; the first refusals log what the context holds.
       if (now >= geVetoUntilMs.load() && gbAddr > 0x5F4) { float cp[6]; bool got = false;
-        if (context > 0x10000 && msm2::readMemory(context + 0x2C, cp, sizeof cp) && std::isfinite(cp[0] + cp[1] + cp[2] + cp[3] + cp[4] + cp[5])) {
+        // M21eq-r4: the crawl request context holds the point at +0x24 and the normal at +0x30 (run 101923: +0x2C read
+        // 199.586,0.002,0.000 / 1,0,0 for the point -152.9,10.0,199.586 and the normal 0.002,0,1).
+        if (context > 0x10000 && msm2::readMemory(context + 0x24, cp, 12) && msm2::readMemory(context + 0x30, cp + 3, 12) && std::isfinite(cp[0] + cp[1] + cp[2] + cp[3] + cp[4] + cp[5])) {
           if (refused <= 3 && crLogs.load() < 40) msm2::writeLog("WS_GROUND_ENTRY event=crawl_context p=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", cp[0], cp[1], cp[2], cp[3], cp[4], cp[5]);
           const float l = std::sqrt(cp[3] * cp[3] + cp[4] * cp[4] + cp[5] * cp[5]); got = l > 0.98f && l < 1.02f && std::fabs(cp[4] / l) < 0.3f; }
         if (got || (msm2::readMemory(gbAddr - 0x5F4 + 0x160, cp, sizeof cp) && std::isfinite(cp[0] + cp[1] + cp[2] + cp[3] + cp[4] + cp[5]))) {
@@ -5036,7 +5038,14 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
   { static unsigned geSeen = 0; unsigned seq = geReqSeq.load();
     if (seq != geSeen) { geSeen = seq;
       bool transfer = geTransfer.exchange(false) && gbState == 2;
-      if (transfer || (gbState == 0 && !wsNow)) {
+      // M21eq-r4 (run 20261210-101923 01:21:00.884-.919, VERIFIED-RUNTIME): a wrong request plane (crawl context read at the
+      // WR layout: n 1,0,0 through x 199.6) started an entry with standoff -352 m and the hero was moved to (906, 3, 157).
+      // A ground entry whose plane is more than 3 m from the hero is dropped.
+      bool farPlane = false;
+      if (!transfer && gbState == 0 && !wsNow) { float sd = 0.f; for (int i = 0; i < 3; ++i) sd += (hero.position[i] - geP[i].load()) * geN[i].load();
+        if (!std::isfinite(sd) || std::fabs(sd) > 3.f) { farPlane = true; static std::atomic<unsigned> farLogs{0};
+          if (farLogs.fetch_add(1) < 20) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=far_plane standoff=%.3f n=%.3f,%.3f,%.3f", sd, geN[0].load(), geN[1].load(), geN[2].load()); } }
+      if (!farPlane && (transfer || (gbState == 0 && !wsNow))) {
         float from[3] = {0, 1, 0}; if (transfer) { std::memcpy(from, gbN, sizeof from); gfSummary("face_transfer"); for (int i = 0; i < 3; ++i) { geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); } geTransferMs.store(GetTickCount64()); }
         for (int i = 0; i < 3; ++i) gbFrom[i] = from[i];
         for (int i = 0; i < 3; ++i) { gbN[i] = geN[i].load(); gbPlane[i] = geP[i].load(); }

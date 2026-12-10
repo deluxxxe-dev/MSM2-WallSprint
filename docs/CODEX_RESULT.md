@@ -1,3 +1,15 @@
+# M21eq-r4 - far request planes are dropped; crawl context offsets fixed
+
+- M21eq-r3 runtime 20261210-101923 (VERIFIED-RUNTIME, same ledge sprint): the first crawl request was refused and its
+  context was read at the WR layout (+0x2C): `crawl_context p=199.586,0.002,0.000 n=1.000,0.000,0.000`. That plane started
+  an entry with standoff -352.4 m (01:21:00.919) and the hero ended at (906.5, 3.4, 157.2). The crawl context is shifted by
+  12 bytes: point at +0x24 (z = 199.586 matches the WR point -152.9, 10.0, 199.586), normal at +0x30 (0.002, 0, 1).
+  `crawl_refused_entry` ran (n=1 at 00.885). The ledge question itself was not answered in this run.
+- Changes (both for this one bug):
+  - (a) The crawl context is read at +0x24 and +0x30.
+  - (b) Safety guard: a ground entry (not a face transfer) whose plane is more than 3 m from the hero is dropped (`WS_GROUND_ENTRY event=refused reason=far_plane`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eq-r4 PASS.
+
 # M21eq-r3 - the crawl start is refused while an entry runs and in the first 1 s of a hold
 
 - M21eq-r2 runtime 20261210-100611 (VERIFIED-RUNTIME, ledge y 9 at (-152.8, 9.0, 200.0), Shift+W into the wall): the
