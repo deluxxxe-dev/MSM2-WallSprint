@@ -393,13 +393,18 @@ void wrapForward(std::uintptr_t rdx) noexcept {
   if (w==30 && camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=writing block_fwd=%.3f,%.3f,%.3f new_fwd=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f", v[0], v[1], v[2], f[0], f[1], f[2], camUp[0], camUp[1], camUp[2]);
   std::memcpy(reinterpret_cast<void*>(rdx), f, 12);
 }
-namespace { void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept; void zipCentre(std::uintptr_t rcx) noexcept; }
+namespace { void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept; void zipCentre(std::uintptr_t rcx) noexcept; bool camFaceAirNow() noexcept; }
 extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rdx, std::uintptr_t r8, std::uintptr_t r9) noexcept {
   float r8In[3]{}; const bool r8Ok = r8 > 0x10000 && r8 < UINTPTR_MAX - 16 && msm2::readMemory(r8, r8In, sizeof r8In);   // M21dt diagnostic input
   if (kSetterYawLock) yawLock(rdx);
   exitBlend(r8);
   wrapForward(rdx);
-  if (!exitBlendStart.load(std::memory_order_relaxed) && !camUpTurning.load(std::memory_order_relaxed) && !gbAirCam.load(std::memory_order_relaxed)) angleHold(rcx); // the hold would undo the re-expressed angles while the up turns; M10p: off while airborne in wall gravity (re-centering)
+  // M21ff (run 20261210-184343 09:45:10.094-10.863, VERIFIED-RUNTIME; VERIFIED-STATIC): gbAirCam (M10p, 'camera re-centring
+  // allowed in the air phase') is set at every face hold start and cleared only at the hold end, since the hold became the
+  // standing face hold. So with WALLSPRINT_CAMERA_AUTOCENTER=0 the angle hold never ran on a face (angle_hold_writes 0 for
+  // the whole session): a held S turned the camera yaw -3.04 -> -1.28 (100 deg) in 0.77 s and the S jump and zip went
+  // sideways. The hold now stays off only while the hero is in the face air (jump/zip; M21du centres the zip there).
+  if (!exitBlendStart.load(std::memory_order_relaxed) && !camUpTurning.load(std::memory_order_relaxed) && !(gbAirCam.load(std::memory_order_relaxed) && camFaceAirNow())) angleHold(rcx); // the hold would undo the re-expressed angles while the up turns; M10p: off while airborne in wall gravity (re-centering)
   zipCentre(rcx);   // M21du
   setR9.store(r9, std::memory_order_relaxed);
   std::uintptr_t outR9 = r9;
@@ -927,6 +932,7 @@ void zipCentre(std::uintptr_t rcx) noexcept {
   MEMORY_BASIC_INFORMATION mi{}; if (!VirtualQuery(reinterpret_cast<void*>(rcx + 0x2CC), &mi, sizeof mi) || mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) return;
   const float w[2]{cy, cp}; std::memcpy(reinterpret_cast<void*>(rcx + 0x2CC), w, sizeof w); ++writes;
 }
+bool camFaceAirNow() noexcept { return gfFaceAirNow.load(std::memory_order_relaxed); }   // M21ff
 // M21dt diagnostic (owner videos WEBZIP / ZIP-CAMERACONTROL, run 20261209-185450 09:57:21.47-22.1 captures): right after
 // the air zip starts the camera swings ~90 deg and back within ~0.4 s, while the game's hero up request turns from the
 // face normal to world up (WS_SET_GRAVITY_HERO, substituted). Every 2nd camera setter call in MOD face air (<= 150

@@ -1,3 +1,18 @@
+# M21ff - the camera angle hold also runs while standing/walking on a face
+
+- Zip check, run 20261210-184343 09:45:05-18 (VERIFIED-RUNTIME, DLL 18:14, lamp wall, keyboard):
+  - The neutral zip went up 6.3 m (`source=facing`, fine).
+  - The S zip (S 0.7 s, jump, zip) went sideways: dir up 0.298 / side -0.955. The S walk and its jump takeoff were already sideways (takeoff_v side -4.78).
+  - Cause: between the S press (10.094) and the jump (10.863), the camera yaw +0x2CC turned -3.04 -> -1.28 (100 deg) and the pitch 0.18 -> 0.98.
+  - A later plain S walk went straight along the camera's new direction.
+- Cause (VERIFIED-STATIC): `angleHold` (M6v, the auto-centring-off hold for WALLSPRINT_CAMERA_AUTOCENTER=0) is skipped while `gbAirCam` is set.
+  - M10p set gbAirCam at the hold start to allow re-centring in the air phase. It is cleared only at the hold end.
+  - Since the hold became the standing face hold, the angle hold never ran on a face: `WS_CAMERA_SETTER angle_hold_writes=0` for the whole run (0-52 per session today).
+  - So the game's follow turned the camera behind the walking hero.
+- Change (one): the hold is skipped only while gbAirCam is set and the hero is in the face air (`gfFaceAirNow`: jumps and zips, where the M21du zip centring runs).
+- Also seen (minor, no change): `WS_ZIP_CENTRE event=start` logs the previous zip direction. The centring starts on the jump press, about 9 ms before the new zip direction is stored, and reads the direction again each call.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ff PASS.
+
 # Analysis (no code change) - the walk direction on a face follows the camera yaw about the face normal
 
 - Run 20261210-183227 09:33:5x (VERIFIED-RUNTIME, DLL 18:14, lamp wall n 0.02,0,1, keyboard, no mouse):
