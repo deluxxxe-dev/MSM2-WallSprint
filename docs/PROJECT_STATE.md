@@ -43,7 +43,9 @@ Later on 2026-12-11 (M21fo-M21ft-r4, owner: with LB a turn may exceed 90 deg; af
 - M21fs/ft/-r1..r4: walk-off pivot from non-vertical faces (corner at the pulled-back edge, end lifted 0.5 m), hold plane on the game's ground, no carried takeoff speed, in-plane anchor 0.8 s. VERIFIED-RUNTIME: underside -> billboard front face held 20+ s, camera level to the face (screenshot), W walks forward.
 - Chamfer side walk (RMB+A on the post face at y 6.6): sideways at constant height through the chamfer (45 deg re-pin) and the next faces. VERIFIED-RUNTIME 20261211-035626.
 - M21fu: CAMERA_MAP_CHECK 90 deg errors explained. The setter m0 rows on faces are degenerate (row 0 = -row 2). The map now refuses such a matrix (it never steered: validMask 0). VERIFIED-STATIC/tests.
-- Open: RMB+A right after a step sometimes did not move the hero for 4 s (mod saw lb=1 stick=-1,0; game idle). Seen twice, not reproduced in the controlled test.
+- RMB+A not moving: explained. The game was not in front (`WS_KEYBOARD_LB down=0 src=both`); kbseq.ps1 now re-fronts it and centres the cursor.
+- M21fw: from a non-vertical face, up-travel at an edge no longer guesses world up (it fell 7 m from the cornice bevel); it takes a probe normal or does not wrap. Not runtime-verified yet.
+- M21fv diagnostic for the wrong-facing re-pin n=0.672,-0.018,0.740 at the post chamfer corner (y 7.74). Groups not captured yet.
 - Test helper: relaunch.sh hovers save slot 1 before Enter (an empty slot had started a new game in slot 6, slot6-autosave.save 2026-12-11 01:06; slot 1 untouched; slot 6 left as is).
 
 Open (code):

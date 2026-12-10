@@ -1,3 +1,18 @@
+# M21fv/M21fw - repin group diagnostic; no world-up guess at the top edge of a non-vertical face
+
+- M21fv (diagnostic): a walk re-pin from mixed probe normals now logs every normal group with its count, its dot with the last walk direction and the capsule's signed distance (`WS_FACE_REPIN event=groups`).
+  - Why: run 20261211-041820 19:24:35.901 re-pinned at the post chamfer corner (y 7.74) onto n=0.672,-0.018,0.740, which faces back along the walk.
+  - The pivot onto the chamfer -0.741,0,0.672 followed 0.6 s later. It is not yet known whether that normal is a real surface.
+- Run 20261211-045135 20:00:18-22 (VERIFIED-RUNTIME, keyboard RMB(LB)+A): on the cornice underside the hero went onto the bevel (n -0.629,-0.456,0.629), then reached its top edge (`ledge_request ... dir=-0.607,0.794,-0.032 n=0,1,0`).
+  - The up-travel rule turned the gravity to world up in the air at y 11.6; the hero fell to the chamfer at y 4.
+  - An earlier run (20261211-044xxx 19:50:55) re-pinned onto the cornice wall -0.707,0,0.707 at the same place instead.
+- Change (one, M21fw): the world-up guess for up-travel at an edge is kept only for (near-)vertical old faces (|n.y| < 0.3).
+  - From a non-vertical face the probe X+0x1C0 must show >= 3 matching normals that differ from the old face by > 15 deg and point along the travel (dot > 0.3). That normal becomes the target (`top_nonvertical_probe`).
+  - Otherwise no wrap is started (`ledge_skipped reason=top_nonvertical_no_probe`).
+- Test tooling: kbseq.ps1 now re-fronts the game before a key-down when it is not in front (fg.log), and centres the cursor before RMB down.
+  - Run 20261211-041820 19:57:49 showed `WS_KEYBOARD_LB down=1` and then `down=0 src=both` 10 ms later (the game not in front): that is why RMB+A sometimes did not move the hero. This was a test-input problem, not a mod one.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fv/M21fw PASS; walkoff tests PASS.
+
 # M21fu - camera map refuses a setter matrix with parallel rows; chamfer side walk PASS
 
 - Run 20261211-035626 19:03:24-41 (VERIFIED-RUNTIME, DLL with M21ft-r4, keyboard): on the post face (n 0,0,1, y 6.58), RMB(LB) held, then A 1.2 s, then D 1.2 s.

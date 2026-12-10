@@ -4379,6 +4379,24 @@ bool ledgeWrap(std::uintptr_t requested) {
     for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
     if (duLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_under dir=%.3f,%.3f,%.3f", d[0], d[1], d[2]);
     d[0] = 0; d[1] = -1; d[2] = 0; }
+  // M21fw (run 20261211-045135 20:00:20.157, VERIFIED-RUNTIME): an LB walk up the cornice bevel (n -0.629,-0.456,0.629, an
+  // overhang) reached its top edge; the up-travel rule turned the gravity to world up in the air at y 11.6 and the hero fell
+  // 7 m. The real next face was the cornice wall -0.707,0,0.707 (an earlier run re-pinned onto it there). The world-up guess
+  // is kept for (near-)vertical faces only; from a non-vertical face the probe X+0x1C0 must show >= 3 matching normals that
+  // differ from the old face (> 15 deg) and point along the travel (dot > 0.3), otherwise no wrap is started.
+  else if (d[1] > 0.7f && std::fabs(gfEdgeN[1].load()) >= 0.3f) { float pb[30]; int best = -1, bestC = 0;
+    const float no0[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
+    if (gbAddr > 0x5F4 && msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, pb, sizeof pb))
+      for (int k = 0; k < 9; ++k) { const float* m = pb + 3 + 3 * k; const float ml = std::hypot(m[0], m[1], m[2]);
+        if (!(ml > 0.98f && ml < 1.02f)) continue;
+        if (m[0] * no0[0] + m[1] * no0[1] + m[2] * no0[2] > 0.966f || m[0] * d[0] + m[1] * d[1] + m[2] * d[2] <= 0.3f) continue;
+        int c = 0; for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) ++c; }
+        if (c > bestC) { bestC = c; best = k; } }
+    static std::atomic<unsigned> tnLogs{0};
+    if (best >= 0 && bestC >= 3) { const float* m = pb + 3 + 3 * best; const float ml = std::hypot(m[0], m[1], m[2]);
+      if (tnLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_nonvertical_probe n=%.3f,%.3f,%.3f count=%d old=%.3f,%.3f,%.3f", m[0] / ml, m[1] / ml, m[2] / ml, bestC, no0[0], no0[1], no0[2]);
+      for (int i = 0; i < 3; ++i) d[i] = m[i] / ml; }
+    else why = "top_nonvertical_no_probe"; }
   else if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
   if (why) { if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=%s", why); return false; }
   // M21fn (run 20261210-223810 13:42:51.997-53.534, VERIFIED-RUNTIME): an LB walk off the post chamfer -0.707,0,0.707 took

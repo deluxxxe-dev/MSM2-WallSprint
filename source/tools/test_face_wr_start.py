@@ -813,3 +813,5 @@ assert 'return !FaceAirFacing::unit(row0)||std::fabs(FaceAirFacing::dot(row0,row
 print('M21fu PASS')
 assert 'WS_FACE_REPIN event=groups best=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f capsule=%.3f,%.3f,%.3f groups=%s' in code
 print('M21fv PASS')
+assert 'else if (d[1] > 0.7f && std::fabs(gfEdgeN[1].load()) >= 0.3f) {' in code and 'why = "top_nonvertical_no_probe"' in code and 'event=top_nonvertical_probe' in code
+print('M21fw PASS')
