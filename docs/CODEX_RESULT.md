@@ -15,7 +15,10 @@
 
 - Movement-input jumps go in the stick direction, and air input steers them: a reverse key cuts the travel to about one third.
 - No fall, cancel or hang in the run.
-- Open: whether 4.975 m/s and 0.65 s match the vanilla standing jump on the street (not measured).
+- Vanilla reference, run 20261210-171538 (VERIFIED-RUNTIME, street near the spawn, D held 0.5 s then Space, transform +0x30 sampled every 20 ms):
+  - takeoff -> back to street height in about 0.7 s, peak +2.0 m, horizontal 3.6 m (about 5 m/s).
+  - The face jump (4.975 m/s in-plane, 0.65 s, 3.2-3.4 m) matches it within about 10 %.
+  - The W trial landed on a street object (y 1.5-1.9 flicker) and is not used.
 
 # M21fc - the walk re-pin after a wrap waits 300 ms instead of 1 s
 
