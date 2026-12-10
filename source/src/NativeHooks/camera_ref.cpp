@@ -5429,7 +5429,11 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       // no top (9.2 m) -> the way back used gbFrom, the failed side guess, not the face walked on (-0.707,0,0.707): no wall
       // again (16.9 m), cancel like B, street fall. The way back now uses the edge's own face (gfEdgeN).
       const float wuBackN[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
-      const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 5.f && std::fabs(wuBackN[1]) < 0.99f && std::hypot(wuBackN[0], wuBackN[1], wuBackN[2]) > 0.9f;
+      // M21ge (run 20261211-081334 23:19:15.9-16.4, VERIFIED-RUNTIME): after a side guess -> no wall -> top_retry the hero was
+      // already falling (vy -11) and the ground read 4.707 m at the end of the up blend: kept as a top, street fall. A falling
+      // hero (vy < -2) with ground > 1.5 m is no top either (the billboard top read 1.66 m while rising).
+      const bool wuFar = std::isfinite(wuGh) && (wuGh > 5.f || (wuGh > 1.5f && vOk && vy < -2.f));
+      const bool wuNoTop = wuEnd && wuFl == 2 && wuFar && std::fabs(wuBackN[1]) < 0.99f && std::hypot(wuBackN[0], wuBackN[1], wuBackN[2]) > 0.9f;
       // M21ga (run 20261211-064552 21:52:16-21, VERIFIED-RUNTIME): above the cornice wall top (y 14.3) there is no top but the
       // billboard chamfer face, parallel and 1.47 m behind (top_probe 9x -0.707,0,0.707), which LB+W climbs to y 25. With
       // no top and such a set-back face from the top probe (< 2 s old), the transfer goes onto it instead of back.
@@ -5453,7 +5457,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gbState = 2;
       } else if (wuEnd) {
         geWrapHold.store(false); geVetoUntilMs.store(0); geLedgeWrapMs.store(0);
-        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu ground_h=%.3f flag=%u", (unsigned long long)(now - gbBlendStart), wuGh, unsigned(wuFl));
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu ground_h=%.3f flag=%u vy=%.2f", (unsigned long long)(now - gbBlendStart), wuGh, unsigned(wuFl), vOk ? vy : 99.f);
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
         bool gePivotEndedNow = false;

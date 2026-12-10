@@ -1,3 +1,11 @@
+# M21ge - a falling hero after the up blend is no top
+
+- Run 20261211-081334 23:19:15.5-16.4 (VERIFIED-RUNTIME, DLL with M21gd, cwall.sh): at the cornice wall top the travel had dir.y 0.680, so the edge was taken as a side edge.
+  - The square guess -0.707,0,-0.707 found no wall (h 2.0). top_retry then went to world up.
+  - The world-up blend ended with `ground_h=4.707` while the hero was already falling (vy -11 at the retry). Below 5 m this counted as a top, the hold ended, and the hero fell to the street.
+- Change (one, M21ge): with ground > 1.5 m and the hero falling (vy < -2 m/s), the world-up end is also "no top" (the real billboard top read 1.66 m while rising). `world_up_end` logs vy.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ge PASS (M21fy assert updated).
+
 # M21gd - outside corner with only a far side face: hold at the edge
 
 - Run 20261211-075526 23:01:30-34 (VERIFIED-RUNTIME, DLL with M21gc, cwall.sh). This time the bevel edge took the probe target -0.707,0,0.707 (ledge transfer), so the test's A-release trigger (re-pin only) did not fire and A stayed held.
