@@ -5121,6 +5121,12 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       else { msm2::writeLog("WS_GRAVITY_TEST ws_again test=%u n=%.3f,%.3f,%.3f", gbTests, n[0], n[1], n[2]); }
       gbState = 1; }
     (void)l3Press;   // M10z (owner 2026-11-08): the L3 gravity lock is cancelled; every WS gravity is now kept (see below)
+  } else if (gbState == 1 && !wsNow && ((debounceEvent&2)||jumpEnd||forceHold) && gHeroClassStateRva.load() == 0xB4507C0) {
+    // M21er (run 20261210-095356 00:56:18-29, VERIFIED-RUNTIME): an old-path WS (vanilla WR up the lamp wall, test 1) ended
+    // with the game's climb over the top edge 0xB4507C0 (y 61 -> 65.5); the hold then started with the wall normal as
+    // gravity and the hero stood on the roof under sideways gravity until a perch ended it (M21el). A WR that ends by
+    // climbing over the top ends WS with the world gravity (HYPOTHESIS: 0xB4507C0 is that climb; seen once).
+    gbEnd("wr_top_vault", now, true);
   } else if (gbState == 1 && !wsNow && ((debounceEvent&2)||jumpEnd||forceHold)) {
     stopEndReady.store(!jumpEnd&&(debounceEvent&2));
     if(!jumpEnd){stopTraceStartMs.store(now);stopTraceStarted.store(false);stopTraceSamples.store(0);stopTraceFailure.store(false);}

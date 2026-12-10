@@ -1,3 +1,12 @@
+# M21er - a WR that ends by climbing over the top ends WS (no hold)
+
+- Run 20261210-095356 00:56:18-29 (VERIFIED-RUNTIME, towall): Shift+W from the street.
+  - A vanilla WR went up the lamp wall (old WR path, `armed test=1`, y 1.5 -> 61 in 3 s) and ended in 0xB4507C0, the climb over the top edge (y 61 -> 65.5).
+  - The hold started at 21.572 with gravity n 0.002,0,1 (plane point y 60.55). The hero stood on the roof under that sideways gravity (`face_state=released`); S moved it along the roof.
+  - It then went onto a perch, and M21el ended WS (`WS_FACE_VANILLA_STATE event=cancel_like_b state=0xb440a50`, 00:56:29.234). That is an M21el runtime PASS.
+- Change (one): when the old-path WS ends while the game is in 0xB4507C0, WS ends with the world gravity (`restore reason=wr_top_vault`) instead of starting the hold. HYPOTHESIS: 0xB4507C0 is the top climb; it was seen once.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21er PASS.
+
 # Runtime: M21eo blocked wrap from a standstill PASS; M21bk vanilla branch still not reached; M21eq-r6 PASS
 
 - 20261210-111912 (VERIFIED-RUNTIME, lamp wall n 0.022,0,1, x -144 with no ledge below): S down the face without LB, then a stop at the wall foot (pinned, plane_d -0.01..-0.22).

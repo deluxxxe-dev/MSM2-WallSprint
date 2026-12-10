@@ -737,3 +737,5 @@ print('M21eq-r4 PASS')
 assert 'const bool onFaceLoco = gfOn.load() && (st == 0xB4519A0 || st == 0xB4595E0 || st == 0xB459DD0 || st == 0xB44FD00);' in code and 'if (refused >= 150 && !onFaceLoco) return false;' in code
 print('M21eq-r5 PASS')
 print('M21eq-r6 PASS')
+assert '((debounceEvent&2)||jumpEnd||forceHold) && gHeroClassStateRva.load() == 0xB4507C0) {' in code and 'gbEnd("wr_top_vault", now, true);' in code
+print('M21er PASS')
