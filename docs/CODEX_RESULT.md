@@ -3,6 +3,7 @@
 - The once-per-block unit-vector dump `WS_FACE_BLOCKED_SCAN` (10 per process, ~1.8 KB each) found the contact layout.
   - The blocked wrap now reads that contact directly (X+0x160 / +0x16C; M21dh, M21eo PASS 20261210-111912).
 - Change (one): only the dump at the end of `blockedScanStep` is removed. The block detection and the LB wrap are unchanged.
+- Runtime 20261210-130548 (VERIFIED-RUNTIME, blocktest): `BLOCKED_WRAP event=request kind=world_up dist=0.40 blocked_ms=203` (04:07:34.946), then the street hold. The DLL has no `WS_FACE_BLOCKED_SCAN` string.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py all PASS (M21dg assert now checks the removal).
 
 # M21eu - cleanup: remove the M21cq / M21cq-r1 mover dumps
