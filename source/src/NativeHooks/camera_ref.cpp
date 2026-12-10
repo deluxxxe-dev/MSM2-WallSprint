@@ -2171,6 +2171,8 @@ constexpr std::uint64_t kBCancelBlockMs=1500,kTransferSettleMs=1000;
 // M21h: last pinned on-face position and in-plane travel direction (game thread), used when the game starts its
 // ledge state at a face edge.
 std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gfEdgeValid{false};
+// M21fy: last top wrap that found no top (world-up ground far); top wraps near it are held at the edge for 3 s.
+std::atomic<float> geNoTopP[3]{};std::atomic<std::uint64_t> geNoTopMs{0};
 // M21dx: the face and edge point of the last M21dw downward_side wrap, for the way back when it finds no wall.
 std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},geDsBackMs{0};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
@@ -4397,6 +4399,10 @@ bool ledgeWrap(std::uintptr_t requested) {
       if (tnLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_nonvertical_probe n=%.3f,%.3f,%.3f count=%d old=%.3f,%.3f,%.3f", m[0] / ml, m[1] / ml, m[2] / ml, bestC, no0[0], no0[1], no0[2]);
       for (int i = 0; i < 3; ++i) d[i] = m[i] / ml; }
     else why = "top_nonvertical_no_probe"; }
+  else if (d[1] > 0.7f && GetTickCount64() - geNoTopMs.load() < 3000 && std::hypot(gfEdgeP[0].load() - geNoTopP[0].load(), gfEdgeP[1].load() - geNoTopP[1].load(), gfEdgeP[2].load() - geNoTopP[2].load()) < 1.5f) {
+    static std::atomic<unsigned> ntLogs{0}; static std::uint64_t ntMs = 0;
+    if (ms - ntMs > 500 && ntLogs.fetch_add(1) < 40) { ntMs = ms; msm2::writeLog("WS_FACE_EDGE_WRAP event=top_hold reason=no_top_recent p=%.3f,%.3f,%.3f", gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()); }
+    return true; }
   else if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0;
     // M21fx (diagnostic, run 20261211-051225 20:21:08.232, VERIFIED-RUNTIME): a top wrap from the cornice wall -0.707,0,0.707
     // at y 14.2 had no top (game ground 13.4 m below after the turn) and the hero fell to the street. Log the probe groups
@@ -5372,9 +5378,24 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       // M21an (log 20261208-023139 02:33:55-34:03): an LB wrap onto a world-up face (roof) kept a WS hold there; the game
       // then flickered fall 0xB44E0B0 <-> JumpLandIdle 0xB459DD0 every ~0.2 s while standing. A world-up target is plain
       // ground: after the up blend the hold ends and the game's own ground movement takes over.
-      if (t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f) {
+      // M21fy (run 20261211-051225 20:21:08.6 and 20261211-053246 20:45:31.8, VERIFIED-RUNTIME): top wraps from the cornice
+      // wall -0.707,0,0.707 at y 14 had no top: the game ground was 13.4 m below after the turn and the hero fell to the
+      // street. At the end of the up blend the game ground is read; with no ground (flag 2, > 1.5 m) the hold is kept and
+      // the hero is sent back to the face he left (transfer to the old normal at the edge point), and top wraps within
+      // 1.5 m of that edge are held at the edge for 3 s.
+      std::uint8_t wuFl = 0xFF; float wuGh = -1.f;
+      const bool wuEnd = t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f;
+      if (wuEnd && gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &wuFl, 1); msm2::readMemory(gbAddr - 0x5F4 + 0x440, &wuGh, 4); }
+      const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 1.5f && std::fabs(gbFrom[1]) < 0.99f;
+      if (wuNoTop) {
+        for (int i = 0; i < 3; ++i) { geNoTopP[i].store(gfEdgeP[i].load()); geP[i].store(gfEdgeP[i].load()); geN[i].store(gbFrom[i]); }
+        geNoTopMs.store(GetTickCount64());
+        geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", wuGh, unsigned(wuFl), gbFrom[0], gbFrom[1], gbFrom[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load());
+        gbState = 2;
+      } else if (wuEnd) {
         geWrapHold.store(false); geVetoUntilMs.store(0); geLedgeWrapMs.store(0);
-        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu", (unsigned long long)(now - gbBlendStart));
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu ground_h=%.3f flag=%u", (unsigned long long)(now - gbBlendStart), wuGh, unsigned(wuFl));
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
         bool gePivotEndedNow = false;

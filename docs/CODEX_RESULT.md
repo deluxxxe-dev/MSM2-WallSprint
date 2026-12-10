@@ -1,3 +1,18 @@
+# M21fx/M21fy - top wrap with no top goes back to the face
+
+- M21fx (diagnostic): probe groups are logged at every top wrap (`top_probe`).
+  - Billboard top (run 20261211-053246 20:38:48.781, real top): 9x 0,0,1 at a point 3 m behind the edge.
+  - Cornice wall top at the chamfer (20:45:31.393, no top): 9x -0.707,0,0.707 at a point 1.47 m behind the edge.
+  - Both show the probe going into the old face's direction and hitting a parallel face behind the edge, so it cannot tell a top from no top.
+- Runs 20261211-051225 20:21:08.2-10.9 and 053246 20:45:31.4-32 (VERIFIED-RUNTIME): LB walk across the cornice underside, then the bevel, then the cornice wall -0.707,0,0.707, then a top wrap at y 14.2.
+  - After the world-up blend the game ground was 13.4 m below (`skipped_far_ground ground_h=13.437`), and the hero fell to the street (y 1.0).
+- Change (one, M21fy): at the end of a world-up blend the game ground (X+0x440 / flag X+0x45C) is read.
+  - With flag 2 and > 1.5 m the hold is kept, and the hero is sent back to the face he left (`world_up_no_top ... action=back_to_face`).
+  - Top wraps within 1.5 m of that edge are held at the edge for 3 s (`top_hold reason=no_top_recent`).
+  - `world_up_end` now logs ground_h/flag.
+- Billboard run (053246 20:38:37-49): slope, then underside (69.5 deg), then the walk-off pivot onto the front, then LB+W 7 s up to the top (y 33.8), then world up. The hero then sprinted 3 m onto the building wall behind (WS entry n 0,0,1 at y 38.7).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fx/M21fy PASS (the world-up assert was updated); walkoff tests PASS.
+
 # M21fv/M21fw - repin group diagnostic; no world-up guess at the top edge of a non-vertical face
 
 - M21fv (diagnostic): a walk re-pin from mixed probe normals now logs every normal group with its count, its dot with the last walk direction and the capsule's signed distance (`WS_FACE_REPIN event=groups`).

@@ -333,7 +333,7 @@ assert "const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLast
 assert "gfLastWalk.dir[i]=d[i]/l;}gfLastWalk.speed=mv;gfLastWalk.t=qpcSec(now);" in code
 assert "bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;" in code
 print("PASS: M21am LB wrap uses the walk direction and starts at the game's edge fall")
-assert "if (t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f) {" in code
+assert "const bool wuEnd = t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f;" in code
 assert 'gbEnd("wrap_world_up", now, true);' in code
 assert "} else if (t >= 1.f) {\n        bool gePivotEndedNow = false;\n        if (gePivot.on.exchange(false))" in code and "\n        gbState = 2; gbStart = now;" in code   # M21ap: pivot end logged first
 print("PASS: M21an an LB wrap onto a world-up face ends the hold after the up blend")
@@ -817,3 +817,6 @@ assert 'else if (d[1] > 0.7f && std::fabs(gfEdgeN[1].load()) >= 0.3f) {' in code
 print('M21fw PASS')
 assert 'WS_FACE_EDGE_WRAP event=top_probe point=%.3f,%.3f,%.3f edge_p=%.3f,%.3f,%.3f groups=%s' in code
 print('M21fx PASS')
+assert 'event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face' in code and 'const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 1.5f' in code
+assert 'event=top_hold reason=no_top_recent' in code and 'geNoTopMs.store(GetTickCount64());' in code
+print('M21fy PASS')
