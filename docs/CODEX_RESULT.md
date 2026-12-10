@@ -11,6 +11,11 @@
   - The plane point went from z 199.57 to 197.43, and the hang cancel dropped the hero 40 m.
 - Change (one): the inward settle is also capped at 2 m in total while the game stays in its fall / landing / landing-move / zip-air states. It resets on any other state or when not pinned. Log `chain_cap`.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ez PASS (the M21dl `act` assert now matches the prefix).
+- Runtime (DLL 16:02, run 20261210-160309, VERIFIED-RUNTIME): the same W then D zips reproduced the corner landing (x -159.0, z 197.8, y 52).
+  - `chain_cap moved=2.000` at 07:04:44.690. The settle stopped there; it no longer drove the plane metres into the building.
+  - Still open: the game kept swapping fall 0xB44E0B0 with landing 0xB459DD0 / landing move 0xB44FD00 for 14 s (07:04:43-57). Meanwhile the plane point still crept in 0.05 m steps from another plane-follow path (z 198.42 -> 197.96), and A moved the hero up to y 61.
+  - It ended with `cancel_by_B` at 07:04:57.034 with no logged trigger (a watchdog whose log cap was used up, HYPOTHESIS). The hero stood upright on the next roof's parapet (screenshot).
+  - Next: find the plane-follow path that still creeps, and why the zip landing past a side edge is treated as ground (flag 1) by the game.
 
 # M21ey - R4: the face zip direction from the camera yaw first
 
