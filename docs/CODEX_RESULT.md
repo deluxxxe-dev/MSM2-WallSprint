@@ -1,3 +1,16 @@
+# Analysis (no code change) - the walk direction on a face follows the camera yaw about the face normal
+
+- Run 20261210-183227 09:33:5x (VERIFIED-RUNTIME, DLL 18:14, lamp wall n 0.02,0,1, keyboard, no mouse):
+  - A 1.5 s: 7.2 m along -x and 0.52 m down. D: back 7.2 m and 0.58 m up. W 1 s: 4.1 m up and 0.33 m along -x.
+  - So the stick frame is about 4.5 deg off the world horizontal.
+  - A screenshot showed the camera looking up the wall with no visible roll.
+- `WS_CAMERA_MAP_CHECK` at 09:34:07: setter rows r0 -0.022,-1.000,0 (the M21bf forward), r1 0.022,0,1 (up), r2 -0.997,-0.081,0.021.
+  - r2 is the camera right. It is not r0 x r1 (-1,0.022,0.022) but carries the camera's yaw about the face normal (about 5 deg).
+  - The walk follows it (`errors_deg ... 5.85`).
+- Conclusion: the tilt is the camera-relative stick, as on the street (W goes where the camera looks). A mouse turn corrects it.
+  - The 15 deg on the post (run 20261210-181444) is the same effect after the transfers turned the camera.
+  - Not a code item. Owner check with a pad/mouse is in the R6 camera item.
+
 # Runtime check - LB wraps at the top and bottom of the lamp wall (no code change)
 
 - DLL 18:14 (M21fe), keyboard, RMB = LB, VERIFIED-RUNTIME.
