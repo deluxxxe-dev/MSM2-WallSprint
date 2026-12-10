@@ -1,3 +1,17 @@
+# M21ey - R4: the face zip direction from the camera yaw first
+
+- R4 distance check (VERIFIED-RUNTIME, all `WS_FACE_ZIP` in logs 20261208-011237 .. 20261209-230106, 117 zips):
+  - Moving zips (model / camera_view sources) land 10.1-12.1 m (side), 10.4-12.7 m (down) and 11.0-13.6 m (up) from the takeoff, in 0.8-1.0 s.
+  - Larger values (14.0-15.7 m) appear only in the 12-08 builds before M21bb (one zip per air).
+  - Standstill zips (`source=facing`) land at about 6 m.
+  - So the distance no longer depends on the direction in a way the logs show. A clean vanilla street reference is still missing: one sample gave 8.1 m takeoff -> landing with 0.55 s position sampling (run 20261210-153441 06:36:05.563-07.042).
+- Found in that run (06:37:07.283-07.728, VERIFIED-RUNTIME): W walk up the lamp wall n 0,0,1 with the camera looking mostly into the wall (+0xD44 view 0.499,-0.174,-0.849).
+  - The walk took off up 0.988 / side 0.157.
+  - The zip used the +0xD44 projection and went up -0.328 / side -0.945 (dot with the walk -0.47).
+  - Yaw +0x2CC (-2.981) with rows +0x210 gives -0.158,0.987,0 (dot 1.000). That matches the M21ec-r1 runs 225432 / 225745, where the yaw path also matched the walk.
+- Change (one): the yaw/rows view is read first; +0xD44 is only the fallback.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ey PASS.
+
 # M21ex - the way back needs the hero near the transfer point
 
 - Run 20261210-150745 06:09:07.880-11.4 (VERIFIED-RUNTIME, keyboard Shift+W up the lamp wall):

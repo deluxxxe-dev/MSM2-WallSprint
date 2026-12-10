@@ -2933,13 +2933,19 @@ void faceZipImpulse(const float* n0,std::int64_t now){
           // M21ec-r1 (run 20261209-224039 13:42:58.8-59.1, VERIFIED-RUNTIME): +0xD44 read 0,0,0 in that session (14 of 16
           // samples). Then the view comes from the camera setter mover (setter rcx): yaw +0x2CC and reference rows +0x210 with
           // the M21dt fit view = cos(p)sin(y) r0 - sin(p) r1 + cos(p)cos(y) r2 (its in-face part is sin(y) r0 + cos(y) r2).
-          bool vOk=m&&m<UINTPTR_MAX-0x1000&&msm2::readMemory(m+0xD44,v,12)&&std::isfinite(v[0]+v[1]+v[2]);
-          if(vOk){const float vl=std::hypot(v[0],v[1],v[2]);vOk=vl>0.9f&&vl<1.1f;}
-          if(!vOk){const std::uintptr_t mv=setRcx.load();float ya[2],rr[9];
+          // M21ey (run 20261210-153441 06:37:07.728, VERIFIED-RUNTIME): W walk up the lamp wall n 0,0,1 with the camera looking
+          // mostly into the wall (+0xD44 view 0.499,-0.174,-0.849). The walk took off up 0.988 / side 0.157; the +0xD44
+          // projection gave the zip up -0.328 / side -0.945 (dot with the walk -0.47), while yaw +0x2CC (-2.981) with rows
+          // +0x210 gave -0.158,0.987,0 (dot 1.000, as in the r1 runs 225432 / 225745). The yaw/rows view (the frame the walk
+          // uses) is now read first; +0xD44 is only the fallback.
+          bool vOk=false;
+          {const std::uintptr_t mv=setRcx.load();float ya[2],rr[9];
             if(mv&&mv<UINTPTR_MAX-0x400&&msm2::readMemory(mv+0x2CC,ya,sizeof ya)&&msm2::readMemory(mv+0x210,rr,sizeof rr)&&std::isfinite(ya[0])&&std::fabs(ya[0])<100.f){
               bool rowsOk=true;for(int k=0;k<3;++k){const float l=std::hypot(rr[3*k],rr[3*k+1],rr[3*k+2]);rowsOk=rowsOk&&l>0.95f&&l<1.05f;}
               if(rowsOk){for(int i=0;i<3;++i)v[i]=std::sin(ya[0])*rr[i]+std::cos(ya[0])*rr[6+i];vOk=true;
                 static std::atomic<unsigned> vaLogs{0};if(vaLogs.fetch_add(1)<40)msm2::writeLog("WS_ZIP_VIEW event=from_angles yaw=%.4f view_in_face=%.3f,%.3f,%.3f",ya[0],v[0],v[1],v[2]);}}}
+          if(!vOk){vOk=m&&m<UINTPTR_MAX-0x1000&&msm2::readMemory(m+0xD44,v,12)&&std::isfinite(v[0]+v[1]+v[2]);
+            if(vOk){const float vl=std::hypot(v[0],v[1],v[2]);vOk=vl>0.9f&&vl<1.1f;}}
           if(std::hypot(sx,sy)>0.2f&&vOk&&FaceAirFacing::unit(nn)){
             const float vn=FaceAirFacing::dot(v,nn); float f[3]; for(int i=0;i<3;++i)f[i]=v[i]-vn*nn[i]; const float fl=std::hypot(f[0],f[1],f[2]);
             if(fl>=0.35f&&fl<1.2f){ for(float& c:f)c/=fl; float r[3]; FaceAirFacing::cross(f,nn,r);

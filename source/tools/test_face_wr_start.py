@@ -750,3 +750,7 @@ assert 'const bool oh=gfL.pinned&&!gfL.faceAir&&n0[1]< -0.2f&&fl<=1&&std::isfini
 print('M21ew-r2 PASS')
 assert 'geToP[i].store(geP[i].load());' in code and 'std::hypot(hp[0] - geToP[0].load(), hp[1] - geToP[1].load(), hp[2] - geToP[2].load()) < 2.5f;' in code
 print('M21ex PASS')
+i_ang = code.index('msm2::readMemory(mv+0x2CC,ya,sizeof ya)')
+i_d44 = code.index('if(!vOk){vOk=m&&m<UINTPTR_MAX-0x1000&&msm2::readMemory(m+0xD44,v,12)')
+assert i_ang < i_d44 and 'bool vOk=false;' in code
+print('M21ey PASS')
