@@ -733,6 +733,8 @@ std::atomic<float> gfPlaneDNow{0.f};  // M21bz: plane distance of the applied he
 std::atomic<std::uint64_t> gcInjectUntilMs{0};std::atomic<std::uintptr_t> gHeroStateRva{0},gDetourStateRva{0},gHeroClassStateRva{0};std::atomic<std::uint64_t> gHeroStateMs{0};
 // M21ag-r2: gravity-tick counter and the tick count when the hero class machine entered HeroStateJump (keyboard jump rest).
 std::atomic<unsigned> gfTickNo{0}, gJumpEntryTick{0}; std::atomic<bool> gfNoTakeoff{false};   // M21ft-r3
+// M21ft-r4: in-plane anchor after a lifted walk-off pivot (the output keeps only the motion along the new face normal).
+std::atomic<float> gpAnchor[3]{}, gpN[3]{}; std::atomic<double> gpUntil{0}; std::atomic<unsigned> gpClamps{0};
 std::atomic<std::uint64_t> geEntryJumpUntilMs{0},geRtMaskUntilMs{0};std::atomic<std::uintptr_t> gHeroMachine{0};std::atomic<unsigned> geEntryJumpLogs{0},gcCrawlWrLogs{0};
 WgiVibration wgiLastVib{-1, -1, -1, -1};
 // M8j (2026-11-07): WS charge jump, controller only. M8i VERIFIED the game reads the pad through WGI
@@ -4046,6 +4048,14 @@ constexpr char kSetPosSha[] = "dd430faca4c8564914096244a42d4e5caff91ee98a2d2b9e6
 using SetPos2Fn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
 SetPos2Fn sp2Orig{}; std::atomic<std::uint64_t> sp2HeroCalls{0}, sp2Edits{0};
 extern std::atomic<std::int64_t> gmQpc;
+void postPivotClamp(float* b) noexcept {
+  const double until = gpUntil.load(std::memory_order_relaxed); if (until == 0) return;
+  if (qpcSec(qpcNow()) >= until) { gpUntil.store(0); msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_anchor_end clamps=%u", gpClamps.load()); return; }
+  float a[3], n[3]; for (int i = 0; i < 3; ++i) { a[i] = gpAnchor[i].load(); n[i] = gpN[i].load(); }
+  const float rn = (b[0] - a[0]) * n[0] + (b[1] - a[1]) * n[1] + (b[2] - a[2]) * n[2]; if (!std::isfinite(rn)) return;
+  for (int i = 0; i < 3; ++i) { b[i] = a[i] + rn * n[i]; }
+  gpClamps.fetch_add(1, std::memory_order_relaxed);
+}
 std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r8, std::uintptr_t r9) {
   if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){std::int64_t q0=gePivot.qpc0.load();float B[3];
     if(q0&&msm2::readMemory(pos,B,12)&&std::isfinite(B[0])&&std::isfinite(B[1])&&std::isfinite(B[2])){
@@ -4074,7 +4084,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       if(force){FaceFacingCallScope facingScope(tr);sp2HeroCalls.fetch_add(1,std::memory_order_relaxed);gmQpc.store(qpcNow(),std::memory_order_relaxed);static thread_local HeroFrameClock traceClock;static thread_local std::uintptr_t traceOwner=0;
         double traceNow=qpcSec(qpcNow());if(traceOwner!=tr){traceClock={};traceOwner=tr;}
         bool traceFrame=traceClock.step(traceNow,true);float gameRows[12]{};bool gameValid=msm2::readMemory(tr,gameRows,48);auto beforeWrites=airFacingWrites.load();
-        gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
+        gfStep(A,Bn);postPivotClamp(Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
       if(captured){stateFrames.applied(B,Bn);frameLock.unlock();}
       if(force&&(Bn[0]!=B[0]||Bn[1]!=B[1]||Bn[2]!=B[2])){sp2Edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}
     }
@@ -5333,6 +5343,12 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         if (gePivotEndedNow && gbAddr > 0x5F4) { std::uint8_t fl = 0xFF; float gh = -1.f; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4);
           if (fl == 2 && std::isfinite(gh) && gh > 0.15f && gh < 1.5f) { for (int i = 0; i < 3; ++i) gbPlane[i] -= gh * gbN[i]; gbPlaneStandoff = 0.f;
             gfNoTakeoff.store(true);
+            // M21ft-r4 (run 20261211-023714 17:43:35.85-36.6, VERIFIED-RUNTIME): with M21ft-r3 the face fall still went down
+            // 2.8 m in 0.12 s along the front face (written y 8.87 -> 6.10, vy 0 in the model): the game's in-plane fall still
+            // reached the output. For 0.8 s the output keeps only the motion along the new normal; in the face plane the hero
+            // stays at the pivot end point.
+            for (int i = 0; i < 3; ++i) { gpAnchor[i].store(gbPlane[i] + gh * gbN[i]); gpN[i].store(gbN[i]); }
+            gpClamps.store(0); gpUntil.store(qpcSec(qpcNow()) + 0.8);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_ground_plane ground_h=%.3f flag=2 plane=%.3f,%.3f,%.3f", gh, gbPlane[0], gbPlane[1], gbPlane[2]); } }
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }

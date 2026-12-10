@@ -1,3 +1,11 @@
+# M21ft-r4 - in-plane anchor for 0.8 s after a lifted walk-off pivot
+
+- Run 20261211-023714 17:43:35.85-36.6 (VERIFIED-RUNTIME, DLL 02:37 with M21ft-r3): `pivot_ground_plane ground_h=1.031 plane=-166.534,9.342,119.264`, and the model's vy was 0 (FORCE_SAMPLE frame 1 vy 0.00).
+  - Even so, the written position went down 2.8 m in 0.12 s along the front face (CAM_FOLLOW last_w y 8.87 -> 6.10); the game's in-plane fall still reached the output.
+  - WALL_LANDED came at y ~6, below the 9.06-9.4 front face; the hero then slid onto the post face.
+- Change (one): for 0.8 s after the pivot-ground plane, the SetPosition output (after gfStep) keeps only the motion along the new face normal. In the face plane the hero stays at the pivot end point (`postPivotClamp`, end log `pivot_anchor_end clamps=N`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ft-r4 PASS (the camFollow call assert was updated).
+
 # M21ft-r3 - no carried takeoff speed in the face fall after a pivot
 
 - Run 20261211-021936 17:25:50.4-51.6 (VERIFIED-RUNTIME, DLL 02:19 with M21ft-r2).

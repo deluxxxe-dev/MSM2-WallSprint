@@ -456,7 +456,7 @@ assert 'if (streetNear) return allow; } }' in code and 'WS_GROUND_ENTRY event=fa
 print("M21bk PASS")
 # M21bl: during MOD air the camera follow point (manager +0x88/+0xDC/+0x1F0) is kept within 1.0 m of the hero
 assert 'constexpr float kLag = 1.0f, kLagN = 0.35f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};' in code
-assert 'gfStep(A,Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
 assert 'if (l > 30.f) continue;' in code and 'WS_CAM_FOLLOW event=air_end' in code
 print("M21bl PASS")
 # M21bl-r1: follow point trace (before write / last write / mover current+desired)
@@ -807,3 +807,5 @@ assert 'event=pivot_ground_plane ground_h=%.3f' in code and 'gePivotEndedNow = g
 print('M21ft-r2 PASS')
 assert 'if (gfNoTakeoff.load(std::memory_order_relaxed)) { if (gfL.frames <= 4) { gfL.vy = 0.f; gfL.vh[0] = gfL.vh[1] = 0.f; } else gfNoTakeoff.store(false); }' in code and 'gfNoTakeoff.store(true);' in code
 print('M21ft-r3 PASS')
+assert 'gfStep(A,Bn);postPivotClamp(Bn);camFollowClamp(Bn);' in code and 'event=pivot_anchor_end clamps=%u' in code
+print('M21ft-r4 PASS')
