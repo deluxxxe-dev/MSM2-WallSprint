@@ -20,6 +20,8 @@ int main(){
  assert((ambiguous.validMask&3)==3);assert(ambiguous.choose(m,0,1,n,out,why)>=0);assert(ambiguous.choose(m,1,0,n,out,why)<0&&std::string(why)=="ambiguous_current_direction");
  map.sync(101,n);assert(map.used==0&&!map.validMask);float zero[3]{};assert(!map.observe(m,1,0,zero,n,errors));m[5]=NAN;assert(!map.observe(m,1,0,actual,n,errors));
  matrix(0,m);for(int i=0;i<300;++i){matrix((i%3)*pi/3,m);CameraFaceMap::predict(1,m,1,1,n,actual);assert(map.observe(m,1,1,actual,n,errors));}assert(map.used==256&&map.threeDirections());
+ {float d[16]{};d[0]=1;d[6]=1;d[8]=-1;float up[3]={0,0,1};CameraFaceMap deg;deg.sync(100,up);assert(!CameraFaceMap::coherent(d,up));assert(!deg.observe(d,1,0,actual,up,errors));
+  d[8]=0;d[9]=1;assert(CameraFaceMap::coherent(d,up));puts("PASS: M21fu parallel row0/row2 setter matrix refused");}
  puts("PASS: M17 eight camera hypotheses, median<10 over40/three separated directions, live prediction and single-pose refusal");
  puts("PASS: M17 ambiguous handedness refusal for unobserved directions, source reset/invalid guards and256 sample bound");
 }

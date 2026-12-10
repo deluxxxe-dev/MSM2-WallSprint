@@ -1,3 +1,17 @@
+# M21fu - camera map refuses a setter matrix with parallel rows; chamfer side walk PASS
+
+- Run 20261211-035626 19:03:24-41 (VERIFIED-RUNTIME, DLL with M21ft-r4, keyboard): on the post face (n 0,0,1, y 6.58), RMB(LB) held, then A 1.2 s, then D 1.2 s.
+  - A walked the hero sideways at nearly constant height (y 6.58 -> 6.25 over ~35 m). Re-pins: `kind=wall n=-0.707,0,0.707 angle_deg=45.0` at x -182.4 (the chamfer), then `n=-0.985,0,0.174`, then `n=-0.819,0,-0.574`.
+  - Each re-pin was followed by `WRAP_FWD event=writing ... cam_up=<new n>`. D walked back along the same faces (y 6.0 -> 6.8).
+  - The earlier M21fd descent on the chamfer (y 6.07 -> 3.36) did not come back (probably fixed by M21fp; not isolated).
+- CAMERA_MAP_CHECK (diagnostic) explained (VERIFIED-RUNTIME rows): the setter m0 matrix rows on faces are degenerate, row 0 = -row 2.
+  - Billboard run 025711: r0=1,0,0, r2=-1,0,0. This run: r0=0,-1,0, r2=0,1,0.
+  - All eight hypotheses then predict +-row 0 directions. That gives the 90 deg errors when walking along the face's up (billboard) and 0/180 deg when walking along row 0 (this run).
+  - validMask stayed 0x0, so the map never steered the walk.
+- Change (one): `CameraFaceMap::coherent` refuses a matrix whose row 0 and row 2 are (anti)parallel (|dot| >= 0.95), so such a matrix can never admit or choose a candidate. A zero row 0 is still allowed (row-2 hypotheses).
+- Checks: syntax check (-Werror) OK; tools/test_face_camera_map.py (new M21fu degenerate-matrix case) PASS; tools/test_face_wr_start.py M21fu PASS; walkoff tests PASS.
+- Open: twice, RMB+A right after a step (S, or a fresh landing) did not move the hero for 4 s. The mod read lb=1 and stick=-1,0, but the game stayed idle (0xB4519A0/0xB4595E0). It was not reproduced in the controlled test (it moved after ~0.3 s). Cause unknown.
+
 # M21ft-r4 runtime - LB wrap underside -> cornice front face PASS
 
 - Run 20261211-025612 18:02:19-42 (VERIFIED-RUNTIME, DLL 02:56, keyboard: cornice slope, then RMB(LB)+W 2.3 s).

@@ -2205,8 +2205,11 @@ struct CameraFaceMap {
   void sync(std::uintptr_t source,const float* n){float u[3]={n[0],n[1],n[2]};if(!FaceAirFacing::unit(u))return;if(owner!=source||FaceAirFacing::dot(u,normal)<0.999f)reset(source,n);}
   static bool coherent(const float* m,const float* n){
     for(int r=0;r<3;++r)for(int i=0;i<3;++i)if(!std::isfinite(m[4*r+i]))return false;
-    float up[3]={n[0],n[1],n[2]},rowUp[3]={m[4],m[5],m[6]},row2[3]={m[8],m[9],m[10]};
-    return FaceAirFacing::unit(up)&&FaceAirFacing::unit(rowUp)&&FaceAirFacing::unit(row2)&&FaceAirFacing::dot(rowUp,up)>0.95f;
+    float up[3]={n[0],n[1],n[2]},row0[3]={m[0],m[1],m[2]},rowUp[3]={m[4],m[5],m[6]},row2[3]={m[8],m[9],m[10]};
+    // M21fu: the setter m0 rows seen at runtime on faces are degenerate (r0 = -r2, e.g. r0=1,0,0 r2=-1,0,0), not a rotation
+    // basis; refuse such a matrix so no candidate is ever admitted or chosen from it.
+    if(!(FaceAirFacing::unit(up)&&FaceAirFacing::unit(rowUp)&&FaceAirFacing::unit(row2)&&FaceAirFacing::dot(rowUp,up)>0.95f))return false;
+    return !FaceAirFacing::unit(row0)||std::fabs(FaceAirFacing::dot(row0,row2))<0.95f;
   }
   static bool predict(unsigned candidate,const float* m,float sx,float sy,const float* n,float* out){
     if(candidate>=8||!std::isfinite(sx)||!std::isfinite(sy)||std::hypot(sx,sy)<=0.2f)return false;

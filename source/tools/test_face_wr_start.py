@@ -809,3 +809,5 @@ assert 'if (gfNoTakeoff.load(std::memory_order_relaxed)) { if (gfL.frames <= 4) 
 print('M21ft-r3 PASS')
 assert 'gfStep(A,Bn);postPivotClamp(Bn);camFollowClamp(Bn);' in code and 'event=pivot_anchor_end clamps=%u' in code
 print('M21ft-r4 PASS')
+assert 'return !FaceAirFacing::unit(row0)||std::fabs(FaceAirFacing::dot(row0,row2))<0.95f;' in code
+print('M21fu PASS')
