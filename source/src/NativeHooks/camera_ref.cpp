@@ -3632,6 +3632,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     if (gfL.stopHop ? gfL.faceAirT>=0.35f : (gfL.faceAirT > 0.1f && dq < landAt + 0.02f && vn <= 0.f)) {
       airFacingStep(); const bool zipLanding = !gfL.stopHop && (gfL.zipUsedAir || faAirZipMs.load() != 0);
       if(gfL.stopHop){float landingD=facePlaneDistance(q,p0,n0);for(int i=0;i<3;++i)q[i]-=landingD*n0[i];} gfFaceLandingTime.store(qpcSec(now));gfL.fallIgnoreUntil=qpcSec(now)+0.5;gfL.faceAir = false; gfL.pinT = 0.f; gfL.fallGuard.resetMotion(); for (float& c : gfL.vg) c = 0.f; for (float& c : gfL.dash) c = 0.f;
+      // M21fi (run 20261210-205208 11:54:01.8-03.1, VERIFIED-RUNTIME): an A zip from x -155.6 on the lamp wall carried the hero
+      // 11.5 m sideways, 8.7 m past the side edge; the arc landed on the plane with no wall there (game ground 22.9 m, flag 2)
+      // and the hero hovered 0.7 s (the 0.5 s fall-ignore window, then the fall detector) before the face fall. A landing
+      // whose game ground is > 2 m away with flag 2 now lets the walk-off check run at once.
+      if(!gfL.stopHop&&gbAddr>0x5F4){ float lgh=-1.f; std::uint8_t lfl=0; msm2::readMemory(gbAddr-0x5F4+0x440,&lgh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&lfl,1);
+        if(lfl==2&&std::isfinite(lgh)&&lgh>2.f){ gfL.fallIgnoreUntil=qpcSec(now); static std::atomic<unsigned> nwLogs{0};
+          if(nwLogs.fetch_add(1)<40) msm2::writeLog("WS_FACE_JUMP_LAND event=no_wall ground_h=%.3f flag=2 zip=%u action=no_fall_ignore",lgh,unsigned(zipLanding)); } }
       landCarryArm(n0,qpcSec(now));
       if(gfL.stopHop) { gfL.stopEpisode.landing=qpcSec(now);gfL.stopRotation.landing=qpcSec(now);gfL.stop.landed(qpcSec(now));gfL.stopHop=false;stopHopRun.store(false);gfL.standProbe.begin(qpcSec(now));
         msm2::writeLog("WS_GRAVITY_FORCE_STOP_HOP event=landing apex_m=0.8 airtime_s=%.3f d0=%.3f v=%.3f g_hop=%.3f in_plane_distance=%.4f",qpcSec(now)-gfL.stopHopTakeoff,gfL.hopArc.d0,gfL.hopArc.v,gfL.hopArc.gravity,gfL.stopDecel.distance); }

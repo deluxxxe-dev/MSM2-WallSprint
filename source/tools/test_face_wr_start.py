@@ -777,3 +777,5 @@ assert 'WS_FACE_PINNED_FALL event=stuck_cancel ms=3000' in code and 'M21fg-r1 (r
 print('M21fg-r1 PASS')
 assert 'WS_FACE_PLANE_STEP event=flag1_cap' in code and 'const bool f1Cap = sf == 1 && f1Out + restD > 0.8f;' in code
 print('M21fh PASS')
+assert 'WS_FACE_JUMP_LAND event=no_wall ground_h=%.3f flag=2' in code and 'M21fi (run 20261210-205208' in code
+print('M21fi PASS')

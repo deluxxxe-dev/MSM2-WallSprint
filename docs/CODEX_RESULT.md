@@ -1,3 +1,14 @@
+# M21fi - no 0.5 s fall-ignore wait after a face jump/zip landing with no wall under it
+
+- Run 20261210-205208 11:54:01.4-04.6 (VERIFIED-RUNTIME, DLL 20:44, lamp wall, keyboard, no LB): from x -155.6, A + jump + zip.
+  - The zip went sideways (`source=camera_view` dir_side 0.995, speed 18). It carried the hero 11.5 m to x -167, 8.7 m past the side edge (x -158.3).
+  - The arc landed on the held plane (z 199.57) with no wall there: game ground 22.9 m, flag 2.
+  - The hero hovered 0.7 s: landing 02.401, game fall 02.800, `FACE_FALL release` 03.108.
+  - The face fall (face gravity -z, no LB, M21cr) then carried him 29 m along the building side onto a ledge of the next building at z 170.5.
+- Change (one): at a face jump/zip landing, game flag 2 with ground > 2 m sets the fall-ignore time to now (it was landing + 0.5 s). The walk-off check runs at once. Log `WS_FACE_JUMP_LAND event=no_wall`.
+- Open / owner decision: zipping past a side edge without LB leaves the face. The face-gravity flight afterwards follows M21cr; same item as the no-LB convex edge cases.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fi PASS.
+
 # M21fh - flag-1 plane step-outs capped at 0.8 m per hold
 
 - Cause of the walk out under the cornice underside (run 20261210-192653 10:32:57.787-57.925, VERIFIED-RUNTIME): four `WS_FACE_PLANE_STEP event=out` steps with flag 1 (d 0.34-0.37 m) moved the held slope plane 1.43 m out with the hero.
