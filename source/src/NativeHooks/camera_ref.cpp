@@ -4421,6 +4421,16 @@ bool overhangFallRefuse(std::uintptr_t requested) {
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load() || !(gfN0[1].load() < -0.2f)) return false;
   float gh = -1.f; std::uint8_t fl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1);
   if (!(fl <= 1 || (fl == 2 && std::isfinite(gh) && gh > -0.6f && gh < 0.75f))) return false;
+  // M21fg (run 20261210-192653 10:32:57-33:20, VERIFIED-RUNTIME): held on the cornice slope n 0,-0.391,0.920, the hero was
+  // walked 2 m out under the flat underside (n 0,-1,0, a concave 67 deg turn, no LB). The near ground (0.12-0.16 m, flag 2)
+  // was that flat underside, not the held face. The probe X+0x1C0 held only 0,-1,0 and 0,0,1. The refusal kept the game in
+  // its landing for 20+ s, and A could not walk. The refusal now needs the ground under the feet to be the held face: at
+  // least 5 of the 9 probe normals within 15 deg of the hold normal.
+  { float b[30]; unsigned same = 0; if (msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) for (int k = 0; k < 9; ++k) { const float* m = b + 3 + 3 * k;
+      if (m[0] * gfN0[0].load() + m[1] * gfN0[1].load() + m[2] * gfN0[2].load() >= 0.966f) ++same; }
+    if (same < 5) { static std::uint64_t skipMs = 0; static std::atomic<unsigned> skipLogs{0}; const std::uint64_t sm = GetTickCount64();
+      if (sm - skipMs > 1000 && skipLogs.fetch_add(1) < 40) { skipMs = sm; msm2::writeLog("WS_FACE_OVERHANG event=fall_allowed reason=ground_not_held_face probe_same=%u ny=%.3f ground_h=%.3f flag=%u", same, gfN0[1].load(), gh, unsigned(fl)); }
+      return false; } }
   static std::uint64_t winMs = 0; static unsigned refused = 0; static std::atomic<unsigned> logs{0}; const std::uint64_t ms = GetTickCount64();
   if (!winMs || ms - winMs > 2000) { winMs = ms; refused = 0; }
   if (++refused == 1 || refused % 100 == 0) { if (logs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_OVERHANG event=fall_refused n=%u ny=%.3f ground_h=%.3f flag=%u state=0x%llx", refused, gfN0[1].load(), gh, unsigned(fl), (unsigned long long)gHeroClassStateRva.load()); }

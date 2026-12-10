@@ -1,3 +1,12 @@
+# M21fg - the M21ew fall refusal needs the ground under the feet to be the held face
+
+- Case: the finding below (run 20261210-192653). The M21ew refusal kept the game in its landing for 20+ s against the flat cornice underside, a concave 67 deg turn from the held slope.
+- Change (one): `overhangFallRefuse` also reads the walk re-pin probe (X+0x1C0, 9 normals). It refuses only when at least 5 of them are within 15 deg of the hold normal.
+  - Otherwise the game's fall goes ahead. Log `WS_FACE_OVERHANG event=fall_allowed reason=ground_not_held_face probe_same=...` (1/s, capped 40).
+  - The M21ew-r2 walk-off wait is unchanged.
+- To check at runtime: the M21ew underside stand (the probe sees the held underside) must still be refused and stay stable; the concave case should leave the landing.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fg PASS.
+
 # Finding (no code change) - stuck in the landing state against the flat cornice underside (concave 67 deg, no LB)
 
 - Run 20261210-192653 10:32:30-10:33:20 (VERIFIED-RUNTIME, DLL 19:11, keyboard, no LB), post face entry at y 8.45:

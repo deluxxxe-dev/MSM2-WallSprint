@@ -771,3 +771,5 @@ assert 'action=half_retry n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f' in code and 'M21
 print('M21fe PASS')
 assert '!(gbAirCam.load(std::memory_order_relaxed) && camFaceAirNow())) angleHold(rcx);' in code and 'bool camFaceAirNow() noexcept { return gfFaceAirNow.load(std::memory_order_relaxed) && faAirZipMs.load(std::memory_order_relaxed) != 0; }' in code
 print('M21ff PASS')
+assert 'event=fall_allowed reason=ground_not_held_face probe_same=%u' in code and 'M21fg (run 20261210-192653' in code
+print('M21fg PASS')
