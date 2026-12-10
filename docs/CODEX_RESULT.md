@@ -8,6 +8,11 @@
 - Change (one): at a face jump/zip landing, game flag 2 with ground > 2 m sets the fall-ignore time to now (it was landing + 0.5 s). The walk-off check runs at once. Log `WS_FACE_JUMP_LAND event=no_wall`.
 - Open / owner decision: zipping past a side edge without LB leaves the face. The face-gravity flight afterwards follows M21cr; same item as the no-LB convex edge cases.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fi PASS.
+- Runtime (DLL 21:04, run 20261210-210525 12:07:18.0-22.8, VERIFIED-RUNTIME), same A zip from x -155.1:
+  - `WS_FACE_JUMP_LAND event=no_wall ground_h=25.304 flag=2 zip=1` at 18.987; first `FACE_FALL release` at 19.404 (0.42 s, was 0.71 s).
+  - A `game_fall_ended` land at 19.453 and two more releases (19.672, 19.889) followed before the free fall.
+  - The face fall then went 25 m along -z and landed (contact) at z ~179. There the game swapped landing/fall (`PINNED_FALL` plane_d 0.33-0.80) and the M21dd hang cancel ended WS after 1.5 s.
+- Open: the extra fall release/land cycles right after a no-wall landing (~0.5 s); the hang after a long face-gravity flight landing on another building's surface.
 
 # M21fh - flag-1 plane step-outs capped at 0.8 m per hold
 
