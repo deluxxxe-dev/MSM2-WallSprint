@@ -4704,7 +4704,17 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
           const float moved0 = std::hypot(hp[0] - winP[0], hp[1] - winP[1], hp[2] - winP[2]);
           if (!winSwaps || tms - lastSwap > 500 || moved0 >= 1.5f) { winStart = tms; winSwaps = 0; std::memcpy(winP, hp, sizeof winP); }
           lastSwap = tms; const float moved = std::hypot(hp[0] - winP[0], hp[1] - winP[1], hp[2] - winP[2]);
-          if (++winSwaps >= 8 && tms - winStart >= 1500 && moved < 1.5f) { winSwaps = 0;
+          // M21fa (run 20261210-160309 07:04:46.9-56.9, VERIFIED-RUNTIME): after a zip landing past the lamp wall's side edge
+          // the swaps came in bursts (77 in 10 s) with gaps > 0.5 s, so the window above kept restarting while the hero crept
+          // 1.5 m in 10 s; the hang cancel came only after 14 s. A slow window also counts: >= 16 swaps over >= 3 s with gaps
+          // up to 2 s and < 2 m of travel.
+          static std::uint64_t slowStart = 0, slowLast = 0; static unsigned slowSwaps = 0; static float slowP[3]{};
+          if (!slowSwaps || tms - slowLast > 2000 || std::hypot(hp[0] - slowP[0], hp[1] - slowP[1], hp[2] - slowP[2]) >= 2.f) { slowStart = tms; slowSwaps = 0; std::memcpy(slowP, hp, sizeof slowP); }
+          slowLast = tms; const bool slowHang = ++slowSwaps >= 16 && tms - slowStart >= 3000;
+          if (slowHang) { static std::atomic<unsigned> slowLogs{0};
+            if (slowLogs.fetch_add(1) < 20) { msm2::writeLog("WS_FACE_LAND_STUCK event=slow_hang swaps=%u ms=%llu", slowSwaps, (unsigned long long)(tms - slowStart)); }
+            slowSwaps = 0; }
+          if ((slowHang || (++winSwaps >= 8 && tms - winStart >= 1500)) && (slowHang || moved < 1.5f)) { winSwaps = 0;
             // M21en (run 20261210-021527 17:21:21-25 and 17:23:55-58, VERIFIED-RUNTIME, external read of the mover): a walk
             // re-pin onto a 0.45 m chamfer (n 0,-0.391,0.920, 23 deg) under a slab: at rest the contact normal X+0x16C was
             // 0,-1,0 (the slab underside 0.15 m above), the air flag 1/2, and the hang cancel ended WS (world gravity, the

@@ -603,7 +603,7 @@ assert '      gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(tr
 assert '// the pull-back is blended in over the swing (no snap) gePivot' not in code
 print('M21dc PASS')
 
-assert 'if (++winSwaps >= 8 && tms - winStart >= 1500 && moved < 1.5f) { winSwaps = 0;' in code and 'tms - lastSwap > 500' in code and 'event=hang_cancel_like_b' in code
+assert 'if ((slowHang || (++winSwaps >= 8 && tms - winStart >= 1500)) && (slowHang || moved < 1.5f)) { winSwaps = 0;' in code and 'tms - lastSwap > 500' in code and 'event=hang_cancel_like_b' in code
 print('M21dd PASS')
 
 assert 'if(zipLanding&&!stopFacingRun.load()&&airFacingRun.load()){gfL.stopRotation.begin(' in code and 'zipLandHold.store(true);' in code
@@ -758,3 +758,6 @@ assert 'static float chainMoved=0.f; static unsigned chainLogs=0; constexpr floa
 assert '&&gfL.lfsMoved<kSettleMax&&chainMoved<kChainMax;' in code and 'kChainMax-chainMoved);' in code and 'gfL.lfsMoved+=m; chainMoved+=m;}' in code
 assert 'WS_FACE_LAND_SETTLE event=chain_cap moved=%.3f' in code
 print('M21ez PASS')
+assert 'const bool slowHang = ++slowSwaps >= 16 && tms - slowStart >= 3000;' in code and 'WS_FACE_LAND_STUCK event=slow_hang swaps=%u ms=%llu' in code
+assert 'if ((slowHang || (++winSwaps >= 8 && tms - winStart >= 1500)) && (slowHang || moved < 1.5f)) { winSwaps = 0;' in code
+print('M21fa PASS')

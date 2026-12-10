@@ -1,3 +1,13 @@
+# M21fa - the hang detector also counts slow swap bursts
+
+- Run 20261210-160309 07:04:43-56.964 (VERIFIED-RUNTIME, the M21ez corner landing):
+  - The fall / landing swaps came in bursts: 77 in 10 s after the key release, with gaps > 0.5 s.
+  - The M21dd window restarts on a 0.5 s gap, so it reached its 1.5 s only at 07:04:56.964 (`hang_cancel_like_b`), 14 s after the landing.
+  - Meanwhile the hero crept 1.5 m.
+- Change (one): a second, slow window: >= 16 swaps over >= 3 s, gaps up to 2 s, < 2 m of travel.
+  - It ends the hang the same way (M21en/M21es way back, else cancel like B). Log `slow_hang`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fa PASS (the M21dd assert updated to the new condition).
+
 # M21ey runtime + M21ez - total cap on the landing settle while the game swaps fall / landing
 
 - M21ey runtime (DLL 15:48, run 20261210-154852, VERIFIED-RUNTIME, lamp wall n 0,0,1), `source=camera_view` via `from_angles`:
