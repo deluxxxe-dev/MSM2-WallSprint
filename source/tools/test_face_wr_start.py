@@ -681,7 +681,7 @@ print('M21dz PASS')
 assert 'void fallWrapKick(){' in code and 'fallWrapKick();   // M21ea' in code and 'event=fall_kick ground_h=%.3f flag=%u started=%u' in code
 print('M21ea PASS')
 
-assert 'WS_ZIP_VIEW view=%.3f,%.3f,%.3f proj_len=%.3f' in code
+assert 'WS_ZIP_VIEW view=%.3f,%.3f,%.3f proj_len=%.3f' not in code   # M21fb removed the M21eb diagnostic
 print('M21eb PASS')
 
 assert 'for(int i=0;i<3;++i){z[i]=sy*f[i]+sx*r[i];}' in code and '(viewDir ? "camera_view"' in code
@@ -761,3 +761,5 @@ print('M21ez PASS')
 assert 'const bool slowHang = ++slowSwaps >= 16 && tms - slowStart >= 3000;' in code and 'WS_FACE_LAND_STUCK event=slow_hang swaps=%u ms=%llu' in code
 assert 'if ((slowHang || (++winSwaps >= 8 && tms - winStart >= 1500)) && (slowHang || moved < 1.5f)) { winSwaps = 0;' in code
 print('M21fa PASS')
+assert 'M21eb WS_ZIP_VIEW comparison' in code and 'zvLogs' not in code
+print('M21fb PASS')

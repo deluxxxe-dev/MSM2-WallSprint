@@ -1,3 +1,10 @@
+# M21fb - remove the M21eb zip view diagnostic
+
+- The M21eb `WS_ZIP_VIEW view=...` line (+0xD44 view projected on the face vs the chosen zip direction, up to 60 per session) served the handedness question of the view-based zip.
+- M21ec settled that question, and M21ey (yaw/rows first, VERIFIED-RUNTIME W/D zips = walk direction) closed it.
+- Change (one): the block is removed. `WS_ZIP_VIEW event=from_angles` (M21ec-r1) stays.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fb PASS (the M21eb assert now checks the removal).
+
 # Finding (no code change): slow walk on the cornice underside
 
 - Run 20261210-162340 07:28:20-07:30:15 (VERIFIED-RUNTIME, topost2 + face.py + Shift+W, walk re-pin onto n -0.002,-0.351,0.936):

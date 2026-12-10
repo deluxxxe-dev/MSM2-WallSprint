@@ -2975,16 +2975,7 @@ void faceZipImpulse(const float* n0,std::int64_t now){
           if(airFacingRun.load())gfL.airFacing.target(z,n0);else airFacingBegin(z,n0);}
         faceFacingLog("zip");
         faceInputLog("WS_FACE_ZIP",n0,impulse ? gfL.dash : z,source,qpcSec(now),fallback);
-        // M21eb diagnostic: the camera view (manager +0xD44, world) projected on the face against the chosen zip direction,
-        // to fix the stick-right handedness for a view-based zip direction (model can be seconds stale).
-        { const std::uintptr_t m=ws_camref_this; float v[3]{}; static std::atomic<unsigned> zvLogs{0};
-          if(m&&m<UINTPTR_MAX-0x1000&&msm2::readMemory(m+0xD44,v,12)&&zvLogs.fetch_add(1)<60){ float nn[3]={n0[0],n0[1],n0[2]};FaceAirFacing::unit(nn);
-            const float vn=FaceAirFacing::dot(v,nn); float f[3]; for(int i=0;i<3;++i)f[i]=v[i]-vn*nn[i]; const float fl=std::hypot(f[0],f[1],f[2]);
-            float ra[3]{}; if(fl>1e-3f){for(float& c:f)c/=fl; FaceAirFacing::cross(nn,f,ra);}
-            const float sx=wgiLx.load(),sy=wgiLy.load(); float pa[3],pb[3]; for(int i=0;i<3;++i){pa[i]=sy*f[i]+sx*ra[i];pb[i]=sy*f[i]-sx*ra[i];}
-            FaceAirFacing::unit(pa);FaceAirFacing::unit(pb);
-            msm2::writeLog("WS_ZIP_VIEW view=%.3f,%.3f,%.3f proj_len=%.3f fwd=%.3f,%.3f,%.3f right_nxf=%.3f,%.3f,%.3f stick=%.2f,%.2f dir=%.3f,%.3f,%.3f dot_a=%.3f dot_b=%.3f source=%s",
-              v[0],v[1],v[2],fl,f[0],f[1],f[2],ra[0],ra[1],ra[2],sx,sy,z[0],z[1],z[2],FaceAirFacing::dot(pa,z),FaceAirFacing::dot(pb,z),source); } }
+        // M21eb WS_ZIP_VIEW comparison (+0xD44 view vs the zip direction) removed in M21fb: M21ec/M21ey settled the direction.
       } }
 }
 std::atomic<std::uint64_t> ffLandMs{0};   // M21af-r8: GetTickCount64 of the MOD's last face landing (contact)
