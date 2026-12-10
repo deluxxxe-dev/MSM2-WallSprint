@@ -613,7 +613,7 @@ print('M21de PASS')
 assert 'event=stuck_release reason=fall_from_face_landing' in code and 'else if (tms - epStart >= 1500) { epFree = true;' in code
 print('M21df PASS')
 
-assert 'airFacingStep();blockedScanStep(A);' in code and 'WS_FACE_BLOCKED_SCAN lb=%u' in code
+assert 'airFacingStep();blockedScanStep(A);' in code and 'WS_FACE_BLOCKED_SCAN lb=%u' not in code  # dump removed in M21ev
 print('M21dg PASS')
 
 assert 'const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&facing< -0.5f;' in code and 'WS_FACE_BLOCKED_WRAP event=request' in code

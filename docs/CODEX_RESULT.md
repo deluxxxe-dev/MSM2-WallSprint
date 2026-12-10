@@ -1,3 +1,10 @@
+# M21ev - cleanup: remove the M21dg blocked-scan dump
+
+- The once-per-block unit-vector dump `WS_FACE_BLOCKED_SCAN` (10 per process, ~1.8 KB each) found the contact layout.
+  - The blocked wrap now reads that contact directly (X+0x160 / +0x16C; M21dh, M21eo PASS 20261210-111912).
+- Change (one): only the dump at the end of `blockedScanStep` is removed. The block detection and the LB wrap are unchanged.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py all PASS (M21dg assert now checks the removal).
+
 # M21eu - cleanup: remove the M21cq / M21cq-r1 mover dumps
 
 - The landing dumps `WS_GROUND_NORMAL_SCAN` / `WS_GROUND_NORMAL_RAW` (12 per process, ~1.8 KB each) were only there to find the contact layout.

@@ -2517,9 +2517,9 @@ void faceAxesStoreCb(void* raw){auto& c=*static_cast<FaceAxesStore*>(raw);
 // (n.y >= 0.7 -> world up, as the re-pin); without LB nothing changes (it stands against it, owner spec).
 extern std::atomic<std::uint64_t> gfRepinBlendUntilMs;
 void blockedScanStep(const float* p){
-  static std::uint64_t since=0;static float p0[3]{};static bool dumped=false,wrapped=false,lbLogged=false;static std::atomic<unsigned> dumps{0},wrapLogs{0};
+  static std::uint64_t since=0;static float p0[3]{};static bool wrapped=false,lbLogged=false;static std::atomic<unsigned> wrapLogs{0};
   const std::uint64_t ms=GetTickCount64();const float sx=wgiLx.load(),sy=wgiLy.load();
-  if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||gfWalkoffActive.load()||sx*sx+sy*sy<0.25f||gbAddr<=0x5F4){since=0;dumped=wrapped=lbLogged=false;return;}
+  if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||gfWalkoffActive.load()||sx*sx+sy*sy<0.25f||gbAddr<=0x5F4){since=0;wrapped=lbLogged=false;return;}
   const float n0[3]={gfN0[0].load(),gfN0[1].load(),gfN0[2].load()};float dv[3]={p[0]-p0[0],p[1]-p0[1],p[2]-p0[2]};
   const float dn=dv[0]*n0[0]+dv[1]*n0[1]+dv[2]*n0[2];for(int i=0;i<3;++i)dv[i]-=dn*n0[i];
   // M21dp: the in-plane direction of the last travel before the block (set whenever the hero moved >= 0.05 m).
@@ -2541,7 +2541,7 @@ void blockedScanStep(const float* p){
      if(!deflected){std::memcpy(lastDir,nd,sizeof lastDir);lastDirOk=true;lastSx=sx;lastSy=sy;}}
    const float along=lastDirOk ? dv[0]*lastDir[0]+dv[1]*lastDir[1]+dv[2]*lastDir[2]:tl;
    if(!since||along>=0.05f){if(!since)lastDirOk=false;
-     since=ms;dumped=wrapped=lbLogged=false;std::memcpy(p0,p,sizeof p0);return;}}
+     since=ms;wrapped=lbLogged=false;std::memcpy(p0,p,sizeof p0);return;}}
   if(ms-since<200)return;
   float cp[6];const bool cok=msm2::readMemory(gbAddr-0x5F4+0x160,cp,sizeof cp)&&std::isfinite(cp[0]+cp[1]+cp[2]+cp[3]+cp[4]+cp[5]);
   const float* cn=cp+3;const float cl=cok ? cn[0]*cn[0]+cn[1]*cn[1]+cn[2]*cn[2]:0.f;
@@ -2578,12 +2578,7 @@ void blockedScanStep(const float* p){
         if(top){geWrapHold.store(true);geLedgeWrapMs.store(ms);}
         geVetoUntilMs.store(ms+1500);geReqSeq.fetch_add(1);gfRepinBlendUntilMs.store(ms+600);wrapped=true;
         if(wrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_BLOCKED_WRAP event=request kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f dist=%.2f angle_deg=%.1f blocked_ms=%llu",top ? "world_up":std::fabs(cn[1])<0.3f ? "wall":"slope",cn[0],cn[1],cn[2],cp[0],cp[1],cp[2],cd,std::acos(std::fmax(-1.f,std::fmin(1.f,c)))*57.2958f,(unsigned long long)(ms-since));}}}
-  if(dumped||ms-since<400||dumps.fetch_add(1)>=10)return;
-  dumped=true;static float xs[512];if(!msm2::readMemory(gbAddr-0x5F4,xs,sizeof(xs)))return;
-  char line[1800];int len=std::snprintf(line,sizeof(line),"WS_FACE_BLOCKED_SCAN lb=%u stick=%.2f,%.2f p=%.3f,%.3f,%.3f n0=%.3f,%.3f,%.3f units=",unsigned(wgiLbDown.load()),sx,sy,p[0],p[1],p[2],n0[0],n0[1],n0[2]);
-  for(int i=0;i+2<512&&len>0&&len<int(sizeof(line))-48;++i){const float l=xs[i]*xs[i]+xs[i+1]*xs[i+1]+xs[i+2]*xs[i+2];
-    if(std::isfinite(l)&&std::fabs(l-1.f)<0.02f&&std::fabs(xs[i])<=1.f&&std::fabs(xs[i+1])<=1.f)len+=std::snprintf(line+len,sizeof(line)-len," %x:%.3f,%.3f,%.3f",i*4,xs[i],xs[i+1],xs[i+2]);}
-  msm2::writeLog("%s",line);
+  // M21dg unit-vector dump (WS_FACE_BLOCKED_SCAN) removed in M21ev: the contact is read from X+0x160/+0x16C (M21dh, M21eo).
 }
 // M21em (run 20261210-013717 16:39:42-16:40:15, VERIFIED-RUNTIME): after a face transfer the game stayed in 0xB455650 (an
 // air state) with the hold pinned; S, then RMB+S, moved nothing for 30 s+ (position fixed -147.128,15.961,199.631). Third
