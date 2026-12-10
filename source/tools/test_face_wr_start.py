@@ -741,3 +741,5 @@ assert '((debounceEvent&2)||jumpEnd||forceHold) && gHeroClassStateRva.load() == 
 print('M21er PASS')
 assert 'bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs) {' in code and 'if (faceWayBack(hp, tms, 8000)) {' in code and 'faceWayBack(hp,ms,3000)' in code and 'WS_FACE_FALL event=no_ground_way_back' in code
 print('M21es PASS')
+assert 'const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax);' in code
+print('M21et PASS')

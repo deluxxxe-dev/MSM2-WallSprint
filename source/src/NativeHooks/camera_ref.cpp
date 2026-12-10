@@ -3119,7 +3119,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // wrap starts while the hero is still falling (vy -5.8), so the underside is 1.5-1.8 m away at the check; after the
         // way back the hero had risen to it (y 8.85 under the panel). For an underside target the limit is 3 m.
         const float wallMax = gfN0[1].load() < -0.9f ? 3.f : 1.5f;
-        const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= 0.f && gh < wallMax);
+        // M21et (run 20261210-115429 02:56:25.026, VERIFIED-RUNTIME): 330 ms after a walk re-pin onto the post chamfer the
+        // check read h -0.059 flag 1 (the feet 6 cm into the surface: a wall right there) and cancelled like B as "no wall".
+        // A slightly negative height is a wall at the feet.
+        const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax);
         // M21do (log 20261209-152046 06:23:58.411-59.490, VERIFIED-RUNTIME): walking up-right (dir 0.715,0.699,0) the edge type
         // was guessed from the walk direction (top only above 0.7): side wrap -> no wall (h 17.888) -> cancel; the hero then
         // landed on the top 1.1 s later (y 34.30), so it was a top edge. A side ledge wrap whose walk direction rose more

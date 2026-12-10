@@ -1,3 +1,14 @@
+# M21et - a slightly negative ground height at the transfer check counts as a wall
+
+- Run 20261210-115429 (VERIFIED-RUNTIME, post base face n 0,0,1).
+  - Shift+W entry (02:56:23.214), then a walk re-pin onto the chamfer n -0.002,-0.351,0.936 (20.5 deg) at 24.693.
+  - The game then went 0xB453400 -> 0xB44F4C0 with the stick neutral.
+  - 330 ms after the transfer, the no-wall check read h -0.059 flag 1 and cancelled like B (`transfer_no_wall ... action=cancel_like_b`, 25.026). The hero fell to the street.
+  - The rule was `gh >= 0`, so the feet 6 cm into the surface read as "no wall". M21cn had already seen h -0.015 at a real wall.
+  - M21es did not run (no no-ground fall).
+- Change (one): `wallSeen` accepts heights from -0.5 m.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21et PASS.
+
 # M21es - a no-ground fall right after a shallow transfer goes back to the previous face
 
 - Run 20261210-113808 (VERIFIED-RUNTIME, keyboard, post base face n 0,0,1 at z 115.33):
