@@ -6,6 +6,10 @@
   - If found, the group's normal replaces the square guess (`EDGE_WRAP event=probe_target`). The pivot uses it unchanged.
   - Top/bottom edges and the no-probe case are as before.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fn PASS.
+- Runtime (DLL 22:53, run 20261210-225355 13:59:50-52.7, VERIFIED-RUNTIME), same recipe as run 3: same sequence, no `probe_target` (the probe had no side group at the ledge request). Not triggered.
+- Found in the same run: after the walk re-pin onto the chamfer, held A (LB) moved the hero diagonally down (dir -0.450,-0.771,-0.450), so it reached the chamfer's lower end instead of the side edge.
+  - `WS_CAMERA_WRAP_FWD`: on the post face the forward was 1,0,0 with block_right 0,-1,0. After the transfer new_fwd 0.707,0,0.707, then `arm base=override` with block_right 0.543,-0.641,0.543.
+  - Open: the forward re-expression after a walk re-pin onto a vertical chamfer gives a tilted right axis.
 
 # M21fm - walk re-pin uses the majority probe normal
 
