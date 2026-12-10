@@ -730,3 +730,5 @@ assert 'WS_GROUND_ENTRY event=request source=crawl_contact' in code and 'if (now
 print('M21eq-r1 PASS')
 assert 'WS_GROUND_ENTRY event=crawl_context' in code and 'if (got || (msm2::readMemory(gbAddr - 0x5F4 + 0x160, cp, sizeof cp)' in code
 print('M21eq-r2 PASS')
+assert code.count('if (crawlEntryRefuse(requested)) return false;') == 4 and 'WS_GROUND_ENTRY event=crawl_refused_entry' in code and 'if (refused >= 150) return false;' in code
+print('M21eq-r3 PASS')

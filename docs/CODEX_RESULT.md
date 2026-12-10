@@ -1,3 +1,17 @@
+# M21eq-r3 - the crawl start is refused while an entry runs and in the first 1 s of a hold
+
+- M21eq-r2 runtime 20261210-100611 (VERIFIED-RUNTIME, ledge y 9 at (-152.8, 9.0, 200.0), Shift+W into the wall): the
+  game's WR request became the entry this time (01:08:00.933 request, 01.040 start, standoff 0.33), the 30 armed crawl
+  refusals ran (00.989-01.114), then the crawl start was allowed at 01.126 with hold=1, before the gravity test start
+  (01.368): crawl family again (0xB463E40, 0xB463C10, 0xB465FB0, WR, 0xB465AB0) = crouched hold. No `crawl_context` line
+  (the r2 path did not run: the WR request came first).
+- Change (one): `crawlEntryRefuse` refuses 0xB4635E0 in the hold, veto, entry and same-face callbacks while the entry veto
+  window runs or for 1 s after the hold start; at most 150 refusals per 2.5 s. Log `crawl_refused_entry`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eq-r3 PASS.
+- Test tooling (not repo): an Esc injected by the keyboard script reached the Claude app and interrupted the session
+  three times; Esc is no longer injected. The game launch hung while PSPC SDK helpers of a killed game ran; they are
+  now stopped before each launch.
+
 # M21eq-r2 - the crawl start request's context is tried before the mover contact
 
 - M21eq-r1 runtime 20261210-040713 (VERIFIED-RUNTIME): the 30 refusals came at 19:09:54.433-.566 while the game was still

@@ -4309,13 +4309,30 @@ bool faceLandFallRefuse(std::uintptr_t requested) {
   if (n < 20 || n % 200 == 0) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb44e0b0 reason=fall_from_face_landing n=%u stick=%.2f,%.2f plane_d=%.3f ground_h=%.3f air_flag=%u", n + 1, wgiLx.load(), wgiLy.load(), pd, gh, unsigned(gfl));
   return true;
 }
+// M21eq-r3 (run 20261210-100611 01:08:00.933-01.126, VERIFIED-RUNTIME): from the ledge the game's WR request became the
+// entry (00.933, start 01.040), but the crawl start was asked again after the 30 armed refusals and allowed at 01.126, before
+// the gravity test started (01.368): the hold ran in the crawl family (crouched). While an entry is in progress (veto window)
+// and for the first 1 s of a hold the crawl start is refused; at most 150 refusals per 2.5 s (no freeze, M21j).
+bool crawlEntryRefuse(std::uintptr_t requested) {
+  if (requested != wrRequestImage + 0xB4635E0 || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) return false;
+  const auto now = GetTickCount64(); const auto hs = geHoldStartMs.load();
+  if (!(now < geVetoUntilMs.load() || (hs && now - hs < 1000))) return false;
+  static std::uint64_t winMs = 0; static unsigned refused = 0; static std::atomic<unsigned> logs{0};
+  if (!winMs || now - winMs > 2500) { winMs = now; refused = 0; }
+  if (refused >= 150) return false;
+  ++refused;
+  if (refused == 1 || refused == 150) { if (logs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=crawl_refused_entry n=%u state=0x%llx hold_ms=%lld", refused, (unsigned long long)gHeroClassStateRva.load(), hs ? (long long)(now - hs) : -1ll); }
+  return true;
+}
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
   faceReqLog(requested, allow, "hold");
+  if (crawlEntryRefuse(requested)) return false;
   if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
 }
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "veto");
+  if (crawlEntryRefuse(requested)) return false;
   if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested == wrRequestImage + kWrStateRva) { wrVetoFired = true; if (!wrCtxCaptured) wrCaptureContext(owner, context); return false; }
@@ -4326,6 +4343,7 @@ bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t request
 bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "entry");
   if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
+  if (crawlEntryRefuse(requested)) return false;
   // M21eq (run 20261210-033658 18:40:26.616, VERIFIED-RUNTIME): a sprint from a ledge into a wall 0.5 m away went loco ->
   // crawl start 0xB4635E0 within 28 ms, then the game's WR from the crawl -> the old WR path -> the hold stayed in the crawl
   // (crouched, ~2 m/s). The automatic A that stood the hero up was turned off by the owner (M21n: unnatural jump). With the
@@ -4421,6 +4439,7 @@ bool faceAirActionRefuse(std::uintptr_t requested) {
 }
 bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "same_face");
+  if (crawlEntryRefuse(requested)) return false;
   if (entryJumpRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested != wrRequestImage + kWrStateRva || !context) return allow;
