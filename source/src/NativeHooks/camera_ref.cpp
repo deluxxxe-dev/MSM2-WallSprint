@@ -4434,7 +4434,12 @@ bool ledgeWrap(std::uintptr_t requested) {
             if (m[0] * on[0] + m[1] * on[1] + m[2] * on[2] > 0.966f || (m[0] * tdx + m[2] * tdz) / tdl <= 0.3f) continue;
             int c = 0; for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) ++c; }
             if (c > sc) { sc = c; sb = k; } }
-          if (sb >= 0 && sc >= 3) { const float* m = pb + 3 + 3 * sb; const float hl = std::hypot(m[0], m[2]);
+          // M21gb-r1 (run 20261211-072112 22:26:40.321-.762, VERIFIED-RUNTIME): the side face -0.985,0,0.174 the probe saw lay
+          // 3.2 m from the corner (the ray hit it far past the edge); after the side wrap there was no wall (h 3.716) and the
+          // hold was cancelled like B. The side face must lie within 1 m of the edge point.
+          float sdist = 1e9f; if (sb >= 0) { const float* m = pb + 3 + 3 * sb; sdist = std::fabs((gfEdgeP[0].load() - pb[0]) * m[0] + (gfEdgeP[1].load() - pb[1]) * m[1] + (gfEdgeP[2].load() - pb[2]) * m[2]); }
+          if (sb >= 0 && sc >= 3 && !(sdist < 1.f)) { static std::atomic<unsigned> sfLogs{0}; if (sfLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_side_far dist=%.3f count=%d", sdist, sc); }
+          if (sb >= 0 && sc >= 3 && sdist < 1.f) { const float* m = pb + 3 + 3 * sb; const float hl = std::hypot(m[0], m[2]);
             d[0] = m[0] / hl; d[1] = 0.f; d[2] = m[2] / hl; geSetBackMs.store(0);
             static std::atomic<unsigned> tsLogs{0}; if (tsLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_side_probe n=%.3f,0,%.3f count=%d", d[0], d[2], sc); } } } } }
   else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }

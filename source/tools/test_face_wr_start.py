@@ -828,3 +828,5 @@ assert 'action=set_back_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f' in code and 'if 
 print('M21ga PASS')
 assert 'event=top_side_probe n=%.3f,0,%.3f count=%d' in code and 'd[0] = m[0] / hl; d[1] = 0.f; d[2] = m[2] / hl; geSetBackMs.store(0);' in code
 print('M21gb PASS')
+assert 'if (sb >= 0 && sc >= 3 && sdist < 1.f) {' in code and 'event=top_side_far dist=%.3f count=%d' in code
+print('M21gb-r1 PASS')

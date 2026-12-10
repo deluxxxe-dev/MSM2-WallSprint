@@ -1,3 +1,13 @@
+# M21gb-r1 - the side face of a top edge must be within 1 m
+
+- Run 20261211-072112 22:26:38-41 (VERIFIED-RUNTIME, DLL with M21gb, cwall.sh).
+  - M21ga again: `world_up_no_top ground_h=13.074 ... action=set_back_face`.
+  - Then at the left corner of the set-back face: `top_side_probe n=-0.985,0,0.174 count=9`, then the side pivot.
+  - But that face lay 3.2 m from the corner: the probe ray hit it far past the edge (probe point -191.727,14.896,103.958 vs edge -194.456,14.896,106.686).
+  - The result was `transfer_no_wall h=3.716 ... cancel_like_b` and the hero fell to y 6.9.
+- Change (one): the M21gb side face must lie within 1 m of the edge point along its normal; otherwise `top_side_far` is logged and the world-up path (set-back face / way back) stays.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gb-r1 PASS.
+
 # M21gb - top edge with a side face in the probe is a side wrap (M21ga runtime PASS)
 
 - Run 20261211-070356 22:09:35-48 (VERIFIED-RUNTIME, DLL with M21ga; cwall.sh: slope, then LB, then A until the cornice wall re-pin, then W).
