@@ -1,3 +1,14 @@
+# M21fy-r1 / M21fz - no-top limit 5 m; no B-like cancel during a wrap pivot
+
+- Run 20261211-060418 21:10:10.6-12.6 (VERIFIED-RUNTIME, M21fy): at the real billboard top (y 33.8) the hero was still rising (vy 5.9 m/s).
+  - The game ground after the up blend read 1.664 m, so M21fy sent him back to the face (`world_up_no_top ground_h=1.664`).
+  - He then walked up the face plane above the billboard (no surface there) to y 37, and the same happened again (ground_h 3.657).
+- Change M21fy-r1: the no-top limit is 5 m (measured: real top 1.66 m, no top 13.4 m), and the edge hold radius is 4 m.
+- Same run 21:10:00.760 (VERIFIED-RUNTIME): the walk-off pivot onto the billboard front started at t 0.26 s of the face fall. The fall was still running at 0.35 s, so `down_face_push lb=1 t=0.350 action=cancel_like_b` fired inside the wrap. The next entry absorbed it, but only by timing.
+- Change M21fz: while a wrap pivot or a transfer request is running, the up-face fall goes on (no B-like cancel).
+- Corner run 20261211-055810 21:03:52-58: LB walk on the underside, then the bevel, then the cornice wall; at its edge a face fall, then a landing re-pin onto the side face -0.985,0,0.174 at y 13.6 (stayed in WS). The top-wrap case did not occur in this run.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS; walkoff tests PASS.
+
 # M21fx/M21fy - top wrap with no top goes back to the face
 
 - M21fx (diagnostic): probe groups are logged at every top wrap (`top_probe`).

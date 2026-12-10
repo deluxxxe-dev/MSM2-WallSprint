@@ -817,6 +817,8 @@ assert 'else if (d[1] > 0.7f && std::fabs(gfEdgeN[1].load()) >= 0.3f) {' in code
 print('M21fw PASS')
 assert 'WS_FACE_EDGE_WRAP event=top_probe point=%.3f,%.3f,%.3f edge_p=%.3f,%.3f,%.3f groups=%s' in code
 print('M21fx PASS')
-assert 'event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face' in code and 'const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 1.5f' in code
+assert 'event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face' in code and 'const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 5.f' in code
 assert 'event=top_hold reason=no_top_recent' in code and 'geNoTopMs.store(GetTickCount64());' in code
 print('M21fy PASS')
+assert 'else if(gfL.walkoff.elapsed<0.35f||gePivot.on.load()||geTransfer.load()){' in code and 'wuGh > 5.f' in code and 'geNoTopP[2].load()) < 4.f) {' in code
+print('M21fy-r1/M21fz PASS')

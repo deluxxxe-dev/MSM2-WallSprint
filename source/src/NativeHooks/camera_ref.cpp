@@ -3043,7 +3043,10 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
     // M21fq (run 20261210-235829 15:03:04.125-04.784, VERIFIED-RUNTIME): with LB and no wrap direction the face fall went on
     // upward through the cornice (y 8.4 -> 19). With LB the fall goes on only 0.35 s (time for the ledge wrap); then the hold
     // ends like B.
-    else if(gfL.walkoff.elapsed<0.35f){ if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 up=%.3f,%.3f,%.3f game_push_u=%.4f action=fall_on",up[0],up[1],up[2],along); }
+    // M21fz (run 20261211-060418 21:10:00.760, VERIFIED-RUNTIME): the walk-off pivot onto the billboard front started at
+    // t 0.26 s and the face fall was still running at 0.35 s, so the B-like cancel fired inside the wrap (it was absorbed by
+    // the next entry only by timing). While a wrap pivot or a transfer request is running the fall goes on.
+    else if(gfL.walkoff.elapsed<0.35f||gePivot.on.load()||geTransfer.load()){ if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 up=%.3f,%.3f,%.3f game_push_u=%.4f action=fall_on",up[0],up[1],up[2],along); }
     else { const std::uint64_t um=GetTickCount64(); if(um-upCancelMs>=500){ upCancelMs=um; wgiBTaps.fetch_add(1); if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 t=%.3f action=cancel_like_b",gfL.walkoff.elapsed); } }
     return false; }
   { static std::atomic<unsigned> carryLogs{0}; const float planar=gfFallPlanar.load();
@@ -4399,7 +4402,7 @@ bool ledgeWrap(std::uintptr_t requested) {
       if (tnLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_nonvertical_probe n=%.3f,%.3f,%.3f count=%d old=%.3f,%.3f,%.3f", m[0] / ml, m[1] / ml, m[2] / ml, bestC, no0[0], no0[1], no0[2]);
       for (int i = 0; i < 3; ++i) d[i] = m[i] / ml; }
     else why = "top_nonvertical_no_probe"; }
-  else if (d[1] > 0.7f && GetTickCount64() - geNoTopMs.load() < 3000 && std::hypot(gfEdgeP[0].load() - geNoTopP[0].load(), gfEdgeP[1].load() - geNoTopP[1].load(), gfEdgeP[2].load() - geNoTopP[2].load()) < 1.5f) {
+  else if (d[1] > 0.7f && GetTickCount64() - geNoTopMs.load() < 3000 && std::hypot(gfEdgeP[0].load() - geNoTopP[0].load(), gfEdgeP[1].load() - geNoTopP[1].load(), gfEdgeP[2].load() - geNoTopP[2].load()) < 4.f) {
     static std::atomic<unsigned> ntLogs{0}; static std::uint64_t ntMs = 0;
     if (ms - ntMs > 500 && ntLogs.fetch_add(1) < 40) { ntMs = ms; msm2::writeLog("WS_FACE_EDGE_WRAP event=top_hold reason=no_top_recent p=%.3f,%.3f,%.3f", gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()); }
     return true; }
@@ -5386,7 +5389,10 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       std::uint8_t wuFl = 0xFF; float wuGh = -1.f;
       const bool wuEnd = t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f;
       if (wuEnd && gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &wuFl, 1); msm2::readMemory(gbAddr - 0x5F4 + 0x440, &wuGh, 4); }
-      const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 1.5f && std::fabs(gbFrom[1]) < 0.99f;
+      // M21fy-r1 (run 20261211-060418 21:10:10.941, VERIFIED-RUNTIME): at the real billboard top the hero was still rising (vy 5.9)
+      // and the ground read 1.66 m: 1.5 m sent him back onto the face plane above the billboard (phantom face to y 37). The
+      // limit is now 5 m (real top 1.66 m, no top 13.4 m) and the hold radius 4 m.
+      const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 5.f && std::fabs(gbFrom[1]) < 0.99f;
       if (wuNoTop) {
         for (int i = 0; i < 3; ++i) { geNoTopP[i].store(gfEdgeP[i].load()); geP[i].store(gfEdgeP[i].load()); geN[i].store(gbFrom[i]); }
         geNoTopMs.store(GetTickCount64());
