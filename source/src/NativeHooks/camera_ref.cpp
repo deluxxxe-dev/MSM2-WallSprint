@@ -2823,6 +2823,13 @@ void fallWrapKick(){
 }
 void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   double land=gfFaceLandingTime.load(); std::uintptr_t c=gHeroClassStateRva.load();
+  // M21ez (run 20261210-154852 06:50:17.8-25.8, VERIFIED-RUNTIME): a D zip landed just past the lamp wall's side edge
+  // (x -159.1, game contact on the side face n 0.990,0,0.142). The game swapped fall 0xB44E0B0 / landing 0xB459DD0 for
+  // 7.5 s; every swap opened a new settle window (36 windows, the 1.5 m cap is per window) and the settles moved the plane
+  // 6.9 m in along n 0,0,1 until the hang cancel dropped the hero 40 m. The inward settle is now also capped at 2 m in
+  // total while the game stays in its fall / landing / landing-move / zip-air states (reset by any other state).
+  static float chainMoved=0.f; static unsigned chainLogs=0; constexpr float kChainMax=2.f;
+  if(!gfPinnedNow.load()||!(c==0xB44E0B0||c==0xB459DD0||c==0xB44FD00||c==0xB45D6B0)) chainMoved=0.f;
   float h=-1.f; std::uint8_t fl=0;
   // M21cd (log 20261209 16:32:56-33:06, VERIFIED-RUNTIME): past the top edge the hero landed on the parapet 0.35-0.43 m
   // above the game's ground (flag 2); M21by keeps the game in its landing 0xB459DD0, so this settle (fall state only) never
@@ -2855,7 +2862,9 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   // settle off, the game fell after 0.42 s, the fall detector released the hero after 0.7 s and it landed 0.42 s later
   // (1.1 s from the zip landing to standing). The settle now covers up to 1.5 m (still only toward the game's own ground).
   constexpr float kSettleMax=1.5f;
-  bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<kSettleMax&&gfL.lfsMoved<kSettleMax;
+  bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<kSettleMax&&gfL.lfsMoved<kSettleMax&&chainMoved<kChainMax;
+  if(window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<kSettleMax&&!(chainMoved<kChainMax)&&chainLogs++<20)
+    msm2::writeLog("WS_FACE_LAND_SETTLE event=chain_cap moved=%.3f h=%.3f state=0x%llx",chainMoved,h,(unsigned long long)c);
   if(!act){ if(gfL.lfsOn){gfL.lfsOn=false;
       // M21dn (log 20261209-161552 07:18:13.891-15.370, VERIFIED-RUNTIME): the settle moved the plane 1.06 m in, but the
       // hero stopped at the real surface earlier (game ground 0.072, flag 0); the plane stayed ~0.2 m inside the wall
@@ -2880,8 +2889,8 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
     float dn[3]={un[1]*un[0],-1.f+un[1]*un[1],un[1]*un[2]},dl=std::hypot(dn[0],dn[1],dn[2]);
     if(dl>0.3f){const float* gs=gfL.walkFrame.gameStep; float dd=(gs[0]*dn[0]+gs[1]*dn[1]+gs[2]*dn[2])/(dl*dl);
       if(dd>0.f&&std::isfinite(dd)){for(int i=0;i<3;++i){q[i]-=dd*dn[i];} gfL.lfsUndone+=dd*dl;}}}
-  float v=std::fmin(2.f+9.8f*float(now-gfL.lfsStart),10.f), m=std::fmin(std::fmin(h,v*dt),kSettleMax-gfL.lfsMoved);
-  if(m>0.f){for(int i=0;i<3;++i){q[i]-=m*un[i];p0[i]-=m*un[i];gfP0[i].store(p0[i]);} gfL.lfsMoved+=m;}
+  float v=std::fmin(2.f+9.8f*float(now-gfL.lfsStart),10.f), m=std::fmin(std::fmin(std::fmin(h,v*dt),kSettleMax-gfL.lfsMoved),kChainMax-chainMoved);
+  if(m>0.f){for(int i=0;i<3;++i){q[i]-=m*un[i];p0[i]-=m*un[i];gfP0[i].store(p0[i]);} gfL.lfsMoved+=m; chainMoved+=m;}
   ++gfL.lfsFrames; }
 float faceGuardY(float current, float desired) {
   bool locoDown=gfLocoDownNow.load(std::memory_order_relaxed);

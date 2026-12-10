@@ -402,7 +402,7 @@ assert 'float target=sp*std::fmin(1.f,float(0.8-t)/0.25f);' in code
 print('M21az-r3 PASS')
 # M21ba: a face landing that falls (game 0xB44E0B0, airborne flag 2, 0.02-0.6 m above its ground) is lowered onto that ground.
 assert 'landFallSettle(q,p0,n0,dt,qpcSec(now));' in code
-assert 'bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<kSettleMax&&gfL.lfsMoved<kSettleMax;' in code
+assert 'bool act=window&&fl==2&&std::isfinite(h)&&h>0.02f&&h<kSettleMax&&gfL.lfsMoved<kSettleMax' in code
 assert 'WS_FACE_LAND_SETTLE event=start' in code
 print('M21ba PASS')
 # M21bb: one MOD zip per face air; later game air actions of that air are refused.
@@ -754,3 +754,7 @@ i_ang = code.index('msm2::readMemory(mv+0x2CC,ya,sizeof ya)')
 i_d44 = code.index('if(!vOk){vOk=m&&m<UINTPTR_MAX-0x1000&&msm2::readMemory(m+0xD44,v,12)')
 assert i_ang < i_d44 and 'bool vOk=false;' in code
 print('M21ey PASS')
+assert 'static float chainMoved=0.f; static unsigned chainLogs=0; constexpr float kChainMax=2.f;' in code
+assert '&&gfL.lfsMoved<kSettleMax&&chainMoved<kChainMax;' in code and 'kChainMax-chainMoved);' in code and 'gfL.lfsMoved+=m; chainMoved+=m;}' in code
+assert 'WS_FACE_LAND_SETTLE event=chain_cap moved=%.3f' in code
+print('M21ez PASS')

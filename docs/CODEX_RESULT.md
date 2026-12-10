@@ -1,3 +1,17 @@
+# M21ey runtime + M21ez - total cap on the landing settle while the game swaps fall / landing
+
+- M21ey runtime (DLL 15:48, run 20261210-154852, VERIFIED-RUNTIME, lamp wall n 0,0,1), `source=camera_view` via `from_angles`:
+  - W: walk up 0.995 / side 0.10 -> zip 0.995 / 0.104, landing 11.46 / 1.12.
+  - D: walk 0.945 / 0.327 -> zip 0.944 / 0.330, landing 10.91 / 3.77.
+  - The zip now follows the walk direction.
+- Found in that run (06:50:17.8-25.9, VERIFIED-RUNTIME):
+  - The D zip landed just past the lamp wall's side edge (x -159.1). The game's contact was on the side face (`near_skip mixed_normals` n 0.990,0,0.142).
+  - The game then swapped fall 0xB44E0B0 / landing 0xB459DD0 for 7.5 s (A did not move the hero).
+  - Each swap opened a new settle window: 36 windows, inward moves summing to 6.9 m. The 1.5 m cap is per window.
+  - The plane point went from z 199.57 to 197.43, and the hang cancel dropped the hero 40 m.
+- Change (one): the inward settle is also capped at 2 m in total while the game stays in its fall / landing / landing-move / zip-air states. It resets on any other state or when not pinned. Log `chain_cap`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ez PASS (the M21dl `act` assert now matches the prefix).
+
 # M21ey - R4: the face zip direction from the camera yaw first
 
 - R4 distance check (VERIFIED-RUNTIME, all `WS_FACE_ZIP` in logs 20261208-011237 .. 20261209-230106, 117 zips):
