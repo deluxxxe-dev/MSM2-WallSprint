@@ -734,5 +734,6 @@ assert code.count('if (crawlEntryRefuse(requested)) return false;') == 4 and 'WS
 print('M21eq-r3 PASS')
 assert 'reason=far_plane' in code and 'if (!farPlane && (transfer || (gbState == 0 && !wsNow))) {' in code and 'msm2::readMemory(context + 0x24, cp, 12) && msm2::readMemory(context + 0x30, cp + 3, 12)' in code
 print('M21eq-r4 PASS')
-assert 'const bool onFaceLoco = gfOn.load() && (st == 0xB4519A0 || st == 0xB4595E0);' in code and 'if (refused >= 150 && !onFaceLoco) return false;' in code
+assert 'const bool onFaceLoco = gfOn.load() && (st == 0xB4519A0 || st == 0xB4595E0 || st == 0xB459DD0 || st == 0xB44FD00);' in code and 'if (refused >= 150 && !onFaceLoco) return false;' in code
 print('M21eq-r5 PASS')
+print('M21eq-r6 PASS')

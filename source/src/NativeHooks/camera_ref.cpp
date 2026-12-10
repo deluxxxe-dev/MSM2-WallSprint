@@ -4321,7 +4321,10 @@ bool crawlEntryRefuse(std::uintptr_t requested) {
   // at the cap the crawl was allowed and the hero fell off the face (release 37.031). On the face in the game's own
   // run/idle (0xB4519A0 / 0xB4595E0) the crawl start is refused without a cap (stuckStateStep still cancels a stall).
   const std::uintptr_t st = gHeroClassStateRva.load();
-  const bool onFaceLoco = gfOn.load() && (st == 0xB4519A0 || st == 0xB4595E0);
+  // M21eq-r6 (run 20261210-110036 02:01:57.684-58.438, VERIFIED-RUNTIME): an entry from the ledge landing went on in the
+  // game's landing move 0xB44FD00; the crawl start was asked every frame, hit the 150 cap and the hold went into the crawl.
+  // The landing states (0xB459DD0, 0xB44FD00) count as the face run/idle.
+  const bool onFaceLoco = gfOn.load() && (st == 0xB4519A0 || st == 0xB4595E0 || st == 0xB459DD0 || st == 0xB44FD00);
   if (!(onFaceLoco || now < geVetoUntilMs.load() || (hs && now - hs < 1000))) return false;
   static std::uint64_t winMs = 0; static unsigned refused = 0; static std::atomic<unsigned> logs{0};
   if (!winMs || now - winMs > 2500) { winMs = now; refused = 0; }

@@ -1,3 +1,13 @@
+# M21eq-r6 - the landing states count as the face run/idle for the crawl refusal
+
+- Run 20261210-110036 (VERIFIED-RUNTIME, M21bk fast-fall attempt: lamp wall y 31.8, ALT then W held).
+  - Keyboard dodge cancel worked again (`WS_DODGE_CANCEL event=b_tap`, block 1.5 s).
+  - The hero landed on the ledge at y 9, so there was no fast WR request and no `fast_fall` line. The M21bk vanilla-WR branch is still not exercised.
+  - The landing move 0xB44FD00 then asked for the crawl start, and the `crawl_contact` entry started (02:01:57.684, standoff 0.40).
+  - The crawl start kept coming in 0xB44FD00. That state was not in the uncapped set, so it hit the cap (150 at 58.422), and the hold went into the crawl family (58.423).
+- Change (one): the landing 0xB459DD0 and the landing move 0xB44FD00 join the run/idle set with no refusal cap.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eq-r6 PASS.
+
 # M21eq runtime - standing entry from the ledge and from the street (crawl start refused)
 
 - Runs on the M21eq-r5 build, lamp wall n (0, 0, 1). All three cases below are VERIFIED-RUNTIME PASS: no crawl state, standing pose, no `FACE_FALL release`, no `STUCK`.
