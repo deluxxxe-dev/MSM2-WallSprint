@@ -1,3 +1,13 @@
+# M21gc - no carried fall speed after a no-top transfer (M21gb-r1 runtime PASS)
+
+- Run 20261211-073756 22:44:13-21 (VERIFIED-RUNTIME, DLL with M21gb-r1, cwall.sh):
+  - Cornice wall top: `world_up_no_top ground_h=13.314 ... set_back_face`.
+  - Left corner of the set-back face: `top_side_far dist=2.462` (the side face is not taken), then world up, then `world_up_no_top ground_h=13.351 ... back_to_face`.
+  - The way back started with vy -10.2 (the world fall during the up blend). The hero slid 4.5 m down the face (fall_kick h 3.9) to a landing re-pin on -0.985,0,0.174 at y 10.65.
+  - WS stayed the whole time; W then climbed to y 20.7.
+- Change (one, M21gc): after a no-top transfer (set-back face or way back), the face fall starts with no carried speed (`gfNoTakeoff`, as after a lifted pivot).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gc PASS.
+
 # M21gb-r1 - the side face of a top edge must be within 1 m
 
 - Run 20261211-072112 22:26:38-41 (VERIFIED-RUNTIME, DLL with M21gb, cwall.sh).

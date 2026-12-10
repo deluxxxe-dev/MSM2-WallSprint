@@ -830,3 +830,5 @@ assert 'event=top_side_probe n=%.3f,0,%.3f count=%d' in code and 'd[0] = m[0] / 
 print('M21gb PASS')
 assert 'if (sb >= 0 && sc >= 3 && sdist < 1.f) {' in code and 'event=top_side_far dist=%.3f count=%d' in code
 print('M21gb-r1 PASS')
+assert 'geSetBackMs.store(0); gfNoTakeoff.store(true);' in code and code.count('gfNoTakeoff.store(true);') >= 3
+print('M21gc PASS')

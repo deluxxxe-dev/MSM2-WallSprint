@@ -5430,13 +5430,17 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         geSetBackN[0].load() * wuBackN[0] + geSetBackN[1].load() * wuBackN[1] + geSetBackN[2].load() * wuBackN[2] > 0.996f;
       if (wuSetBack) {
         for (int i = 0; i < 3; ++i) { geP[i].store(geSetBackP[i].load()); geN[i].store(wuBackN[i]); }
-        geSetBackMs.store(0);
+        geSetBackMs.store(0); gfNoTakeoff.store(true);
         geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);
         msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=set_back_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], geSetBackP[0].load(), geSetBackP[1].load(), geSetBackP[2].load());
         gbState = 2;
       } else if (wuNoTop) {
         for (int i = 0; i < 3; ++i) { geNoTopP[i].store(gfEdgeP[i].load()); geP[i].store(gfEdgeP[i].load()); geN[i].store(wuBackN[i]); }
         geNoTopMs.store(GetTickCount64());
+        // M21gc (run 20261211-073756 22:44:16.211-18.6, VERIFIED-RUNTIME): the way back started with the world fall of the
+        // no-top blend (vy -10.2) and the hero slid 4.5 m down the face before a landing re-pin. The face fall after a
+        // no-top transfer starts with no carried speed (as after a lifted pivot, M21ft-r3).
+        gfNoTakeoff.store(true);
         geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);
         msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load());
         gbState = 2;
