@@ -805,3 +805,5 @@ assert '-sm*gePivot.lift*gePivot.from[i]' in code and 'gePivot.lift=0.5f;' in co
 print('M21ft PASS')
 assert 'event=pivot_ground_plane ground_h=%.3f' in code and 'gePivotEndedNow = gePivot.lift > 0.f;' in code
 print('M21ft-r2 PASS')
+assert 'if (gfNoTakeoff.load(std::memory_order_relaxed)) { if (gfL.frames <= 4) { gfL.vy = 0.f; gfL.vh[0] = gfL.vh[1] = 0.f; } else gfNoTakeoff.store(false); }' in code and 'gfNoTakeoff.store(true);' in code
+print('M21ft-r3 PASS')

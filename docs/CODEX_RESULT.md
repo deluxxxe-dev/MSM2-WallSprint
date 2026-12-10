@@ -1,3 +1,13 @@
+# M21ft-r3 - no carried takeoff speed in the face fall after a pivot
+
+- Run 20261211-021936 17:25:50.4-51.6 (VERIFIED-RUNTIME, DLL 02:19 with M21ft-r2).
+  - Sequence: pivot_start, then pivot_end (edits 67), then `pivot_ground_plane ground_h=0.798 plane=-165.534,9.453,119.272` (the real front face, 0.8 m in), then WALL_LANDED 0.14 s later.
+  - But the face-fall model took the game's world fall in its first 4 frames as a takeoff speed (vy) and kept it (~20 m/s; the game was in its fall state through the edge and the pivot).
+    - The written y went 9.19 -> 7.09 in 0.1 s (CAM_FOLLOW last_w), past the front face before reaching it.
+    - Then `settle_plane_in h=3.930`, then FALL_UNDO, and the hero ended on the post face again.
+- Change (one): after a pivot-ground plane the face fall starts with vy = vh = 0 for its first 4 frames (`gfNoTakeoff`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ft-r3 PASS.
+
 # M21ft-r2 - after a lifted walk-off pivot, the hold plane goes onto the game's ground
 
 - Run 20261211-020118 17:07:00-03 (VERIFIED-RUNTIME, DLL 02:01 with M21ft-r1): `pivot_start source=walkoff k=-166.521,8.842,119.871 back_m=0.42`, then `pivot_end edits=66`, then `GRAVITY_TEST start n=-0.008,0,1.000`.

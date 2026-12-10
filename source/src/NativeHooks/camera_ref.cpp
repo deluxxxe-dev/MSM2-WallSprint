@@ -732,7 +732,7 @@ std::atomic<bool> wgiLbDown{false};constexpr std::uint64_t kBTapMs=300;
 std::atomic<float> gfPlaneDNow{0.f};  // M21bz: plane distance of the applied hero position (WS_GRAVITY_FORCE_SAMPLE plane_d)
 std::atomic<std::uint64_t> gcInjectUntilMs{0};std::atomic<std::uintptr_t> gHeroStateRva{0},gDetourStateRva{0},gHeroClassStateRva{0};std::atomic<std::uint64_t> gHeroStateMs{0};
 // M21ag-r2: gravity-tick counter and the tick count when the hero class machine entered HeroStateJump (keyboard jump rest).
-std::atomic<unsigned> gfTickNo{0}, gJumpEntryTick{0};
+std::atomic<unsigned> gfTickNo{0}, gJumpEntryTick{0}; std::atomic<bool> gfNoTakeoff{false};   // M21ft-r3
 std::atomic<std::uint64_t> geEntryJumpUntilMs{0},geRtMaskUntilMs{0};std::atomic<std::uintptr_t> gHeroMachine{0};std::atomic<unsigned> geEntryJumpLogs{0},gcCrawlWrLogs{0};
 WgiVibration wgiLastVib{-1, -1, -1, -1};
 // M8j (2026-11-07): WS charge jump, controller only. M8i VERIFIED the game reads the pad through WGI
@@ -3391,6 +3391,11 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.vy = std::isfinite(v) ? std::fmax(-25.f, std::fmin(25.f, v)) : gfVy0.load();   // launch vertical speed
     gfL.vh[0] = (p[0] - gfL.pLast[0]) / dt; gfL.vh[1] = (p[2] - gfL.pLast[2]) / dt;
     float hl = std::sqrt(gfL.vh[0] * gfL.vh[0] + gfL.vh[1] * gfL.vh[1]); if (!std::isfinite(hl)) { gfL.vh[0] = gfL.vh[1] = 0; } else if (hl > 30.f) { gfL.vh[0] *= 30.f / hl; gfL.vh[1] *= 30.f / hl; } }
+  // M21ft-r3 (run 20261211-021936 17:25:50.84-51.55, VERIFIED-RUNTIME): after the walk-off pivot the hold started as a face
+  // fall onto the cornice front face (M21ft-r2, 0.80 m), but the first 4 frames took the game's world fall (~20 m/s, from
+  // its fall state during the edge and the pivot) as a takeoff speed and kept it: the hero went 2.1 m down past the 0.4 m
+  // high face before reaching it. After a pivot (not a jump) the face fall starts with no carried speed.
+  if (gfNoTakeoff.load(std::memory_order_relaxed)) { if (gfL.frames <= 4) { gfL.vy = 0.f; gfL.vh[0] = gfL.vh[1] = 0.f; } else gfNoTakeoff.store(false); }
   else if (false) { // M10v: removed (log 20261108-172911: misfired and carried up to 30 m/s for the whole hold; direct stores keep the game velocity)
     float hl = std::sqrt(gfL.vh[0] * gfL.vh[0] + gfL.vh[1] * gfL.vh[1]), dx = p[0] - gfL.pLast[0], dz = p[2] - gfL.pLast[2];
     if (hl > 2.f && std::sqrt(dx * dx + dz * dz) / dt < 0.2f * hl) { gfL.model = true; gfModelUsed.store(true); } }
@@ -5327,6 +5332,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         // 0.15-1.5 m away, the hold plane is put on that ground, so the hold starts as a face fall onto it.
         if (gePivotEndedNow && gbAddr > 0x5F4) { std::uint8_t fl = 0xFF; float gh = -1.f; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4);
           if (fl == 2 && std::isfinite(gh) && gh > 0.15f && gh < 1.5f) { for (int i = 0; i < 3; ++i) gbPlane[i] -= gh * gbN[i]; gbPlaneStandoff = 0.f;
+            gfNoTakeoff.store(true);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_ground_plane ground_h=%.3f flag=2 plane=%.3f,%.3f,%.3f", gh, gbPlane[0], gbPlane[1], gbPlane[2]); } }
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
