@@ -1,3 +1,17 @@
+# M21fc - the walk re-pin after a wrap waits 300 ms instead of 1 s
+
+- Ground-equivalent sprint check, run 20261210-165451 (VERIFIED-RUNTIME, lamp wall n 0,0,1, keyboard, 1.6 s each):
+  - Shift+S 13.4 m, Shift+W 13.5 m, Shift+A 15.6 m (about 8.4-9.7 m/s). No auto jump mid-face.
+  - Past the left edge, Shift+A (no LB) got `EDGE_LEAP allowed ground_h=1.819` (M21cj), then the face-gravity flight to the building across (spec without LB).
+- LB wrap check, run 20261210-165702 07:58:20.6-23.9 (VERIFIED-RUNTIME), RMB+Shift+A round the same edge:
+  - `pivot_start` -> `ledge_request` n -0.997,0,-0.072 -> 328 ms blend -> `hold_no_hop plane_d=0 ground_h 0.056 flag 0`, idle on the side face. No leap, no fall. PASS.
+  - The wrap normal is the square-to-face guess. The real side face is -0.939,0,0.344 (24 deg off, a 66 deg corner).
+  - The walk re-pin moved there only at 23.904, because M21cs waits 1 s after the hold start (22.695).
+- Change (one): the walk re-pin wait is 450 ms after a transfer and 300 ms after a hold start (was 1 s each, not runtime-derived).
+  - The blend is still excluded, and the probe normal must stay 150 ms.
+  - The old face is > 45 deg from the new plane, so the re-pin cannot go back to it.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fc PASS (the M21cs assert updated).
+
 # M21fb - remove the M21eb zip view diagnostic
 
 - The M21eb `WS_ZIP_VIEW view=...` line (+0xD44 view projected on the face vs the chosen zip direction, up to 60 per session) served the handedness question of the view-based zip.

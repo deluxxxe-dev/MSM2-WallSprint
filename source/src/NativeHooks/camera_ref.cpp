@@ -3051,7 +3051,12 @@ void repinStep() {
   auto diag = [&](const char* why, const float* dn, float dc) { static std::uint64_t dMs = 0; static std::atomic<unsigned> dLogs{0};
     if (nearAir && ms - dMs > 100 && dLogs.fetch_add(1) < 60) { dMs = ms; msm2::writeLog("WS_FACE_REPIN event=near_skip why=%s n=%.3f,%.3f,%.3f c=%.3f", why, dn ? dn[0] : 0.f, dn ? dn[1] : 0.f, dn ? dn[2] : 0.f, dc); } };
   if (!landing) { const std::uint64_t tr = geTransferMs.load(), hs = geHoldStartMs.load();
-    if ((tr && ms - tr < 1000) || (hs && ms - hs < 1000) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }
+    // M21fc (run 20261210-165702 07:58:22.289-23.904, VERIFIED-RUNTIME): an LB sprint wrap round the lamp wall's left edge
+    // went onto the guessed side normal -0.997,0,-0.072 (square to the old face); the real side face is -0.939,0,0.344
+    // (24 deg off, a 66 deg corner). The walk re-pin waited the M21cs 1 s after the hold start (22.695) and moved there
+    // only at 23.904: 1.2 s on the wrong plane while the follow dragged it 1.3 m. The wait is now 450 ms after the transfer
+    // and 300 ms after the hold start (the blend itself is still excluded, and the normal must stay 150 ms).
+    if ((tr && ms - tr < 450) || (hs && ms - hs < 300) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }
     // M21cv (log 20261209-091702 00:19:57-20:05): at a shallow convex edge (face -> 45 deg chamfer) the game kept a 1.9 s
     // fall/landing loop with air flag 2 and its ground 0.33-0.57 m away along the gravity, so the grounded-only check never
     // ran. A near ground (< 0.75 m) counts as standing for this check.

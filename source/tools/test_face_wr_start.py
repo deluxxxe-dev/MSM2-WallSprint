@@ -566,7 +566,7 @@ assert 'if (c >= 0.985f) { if (landing) stop("same_surface", n); else diag("same
 assert code.count('  repinStep();') == 1
 print('M21cr PASS')
 
-assert 'if ((tr && ms - tr < 1000) || (hs && ms - hs < 1000) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }' in code
+assert 'if ((tr && ms - tr < 450) || (hs && ms - hs < 300) || sbBlendQpc.load() || gfWalkoffActive.load()) { stableSince = 0; return; }' in code   # M21fc
 assert 'if (fl > 1 && !(fl == 2 && std::isfinite(gh) && gh > 0.f && gh < 0.75f)) { stableSince = 0; return; }' in code and 'nearAir = fl == 2; }' in code
 print('M21cs PASS')
 
@@ -763,3 +763,5 @@ assert 'if ((slowHang || (++winSwaps >= 8 && tms - winStart >= 1500)) && (slowHa
 print('M21fa PASS')
 assert 'M21eb WS_ZIP_VIEW comparison' in code and 'zvLogs' not in code
 print('M21fb PASS')
+assert 'M21fc (run' in code
+print('M21fc PASS')
