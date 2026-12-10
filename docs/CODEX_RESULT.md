@@ -1,3 +1,15 @@
+# M21fr - LB edge wrap off a non-vertical face: walk direction of the current face, in-plane target
+
+- Run 20261211-001527 15:20:40-46 (VERIFIED-RUNTIME, DLL 00:14 with M21fq, keyboard), cornice slope, then RMB(LB)+W:
+  - The LB walk re-pin took the underside again (`n=0,-1,0 angle_deg=69.5`, `GRAVITY_TEST start n=0,-1,0`).
+  - At the underside's front edge the walk-off armed with `source=walk dir=-0.001,0.936,0.351 walk_age_s=1.21`. That was the slope's last walk, not the underside's.
+  - The ledge wrap's M21e snap (written for vertical faces: world y > 0.7 -> roof) turned it into `n=0,1,0`. The transfer then ended as world-up ground (`world_up_end`) and the hero dropped to the street (y 0.85).
+  - M21fq's 0.35 s LB fall_on limit was not reached (the wrap request came at 0.248 s).
+- Changes (one failure, two causes):
+  - The LB wrap takes the stored walk direction only if it was taken on the current face (stored normal within ~8 deg). Otherwise the M21fq ring direction is used.
+  - On a non-vertical face (|n.y| >= 0.3) the wrap direction is first put in the face plane, then the old snap runs.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fr/M21fr-b PASS (the M21am assert was updated).
+
 # M21fq - LB edge wrap direction from recent positions; LB fall_on on a downward face limited to 0.35 s
 
 - Runtime check of M21fo/M21fp (DLL 23:57, run 20261210-235829 15:03:01-05, VERIFIED-RUNTIME, keyboard), post entry onto the cornice slope, then RMB(LB)+W 1.5 s:

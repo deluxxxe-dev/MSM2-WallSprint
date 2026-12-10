@@ -3348,7 +3348,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // M21am (log 20261208-021527 02:17:48-49, right mouse held, walking up to the top edge): the carry at the release was
       // the game's own fall step (v_plane 0, later dir -0.41,-0.91: "downward"), so the wrap never fired. With LB held the
       // wrap takes the walk direction/speed of the last 1.5 s on the face instead.
-      const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f;
+      // M21fr (run 20261211-001527 15:20:45.194, VERIFIED-RUNTIME): on the cornice underside the last walk was the slope's
+      // (dir 0,0.936,0.351, 1.21 s old): the LB wrap went off along it, ended as world-up ground and the hero dropped to the
+      // street. The walk direction counts only if it was taken on the current face (stored normal within ~8 deg).
+      const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f&&gfEdgeN[0].load()*n0[0]+gfEdgeN[1].load()*n0[1]+gfEdgeN[2].load()*n0[2]>0.99f;
       if(lbWalk){for(int i=0;i<3;++i)gfWrap.dir[i]=gfLastWalk.dir[i];gfWrap.speed=gfLastWalk.speed;}
       // M21fq (run 20261210-235829 15:03:03.912, VERIFIED-RUNTIME): after the LB re-pin onto the cornice underside (n 0,-1,0)
       // W walked the hero 4.3 m out to the cornice front edge, but the walk model gave no direction there (walk_age 6.79 s)
@@ -3555,6 +3558,11 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // no wrap; otherwise the horizontal part of the travel direction (building corner). Log 170335: an unsnapped
       // direction gave n=(0.929,0.370,0) and (-0.178,-0.853,-0.490).
       float d[3]={gfWrap.dir[0],gfWrap.dir[1],gfWrap.dir[2]};const char* why=nullptr;
+      // M21fr: the snap assumed a vertical face. On the cornice underside (n0 0,-1,0) a direction with y 0.936 snapped to
+      // world up. On a non-vertical face the travel is first put in the face plane (the new face's normal is the in-plane
+      // travel direction at a convex edge).
+      if(std::fabs(n0[1])>=0.3f){const float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];for(int i=0;i<3;++i){d[i]-=dn*n0[i];}
+        const float dl=std::hypot(d[0],d[1],d[2]);if(dl>0.2f&&std::isfinite(dl)){for(int i=0;i<3;++i){d[i]/=dl;}}}
       if(d[1]>0.7f){d[0]=0;d[1]=1;d[2]=0;}else if(d[1]<-0.7f)why="downward";else{d[1]=0;float h=std::hypot(d[0],d[2]);if(h>0.3f){d[0]/=h;d[2]/=h;}else why="no_direction";}
       if(since>1.0||!(gfWrap.speed>1.f)||!std::isfinite(gfWrap.speed))gfWrap.armed=false;
       // M21j: with LB held a walk-off that already left the plane by 0.08 m after 0.05 s is the edge (false releases

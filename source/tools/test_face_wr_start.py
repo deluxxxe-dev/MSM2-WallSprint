@@ -329,7 +329,7 @@ assert 'const bool as = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0, ll = llRmb
 assert 'wgiLbDown.store(lb || kbLbDown.load());' in code and 'wgiLbDown.store(kbLbDown.load());' in code
 print("PASS: M21al right mouse button holds the edge wrap like LB (keyboard/mouse play)")
 # M21am: with LB held the walk-off wrap takes the last walking direction (1.5 s) and the game's fall request starts it.
-assert "const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f;" in code
+assert "const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f&&gfEdgeN[0]" in code
 assert "gfLastWalk.dir[i]=d[i]/l;}gfLastWalk.speed=mv;gfLastWalk.t=qpcSec(now);" in code
 assert "bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;" in code
 print("PASS: M21am LB wrap uses the walk direction and starts at the game's edge fall")
@@ -795,3 +795,7 @@ assert '} } else if (!wgiLbDown.load()) { stableSince = 0; return; } }' in code 
 print('M21fp PASS')
 assert 'armSrc="ring"' in code and 'event=down_face_push lb=1 t=%.3f action=cancel_like_b' in code
 print('M21fq PASS')
+assert 'gfLastWalk.speed>1.f&&gfEdgeN[0].load()*n0[0]+gfEdgeN[1].load()*n0[1]+gfEdgeN[2].load()*n0[2]>0.99f;' in code
+print('M21fr PASS')
+assert 'if(std::fabs(n0[1])>=0.3f){const float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];for(int i=0;i<3;++i){d[i]-=dn*n0[i];}' in code
+print('M21fr-b PASS')
