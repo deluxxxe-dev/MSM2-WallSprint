@@ -1,3 +1,22 @@
+# Runtime check - directional jumps and air input on the face (no code change)
+
+- Run 20261210-171258 08:14:15-44 (VERIFIED-RUNTIME, DLL 17:10, lamp wall n 0,0,1, keyboard, no LB).
+- Input: key held 0.5 s -> Space 0.12 s -> key held 0.25 s more -> second key held 0.9 s.
+- Takeoff (all six): v_n 10.9 off the face, in-plane 4.975 m/s along the stick, flight 0.65 s, landing back on the face.
+
+| keys | delta_up | delta_side |
+|---|---|---|
+| D then D | 0.17 | -3.25 |
+| A then A | -0.48 | 3.23 |
+| W then W | 3.16 | 0.27 |
+| S then S | -3.45 | -0.27 |
+| D then A (air reverse) | -1.26 | -1.15 |
+| W then S (air reverse) | 1.12 | 1.20 |
+
+- Movement-input jumps go in the stick direction, and air input steers them: a reverse key cuts the travel to about one third.
+- No fall, cancel or hang in the run.
+- Open: whether 4.975 m/s and 0.65 s match the vanilla standing jump on the street (not measured).
+
 # M21fc - the walk re-pin after a wrap waits 300 ms instead of 1 s
 
 - Ground-equivalent sprint check, run 20261210-165431 (VERIFIED-RUNTIME, lamp wall n 0,0,1, keyboard, 1.6 s each):
