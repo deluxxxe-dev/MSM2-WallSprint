@@ -1,3 +1,39 @@
+# CURRENT POSITION (read this first) — 2026-12-10 (M21ew-r2, commit c6940bd and later docs)
+
+Details per step: `docs/CODEX_RESULT.md` (newest first). Branch `codex/v01c20-edi-value-provenance`, no main merge.
+
+Runtime-verified today (keyboard, Claude):
+- Standing entries:
+  - M21eq ground/ledge standing entry (no crawl); the crawl requests are refused while on the face.
+  - M21eo blocked wrap from a standstill (LB).
+  - M21em stuck-state watchdog (0xB450DC0).
+- Vanilla WR paths:
+  - M21bk fast-fall vanilla_wr branch (X+0x440 valid 16 m up).
+  - M21er-r1 WR top-vault end (default ini and ground entry off).
+- Settle and camera: M21ce landing settle and M21bg camera wrap forward seen working.
+- Cleanup: M21eu/M21ev removed the M21cq/M21dg dumps.
+- M21ew/-r1/-r2: the hero can stand and walk on downward-facing faces such as the cornice underside.
+  - The game's fall there is refused, the plane steps out at flag 1, and the walk-off waits.
+  - 50 s stable; before this, 16 of 16 entries hung or fell.
+
+Open (code):
+- M21en/M21es way-back paths: built, not yet triggered in game.
+- M21ep -0.06 foot case: not reproduced.
+- Fall pose during corner transfer blends: the game is already in its fall; the MOD can only refuse requests.
+- Why the game asks for its crawl start every frame on a face: harmless.
+- Lead (VERIFIED-STATIC): air-flag writes at RVA 0xBFAACC-0xC02DD4, if the ceiling classification needs reading.
+
+Open (owner decisions / play feel):
+- No-LB walk past a convex edge:
+  - onto a plane whose face gravity points partly up (cornice): pinned on the virtual plane, then a safety cancel;
+  - over a top edge: face-gravity flight with a 40 m rise, or a 47 m flight over a roof;
+  - off the lamp ledge: a 20 m fall across the street onto a 70 deg wall.
+  - All of these follow M21cr (gravity unchanged without LB).
+- R6 residual 1 m zip camera lag.
+- Parsec/pad input check, Wisdoms merge, key map, stale c38 copy.
+
+Kept diagnostics (capped, still used by open items): M21bt/bv/cb/cg/ci/cm, M21db near_skip, M21dt WS_ZIP_CAM, M21eb WS_ZIP_VIEW.
+
 # CURRENT POSITION (read this first) — 2026-11-04
 
 Working: WS orientation substitution on WallRun (body Up = wall normal), r4 lifetime (no 5 s cap), heading follows travel (r5; ~0.3 s reversal lag).
