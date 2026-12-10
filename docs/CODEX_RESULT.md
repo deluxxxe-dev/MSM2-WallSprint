@@ -12,6 +12,12 @@
 - Change (one): the hold is skipped only while gbAirCam is set and the hero is in the face air (`gfFaceAirNow`: jumps and zips, where the M21du zip centring runs).
 - Also seen (minor, no change): `WS_ZIP_CENTRE event=start` logs the previous zip direction. The centring starts on the jump press, about 9 ms before the new zip direction is stored, and reads the direction again each call.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ff PASS.
+- Runtime (DLL 18:58, run 20261210-185922, VERIFIED-RUNTIME): `angle_hold_writes=1111` (was 0); the hold now runs on the face.
+  - The S jump took off mostly down (v up -4.65 / side -1.83; it was side -4.78 before).
+  - But the 0.42 s of jump air before the zip press still turned the yaw -3.04 -> -1.65, and the zip again went mostly sideways (landing up -4.80 / side -8.27).
+- M21ff-r1 (one change): the hold is skipped only while a MOD zip is in the face air (`faAirZipMs` set and `gfFaceAirNow`), where M21du centres the camera.
+  - In a plain face jump the hold now keeps the camera. The hold re-captures after the zip, since its 300 ms gap check resets it.
+  - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ff PASS (assert updated).
 
 # Analysis (no code change) - the walk direction on a face follows the camera yaw about the face normal
 

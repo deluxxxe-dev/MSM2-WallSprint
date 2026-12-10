@@ -932,7 +932,10 @@ void zipCentre(std::uintptr_t rcx) noexcept {
   MEMORY_BASIC_INFORMATION mi{}; if (!VirtualQuery(reinterpret_cast<void*>(rcx + 0x2CC), &mi, sizeof mi) || mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) return;
   const float w[2]{cy, cp}; std::memcpy(reinterpret_cast<void*>(rcx + 0x2CC), w, sizeof w); ++writes;
 }
-bool camFaceAirNow() noexcept { return gfFaceAirNow.load(std::memory_order_relaxed); }   // M21ff
+// M21ff-r1 (run 20261210-185922 10:00:49.770-50.188, VERIFIED-RUNTIME): with the hold off in the whole face air, the S jump's
+// 0.42 s of air before the zip press still let the game's follow turn the yaw -3.04 -> -1.65 (80 deg), so the zip took the
+// turned view. The hold now stays off only while a MOD zip is in the face air (M21du centres it then).
+bool camFaceAirNow() noexcept { return gfFaceAirNow.load(std::memory_order_relaxed) && faAirZipMs.load(std::memory_order_relaxed) != 0; }   // M21ff
 // M21dt diagnostic (owner videos WEBZIP / ZIP-CAMERACONTROL, run 20261209-185450 09:57:21.47-22.1 captures): right after
 // the air zip starts the camera swings ~90 deg and back within ~0.4 s, while the game's hero up request turns from the
 // face normal to world up (WS_SET_GRAVITY_HERO, substituted). Every 2nd camera setter call in MOD face air (<= 150

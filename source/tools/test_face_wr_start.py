@@ -769,5 +769,5 @@ assert 'else if (!gePivot.on.load()) camFwdArm.store(true);' in code and 'M21fd 
 print('M21fd PASS')
 assert 'action=half_retry n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f' in code and 'M21fe (run 20261210-173720' in code
 print('M21fe PASS')
-assert '!(gbAirCam.load(std::memory_order_relaxed) && camFaceAirNow())) angleHold(rcx);' in code and 'bool camFaceAirNow() noexcept { return gfFaceAirNow' in code
+assert '!(gbAirCam.load(std::memory_order_relaxed) && camFaceAirNow())) angleHold(rcx);' in code and 'bool camFaceAirNow() noexcept { return gfFaceAirNow.load(std::memory_order_relaxed) && faAirZipMs.load(std::memory_order_relaxed) != 0; }' in code
 print('M21ff PASS')
