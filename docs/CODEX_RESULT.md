@@ -1,3 +1,15 @@
+# M21fm - walk re-pin uses the majority probe normal
+
+- Run 20261210-220856 13:14:05-13:14:27 (VERIFIED-RUNTIME, DLL 22:08, keyboard), post entry at y 8.45, then RMB(LB)+A held 7 s:
+  - The hero walked along the post face (n 0,0,1, y 7.9) and stopped at the 45 deg chamfer corner, x -182.18 (the open "post corner stop").
+  - With A held there, the probe X+0x1C0 held 4x the chamfer -0.71,0,0.71, 2x the bevel -0.66,-0.35,0.66 and 3x 0.71,0,0.71. Contact was empty, ground_h 0.16, flag 0.
+  - The walk re-pin needs all 9 normals within 5 deg of the first, so nothing ran.
+  - The previous run (20261210-215206) passed the same corner, because the probe there was clean.
+- Change (one): in walk mode, when the normals disagree, the largest group (>= 4 of 9, strictly larger than any other group) is used.
+  - The standoff/angle/stable checks after it are unchanged. Landing re-pins still need all 9 to match.
+  - Log `near_skip why=majority` (only in the near-air case, like the other near_skip lines).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fm PASS.
+
 # M21fl - on a downward-facing face the game's world-down push is no face-fall contact
 
 - Run 20261210-215206 12:57:31-12:58:08 (VERIFIED-RUNTIME, DLL 21:45, keyboard), post entry at y 8.5, then RMB(LB)+A held 7 s:

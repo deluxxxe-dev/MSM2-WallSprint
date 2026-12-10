@@ -785,3 +785,5 @@ assert 'WS_FACE_FALL event=contact_abort_repeat count=3 window_s=5 action=cancel
 print('M21fk PASS')
 assert 'WS_FACE_FALL event=down_face_push lb=0' in code and 'M21fl (run 20261210-215206' in code
 print('M21fl PASS')
+assert 'diag("majority", n, float(bestC));' in code and 'M21fm (run 20261210-220856' in code
+print('M21fm PASS')

@@ -3110,7 +3110,23 @@ void repinStep() {
   float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;
   const float* n = b + 3; const float l = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
   if (!std::isfinite(l) || std::fabs(l - 1.f) > 0.02f || !std::isfinite(b[0] + b[1] + b[2])) { stableSince = 0; return; }
-  for (int k = 1; k < 9; ++k) { const float* m = b + 3 + 3 * k; if (!(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0.996f)) { diag("mixed_normals", m, n[0] * m[0] + n[1] * m[1] + n[2] * m[2]); stableSince = 0; return; } }
+  // M21fm (run 20261210-220856 13:14:05-26, VERIFIED-RUNTIME): an LB+A walk along the post face (n 0,0,1, y 7.9) stopped at
+  // the 45 deg chamfer corner x -182.18 for 20+ s. The probe held 4x the chamfer -0.71,0,0.71, 2x the bevel -0.66,-0.35,0.66
+  // and 3x 0.71,0,0.71, so every frame was `near_skip mixed_normals` and no re-pin ran. In walk mode the largest group of
+  // matching normals (>= 4 of 9, strictly larger than any other group) is now used; the distance/angle/stable checks
+  // below still apply. Landing re-pins still need all 9 to match.
+  static float nMaj[3]; bool allSame = true;
+  for (int k = 1; k < 9; ++k) { const float* m = b + 3 + 3 * k; if (!(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0.996f)) { allSame = false; break; } }
+  if (!allSame) {
+    int best = -1, bestC = 0, secondC = 0;
+    for (int k = 0; k < 9; ++k) { const float* m = b + 3 + 3 * k; int c = 0; bool dup = false;
+      for (int j = 0; j < 9; ++j) { const float* o = b + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) { ++c; if (j < k) dup = true; } }
+      if (dup) continue;
+      if (c > bestC) { secondC = bestC; bestC = c; best = k; } else if (c > secondC) secondC = c; }
+    if (landing || best < 0 || bestC < 4 || bestC <= secondC) { const float* m = b + 3 + 3 * (best < 0 ? 1 : best); diag("mixed_normals", m, float(bestC)); stableSince = 0; return; }
+    for (int i = 0; i < 3; ++i) { nMaj[i] = b[3 + 3 * best + i]; }
+    n = nMaj;
+    diag("majority", n, float(bestC)); }
   // M21cz (log 20261209-100555 01:42:48.61): after a 123 m face fall the landing re-pin took a probe hit 33 m from the hero
   // (standoff 33.05), the transfer found no wall and WS was cancelled. The probe hit must be near the capsule's
   // low centre (X+0x190). M21cz-r1 (log 20261209-105517 01:57:33.77): the walk re-pin at the chamfer -> face step read
