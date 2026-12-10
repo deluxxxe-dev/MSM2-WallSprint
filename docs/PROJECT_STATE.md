@@ -31,8 +31,14 @@ Later on 2026-12-10 (M21ff-M21fh, commits 0224fb4..9a552fd):
 - M21fg-r1: a pinned hold whose game stays in its fall for 3 s, with the hero moving < 0.3 m, is cancelled like B. Safety net; seen firing once.
 - M21fh: flag-1 plane step-outs are capped at 0.8 m per hold. They had moved the plane 1.43 m out under the cornice underside, and the landing then hung for 20 s. Slope walking and the stand were runtime-checked; the cap itself has not triggered yet.
 
+- M21fi: a face jump/zip landing with no wall under it (game flag 2, ground > 2 m) skips the 0.5 s fall-ignore wait. Runtime: release 0.40-0.42 s after the landing (was 0.71).
+- M21fj: the walk-off quiet landing needs 0.2 s of walk-off. This removed the false `game_fall_ended` land right after a no-wall release (runtime PASS). The unit test test_face_walkoff.py was updated.
+- M21fk: the third contact_abort at one spot within 5 s ends the hold like B. Built; not triggered yet (the low side-edge zip did not reproduce).
+- M21fl: on a downward-facing face (up.y < -0.2) the game's world-down push is not a face-fall contact. With LB the fall goes on to the ledge wrap; without LB the hold ends like B. Before, the hero rose ~25 m in 1.7 m contact steps off the cornice underside edge. Built; runtime pending.
+- M21fm: the walk re-pin uses the majority probe normal (>= 4 of 9, larger than any other group) for the post 45 deg chamfer corner stop. Runtime pending.
+
 Open (code):
-- Post corner under the cornice: LB+A along the post face stops at x -182.2 when the hero is at y 7.75-9.1. The probe there mixes the cornice, chamfer and bevel normals, so no re-pin runs, and the contact is empty. Reproduction depends on the camera yaw.
+- Post corner under the cornice (M21fm targets it): LB+A along the post face stops at x -182.2 when the hero is at y 7.75-9.1. The probe there mixes the cornice, chamfer and bevel normals, so no re-pin runs, and the contact is empty. Reproduction depends on the camera yaw.
 - Added later on 2026-12-10, built but not runtime-triggered yet:
   - M21ex: the way back needs the hero within 2.5 m of the transfer point.
   - M21ez: total 2 m cap on the landing settle over a fall/landing swap chain.
