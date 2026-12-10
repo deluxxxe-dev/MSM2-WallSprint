@@ -1,3 +1,19 @@
+# M21gg - a quick LB walk-off re-arm keeps the first release point
+
+- Run 20261211-084008 23:45:05-09 (VERIFIED-RUNTIME, DLL with M21ge, bb.sh): underside -> front face with LB.
+  - The first release (`armed source=carry`, 07.359) did not leave the plane by 0.08 m.
+  - At 07.776 a second release re-armed the wrap from the hero's new point. The pivot k was then at z 122.30, while the real front face is at z 119.27 (`pivot_ground_plane` in run 20261211-062234).
+  - Result: `transfer_no_wall h=3.425 ... cancel_like_b`, and a street fall.
+- Change (one, M21gg): a walk-off re-arm within 1 s with LB held, while not yet requested, keeps the first release point (`rearm_keep_point`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gg PASS.
+
+# M21gf - no-wall after a shallow transfer tries the way back before the cancel
+
+- Run 20261211-084008 23:39:40.4-40.9 (VERIFIED-RUNTIME, DLL with M21ge, cwall.sh): falling off the cornice bevel, the walk re-pin took the cornice wall -0.707,0,0.707 at y 11.1, just under its bottom.
+  - 328 ms later: `transfer_no_wall h=4.165 ... cancel_like_b`, street fall.
+- Change (one, M21gf): before that cancel, the M21en way back (`faceWayBack`) to the face the shallow transfer came from is tried (`action=way_back`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gf PASS.
+
 # M21ge - a falling hero after the up blend is no top
 
 - Run 20261211-081334 23:19:15.5-16.4 (VERIFIED-RUNTIME, DLL with M21gd, cwall.sh): at the cornice wall top the travel had dir.y 0.680, so the edge was taken as a side edge.

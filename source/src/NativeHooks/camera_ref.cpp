@@ -3274,6 +3274,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
                      geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
                      msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=half_retry n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), h2[0], h2[1], h2[2], o[0], o[1], o[2]);
                      return true; }()) {}
+          // M21gf (run 20261211-084008 23:39:40.427-.837, VERIFIED-RUNTIME): falling off the cornice bevel (-0.629,-0.456,0.629)
+          // the walk re-pin took the cornice wall -0.707,0,0.707 at y 11.1, just under its bottom edge; 328 ms later there
+          // was no wall (h 4.165) and WS was cancelled like B. Before the cancel the M21en way back to the face the shallow
+          // transfer came from (within 1 m of it, 2.5 m of the transfer point, once per 10 s) is tried.
+          else if (faceWayBack(p, nowMs, 1500)) {
+            msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=way_back n=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), geFromN[0].load(), geFromN[1].load(), geFromN[2].load()); }
           else { wgiBTaps.fetch_add(1);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=cancel_like_b", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); } } } }
       if (!gfL.launched && !jumped && di < 0.8f && gfL.hopArc.solve(di)) {
@@ -3366,7 +3372,15 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   if(walkoffEvent==1){
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
+    // M21gg (run 20261211-084008 23:45:07.359-08.373, VERIFIED-RUNTIME): on the cornice underside the first LB release
+    // (carry) did not leave the plane by 0.08 m; 0.42 s later a second release re-armed the wrap from the hero's new point,
+    // 2 m past the real edge (pivot k z 122.30, front face z 119.27): no wall (h 3.425), cancel like B, street fall. A
+    // re-arm within 1 s with LB, not yet requested, keeps the first release point (the edge is there).
+    float keepP[3]; const bool keepRel=gfWrap.armed&&!gfWrap.requested&&wgiLbDown.load()&&qpcSec(now)-gfWrap.t<1.0&&std::isfinite(gfWrap.p[0]+gfWrap.p[1]+gfWrap.p[2]);
+    if(keepRel)for(int i=0;i<3;++i)keepP[i]=gfWrap.p[i];
     gfWrap={};gfWrap.armed=true;gfWrap.t=qpcSec(now);gfWrap.delay=gfL.walkoff.detector.delay;for(int i=0;i<3;++i)gfWrap.p[i]=(mvA ? mvA : p)[i];
+    if(keepRel){ static unsigned keepLogs=0; if(keepLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f",keepP[0],keepP[1],keepP[2],gfWrap.p[0],gfWrap.p[1],gfWrap.p[2]);
+      for(int i=0;i<3;++i)gfWrap.p[i]=keepP[i]; }
     { float c[3]={gfL.walkoff.carry[0],gfL.walkoff.carry[1],gfL.walkoff.carry[2]};float cn=c[0]*n0[0]+c[1]*n0[1]+c[2]*n0[2];
       for(int i=0;i<3;++i)c[i]-=cn*n0[i];
       gfWrap.speed=std::hypot(c[0],c[1],c[2]);

@@ -836,3 +836,7 @@ assert 'geSetBackMs.store(0); return true; }' in code
 print('M21gd PASS')
 assert 'const bool wuFar = std::isfinite(wuGh) && (wuGh > 5.f || (wuGh > 1.5f && vOk && vy < -2.f));' in code
 print('M21ge PASS')
+assert 'else if (faceWayBack(p, nowMs, 1500)) {' in code and 'action=way_back n=%.3f,%.3f,%.3f' in code
+print('M21gf PASS')
+assert 'event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f' in code and 'if(keepRel)for(int i=0;i<3;++i)keepP[i]=gfWrap.p[i];' in code
+print('M21gg PASS')
