@@ -1,3 +1,13 @@
+# M21ft-r4 runtime - LB wrap underside -> cornice front face PASS
+
+- Run 20261211-025612 18:02:19-42 (VERIFIED-RUNTIME, DLL 02:56, keyboard: cornice slope, then RMB(LB)+W 2.3 s).
+  - The chain: walk re-pin slope -> underside (`n=0,-1,0 angle_deg=69.5`); then `armed source=ring dir=0,0,1`; then `pivot_start source=walkoff`, then `pivot_end edits=63`, then `pivot_ground_plane ground_h=1.018 plane=-166.291,9.342,119.200`, then `GRAVITY_TEST start n=-0.002,0,1.000`, then WALL_LANDED 0.15 s later; then `pivot_anchor_end clamps=163`.
+  - The hero stays on the front face at (-166.291, 9.342, 119.199) for 20+ s, and the game reaches idle 0xB4595E0 2 s after the landing. After the landing the game swaps fall/landing for ~0.1 s, then settles.
+  - Gravity: the new face normal (0,0,1); the two turns (slope -> underside 69.5 deg, underside -> front 90 deg) add up to 160 deg from the slope.
+  - Camera: the setter's reference row 1 is -0.002,0,1.000 (the camera up equals the new face up). WRAP_FWD turned cam_up through -0.818,0.575.
+  - Not judged on screen: the screenshots after the turn show tree foliage around the camera (the hero is hidden).
+- Open: walking on from the front face (W/A/S/D) and an LB wrap onto the cornice top are not tested yet.
+
 # M21ft-r4 - in-plane anchor for 0.8 s after a lifted walk-off pivot
 
 - Run 20261211-023714 17:43:35.85-36.6 (VERIFIED-RUNTIME, DLL 02:37 with M21ft-r3): `pivot_ground_plane ground_h=1.031 plane=-166.534,9.342,119.264`, and the model's vy was 0 (FORCE_SAMPLE frame 1 vy 0.00).
