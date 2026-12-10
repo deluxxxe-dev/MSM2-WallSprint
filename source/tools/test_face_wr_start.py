@@ -822,3 +822,5 @@ assert 'event=top_hold reason=no_top_recent' in code and 'geNoTopMs.store(GetTic
 print('M21fy PASS')
 assert 'else if(gfL.walkoff.elapsed<0.35f||gePivot.on.load()||geTransfer.load()){' in code and 'wuGh > 5.f' in code and 'geNoTopP[2].load()) < 4.f) {' in code
 print('M21fy-r1/M21fz PASS')
+assert 'geN[i].store(wuBackN[i]); }' in code and 'const float wuBackN[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};' in code
+print('M21fy-r2 PASS')

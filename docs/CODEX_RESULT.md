@@ -1,3 +1,11 @@
+# M21fy-r2 - the no-top way back goes to the face walked on
+
+- Run 20261211-062831 21:34:35.0-36.4 (VERIFIED-RUNTIME): at the cornice wall -0.707,0,0.707 top edge (y 14.3) the travel had dir.y 0.691, so the edge was taken as a side edge.
+  - The square guess -0.707,0,-0.707 found no wall (h 1.618). top_retry then went to world up, which had no top (`world_up_no_top ground_h=9.232`).
+  - The way back used gbFrom, i.e. the failed side guess. It found no wall again (h 16.9), was cancelled like B, and the hero fell to the street.
+- Change (one): the M21fy way back uses the edge's own face (gfEdgeN, the face walked on before the edge).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fy-r2 PASS.
+
 # M21fy-r1 / M21fz - no-top limit 5 m; no B-like cancel during a wrap pivot
 
 - Runtime check (run 20261211-062234 21:27:34-47, VERIFIED-RUNTIME, DLL with M21fy-r1/M21fz): slope, then underside, then the walk-off pivot onto the billboard front, then LB+W up to the top.

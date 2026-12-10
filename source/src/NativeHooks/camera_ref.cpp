@@ -5392,12 +5392,16 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       // M21fy-r1 (run 20261211-060418 21:10:10.941, VERIFIED-RUNTIME): at the real billboard top the hero was still rising (vy 5.9)
       // and the ground read 1.66 m: 1.5 m sent him back onto the face plane above the billboard (phantom face to y 37). The
       // limit is now 5 m (real top 1.66 m, no top 13.4 m) and the hold radius 4 m.
-      const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 5.f && std::fabs(gbFrom[1]) < 0.99f;
+      // M21fy-r2 (run 20261211-062831 21:34:35.0-36.4, VERIFIED-RUNTIME): side guess -0.707,0,-0.707 -> no wall -> top_retry ->
+      // no top (9.2 m) -> the way back used gbFrom, the failed side guess, not the face walked on (-0.707,0,0.707): no wall
+      // again (16.9 m), cancel like B, street fall. The way back now uses the edge's own face (gfEdgeN).
+      const float wuBackN[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
+      const bool wuNoTop = wuEnd && wuFl == 2 && std::isfinite(wuGh) && wuGh > 5.f && std::fabs(wuBackN[1]) < 0.99f && std::hypot(wuBackN[0], wuBackN[1], wuBackN[2]) > 0.9f;
       if (wuNoTop) {
-        for (int i = 0; i < 3; ++i) { geNoTopP[i].store(gfEdgeP[i].load()); geP[i].store(gfEdgeP[i].load()); geN[i].store(gbFrom[i]); }
+        for (int i = 0; i < 3; ++i) { geNoTopP[i].store(gfEdgeP[i].load()); geP[i].store(gfEdgeP[i].load()); geN[i].store(wuBackN[i]); }
         geNoTopMs.store(GetTickCount64());
         geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);
-        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", wuGh, unsigned(wuFl), gbFrom[0], gbFrom[1], gbFrom[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load());
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load());
         gbState = 2;
       } else if (wuEnd) {
         geWrapHold.store(false); geVetoUntilMs.store(0); geLedgeWrapMs.store(0);
