@@ -1,3 +1,11 @@
+# Runtime: M21ce and M21bg seen working in today's runs (no code change)
+
+- M21ce (VERIFIED-RUNTIME, run 20261210-123258): after the walk-off contact landing at 03:35:44.082:
+  - `WS_FACE_LAND_SETTLE event=start h=0.110 since_landing_s=0.154` (44.236)
+  - `event=end reason=grounded_flag` (44.252, flag 1)
+  - That run had 25 start/end pairs and no stuck landing.
+- M21bg (VERIFIED-RUNTIME, runs 20261210-120716 and 123724): `WS_CAMERA_WRAP_FWD event=arm` at each hold, then `writing` (e.g. new_fwd -0.014,-0.834,0.551), then `end` at the hold end (847 and 2155 writes).
+
 # Runtime: M21bk vanilla_wr branch PASS; M21er-r1 PASS with the default ini
 
 - Run 20261210-123724 (VERIFIED-RUNTIME, keyboard, ground entry on).
