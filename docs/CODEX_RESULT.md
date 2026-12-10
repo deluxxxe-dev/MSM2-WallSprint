@@ -1,3 +1,16 @@
+# M21fq - LB edge wrap direction from recent positions; LB fall_on on a downward face limited to 0.35 s
+
+- Runtime check of M21fo/M21fp (DLL 23:57, run 20261210-235829 15:03:01-05, VERIFIED-RUNTIME, keyboard), post entry onto the cornice slope, then RMB(LB)+W 1.5 s:
+  - The LB walk re-pin took the flat underside: `REPIN request mode=walk kind=slope n=0,-1,0 angle_deg=69.5` (02.784). `GRAVITY_TEST start n=0,-1,0`: the face gravity is the new normal. M21fo/M21fp PASS for the re-pin.
+  - Held W then walked the hero 4.3 m out along the underside to the cornice's front edge (z 116.1 -> 120.35, a 90 deg convex edge). The game lost its ground (03.714).
+  - The walk-off armed with no direction: `armed source=carry lb=1 speed=0.00 dir=0,0,0 walk_age_s=6.79`; the walk model gave none on the underside. So the LB ledge wrap never ran.
+  - M21fl's LB `fall_on` then let the face fall go on upward through the cornice (y 8.4 -> 19.2, plane_d -11.9). The LB release then ended the hold (M21fl lb=0) and the hero dropped to the street.
+- Changes (one failure, two guards):
+  - With LB and no usable wrap direction at the walk-off, the travel of the last 6 written pinned positions (`gfRestRing`) gives the direction (`armed source=ring`).
+  - With LB on a downward-facing face, `fall_on` lasts at most 0.35 s of walk-off (time for the ledge wrap); after that the hold ends like B (`down_face_push lb=1 ... action=cancel_like_b`).
+- Camera level after the re-pin (M21fp): not judged in this run (no screenshot during the 0.9 s on the underside).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fq PASS; tools/test_face_walkoff.py PASS.
+
 # M21fp - LB turns have no angle cap; transfers level the camera
 
 - Owner instruction (2026-12-10, during the M21fo update): with LB held, the turn may be more than 90 deg. After the turn, gravity must point straight under the player and the camera must be level.

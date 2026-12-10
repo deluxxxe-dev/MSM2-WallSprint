@@ -3033,7 +3033,11 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   if(up[1]< -0.2f){ static std::atomic<unsigned> upLogs{0};
     static std::uint64_t upCancelMs=0;
     if(!wgiLbDown.load()){ const std::uint64_t um=GetTickCount64(); if(um-upCancelMs<500) return false; upCancelMs=um; wgiBTaps.fetch_add(1); if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=0 up=%.3f,%.3f,%.3f game_push_u=%.4f action=cancel_like_b",up[0],up[1],up[2],along); }
-    else if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 up=%.3f,%.3f,%.3f game_push_u=%.4f action=fall_on",up[0],up[1],up[2],along);
+    // M21fq (run 20261210-235829 15:03:04.125-04.784, VERIFIED-RUNTIME): with LB and no wrap direction the face fall went on
+    // upward through the cornice (y 8.4 -> 19). With LB the fall goes on only 0.35 s (time for the ledge wrap); then the hold
+    // ends like B.
+    else if(gfL.walkoff.elapsed<0.35f){ if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 up=%.3f,%.3f,%.3f game_push_u=%.4f action=fall_on",up[0],up[1],up[2],along); }
+    else { const std::uint64_t um=GetTickCount64(); if(um-upCancelMs>=500){ upCancelMs=um; wgiBTaps.fetch_add(1); if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 t=%.3f action=cancel_like_b",gfL.walkoff.elapsed); } }
     return false; }
   { static std::atomic<unsigned> carryLogs{0}; const float planar=gfFallPlanar.load();
     if(!wgiLbDown.load()&&gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f){
@@ -3346,7 +3350,18 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // wrap takes the walk direction/speed of the last 1.5 s on the face instead.
       const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f;
       if(lbWalk){for(int i=0;i<3;++i)gfWrap.dir[i]=gfLastWalk.dir[i];gfWrap.speed=gfLastWalk.speed;}
-      static unsigned armedLogs=0;if(armedLogs++<60)msm2::writeLog("WS_FACE_EDGE_WRAP event=armed source=%s lb=%u speed=%.2f dir=%.3f,%.3f,%.3f walk_age_s=%.2f",lbWalk ? "walk":"carry",unsigned(wgiLbDown.load()),gfWrap.speed,gfWrap.dir[0],gfWrap.dir[1],gfWrap.dir[2],qpcSec(now)-gfLastWalk.t); }
+      // M21fq (run 20261210-235829 15:03:03.912, VERIFIED-RUNTIME): after the LB re-pin onto the cornice underside (n 0,-1,0)
+      // W walked the hero 4.3 m out to the cornice front edge, but the walk model gave no direction there (walk_age 6.79 s)
+      // and the release armed with speed 0, so the LB ledge wrap never ran. With LB and no usable direction the travel of
+      // the last 6 written positions (pinned ticks) is used.
+      const char* armSrc=lbWalk ? "walk":"carry";
+      if(!lbWalk&&wgiLbDown.load()&&!(gfWrap.speed>1.f)){ const unsigned tk=gfTickNo.load(); const unsigned a1=(tk-1)&7,a0=(tk-7)&7;
+        if(gfRestOk[a1]&&gfRestOk[a0]){ float d[3]; for(int i=0;i<3;++i){d[i]=gfRestRing[a1][i]-gfRestRing[a0][i];}
+          const float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];
+          for(int i=0;i<3;++i){d[i]-=dn*n0[i];}
+          const float dl=std::hypot(d[0],d[1],d[2]);
+          if(dl>0.15f&&std::isfinite(dl)&&dt>0.f){ for(int i=0;i<3;++i){gfWrap.dir[i]=d[i]/dl;} gfWrap.speed=dl/(6.f*dt); armSrc="ring"; } } }
+      static unsigned armedLogs=0;if(armedLogs++<60)msm2::writeLog("WS_FACE_EDGE_WRAP event=armed source=%s lb=%u speed=%.2f dir=%.3f,%.3f,%.3f walk_age_s=%.2f",armSrc,unsigned(wgiLbDown.load()),gfWrap.speed,gfWrap.dir[0],gfWrap.dir[1],gfWrap.dir[2],qpcSec(now)-gfLastWalk.t); }
     msm2::writeLog("WS_FACE_FALL_DETECT window_speed=%.3f previous_window_speed=%.3f detect_delay_s=%.3f native_window_s=0.1",gfL.walkoff.detector.speed,gfL.walkoff.detector.previous,gfL.walkoff.detector.delay);
     gfL.pinned=false;gfL.vy=0;gfL.model=false;gfL.airSource="walkoff";gfL.stop={};gfL.fallGuard.resetMotion();
     for(int i=0;i<3;++i){gfL.vg[i]=gfL.walkoff.carry[i];gfL.dash[i]=0;}

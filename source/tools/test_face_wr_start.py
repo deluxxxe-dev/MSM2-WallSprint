@@ -793,3 +793,5 @@ assert 'M21fo (run 20261210-230108' in code
 print('M21fo PASS')
 assert '} } else if (!wgiLbDown.load()) { stableSince = 0; return; } }' in code and 'else if (!gePivot.on.load()) { camFwdArm.store(true); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); }' in code
 print('M21fp PASS')
+assert 'armSrc="ring"' in code and 'event=down_face_push lb=1 t=%.3f action=cancel_like_b' in code
+print('M21fq PASS')
