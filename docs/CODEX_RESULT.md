@@ -23,6 +23,10 @@
   - S zip: the yaw moved only -3.04 -> -2.82 (12 deg; it was 80-100 deg). Takeoff v up -4.80 / side -1.39, zip landing up -11.26 / side -3.41: down the wall. PASS.
   - Jump + W zip: M21du had centred the camera on the S zip (yaw 0.388, view down the wall), so W (camera forward) zipped down -9.37. Camera-relative, as specified.
   - A plain S walk afterwards went up the wall (toward the camera). `angle_hold_writes=1390`. No cancel or hang.
+- Regression check with the hold on the face (DLL 19:11, run 20261210-192041 10:22:01-02.6, VERIFIED-RUNTIME): RMB+Shift+A round the lamp wall's left edge.
+  - `pivot_start` -> `pivot_end camera_turn_calls=30` -> walk re-pin to -0.939,0,0.344 at 0.49 s -> 11 m along the side face.
+  - The screenshot after the wrap shows the camera looking up the new side face. The wrap camera turn still works.
+  - Run 20261210-191828: a mouse move gave `manual=18`, and the hold released for the mouse.
 
 # Analysis (no code change) - the walk direction on a face follows the camera yaw about the face normal
 
