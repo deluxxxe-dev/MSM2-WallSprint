@@ -1,3 +1,17 @@
+# Runtime: M21em PASS; walk-off from the lamp ledge crosses the street (spec); M21bk still not reached
+
+- Run 20261210-123258 (VERIFIED-RUNTIME, keyboard, ground entry on).
+- Attempt at M21bk (B-cancel at y 26.9 on the lamp wall, then W): the fall landed on the ledge at y ~10 after 1 s (`crawl_contact` entry). No WR request, so `fast_fall` was not logged.
+- Then W walked the hero down the wall (camera-relative dir -0.5,-0.866) and off the ledge edge without LB.
+  - 03:35:43.254: walk-off.
+  - First face-gravity fall: 5.6 m along -n, landing at 44.08 (`steep_lb_not_held` n -0.939,0,0.344).
+  - Second release at 49.056: 20.2 m along -n, landing at 50.19 on the other building (70 deg off, `concave_lb_not_held`, kept the old normal).
+  - The game then sat in 0xB450DC0, hero at (-168.68, 20.87, 172.13), for 48 s with the stick neutral.
+  - This matches the owner spec (no LB: the face gravity is kept). It is listed for the owner as a play-feel question.
+- M21em PASS: W held for 1.5 s with no movement gave `WS_FACE_STUCK_STATE event=cancel_like_b state=0xb450dc0` (03:36:39.001).
+  - The hero fell to the street (y 0.85) and stood (0xB4595E0).
+  - 0xB450DC0 is the fourth game state the hold cannot run.
+
 # Runtime: M21er-r1 PASS
 
 - Run 20261210-123021 (VERIFIED-RUNTIME, keyboard). `WALLSPRINT_WS_GROUND_ENTRY=0` was set for this run only; the installed ini was restored to 1 afterwards.
