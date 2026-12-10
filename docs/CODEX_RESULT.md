@@ -1,3 +1,10 @@
+# M21eu - cleanup: remove the M21cq / M21cq-r1 mover dumps
+
+- The landing dumps `WS_GROUND_NORMAL_SCAN` / `WS_GROUND_NORMAL_RAW` (12 per process, ~1.8 KB each) were only there to find the contact layout.
+  - That layout is known: X+0x160 point, X+0x16C normal (M21cr, VERIFIED-RUNTIME), and it was used again today in run 20261210-121008.
+- Change (one): the block is removed. No behaviour depends on it (read-only logging).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py all PASS (M21cq asserts now check the removal).
+
 # Runtime: M21ce and M21bg seen working in today's runs (no code change)
 
 - M21ce (VERIFIED-RUNTIME, run 20261210-123258): after the walk-off contact landing at 03:35:44.082:

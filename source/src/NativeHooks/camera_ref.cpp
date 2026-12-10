@@ -4612,22 +4612,8 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
       if (nr == 0xB451430 && br != 0xB451430 && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {
         wgiBTaps.fetch_add(1); static std::atomic<unsigned> dcLogs{0};
         if (dcLogs.fetch_add(1) < 40) msm2::writeLog("WS_DODGE_CANCEL event=b_tap from=0x%llx hold=%u", (unsigned long long)br, unsigned(gbHoldA.load())); }
-      // M21cq diagnostic (read-only, re-pin to a newly reached surface): after a face-gravity fall the hero lands on another
-      // surface (log 20261209-064804 21:50:23.57: original_plane_d -20.0) and stays pinned to the old face normal. To find
-      // whether the mover X (gravity block - 0x5F4) holds the ground normal, every unit 3-vector in X+0x000..+0x7FF is logged
-      // when a landing ends (street vs face, known normals). Cap 12 dumps per process.
-      if ((br == 0xB459DD0 || br == 0xB44FD00) && gbAddr > 0x5F4) { static std::atomic<unsigned> unitDumps{0};
-        if (unitDumps.fetch_add(1) < 12) { static float xs[512]; if (msm2::readMemory(gbAddr - 0x5F4, xs, sizeof(xs))) {
-          char line[1800]; int len = std::snprintf(line, sizeof(line), "WS_GROUND_NORMAL_SCAN from=0x%llx to=0x%llx hold=%u units=", (unsigned long long)br, (unsigned long long)nr, unsigned(gbHoldA.load()));
-          for (int i = 0; i + 2 < 512 && len > 0 && len < int(sizeof(line)) - 48; ++i) { const float l = xs[i] * xs[i] + xs[i + 1] * xs[i + 1] + xs[i + 2] * xs[i + 2];
-            if (std::isfinite(l) && std::fabs(l - 1.f) < 0.02f && std::fabs(xs[i]) <= 1.f && std::fabs(xs[i + 1]) <= 1.f) len += std::snprintf(line + len, sizeof(line) - len, " %x:%.3f,%.3f,%.3f", i * 4, xs[i], xs[i + 1], xs[i + 2]); }
-          msm2::writeLog("%s", line);
-          // M21cq-r1: raw layout around the contact-normal arrays (+0x1CC, +0x310, +0x4D8 in the first run) with the hero
-          // position, to check whether contact points sit at the hero feet along those normals.
-          for (int base : {0x180, 0x2C0, 0x480}) { int l2 = std::snprintf(line, sizeof(line), "WS_GROUND_NORMAL_RAW off=0x%x f=", base);
-            for (int i = base / 4; i < base / 4 + 48 && l2 > 0 && l2 < int(sizeof(line)) - 24; ++i) { std::uint32_t u; std::memcpy(&u, &xs[i], 4);
-              l2 += (u != 0 && (u >> 23 & 0xFF) == 0) || (u >> 23 & 0xFF) == 0xFF || u < 0x10000 ? std::snprintf(line + l2, sizeof(line) - l2, " i%u", u) : std::snprintf(line + l2, sizeof(line) - l2, " %.3f", xs[i]); }
-            msm2::writeLog("%s", line); } } } }
+      // M21cq / M21cq-r1 diagnostics (unit-vector and raw dumps of the mover at landings) removed in M21eu: the
+      // contact layout they were for is known (X+0x160 point, X+0x16C normal; M21cr, VERIFIED-RUNTIME).
       // M21au: the post-wrap fall refusal ends when the game reaches its face idle (its ground is valid again).
       if (nr == 0xB4595E0 && geSettleUntilMs.exchange(0)) msm2::writeLog("WS_FACE_EDGE_WRAP event=settle_end reason=idle refusals=%u", geSettleRefusals.load());
       // M21el (run 20261210-012110 16:25:38.4-16:26:03, VERIFIED-RUNTIME, screenshot): walking on the face the game went

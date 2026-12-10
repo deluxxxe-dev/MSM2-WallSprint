@@ -556,12 +556,8 @@ assert 'if (cr && cms - cr < 200) { const std::uint64_t hold = gfChargeHoldMs.lo
 assert 'gfChargeHoldMs.store(press ? ms - press : 0); gfChargeReleaseMs.store(ms);' in code
 print('M21cp PASS')
 
-assert 'WS_GROUND_NORMAL_SCAN from=0x%llx to=0x%llx hold=%u units=' in code
-assert 'if ((br == 0xB459DD0 || br == 0xB44FD00) && gbAddr > 0x5F4) { static std::atomic<unsigned> unitDumps{0};' in code
-print('M21cq PASS')
-
-assert 'WS_GROUND_NORMAL_RAW off=0x%x f=' in code
-print('M21cq-r1 PASS')
+assert 'WS_GROUND_NORMAL_SCAN' not in code and 'WS_GROUND_NORMAL_RAW' not in code and 'unitDumps' not in code
+print('M21cq removed (M21eu) PASS')
 
 assert '  gfRepinArmMs.store(GetTickCount64());' in code
 assert 'if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; }' in code
