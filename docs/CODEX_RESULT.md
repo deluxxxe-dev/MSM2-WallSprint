@@ -1,3 +1,11 @@
+# M21fj - the walk-off quiet landing needs 0.2 s of walk-off
+
+- Run 20261210-210525 12:07:19.404-19.889 (VERIFIED-RUNTIME, DLL 21:04): after the M21fi no-wall zip landing, the first release came as the game's fall began (window speed 3.0).
+  - The game's world-down steps paused, and three quiet frames ended the walk-off at t 0.050 (`land reason=game_fall_ended`).
+  - Two more releases followed (19.672 with window speed 0, then 19.889) before the real fall.
+- Change (one): `FaceWalkoff::step` takes the quiet landing only after >= 0.2 s of walk-off. The M21ep foot case lands at 0.2 s instead of ~0.05 s.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fj PASS (the M21ep assert was updated).
+
 # M21fi - no 0.5 s fall-ignore wait after a face jump/zip landing with no wall under it
 
 - Run 20261210-205208 11:54:01.4-04.6 (VERIFIED-RUNTIME, DLL 20:44, lamp wall, keyboard, no LB): from x -155.6, A + jump + zip.

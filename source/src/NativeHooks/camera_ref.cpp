@@ -1846,7 +1846,11 @@ struct FaceWalkoff {
       // M21ep (run 20261210-031454 18:19:26.684, VERIFIED-RUNTIME): at the foot of a face the release came with the hero
       // 0.06 m inside the original plane (street contact); it then stood and walked with plane_d -0.06 for 30 s and the
       // hold stayed `released` (no re-pin, no guards). Landing now allows up to 0.3 m inside; a real walk-off falls metres.
-      if(quiet>=3&&originalDistance > -0.3f){active=false;historyReset();return 2;}return 0;}
+      // M21fj (run 20261210-210525 12:07:19.404-19.889, VERIFIED-RUNTIME): after a no-wall zip landing (M21fi) the release
+      // came as the game's fall began (window speed 3.0); its world-down steps paused and three quiet frames ended the
+      // walk-off at t 0.050 (`land reason=game_fall_ended`), and two more releases followed before the real fall at 19.889.
+      // The quiet landing now needs at least 0.2 s of walk-off.
+      if(quiet>=3&&elapsed>=0.2f&&originalDistance > -0.3f){active=false;historyReset();return 2;}return 0;}
     if(!eligible||!valid){historyReset();return 0;}
     if(now<0)now=detector.clock+dt;
     if(detector.push(now,-delta[1],dt)){
