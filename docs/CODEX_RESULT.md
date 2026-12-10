@@ -1,3 +1,11 @@
+# Runtime: M21er-r1 PASS
+
+- Run 20261210-123021 (VERIFIED-RUNTIME, keyboard). `WALLSPRINT_WS_GROUND_ENTRY=0` was set for this run only; the installed ini was restored to 1 afterwards.
+  - Same lamp-wall sprint as before.
+  - At 03:31:36.698 the climb over the top ended WS: `WS_GRAVITY_TEST restore test=1 reason=wr_top_vault held_ms=0`. The hero stood on the roof with world gravity.
+  - With W still held, a short vanilla WR on a higher wall part of the roof followed: 0xB467FD0 -> 0xB468CD0 -> idle, then the hold test=2 with n 0,0,1.
+  - The hero then stood on that wall at y 64.9, the old-path WS as designed (screenshot: camera turned 90 deg).
+
 # M21er-r1 - latch the WR -> top-climb change (the state moves on before the hold starts)
 
 - Run 20261210-121755 (VERIFIED-RUNTIME). Setup: keyboard; `WALLSPRINT_WS_GROUND_ENTRY=0` set in the installed ini for this test only, so that a sprint into the lamp wall gives the vanilla WR again.
