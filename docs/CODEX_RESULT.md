@@ -12,6 +12,15 @@
   - Log `transfer_no_wall ... action=half_retry n=... from=...`.
 - Not changed: the square guess itself. The probe point does not update while standing, so no probe normal could be confirmed at the ledge moment.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fe PASS.
+- Runtime (DLL 18:14, run 20261210-181444, keyboard, VERIFIED-RUNTIME): the 45 deg edge wrap did not recur in four tries, so `half_retry` was not triggered (no runtime proof yet).
+  - LB+A along the post face toward the chamfer corner stops at x -182.17 to -182.37 whenever the hero is at y 7.75-9.1, below the cornice. Seen three times this session.
+  - At y 6.1-7.1 it passes, and the walk re-pin moves to the chamfer.
+  - At the stop: the contact X+0x160 is empty while pushing (two reads). The probe X+0x1C0 mixes n 0,-1,0 (cornice underside), -0.71,0,0.71 (chamfer), 0.71,0,0.71 (a bevel facing +x) and -0.46,-0.76,0.46, so the walk re-pin (all 9 within 5 deg) never runs.
+  - D, W and S still move from there. The owner reads it as an obstacle at the corner. HYPOTHESIS: the cornice moulding round the post corner blocks the body.
+  - Open: auto-follow round that corner under the cornice (spec: <= 50 deg is automatic).
+- Stick tilt on the face (pre-existing, camera dependent, VERIFIED-RUNTIME): a held A on n 0,0,1 rose 2.7 m over 10 m (about 15 deg) in this run.
+  - In run 20261210-165702 (DLL 17:10, before M21fd) an LB+Shift+A on the lamp wall fell 3.4 m over 13 m.
+  - The M21fd forward stayed constant through four transfers here (0.024,-1,0 on the face, 0.025,-0.936,-0.351 on the slope), so the tilt is not an M21fd drift. The keyboard has no camera correction.
 
 # M21fd - a face transfer also turns the camera forward input (M21bf)
 
