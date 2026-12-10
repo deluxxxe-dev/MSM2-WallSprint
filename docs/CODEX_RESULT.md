@@ -9,6 +9,8 @@
 - Same run 18:03:42-46: RMB(LB)+W 1.5 s on the front face walked the hero up the face (y 9.34 -> 15.75; it is a tall billboard face, no edge reached).
   - Screenshot after it: the hero stands on the billboard, the billboard is the floor and the camera is level to it; W went along the camera forward.
   - CAMERA_MAP_CHECK logged 90 deg errors for all directions in that window (diagnostic not understood yet; the walk itself went forward).
+- Same run 18:04:33-38: RMB(LB)+W 3.5 s walked the hero to the billboard's top edge (y 33.5). There `ledge_request ... n=0,1,0`, then `world_up_end blend_ms=328`, then the hold ended (held 135.5 s).
+  - The hero stands on the roof ledge (y 33.0). Screenshot: upright, camera level.
 
 # M21ft-r4 - in-plane anchor for 0.8 s after a lifted walk-off pivot
 
