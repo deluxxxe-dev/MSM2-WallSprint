@@ -815,3 +815,5 @@ assert 'WS_FACE_REPIN event=groups best=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f caps
 print('M21fv PASS')
 assert 'else if (d[1] > 0.7f && std::fabs(gfEdgeN[1].load()) >= 0.3f) {' in code and 'why = "top_nonvertical_no_probe"' in code and 'event=top_nonvertical_probe' in code
 print('M21fw PASS')
+assert 'WS_FACE_EDGE_WRAP event=top_probe point=%.3f,%.3f,%.3f edge_p=%.3f,%.3f,%.3f groups=%s' in code
+print('M21fx PASS')

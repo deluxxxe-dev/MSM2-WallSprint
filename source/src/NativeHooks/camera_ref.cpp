@@ -4397,7 +4397,17 @@ bool ledgeWrap(std::uintptr_t requested) {
       if (tnLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_nonvertical_probe n=%.3f,%.3f,%.3f count=%d old=%.3f,%.3f,%.3f", m[0] / ml, m[1] / ml, m[2] / ml, bestC, no0[0], no0[1], no0[2]);
       for (int i = 0; i < 3; ++i) d[i] = m[i] / ml; }
     else why = "top_nonvertical_no_probe"; }
-  else if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0; } else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
+  else if (d[1] > 0.7f) { d[0] = 0; d[1] = 1; d[2] = 0;
+    // M21fx (diagnostic, run 20261211-051225 20:21:08.232, VERIFIED-RUNTIME): a top wrap from the cornice wall -0.707,0,0.707
+    // at y 14.2 had no top (game ground 13.4 m below after the turn) and the hero fell to the street. Log the probe groups
+    // at every top wrap to tell a real top (billboard roof, run 20261211-025612) from no top.
+    { float pb[30]; static std::atomic<unsigned> tgLogs{0};
+      if (gbAddr > 0x5F4 && tgLogs.load() < 40 && msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, pb, sizeof pb)) { tgLogs.fetch_add(1); char buf[400]; int at = 0;
+        for (int k = 0; k < 9 && at < 340; ++k) { const float* m = pb + 3 + 3 * k; int c = 0; bool dup = false;
+          for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) { ++c; if (j < k) dup = true; } }
+          if (!dup) at += std::snprintf(buf + at, sizeof buf - at, "%s%.3f,%.3f,%.3f:%d", at ? ";" : "", m[0], m[1], m[2], c); }
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=top_probe point=%.3f,%.3f,%.3f edge_p=%.3f,%.3f,%.3f groups=%s", pb[0], pb[1], pb[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load(), buf); } } }
+  else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
   if (why) { if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=%s", why); return false; }
   // M21fn (run 20261210-223810 13:42:51.997-53.534, VERIFIED-RUNTIME): an LB walk off the post chamfer -0.707,0,0.707 took
   // the square guess -0.707,0,-0.707 (the travel direction); the real face was -0.985,0,0.174 (35 deg). transfer_no_wall,
