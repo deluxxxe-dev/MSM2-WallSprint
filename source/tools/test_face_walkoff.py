@@ -39,7 +39,9 @@ int main(){
  assert(probe.contact(0.02f,-0.1f)==1&&probe.contact(0.01f,-0.1f)==0&&probe.contact(0.02f,0.1f)==0);
  assert(!probe.advance(10.19)&&!probe.advance(10.21));probe.observe(10.21);assert(probe.advance(10.21));assert(probe.contact(0.02f,-5)==2);
  float before=probe.before[0];wanted[0]=at[0]-1;probe.limit(at,wanted,normal);assert(wanted[0]<-1&&probe.before[0]==at[0]&&before>=at[0]);
- FaceWalkoff deep;deep.active=true;for(int i=0;i<10;++i)assert(deep.step(false,true,0,zero,0.016f,up,-1)==0&&deep.active);
+ FaceWalkoff early;early.active=true;for(int i=0;i<12;++i)assert(early.step(false,true,0,zero,0.016f,up,0)==0&&early.active); // M21fj: no quiet landing before 0.2 s
+ assert(early.step(false,true,0,zero,0.016f,up,0)==2);
+ FaceWalkoff deep;deep.active=true;for(int i=0;i<12;++i)assert(deep.step(false,true,0,zero,0.016f,up,-1)==0&&deep.active);
  assert(deep.step(false,true,0,zero,0.016f,up,0)==2);
  puts("PASS: M17 probe0.20s/0.10m budget preserves planar travel, +u contact rollback class and deep quiet-landing refusal");
  puts("PASS: M17 noisy0.1s windows detect within0.2s, steady6m/s/gaps refuse, continued world fall never repins");
