@@ -27,6 +27,9 @@
   - `pivot_start` -> `pivot_end camera_turn_calls=30` -> walk re-pin to -0.939,0,0.344 at 0.49 s -> 11 m along the side face.
   - The screenshot after the wrap shows the camera looking up the new side face. The wrap camera turn still works.
   - Run 20261210-191828: a mouse move gave `manual=18`, and the hold released for the mouse.
+- Walk directions with the hold (run 20261210-192431, VERIFIED-RUNTIME), keys held 1.2 s each in the order A D A D W S:
+  - Every move was 5.0-5.5 m at a constant 10.3-10.8 deg off the world axes; the second A/D pair repeated the first.
+  - The offset is the camera yaw left by the entry; the hold now keeps it constant instead of letting the follow turn it.
 
 # Analysis (no code change) - the walk direction on a face follows the camera yaw about the face normal
 
