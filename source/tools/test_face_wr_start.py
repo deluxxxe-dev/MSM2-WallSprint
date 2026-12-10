@@ -335,7 +335,7 @@ assert "bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D
 print("PASS: M21am LB wrap uses the walk direction and starts at the game's edge fall")
 assert "if (t >= 1.f && geWrapHold.load() && gbN[1] > 0.99f) {" in code
 assert 'gbEnd("wrap_world_up", now, true);' in code
-assert "} else if (t >= 1.f) {\n        if (gePivot.on.exchange(false))" in code and "\n        gbState = 2; gbStart = now;" in code   # M21ap: pivot end logged first
+assert "} else if (t >= 1.f) {\n        bool gePivotEndedNow = false;\n        if (gePivot.on.exchange(false))" in code and "\n        gbState = 2; gbStart = now;" in code   # M21ap: pivot end logged first
 print("PASS: M21an an LB wrap onto a world-up face ends the hold after the up blend")
 # M21ao: the game's dodge (roll state 0xB451430) during a face hold counts as a B tap (keyboard dodge included).
 assert 'if (nr == 0xB451430 && br != 0xB451430 && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {' in code
@@ -803,3 +803,5 @@ assert 'event=pivot_start source=walkoff' in code and 'if(std::fabs(n0[1])>=0.3f
 print('M21fs PASS')
 assert '-sm*gePivot.lift*gePivot.from[i]' in code and 'gePivot.lift=0.5f;' in code and 'gePivot.k[i]=gfWrap.p[i]-gfWrap.dir[i]*back-so*n0[i];' in code and code.count('gePivot.lift = 0.f;')==2
 print('M21ft PASS')
+assert 'event=pivot_ground_plane ground_h=%.3f' in code and 'gePivotEndedNow = gePivot.lift > 0.f;' in code
+print('M21ft-r2 PASS')

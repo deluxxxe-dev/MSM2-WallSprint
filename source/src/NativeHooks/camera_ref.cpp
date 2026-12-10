@@ -5317,8 +5317,17 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu", (unsigned long long)(now - gbBlendStart));
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
-        if (gePivot.on.exchange(false)) { msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu camera_turn_calls=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart), (unsigned long long)camWrapTurnCalls.load());
+        bool gePivotEndedNow = false;
+        if (gePivot.on.exchange(false)) { gePivotEndedNow = gePivot.lift > 0.f; msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu camera_turn_calls=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart), (unsigned long long)camWrapTurnCalls.load());
           geSettleRefusals.store(0); geSettleShift.store(0.f); geSettleStartMs.store(GetTickCount64()); geSettleUntilMs.store(GetTickCount64() + 20000); }
+        // M21ft-r2 (run 20261211-020118 17:07:02.308-03.1, VERIFIED-RUNTIME): after the walk-off pivot off the cornice underside
+        // the game's ground along the new gravity was 1.00 m away (flag 2): the real front face lies further in than the pivot
+        // end. The hold plane sat on the hero, so the hold counted him as landed, passed the game's world fall (28 m/s, in the
+        // new face plane) through as walking and he slid 4.6 m down. When a pivot ends in the air with the game's ground
+        // 0.15-1.5 m away, the hold plane is put on that ground, so the hold starts as a face fall onto it.
+        if (gePivotEndedNow && gbAddr > 0x5F4) { std::uint8_t fl = 0xFF; float gh = -1.f; msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1); msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4);
+          if (fl == 2 && std::isfinite(gh) && gh > 0.15f && gh < 1.5f) { for (int i = 0; i < 3; ++i) gbPlane[i] -= gh * gbN[i]; gbPlaneStandoff = 0.f;
+            msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_ground_plane ground_h=%.3f flag=2 plane=%.3f,%.3f,%.3f", gh, gbPlane[0], gbPlane[1], gbPlane[2]); } }
         gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");

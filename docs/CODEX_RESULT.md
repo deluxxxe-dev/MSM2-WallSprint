@@ -1,3 +1,11 @@
+# M21ft-r2 - after a lifted walk-off pivot, the hold plane goes onto the game's ground
+
+- Run 20261211-020118 17:07:00-03 (VERIFIED-RUNTIME, DLL 02:01 with M21ft-r1): `pivot_start source=walkoff k=-166.521,8.842,119.871 back_m=0.42`, then `pivot_end edits=66`, then `GRAVITY_TEST start n=-0.008,0,1.000`.
+  - At the hold start the game's ground along the new gravity was still 1.00 m away (flag 2; earlier runs 1.35/1.37 with the end 0.35 m further out). The real front face lies ~1 m in from the pivot end.
+  - The hold plane sat on the hero, so the hold counted him as landed (WALL_LANDED). It passed the game's world fall (28 m/s, in the new face plane) through as walking, and he slid 4.6 m down.
+- Change (one): when a lifted (walk-off) pivot ends with the game in the air (flag 2) and its ground 0.15-1.5 m away, the hold plane is put on that ground (`pivot_ground_plane`). The hold then starts as a face fall onto it (the face fall ignores the game's displacement).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ft-r2 PASS (the M21ap assert was updated).
+
 # M21ft-r1 - walk-off pivot corner at the pulled-back edge, lift 0.5 m
 
 - Run 20261211-014412 16:50:05-08.6 (VERIFIED-RUNTIME, DLL 01:44 with M21ft, keyboard): same LB route.
