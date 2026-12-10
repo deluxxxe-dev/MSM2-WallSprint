@@ -8,6 +8,9 @@
   - The M21fg-r1 3 s stuck-fall cancel stays as a safety net. Here it worked as written: the hero did not stay stuck.
 - Open again: walking out from the slope under the flat underside leaves the game in its landing (run 20261210-192653). The probe X+0x1C0 cannot tell whether the hero stands on the held face there.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fg-r2 PASS, M21fg-r1 PASS.
+- Runtime (DLL 20:19, run 20261210-202022, VERIFIED-RUNTIME): post entry, then the W re-pin onto the cornice slope.
+  - The hero stood there 8 s without input: 25 `fall_refused`, no `stuck_cancel`, game idle 0xB4595E0. The slope stand works again.
+  - Seen: the hero crept 0.85 m up/out along the slope in those 8 s (y 8.60 -> 8.96, z 115.45 -> 116.22). Not followed up yet.
 
 # M21fg - the M21ew fall refusal needs the ground under the feet to be the held face
 
