@@ -6,7 +6,9 @@
   - Gravity: the new face normal (0,0,1); the two turns (slope -> underside 69.5 deg, underside -> front 90 deg) add up to 160 deg from the slope.
   - Camera: the setter's reference row 1 is -0.002,0,1.000 (the camera up equals the new face up). WRAP_FWD turned cam_up through -0.818,0.575.
   - Not judged on screen: the screenshots after the turn show tree foliage around the camera (the hero is hidden).
-- Open: walking on from the front face (W/A/S/D) and an LB wrap onto the cornice top are not tested yet.
+- Same run 18:03:42-46: RMB(LB)+W 1.5 s on the front face walked the hero up the face (y 9.34 -> 15.75; it is a tall billboard face, no edge reached).
+  - Screenshot after it: the hero stands on the billboard, the billboard is the floor and the camera is level to it; W went along the camera forward.
+  - CAMERA_MAP_CHECK logged 90 deg errors for all directions in that window (diagnostic not understood yet; the walk itself went forward).
 
 # M21ft-r4 - in-plane anchor for 0.8 s after a lifted walk-off pivot
 

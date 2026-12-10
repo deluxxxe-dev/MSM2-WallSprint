@@ -37,6 +37,12 @@ Later on 2026-12-10 (M21ff-M21fh, commits 0224fb4..9a552fd):
 - M21fl: on a downward-facing face (up.y < -0.2) the game's world-down push is not a face-fall contact. With LB the fall goes on to the ledge wrap; without LB the hold ends like B. Before, the hero rose ~25 m in 1.7 m contact steps off the cornice underside edge. Built; runtime pending.
 - M21fm: the walk re-pin uses the majority probe normal (>= 4 of 9, larger than any other group) for the post 45 deg chamfer corner stop. Runtime pending.
 
+Later on 2026-12-11 (M21fo-M21ft-r4, owner: with LB a turn may exceed 90 deg; after it gravity under the feet, camera level):
+- M21fo/fp: with LB the walk re-pin takes any stable probe surface (no angle cap); transfers arm the camera turn. VERIFIED-RUNTIME (slope -> underside 67-69.5 deg).
+- M21fq/fr: LB edge wrap direction from the recent pinned positions / only from the current face; on non-vertical faces the wrap direction is put in the face plane. VERIFIED-RUNTIME.
+- M21fs/ft/-r1..r4: walk-off pivot from non-vertical faces (corner at the pulled-back edge, end lifted 0.5 m), hold plane on the game's ground, no carried takeoff speed, in-plane anchor 0.8 s. VERIFIED-RUNTIME: underside -> billboard front face held 20+ s, camera level to the face (screenshot), W walks forward.
+- Test helper: relaunch.sh hovers save slot 1 before Enter (an empty slot had started a new game in slot 6, slot6-autosave.save 2026-12-11 01:06; slot 1 untouched; slot 6 left as is).
+
 Open (code):
 - Post corner under the cornice (M21fm targets it): LB+A along the post face stops at x -182.2 when the hero is at y 7.75-9.1. The probe there mixes the cornice, chamfer and bevel normals, so no re-pin runs, and the contact is empty. Reproduction depends on the camera yaw.
 - Added later on 2026-12-10, built but not runtime-triggered yet:
