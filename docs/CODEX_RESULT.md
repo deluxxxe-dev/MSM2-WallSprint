@@ -1,6 +1,6 @@
 # R4 zip distance: vanilla reference measured (no code change)
 
-- Vanilla air zip on a roof, run 20261210-161639 (VERIFIED-RUNTIME, 18 ms external reads of the hero transform +0x30, keyboard W + Space + Space):
+- Vanilla air zip on a roof, run 20261210-161731 (VERIFIED-RUNTIME, 18 ms external reads of the hero transform +0x30, keyboard W + Space + Space):
   - Horizontal speed 7.4 m/s at the jump, then 15.3 / 16.0 / 16.1 m/s in the three 0.465 s spans after the zip, with no decay until the hero left the roof.
   - Vertical +4.5 m/s, then falling.
 - MOD face zip: 18 m/s along the face with exponential decay (tau 0.5 s, `faceAirStep`), plus the walk velocity.
