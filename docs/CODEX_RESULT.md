@@ -1,3 +1,17 @@
+# Runtime: the post "chamfer" is the underside of a cornice (geometry item resolved)
+
+- 20261210-121008 (VERIFIED-RUNTIME, external read of the mover at rest):
+  - Sequence: post base face n 0,0,1 → walk re-pin onto n 0,-0.391,0.920 → W on → stop. The game then swapped fall/landing about 70 times per second.
+  - Hero (-150.72, 10.29, 117.08).
+  - Contact X+0x160 (-150.72, 9.00, 118.23), normal X+0x16C (0, 1, 0): an upward floor 1.3 m below and 1.15 m outward.
+  - Ground height 9999999, air flag 0x102.
+  - Reading: the 23 deg "chamfer" faces downward. It is the underside of a cornice that sticks out above the base face, and its outer edge leads (about 113 deg, convex) onto the cornice top at y 9.0.
+  - Walking past that edge without LB kept the hero pinned on the extended underside plane. The plane's gravity (0, +0.391, -0.920) has an upward part, so the hero hovered 1.3 m above the cornice top with no ground along gravity. M21dd then ended WS like B.
+- 20261210-120716: the same route ended in `hang_cancel_like_b` 5.4 s after the transfer. The hero was 2.4 m from the base face, so the M21en/M21es way back (1 m) did not apply.
+- Still open (design): what WS should do when the hero walks past a convex edge without LB onto a plane whose gravity points partly up.
+  - Today: pinned on the virtual plane, then the safety cancel.
+  - Spec reading (M21cr): gravity unchanged, so a face-gravity walk-off. That would carry the hero up and into the wall above the cornice.
+
 # M21et - a slightly negative ground height at the transfer check counts as a wall
 
 - Run 20261210-115429 (VERIFIED-RUNTIME, post base face n 0,0,1).
