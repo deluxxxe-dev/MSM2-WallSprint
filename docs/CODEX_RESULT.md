@@ -1,3 +1,14 @@
+# M21gb - top edge with a side face in the probe is a side wrap (M21ga runtime PASS)
+
+- Run 20261211-070356 22:09:35-48 (VERIFIED-RUNTIME, DLL with M21ga; cwall.sh: slope, then LB, then A until the cornice wall re-pin, then W).
+  - Path: underside -> bevel -> cornice wall -0.707,0,0.707 (y 11.6), then a top wrap at y 14.1.
+  - `world_up_no_top ground_h=13.541 ... action=set_back_face p=-189.295,14.131,111.917`: the hero went onto the billboard chamfer face 1.47 m behind and stayed in WS (M21ga works).
+  - 22:09:42.115: moving up-left (dir 0.712 up) past the left corner of that face, the edge was again taken as a top, although the probe held 9x the side face -0.985,0,0.174.
+    World up found no top (14.3 m), and the way back dropped the hero 4.5 m along the face to a landing re-pin on -0.985,0,0.174 (y 11.2). WS stayed; W then climbed on to y 21.9.
+- Change (one, M21gb): at a top edge, a side group in the probe (as in M21fn: >= 3 matching, > 15 deg from the old face, horizontal, along the horizontal travel > 0.3) makes it a side wrap onto that face (`top_side_probe`).
+  - A straight-up top with only a parallel face behind (billboard) still goes to world up.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gb PASS; walkoff tests PASS.
+
 # M21ga - no top but a set-back parallel face: transfer onto it
 
 - Run 20261211-064552 21:52:16-21 (VERIFIED-RUNTIME): from the side face (-0.985,0,0.174, y 13.2) LB+W climbed onto -0.707,0,0.707 and on to y 25.

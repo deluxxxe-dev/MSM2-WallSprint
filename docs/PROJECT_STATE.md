@@ -46,6 +46,7 @@ Later on 2026-12-11 (M21fo-M21ft-r4, owner: with LB a turn may exceed 90 deg; af
 - RMB+A not moving: explained. The game was not in front (`WS_KEYBOARD_LB down=0 src=both`); kbseq.ps1 now re-fronts it and centres the cursor.
 - M21fw: from a non-vertical face, up-travel at an edge no longer guesses world up (it fell 7 m from the cornice bevel); it takes a probe normal or does not wrap. Not runtime-verified yet.
 - M21fy: a top wrap with no top (game ground > 1.5 m after the world-up blend) goes back to the old face and holds that edge for 3 s (cornice wall top at the chamfer fell 13 m before). Not runtime-verified yet.
+- M21fy-r1/r2, M21ga, M21gb: top wraps check the game ground after the world-up blend (> 5 m = no top). With no top the hero goes onto a parallel set-back face from the top probe, else back to the face walked on, and holds that edge. A side face in the probe at a diagonal top edge makes it a side wrap. M21ga VERIFIED-RUNTIME; billboard top unchanged (VERIFIED-RUNTIME); M21gb not yet.
 - M21fv diagnostic for the wrong-facing re-pin n=0.672,-0.018,0.740 at the post chamfer corner (y 7.74). Groups not captured yet.
 - Test helper: relaunch.sh hovers save slot 1 before Enter (an empty slot had started a new game in slot 6, slot6-autosave.save 2026-12-11 01:06; slot 1 untouched; slot 6 left as is).
 

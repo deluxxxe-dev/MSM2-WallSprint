@@ -4423,7 +4423,20 @@ bool ledgeWrap(std::uintptr_t requested) {
           for (int k = 0; k < 9; ++k) { const float* m = pb + 3 + 3 * k; if (m[0] * on[0] + m[1] * on[1] + m[2] * on[2] >= 0.996f) ++par; }
           const float back = (gfEdgeP[0].load() - pb[0]) * on[0] + (gfEdgeP[1].load() - pb[1]) * on[1] + (gfEdgeP[2].load() - pb[2]) * on[2];
           if (par >= 5 && std::isfinite(back) && back > 0.3f && back < 4.f) { for (int i = 0; i < 3; ++i) { geSetBackP[i].store(pb[i]); geSetBackN[i].store(on[i]); } geSetBackMs.store(GetTickCount64()); }
-          else geSetBackMs.store(0); } } } }
+          else geSetBackMs.store(0);
+          // M21gb (run 20261211-070356 22:09:42.115, VERIFIED-RUNTIME): moving up-left (dir 0.712 up) past the left corner of a
+          // face, the edge was taken as a top although the probe held 9x the side face -0.985,0,0.174; world up found no top
+          // and the way back dropped the hero 4.5 m. A side group as in M21fn (>= 3, not within 15 deg of the old face,
+          // horizontal, along the horizontal travel > 0.3) now makes it a side wrap onto that face.
+          const float tdx = gfEdgeDir[0].load(), tdz = gfEdgeDir[2].load(), tdl = std::hypot(tdx, tdz); int sb = -1, sc = 0;
+          if (tdl > 0.2f) for (int k = 0; k < 9; ++k) { const float* m = pb + 3 + 3 * k; const float ml = std::hypot(m[0], m[1], m[2]);
+            if (!(ml > 0.98f && ml < 1.02f) || std::fabs(m[1]) >= 0.3f) continue;
+            if (m[0] * on[0] + m[1] * on[1] + m[2] * on[2] > 0.966f || (m[0] * tdx + m[2] * tdz) / tdl <= 0.3f) continue;
+            int c = 0; for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) ++c; }
+            if (c > sc) { sc = c; sb = k; } }
+          if (sb >= 0 && sc >= 3) { const float* m = pb + 3 + 3 * sb; const float hl = std::hypot(m[0], m[2]);
+            d[0] = m[0] / hl; d[1] = 0.f; d[2] = m[2] / hl; geSetBackMs.store(0);
+            static std::atomic<unsigned> tsLogs{0}; if (tsLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_side_probe n=%.3f,0,%.3f count=%d", d[0], d[2], sc); } } } } }
   else if (d[1] < -0.7f) why = "downward"; else { d[1] = 0; float h = std::hypot(d[0], d[2]); if (h > 0.3f) { d[0] /= h; d[2] /= h; } else why = "no_direction"; }
   if (why) { if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=%s", why); return false; }
   // M21fn (run 20261210-223810 13:42:51.997-53.534, VERIFIED-RUNTIME): an LB walk off the post chamfer -0.707,0,0.707 took
