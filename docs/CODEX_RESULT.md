@@ -1,3 +1,15 @@
+# Finding (no code change): slow walk on the cornice underside
+
+- Run 20261210-162340 07:28:20-07:30:15 (VERIFIED-RUNTIME, topost2 + face.py + Shift+W, walk re-pin onto n -0.002,-0.351,0.936):
+  - RMB+W with the camera toward the building: loco 0xB4519A0, no position change in 3 s.
+  - W after a +88 deg camera turn: 0.38 m in 1.5 s (Forward 0.999,0.041,0.018). W after turning back: 0.20 m.
+  - The game's own speed was 5.80 m/s (`GROUND_TURN_RATE mean_speed`), but its steps were 0.01-0.02 m in the plane with +-0.03-0.10 m along the normal per call (`FACE_MOVE_SAMPLE`).
+  - External read (memsamp, 0.1 s): contact X+0x160/+0x16C 0,0,0 (nothing pushed against), ground_h 0.085-0.105, flags 01010000.
+  - No `FALL_UNDO`, no `OVERHANG` refusal during the walk.
+- HYPOTHESIS: the game's own move/collision step is what stops the walk on a face whose gravity has an upward world part. Nothing in the MOD logs shows a refusal or undo.
+- M21ef (LB straight down onto the panel underside) could not be retried from here: the walk does not reach the underside's outer edge.
+- Next: read the game step (mover +0x600 / walk frame) per frame while walking there, or test a steeper downward face.
+
 # R4 zip distance: vanilla reference measured (no code change)
 
 - Vanilla air zip on a roof, run 20261210-161731 (VERIFIED-RUNTIME, 18 ms external reads of the hero transform +0x30, keyboard W + Space + Space):
