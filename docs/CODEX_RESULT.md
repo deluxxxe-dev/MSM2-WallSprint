@@ -9,6 +9,7 @@
   - Logs: `OVERHANG event=fall_refused` (flag 0-2, ground_h -0.15..0.11), `event=walkoff_wait` (ground_h 0.04-0.07).
   - The pulses walked him past the underside's far edge. The game's ground was gone (9999999), so the stuck-fall cancel ended WS at 05:07:55.938 (`cancel_like_b`), and he landed on the cornice top at y 9.0.
   - That end is the existing no-LB convex-edge behavior (the open owner question), not M21ew.
+- Visual check, run 20261210-145007 (06:06:00.150, n -0.002,-0.351,0.936): the hero stands upright on the dark soffit with the camera behind him (screenshot, no fall pose).
 - Before M21ew, the same face hung within 1-5 s in all 16 recorded entries.
 
 # M21ew-r2 - on a downward-facing face with the game's ground near, the walk-off waits
