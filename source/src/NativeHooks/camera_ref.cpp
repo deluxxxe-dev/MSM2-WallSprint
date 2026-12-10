@@ -2853,6 +2853,17 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   // loop every 140 ms, then the M21df release and the M21dd hang cancel ended WS and the hero dropped 10 m (the owner's
   // "drops off at an empty spot"). The same settle now also runs outside the landing window when the pinned hero has
   // been in that gap (flag 2, 0.05-0.6 m) for 200 ms in the fall, landing or landing-move state.
+  // M21fg-r1 (run 20261210-194520 10:50:19.9-10:52:30, VERIFIED-RUNTIME): with the M21fg fall let through under the flat
+  // cornice underside, the game stayed in its fall 0xB44E0B0 for 2+ min while the pinned hold undid its world-down steps
+  // (FALL_UNDO speed_over_9, fall speed ~40, fall_blocked 1); the hero did not move and S/W/A/D moved it < 0.01 m. The
+  // M21dd hang cancel only sees fall/landing swaps. A pinned hold whose game stays in its fall for 3 s with the hero moving
+  // < 0.3 m is now cancelled like B (the owner's own way out of a stuck hold).
+  { static double fsSince=0; static float fsP[3]{}; static std::atomic<unsigned> fsLogs{0};
+    if(gfPinnedNow.load()&&!gfFaceAirNow.load()&&!gfL.walkoff.active&&c==0xB44E0B0){
+      if(fsSince==0||std::hypot(q[0]-fsP[0],q[1]-fsP[1],q[2]-fsP[2])>=0.3f){fsSince=now;for(int i=0;i<3;++i)fsP[i]=q[i];}
+      else if(now-fsSince>=3.0){ fsSince=0; wgiBTaps.fetch_add(1);
+        if(fsLogs.fetch_add(1)<20) msm2::writeLog("WS_FACE_PINNED_FALL event=stuck_cancel ms=3000 n=%.3f,%.3f,%.3f action=cancel_like_b",n[0],n[1],n[2]); } }
+    else fsSince=0; }
   static double gapSince=0;
   if(!window&&gfPinnedNow.load()&&!gfFaceAirNow.load()&&!gfL.walkoff.active&&(c==0xB44E0B0||c==0xB459DD0||c==0xB44FD00)&&gbAddr>0x5F4&&dt>0.f&&dt<0.1f){
     float gh=-1.f; std::uint8_t gf=0; msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);

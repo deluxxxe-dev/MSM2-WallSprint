@@ -773,3 +773,5 @@ assert '!(gbAirCam.load(std::memory_order_relaxed) && camFaceAirNow())) angleHol
 print('M21ff PASS')
 assert 'event=fall_allowed reason=ground_not_held_face probe_same=%u' in code and 'M21fg (run 20261210-192653' in code
 print('M21fg PASS')
+assert 'WS_FACE_PINNED_FALL event=stuck_cancel ms=3000' in code and 'M21fg-r1 (run 20261210-194520' in code
+print('M21fg-r1 PASS')

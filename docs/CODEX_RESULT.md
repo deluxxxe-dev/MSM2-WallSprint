@@ -6,6 +6,14 @@
   - The M21ew-r2 walk-off wait is unchanged.
 - To check at runtime: the M21ew underside stand (the probe sees the held underside) must still be refused and stay stable; the concave case should leave the landing.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fg PASS.
+- M21fg runtime (DLL 19:44, run 20261210-194520 10:49:40-10:53, VERIFIED-RUNTIME), post entry at y 8.73, W re-pin onto the cornice slope n -0.002,-0.351,0.936:
+  - The M21ew underside stand did not reach the refusal here (1 `walkoff_wait`, 0 `fall_refused` while standing on the slope).
+  - A second W took the hero 1.5 m out under the flat underside (z 116.24 -> 117.74, y +0.03). `fall_allowed reason=ground_not_held_face probe_same=0` (2 logs), then the landing refusal's `stuck_release` (1.5 s) let the fall through.
+  - Worse than before: the game stayed in its fall for 2+ min while the pinned hold undid its world-down steps (`FALL_UNDO speed_over_9`, fall speed ~40, `fall_blocked=1`). S/W/A/D moved the hero < 0.01 m; before M21fg, D still moved it 0.6 m.
+- M21fg-r1 (one change, safety net): a pinned hold whose game stays in its fall for 3 s with the hero moving < 0.3 m is cancelled like B. Log: `WS_FACE_PINNED_FALL event=stuck_cancel`.
+  - The M21dd hang cancel only sees fall/landing swaps.
+  - Open: the root cause, the walk out from the slope along the concave underside, is not fixed.
+  - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fg-r1 PASS.
 
 # Finding (no code change) - stuck in the landing state against the flat cornice underside (concave 67 deg, no LB)
 
