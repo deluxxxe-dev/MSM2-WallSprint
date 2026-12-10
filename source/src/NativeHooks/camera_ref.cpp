@@ -4316,12 +4316,18 @@ bool faceLandFallRefuse(std::uintptr_t requested) {
 bool crawlEntryRefuse(std::uintptr_t requested) {
   if (requested != wrRequestImage + 0xB4635E0 || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) return false;
   const auto now = GetTickCount64(); const auto hs = geHoldStartMs.load();
-  if (!(now < geVetoUntilMs.load() || (hs && now - hs < 1000))) return false;
+  // M21eq-r5 (run 20261210-103201 01:34:35.979-36.733, VERIFIED-RUNTIME): after the gravity turned the game still asked for
+  // the crawl start every frame (150 refusals in 0.75 s) while the hero walked up the face standing (y 1.7 -> 3.5, ~4.5 m/s);
+  // at the cap the crawl was allowed and the hero fell off the face (release 37.031). On the face in the game's own
+  // run/idle (0xB4519A0 / 0xB4595E0) the crawl start is refused without a cap (stuckStateStep still cancels a stall).
+  const std::uintptr_t st = gHeroClassStateRva.load();
+  const bool onFaceLoco = gfOn.load() && (st == 0xB4519A0 || st == 0xB4595E0);
+  if (!(onFaceLoco || now < geVetoUntilMs.load() || (hs && now - hs < 1000))) return false;
   static std::uint64_t winMs = 0; static unsigned refused = 0; static std::atomic<unsigned> logs{0};
   if (!winMs || now - winMs > 2500) { winMs = now; refused = 0; }
-  if (refused >= 150) return false;
+  if (refused >= 150 && !onFaceLoco) return false;
   ++refused;
-  if (refused == 1 || refused == 150) { if (logs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=crawl_refused_entry n=%u state=0x%llx hold_ms=%lld", refused, (unsigned long long)gHeroClassStateRva.load(), hs ? (long long)(now - hs) : -1ll); }
+  if (refused == 1 || refused % 150 == 0) { if (logs.fetch_add(1) < 60) msm2::writeLog("WS_GROUND_ENTRY event=crawl_refused_entry n=%u state=0x%llx on_face=%u hold_ms=%lld", refused, (unsigned long long)st, unsigned(onFaceLoco), hs ? (long long)(now - hs) : -1ll); }
   return true;
 }
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {

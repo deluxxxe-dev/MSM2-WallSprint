@@ -1,3 +1,14 @@
+# M21eq-r5 - no cap on the crawl refusal while the hero runs or idles on the face
+
+- M21eq-r4 runtime 20261210-103201 (VERIFIED-RUNTIME): from the street the crawl context now reads right
+  (`crawl_context p=-150.031,2.001,199.533 n=0.002,0.000,1.000`) and the `crawl_contact` entry started with standoff
+  0.449 (01:34:35.980). r4 offsets: VERIFIED-RUNTIME. After the gravity turned (36.301) the game asked for the crawl
+  start every frame (150 refusals in 0.75 s) while the hero walked up the face standing (y 1.7 -> 3.5); at the cap the
+  crawl was allowed (36.733) and the hero fell off the face (`WS_FACE_FALL event=release` 37.031). far_plane did not fire.
+- Change (one): while the face gravity is on and the game is in its run/idle (0xB4519A0 / 0xB4595E0) the crawl start is
+  refused without a cap; the log line repeats every 150 refusals with `on_face=1`.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21eq-r5 PASS.
+
 # M21eq-r4 - far request planes are dropped; crawl context offsets fixed
 
 - M21eq-r3 runtime 20261210-101923 (VERIFIED-RUNTIME, same ledge sprint): the first crawl request was refused and its
