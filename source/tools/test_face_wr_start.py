@@ -737,9 +737,11 @@ print('M21eq-r4 PASS')
 assert 'const bool onFaceLoco = gfOn.load() && (st == 0xB4519A0 || st == 0xB4595E0 || st == 0xB459DD0 || st == 0xB44FD00);' in code and 'if (refused >= 150 && !onFaceLoco) return false;' in code
 print('M21eq-r5 PASS')
 print('M21eq-r6 PASS')
-assert '((debounceEvent&2)||jumpEnd||forceHold) && gHeroClassStateRva.load() == 0xB4507C0) {' in code and 'gbEnd("wr_top_vault", now, true);' in code
+assert '((debounceEvent&2)||jumpEnd||forceHold) && gWrTopVaultMs.load() && GetTickCount64() - gWrTopVaultMs.load() < 2000) {' in code and 'gbEnd("wr_top_vault", now, true);' in code
 print('M21er PASS')
 assert 'bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs) {' in code and 'if (faceWayBack(hp, tms, 8000)) {' in code and 'faceWayBack(hp,ms,3000)' in code and 'WS_FACE_FALL event=no_ground_way_back' in code
 print('M21es PASS')
 assert 'const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax);' in code
 print('M21et PASS')
+assert 'if (br == 0xB467FD0 && nr == 0xB4507C0) gWrTopVaultMs.store(GetTickCount64());' in code
+print('M21er-r1 PASS')

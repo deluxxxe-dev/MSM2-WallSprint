@@ -2169,6 +2169,8 @@ struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},d
 // standoff above the edge, along the blended up: the hero turns round the edge like on the ground.
 struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}, so0{}, back{}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
 struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0}; } geGroundWalk; std::atomic<unsigned> geGroundWrapLogs{0};
+// M21er-r1: time of the last game change WR 0xB467FD0 -> climb over the top 0xB4507C0.
+std::atomic<std::uint64_t> gWrTopVaultMs{0};
 std::atomic<std::uint64_t> geHoldStartMs{0};std::atomic<float> geRefN[3]{},geRefP[3]{};std::atomic<unsigned> geRefSeq{0},geRefLogs{0};std::atomic<bool> geTransfer{false};std::atomic<unsigned> geTransferRefused{0};constexpr float kSameFaceCos=0.9396926f,kSameFacePlane=0.6f;
 std::atomic<bool> stopEndReady{false};std::atomic<bool> stopHopRun{false};std::atomic<unsigned> stopDebounceLogs{0};
 StopDebounce stopDebounce;
@@ -4602,6 +4604,7 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
     // M21u: state of the hero-class machine (the source of WS_FACE_STATE_CHANGE); the owner-filtered gHeroStateRva did not
     // show the air state at the face-jump landing in log 20261128-225853 (no WS_FACE_JUMP_HOLD event in 23 jumps).
     if (now70 != before) { std::uintptr_t nr = wrRequestRva(now70), br = wrRequestRva(before); gHeroClassStateRva.store(nr);
+      if (br == 0xB467FD0 && nr == 0xB4507C0) gWrTopVaultMs.store(GetTickCount64());
       if (nr == 0xB44F0A0) { gJumpEntryTick.store(gfTickNo.load()); lcAirStart(machine); } else if (br == 0xB44F0A0) lcAirEnd(nr); 
       // M21ao (owner 2026-12-08 R1, log 20261208-072039): with the keyboard the dodge never reached the MOD (pad B only), so the
       // face could not be cancelled. The hero class machine enters 0xB451430 at each dodge (HYPOTHESIS: HeroStateRoll, its
@@ -5140,7 +5143,10 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       else { msm2::writeLog("WS_GRAVITY_TEST ws_again test=%u n=%.3f,%.3f,%.3f", gbTests, n[0], n[1], n[2]); }
       gbState = 1; }
     (void)l3Press;   // M10z (owner 2026-11-08): the L3 gravity lock is cancelled; every WS gravity is now kept (see below)
-  } else if (gbState == 1 && !wsNow && ((debounceEvent&2)||jumpEnd||forceHold) && gHeroClassStateRva.load() == 0xB4507C0) {
+  } else if (gbState == 1 && !wsNow && ((debounceEvent&2)||jumpEnd||forceHold) && gWrTopVaultMs.load() && GetTickCount64() - gWrTopVaultMs.load() < 2000) {
+    // M21er-r1 (run 20261210-121755 03:19:07.890-08.320, VERIFIED-RUNTIME, ground entry off): WR -> 0xB4507C0 at 07.890, then
+    // 0xB454950 at 08.212 before the hold started (08.320), so the state check missed it. The WR -> climb change is latched
+    // (2 s). 0xB4507C0 also follows a street obstacle vault 0xB441FF0 (run 121514 03:16:38.919-39.328), so only the change from WR counts.
     // M21er (run 20261210-095356 00:56:18-29, VERIFIED-RUNTIME): an old-path WS (vanilla WR up the lamp wall, test 1) ended
     // with the game's climb over the top edge 0xB4507C0 (y 61 -> 65.5); the hold then started with the wall normal as
     // gravity and the hero stood on the roof under sideways gravity until a perch ended it (M21el). A WR that ends by

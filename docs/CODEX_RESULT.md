@@ -1,3 +1,15 @@
+# M21er-r1 - latch the WR -> top-climb change (the state moves on before the hold starts)
+
+- Run 20261210-121755 (VERIFIED-RUNTIME). Setup: keyboard; `WALLSPRINT_WS_GROUND_ENTRY=0` set in the installed ini for this test only, so that a sprint into the lamp wall gives the vanilla WR again.
+  - 03:19:04.470: WR 0xB467FD0, `GRAVITY_TEST armed`.
+  - 07.890: 0xB4507C0 (climb over the top).
+  - 08.212: 0xB454950.
+  - 08.320: `GRAVITY_TEST start` (hold with the wall normal). The hero then stood pinned at y 59.3.
+  - M21er missed it: by the time the hold started, the current state was no longer 0xB4507C0.
+- Also seen (20261210-121514 03:16:38.919-39.328): 0xB441FF0 -> 0xB4507C0 after a street obstacle vault. So 0xB4507C0 is not only the WR top climb.
+- Change (one): the change WR 0xB467FD0 -> 0xB4507C0 is latched (`gWrTopVaultMs`). A hold start within 2 s of it ends WS (`wr_top_vault`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21er-r1 PASS.
+
 # Runtime: the post "chamfer" is the underside of a cornice (geometry item resolved)
 
 - 20261210-121008 (VERIFIED-RUNTIME, external read of the mover at rest):
