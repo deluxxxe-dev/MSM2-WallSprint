@@ -1,3 +1,12 @@
+# Analysis (no code change): corner fall pose and the side-edge plane creep
+
+- Corner fall pose, run 20261209-221132 13:13:44.509-45.185 (VERIFIED-RUNTIME, LB side walk round the 45 deg post chamfer):
+  - 0.19 s: the game entered its fall with no state request (nothing to refuse) until the walk re-pin transfer (44.697).
+  - 0.33 s: the transfer blend.
+  - 0.15 s: after the blend the hero was still 0.737 m off the new plane (ground_h 0.828, flag 2) until the landing move 0xB44FD00 (45.185).
+  - Total 0.68 s of fall pose. Shortening it needs either an earlier re-pin (before the game's ground ends) or a blend that ends on the new plane; neither is changed yet.
+- Side-edge creep, run 20261210-160309 07:04:43-57 (VERIFIED-RUNTIME): the 0.05 m plane steps after `chain_cap` come from the M13 plane follow. It moves the plane 25 % of the hero's distance per frame after five quiet frames, so it only follows the hero, who sank in during each fall/landing swap. The cause is the swap itself; M21fa now ends such a hang within about 3 s.
+
 # M21fa - the hang detector also counts slow swap bursts
 
 - Run 20261210-160309 07:04:43-56.964 (VERIFIED-RUNTIME, the M21ez corner landing):
