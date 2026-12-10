@@ -1,3 +1,12 @@
+# M21fo - with LB held, the walk re-pin also takes 50-90 deg
+
+- Run 20261210-230108 14:07:07-16 (VERIFIED-RUNTIME, DLL 22:53, keyboard): post entry onto the cornice slope (n 0,-0.351,0.936), then RMB(LB)+W 1.5 s.
+  - The game slid the hero 1.75 m out along the flat underside (z 116.21 -> 117.97, y ~8.96).
+  - M21fh capped the flag-1 plane steps (`flag1_cap total=0.640`, first runtime trigger). The hero then stood under the underside in the M21ew `walkoff_wait` (ground_h -0.37, flag 1), probe 8x 0,-1,0.
+  - No LB wrap ran: the blocked wrap needs the hero blocked (it was sliding), and the walk re-pin stops at 50 deg (the turn is 67 deg).
+- Change (one): in walk mode, a stable probe surface 50-90 deg from the hold is taken while LB is held (owner spec: near right angles only with LB). Without LB the 50 deg limit stays; landing re-pins are unchanged.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fo PASS.
+
 # M21fn - side ledge wrap target from the probe when it sees the next face
 
 - Case: run 20261210-223810 13:42:51.997 (M21fm run 3 below). At the post chamfer -> side edge (35 deg convex), the ledge wrap used the horizontal travel direction (-0.707,0,-0.707, the square guess); the real face is -0.985,0,0.174. The no-wall chain dropped the hero 3.6 m.

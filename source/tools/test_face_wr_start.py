@@ -789,3 +789,5 @@ assert 'diag("majority", n, float(bestC));' in code and 'M21fm (run 20261210-220
 print('M21fm PASS')
 assert 'WS_FACE_EDGE_WRAP event=probe_target n=%.3f,%.3f,%.3f count=%d' in code and 'M21fn (run 20261210-223810' in code
 print('M21fn PASS')
+assert 'else if (!(wgiLbDown.load() && c >= 0.f)) { stableSince = 0; return; } }' in code and 'M21fo (run 20261210-230108' in code
+print('M21fo PASS')

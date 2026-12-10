@@ -3143,7 +3143,12 @@ void repinStep() {
   if (c >= 0.985f) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }
   // M21ct (log 20261209-074422 22:46:41.99): a 45 deg building chamfer next to a face read c just below cos 45 and the
   // landing kept the old gravity on the face (10 fall/landing swaps, slow slide). Shallow now means <= 50 deg.
-  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else { stableSince = 0; return; } }
+  // M21fo (run 20261210-230108 14:07:07-16, VERIFIED-RUNTIME): on the cornice slope (n 0,-0.351,0.936) an LB+W walk slid
+  // 1.75 m out along the flat underside (the game slides the hero there; M21fh capped the plane step at 0.64 m) and stood
+  // under it in the M21ew walk-off wait, probe 8x 0,-1,0. The LB blocked wrap needs the hero blocked, which it was not, and
+  // the walk re-pin stopped at 50 deg (the turn is 67 deg). Owner spec: near right angles only with LB. While LB is held
+  // the walk re-pin now also takes a stable probe surface 50-90 deg from the hold.
+  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else if (!(wgiLbDown.load() && c >= 0.f)) { stableSince = 0; return; } }
   // M21cw (log 20261209-092918 00:31:56-32:18): a shallow surface tilted 23 deg down from the face (n 0,-0.391,0.920) was
   // `slope_kept` and the hero looped fall/landing on it. The owner spec follows every shallow change, so any normal is a
   // target; one within ~45 deg of world up (n.y >= 0.7) is ordinary ground: world up, and the hold ends after the blend.
