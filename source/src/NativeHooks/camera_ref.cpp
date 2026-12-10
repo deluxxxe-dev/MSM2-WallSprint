@@ -4438,7 +4438,14 @@ bool ledgeWrap(std::uintptr_t requested) {
           // 3.2 m from the corner (the ray hit it far past the edge); after the side wrap there was no wall (h 3.716) and the
           // hold was cancelled like B. The side face must lie within 1 m of the edge point.
           float sdist = 1e9f; if (sb >= 0) { const float* m = pb + 3 + 3 * sb; sdist = std::fabs((gfEdgeP[0].load() - pb[0]) * m[0] + (gfEdgeP[1].load() - pb[1]) * m[1] + (gfEdgeP[2].load() - pb[2]) * m[2]); }
-          if (sb >= 0 && sc >= 3 && !(sdist < 1.f)) { static std::atomic<unsigned> sfLogs{0}; if (sfLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_side_far dist=%.3f count=%d", sdist, sc); }
+          // M21gd (run 20261211-075526 23:01:31.455-33.9, VERIFIED-RUNTIME): at the left corner of the set-back chamfer face
+          // (side face 2.5 m away, a gap) the world-up try found no top, the way back put the hero on the old plane past the
+          // face's end, the held A walked him further into the air, a second no-top way back found no wall and WS was
+          // cancelled (street fall). An outside corner with only a far side face in the probe is now held at the edge
+          // (no world-up try), like the no-LB edges.
+          if (sb >= 0 && sc >= 3 && !(sdist < 1.f)) { static std::atomic<unsigned> sfLogs{0}; static std::uint64_t sfMs = 0;
+            if (ms - sfMs > 500 && sfLogs.fetch_add(1) < 40) { sfMs = ms; msm2::writeLog("WS_FACE_EDGE_WRAP event=top_side_far dist=%.3f count=%d action=hold_edge", sdist, sc); }
+            geSetBackMs.store(0); return true; }
           if (sb >= 0 && sc >= 3 && sdist < 1.f) { const float* m = pb + 3 + 3 * sb; const float hl = std::hypot(m[0], m[2]);
             d[0] = m[0] / hl; d[1] = 0.f; d[2] = m[2] / hl; geSetBackMs.store(0);
             static std::atomic<unsigned> tsLogs{0}; if (tsLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_side_probe n=%.3f,0,%.3f count=%d", d[0], d[2], sc); } } } } }

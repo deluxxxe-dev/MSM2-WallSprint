@@ -1,3 +1,12 @@
+# M21gd - outside corner with only a far side face: hold at the edge
+
+- Run 20261211-075526 23:01:30-34 (VERIFIED-RUNTIME, DLL with M21gc, cwall.sh). This time the bevel edge took the probe target -0.707,0,0.707 (ledge transfer), so the test's A-release trigger (re-pin only) did not fire and A stayed held.
+  - At the left corner of the -0.707 face (y 16.5): `top_side_far dist=2.549`, then world up, then no top (14.7 m), then back_to_face onto the old plane.
+  - That plane went past the face's end. A walked the hero further into the air, giving a second no-top try at x -197.7 (side dist 6.4), then back_to_face, then `transfer_no_wall h=4.606 ... cancel_like_b`, and a street fall.
+- Change (one, M21gd): a top edge whose probe holds only a far side face (>= 1 m, M21gb-r1) is an outside corner with a gap. The fall request is refused and the hero holds at the edge (`top_side_far ... action=hold_edge`) without a world-up try.
+- Test tool: cwall.sh also releases A on a ground entry onto -0.707,0,0.707.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gd PASS.
+
 # M21gc - no carried fall speed after a no-top transfer (M21gb-r1 runtime PASS)
 
 - Run 20261211-073756 22:44:13-21 (VERIFIED-RUNTIME, DLL with M21gb-r1, cwall.sh):
