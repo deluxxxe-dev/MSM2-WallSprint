@@ -3134,6 +3134,20 @@ void repinStep() {
       if (c > bestC) { secondC = bestC; bestC = c; best = k; } else if (c > secondC) secondC = c; }
     if (landing || best < 0 || bestC < 4 || bestC <= secondC) { const float* m = b + 3 + 3 * (best < 0 ? 1 : best); diag("mixed_normals", m, float(bestC)); stableSince = 0; return; }
     for (int i = 0; i < 3; ++i) { nMaj[i] = b[3 + 3 * best + i]; }
+    // M21fv (diagnostic): at the post chamfer corner the majority picked n=0.672,-0.018,0.740 (a face facing back along
+    // the walk) before the pivot onto the chamfer -0.741,0,0.672. Log every normal group, its count, its dot with the
+    // last walk direction and the capsule's signed distance to it, to tell a real surface from a back-face hit.
+    { static std::uint64_t grpMs = 0; static unsigned grpLogs = 0; float lc[3];
+      if (ms - grpMs > 200 && grpLogs < 80 && msm2::readMemory(gbAddr - 0x5F4 + 0x190, lc, sizeof lc)) { grpMs = ms; ++grpLogs;
+        char buf[512]; int at = 0;
+        for (int k = 0; k < 9 && at < 440; ++k) { const float* m = b + 3 + 3 * k; int c = 0; bool dup = false;
+          for (int j = 0; j < 9; ++j) { const float* o = b + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) { ++c; if (j < k) dup = true; } }
+          if (dup) continue;
+          const float wd = m[0] * gfLastWalk.dir[0] + m[1] * gfLastWalk.dir[1] + m[2] * gfLastWalk.dir[2];
+          const float sd = (lc[0] - b[0]) * m[0] + (lc[1] - b[1]) * m[1] + (lc[2] - b[2]) * m[2];
+          at += std::snprintf(buf + at, sizeof buf - at, "%s%.3f,%.3f,%.3f:%d:wd=%.2f:sd=%.2f", at ? ";" : "", m[0], m[1], m[2], c, wd, sd); }
+        msm2::writeLog("WS_FACE_REPIN event=groups best=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f capsule=%.3f,%.3f,%.3f groups=%s",
+          nMaj[0], nMaj[1], nMaj[2], b[0], b[1], b[2], lc[0], lc[1], lc[2], buf); } }
     n = nMaj;
     diag("majority", n, float(bestC)); }
   // M21cz (log 20261209-100555 01:42:48.61): after a 123 m face fall the landing re-pin took a probe hit 33 m from the hero

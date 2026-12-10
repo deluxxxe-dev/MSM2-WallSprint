@@ -811,3 +811,5 @@ assert 'gfStep(A,Bn);postPivotClamp(Bn);camFollowClamp(Bn);' in code and 'event=
 print('M21ft-r4 PASS')
 assert 'return !FaceAirFacing::unit(row0)||std::fabs(FaceAirFacing::dot(row0,row2))<0.95f;' in code
 print('M21fu PASS')
+assert 'WS_FACE_REPIN event=groups best=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f capsule=%.3f,%.3f,%.3f groups=%s' in code
+print('M21fv PASS')
