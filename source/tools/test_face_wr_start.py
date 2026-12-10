@@ -765,3 +765,5 @@ assert 'M21eb WS_ZIP_VIEW comparison' in code and 'zvLogs' not in code
 print('M21fb PASS')
 assert 'M21fc (run' in code
 print('M21fc PASS')
+assert 'else if (!gePivot.on.load()) camFwdArm.store(true);' in code and 'M21fd (run' in code
+print('M21fd PASS')

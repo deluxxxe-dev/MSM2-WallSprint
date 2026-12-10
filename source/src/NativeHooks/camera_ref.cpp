@@ -5129,6 +5129,11 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         // but W walked the hero sideways and A down the face (90 deg off). The edge wrap arms the M21bf forward re-expression
         // and the 2 s camera turn (M21bc); the ground entry, with the same 90 deg up turn, armed neither.
         if (!transfer) { camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true); }
+        // M21fd (run 20261210-171919 08:25:39.935-40.919, VERIFIED-RUNTIME): an LB side walk (A) on the post face n 0,0,1 walk
+        // re-pinned onto the 45 deg chamfer -0.707,0,0.707; the held A then walked the hero 2 m down the chamfer (y 6.07 ->
+        // 3.36) and only 0.8 m sideways (camera map 180/0/90 -> 171/9/142). A face transfer turned the up but not the M21bf
+        // forward input. Transfers that are not an edge wrap (the wrap armed it at its pivot) now arm it too.
+        else if (!gePivot.on.load()) camFwdArm.store(true);
         if (ws::drive::wsEntryNoJump.load() && gHeroStateRva.load() == 0xB454950) { geRtMaskUntilMs.store(GetTickCount64() + 1200);
           msm2::writeLog("WS_GROUND_ENTRY event=swing_end rt_mask_ms=1200"); }
         msm2::writeLog("WS_GROUND_ENTRY event=start test=%u n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f source=%s standoff=%.3f vy=%.2f", gbTests, gbN[0], gbN[1], gbN[2], from[0], from[1], from[2], transfer ? "face_transfer" : "ground_or_air", gbPlaneStandoff, vOk ? vy : 0.f);

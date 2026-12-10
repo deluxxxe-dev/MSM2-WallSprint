@@ -1,3 +1,15 @@
+# M21fd - a face transfer also turns the camera forward input (M21bf)
+
+- Run 20261210-171919 08:25:36.6-41.5 (VERIFIED-RUNTIME, DLL 17:10, keyboard). LB (RMB) + A side walk on the post face n 0,0,1 at y 6.07:
+  - 3 s of level walk along -x, about 5.6 m/s.
+  - 39.916: walk re-pin onto the 45 deg chamfer -0.707,0,0.707 (`standoff=0.524`, 328 ms blend, `hold_no_hop plane_d 0.720 ground_h 0.810 flag 2`).
+  - The game stayed in its loco 0xB4519A0: the fall request at 40.267 did not become a state change, and `WALL_LANDED` came at 40.351. No fall pose this time (the 12-09 corner case had 0.68 s).
+  - The held A then walked the hero down the chamfer: y 6.07 -> 3.36 in 0.56 s, only 0.8 m sideways (`LOCOMOTION_DOWN dir_cos=0.786`). Camera map check 180/0/90 -> 171/9/142.
+- Cause (VERIFIED-STATIC + M21bf HYPOTHESIS): the ground-entry start arms the M21bf forward re-expression only when it is not a transfer (M21cf). The edge wrap arms it at its pivot.
+  - A walk re-pin (or concave) transfer turned the up but left the constant forward input. On a 45 deg turn, the camera-relative left became mostly down.
+- Change (one): a transfer that is not an edge wrap pivot also arms `camFwdArm` (the chained-wrap path keeps an active override).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21fd PASS.
+
 # Runtime check - directional jumps and air input on the face (no code change)
 
 - Run 20261210-171258 08:14:15-44 (VERIFIED-RUNTIME, DLL 17:10, lamp wall n 0,0,1, keyboard, no LB).
