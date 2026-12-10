@@ -13,6 +13,13 @@
   - With LB+A held, the game's loco steps were 0 for 5.4 s (13:31:57.9-32:03.3, plane_d -0.23, state 0xB4519A0, no MOD event), then the hero moved 8 m and walk re-pinned to the post face.
   - `near_skip why=majority n=0,-1,0 c=5` was seen once (the underside group, which did not pass the later checks).
   - The chamfer corner was not reached in this run.
+- Runtime run 2 (run 20261210-223224 13:37:26-31, VERIFIED-RUNTIME): the hero passed the corner at y 6.0 with a clean probe: walk re-pin to the chamfer -0.707,0,0.707 (28.942), then to the post side -0.985,0,0.174 (30.680). It ended at x -188.6 with no cancel. Majority not used.
+- Runtime run 3 (run 20261210-223810 13:42:51-53.5, VERIFIED-RUNTIME), entry at y 5.0:
+  - Walk re-pin to the chamfer at x -182.3 (51.102).
+  - At the chamfer -> side edge (35 deg convex), the LB ledge wrap fired first (51.997, walk dir -0.449,-0.772,-0.449, mostly down) with the square guess -0.707,0,-0.707.
+  - Chain: `transfer_no_wall` -> `back_to_face` -> `transfer_no_wall` -> `face_fall`, then a walk re-pin to -0.985,0,0.174 (53.490).
+  - The hero dropped y 5.0 -> 1.4 on the way. The M21fe half turn comes after face_fall in the chain, so it did not run.
+- The y 7.75-9.1 corner stop (majority case) did not recur in these three runs.
 
 # M21fl - on a downward-facing face the game's world-down push is no face-fall contact
 
