@@ -1096,5 +1096,5 @@ assert 'if (std::isfinite(dd) && dd < kSwClear && w.keepV[1] < 0.f) w.keepV[1] =
 print('M21jd PASS')
 assert 'constexpr float kSwMinHeight = 1.f;' in code and 'else if (swFakeState == 2) r &= ~std::uintptr_t(0xFF); }' in code
 print('M21je PASS')
-assert 'float swFaceN = 0.f; unsigned swFaceCuts = 0;' in code and 'face_n=%.3f face_cuts=%u' in code
+assert 'float swLastHero[3]{}, swLastStep[3]{}; bool swHaveLast = false;' in code and 'event=tick t=%u dt=%.4f hero=' in code and 'swFaceN' not in code
 print('M21jf PASS')

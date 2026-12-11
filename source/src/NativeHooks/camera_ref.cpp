@@ -5111,7 +5111,9 @@ constexpr float kSwClear = 1.2f;
 // M21jd (log 20261212-075626, VERIFIED-RUNTIME): the steps the swing gave were outward (step.n = +0.025 m) while the hero moved 0.68 m into the face in
 // 8 ticks: he is moved by the velocity sent here (game v.y -3.2 m/s = into the face), not by the step. Within kSwClear the part of the swing's velocity
 // that goes into the face (game y < 0) is dropped, in what is sent and in what the swing keeps.
-float swFaceN = 0.f; unsigned swFaceCuts = 0;   // M21jf, see swFaceDetour
+// M21jf (log 20261212-081242, VERIFIED-RUNTIME): from t=25 to t=32 the hero went 1.5 m into the face while the step was 0.06 m a tick and pointed out;
+// his real velocity then was -8.7 m/s along n. A per-tick trace for ticks 15-45 shows what each tick moved that the step did not (extra_n).
+float swLastHero[3]{}, swLastStep[3]{}; bool swHaveLast = false;
 float swingDist() { const auto& w = swingRun; return (w.hero[0] - w.p0[0]) * w.n[0] + (w.hero[1] - w.p0[1]) * w.n[1] + (w.hero[2] - w.p0[2]) * w.n[2]; }
 std::uintptr_t swSendDetour(std::uintptr_t st, float dt) { const auto r = swSendOrig(st, dt);
   if (swingMine(st)) { auto& w = swingRun; float v[3], q[3]; if (msm2::readMemory(st + 0x598, w.keepV, 12) && msm2::readMemory(st + 0x5BC, w.keepR, 12)) { const float dd = swingDist(); if (std::isfinite(dd) && dd < kSwClear && w.keepV[1] < 0.f) w.keepV[1] = 0.f; ws::swing::real(w.f, w.keepV, v); ws::swing::real(w.f, w.keepR, q); w.sent = true; swingPut(st + 0x598, v, 12); swingPut(st + 0x5BC, q, 12); } }
@@ -5121,17 +5123,16 @@ std::uintptr_t swStepDetour(std::uintptr_t st, float* out, float dt, std::uintpt
   const bool cut = std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, kSwClear, o); float vy = 0; msm2::readMemory(st + 0x59C, &vy, 4);
   if (cut) { ++w.cuts; if (vy < 0.f) { const float z = 0.f; swingPut(st + 0x59C, &z, 4); } }
   const double now = qpcSec(qpcNow()); if (now - w.logT > 0.1 && swingLogs.fetch_add(1) < 300) { w.logT = now; float v[3]{}, A[3]{}, a[3]{}; msm2::readMemory(st + 0x598, v, 12); if (msm2::readMemory(st + 0x4F8, a, 12)) ws::swing::toWorld(w.m, a, A);
-    msm2::writeLog("WS_FACE_SWING event=sample t=%u dt=%.4f hero=%.2f,%.2f,%.2f dist=%.2f game_step=%.3f,%.3f,%.3f step=%.3f,%.3f,%.3f v_game=%.2f,%.2f,%.2f attach=%.2f,%.2f,%.2f cut=%u face_n=%.3f face_cuts=%u", w.ticks, dt, w.hero[0], w.hero[1], w.hero[2], dist, out[0], out[1], out[2], o[0], o[1], o[2], v[0], v[1], v[2], A[0], A[1], A[2], unsigned(cut), swFaceN, swFaceCuts); swFaceN = 0.f; }
+    msm2::writeLog("WS_FACE_SWING event=sample t=%u dt=%.4f hero=%.2f,%.2f,%.2f dist=%.2f game_step=%.3f,%.3f,%.3f step=%.3f,%.3f,%.3f v_game=%.2f,%.2f,%.2f attach=%.2f,%.2f,%.2f cut=%u", w.ticks, dt, w.hero[0], w.hero[1], w.hero[2], dist, out[0], out[1], out[2], o[0], o[1], o[2], v[0], v[1], v[2], A[0], A[1], A[2], unsigned(cut)); }
+  if (w.ticks <= 1) swHaveLast = false;
+  if (w.ticks >= 15 && w.ticks <= 45 && swingLogs.fetch_add(1) < 300) { float v[3]{}, a[3]{}, ex[3]{}; msm2::readMemory(st + 0x598, v, 12); msm2::readMemory(st + 0x4F8, a, 12);
+    for (int i = 0; i < 3; ++i) ex[i] = swHaveLast ? w.hero[i] - swLastHero[i] - swLastStep[i] : 0.f;
+    msm2::writeLog("WS_FACE_SWING event=tick t=%u dt=%.4f hero=%.3f,%.3f,%.3f dist=%.3f step_n=%.3f extra=%.3f,%.3f,%.3f extra_n=%.3f v_game=%.2f,%.2f,%.2f attach_raw=%.2f,%.2f,%.2f", w.ticks, dt, w.hero[0], w.hero[1], w.hero[2], dist,
+      o[0] * w.n[0] + o[1] * w.n[1] + o[2] * w.n[2], ex[0], ex[1], ex[2], ex[0] * w.n[0] + ex[1] * w.n[1] + ex[2] * w.n[2], v[0], v[1], v[2], a[0], a[1], a[2]); }
+  for (int i = 0; i < 3; ++i) { swLastHero[i] = w.hero[i]; swLastStep[i] = o[i]; } swHaveLast = true;
   for (int i = 0; i < 3; ++i) out[i] = o[i];
   return r; }
-// M21jf (log 20261212-081346, VERIFIED-RUNTIME): from t=25 to t=32 the hero went 1.5 m into the face (0.21 m a tick) while the step above was 0.06 m a
-// tick and pointed out. The second move output (0x13364B0) was turned but not held off the face; it now gets the same clearance, and its push along n
-// is summed for the sample log (face_n, before the clamp).
-std::uintptr_t swFaceDetour(std::uintptr_t st, float* out, float dt, std::uintptr_t flag) { const auto r = swFaceOrig(st, out, dt, flag);
-  if (out && swingMine(st)) { auto& w = swingRun; float o[3]; ws::swing::real(w.f, out, o); swFaceN += o[0] * w.n[0] + o[1] * w.n[1] + o[2] * w.n[2]; const float dist = swingDist();
-    if (std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, kSwClear, o)) ++swFaceCuts;
-    for (int i = 0; i < 3; ++i) out[i] = o[i]; }
-  return r; }
+std::uintptr_t swFaceDetour(std::uintptr_t st, float* out, float dt, std::uintptr_t flag) { const auto r = swFaceOrig(st, out, dt, flag); if (out && swingMine(st)) { float o[3]; ws::swing::real(swingRun.f, out, o); for (int i = 0; i < 3; ++i) out[i] = o[i]; } return r; }
 float* swStickDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t h, std::uintptr_t i, std::uintptr_t j, std::uintptr_t k, std::uintptr_t l, std::uintptr_t o) {
   const bool swing = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x1335DBE; const std::uintptr_t st = swing ? swingRun.state.load(std::memory_order_relaxed) : 0; float cam[16]{}; bool turned = false;
   if (swing && c == st + 0x460 && swingMine(st)) { auto& w = swingRun; float m[16], q[16]; if (msm2::readMemory(st + 0x3D4, m, sizeof m) && msm2::readMemory(st + 0x414, q, sizeof q)) { ws::swing::gameMatrix(w.f, w.hero, m, m); ws::swing::gameMatrix(w.f, w.hero, q, cam); turned = swingPut(st + 0x3D4, m, sizeof m) && swingPut(st + 0x414, cam, sizeof cam); } }
