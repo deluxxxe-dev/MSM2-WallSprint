@@ -445,7 +445,7 @@ assert 'if(s>=1.0f && std::isfinite(h+s)) {' in code
 print("M21bg-r1 PASS")
 # M21bh: grounded 0.3-1.5 m outside the plane moves the plane out (step out) instead of REAPPROACH
 assert 'restD > 0.3f && restD < 1.5f && gbAddr > 0x5F4' in code and 'if (!f1Cap && (sf == 0 || (sf == 1 && n0[1] < -0.2f' in code
-assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=%u' in code and '      restD = 0.f;\n    }\n  }\n  if (gfL.reapproach.step(' in code
+assert 'WS_FACE_PLANE_STEP event=out d=%.3f flag=%u' in code and '      restD = 0.f;\n    }\n  }\n  // M21jg (log 20261212-083426' in code
 print("M21bh PASS")
 # M21bj: read-only camera follow-target scan (camera manager + depth-1 objects), reported after each face air
 assert 'void m21CamTarget(const msm2::Snapshot& hero, std::uint64_t now) {' in code and '  m21CamTarget(snapshot, now);' in code and 'WS_CAM_TARGET cand=%s%u off=0x%x' in code
@@ -1098,3 +1098,5 @@ assert 'constexpr float kSwMinHeight = 1.f;' in code and 'else if (swFakeState =
 print('M21je PASS')
 assert 'float swLastHero[3]{}, swLastStep[3]{}; bool swHaveLast = false;' in code and 'event=tick t=%u dt=%.4f hero=' in code and 'swFaceN' not in code
 print('M21jf PASS')
+assert 'gfL.reapproach.step(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && nmKind == 0, restD, dt, qpcSec(now))' in code
+print('M21jg PASS')

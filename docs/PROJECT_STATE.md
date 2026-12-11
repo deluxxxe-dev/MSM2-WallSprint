@@ -22,8 +22,8 @@ D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merg
 
 E. Later features, movement first:
 - Parkour on faces: the climb over an obstacle works on a wall (M21ik-M21io); other parkour moves not checked.
-- Web swing on a face: starts and runs in the face's frame until Shift is let go (M21is-M21iy, one run); arc clearance M21iz built, in-game check pending; anchors are made up (25 m out), not real geometry.
-- Web wings on a face: glide works; one glide landed on the wall (one run).
+- Web swing on a face: starts and runs in the face's frame (M21is-M21iy). It was pulled into the face by the hold's REAPPROACH and fall (found M21jf); M21jg built, in-game check pending. Anchors are made up (25 m out), not real geometry; swing speed and chaining not tuned yet.
+- Web wings on a face: glide works and lands on the wall (M21jb, two runs). Fall/land pose flapping after a landing still open.
 - Then combat, settings menu, distribution.
 
 # CURRENT POSITION (read this first) — 2026-12-10 (M21ew-r2, commit c6940bd and later docs)

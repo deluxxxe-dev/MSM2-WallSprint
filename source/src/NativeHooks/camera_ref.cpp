@@ -3921,7 +3921,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       restD = 0.f;
     }
   }
-  if (gfL.reapproach.step(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load(), restD, dt, qpcSec(now))) {
+  // M21jg (log 20261212-083426 23:38:10.791, VERIFIED-RUNTIME): 0.2 s into a face swing (2.1 m off the followed plane) REAPPROACH unpinned the hero and
+  // the hold's own fall then pulled him into the face along -n, 0.02 m/tick more each tick (0.30 m in the last tick), outside the swing's step. During a
+  // native move (climb, swing, wings) the game's move owns the distance to the face, so REAPPROACH waits.
+  if (gfL.reapproach.step(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && nmKind == 0, restD, dt, qpcSec(now))) {
     gfL.pinned = false; gfL.pinT = 0.f; gfL.fallGuard.resetMotion(); gfL.left = true;
     msm2::writeLog("WS_GRAVITY_FORCE_REAPPROACH d=%.3f reason=off_followed_plane_gt_0.3m_0.2s cooldown_s=1", restD);
   }

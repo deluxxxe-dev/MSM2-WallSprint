@@ -1,3 +1,12 @@
+## 2026-12-12 M21ja-M21jg: swing and wings on a wall, second round
+
+- M21iz (arc clearance) result (log 20261212-073526): the swing still reached the wall 0.45 s in and ended in a landing after 36 ticks (VERIFIED-RUNTIME).
+- M21ja (`c02e78f`): during a face swing the hero is kept 1.2 m off the face (was 0.05 m). M21jd (`e01c343`): within that distance the swing's velocity into the face is dropped. Result (log 20261212-075626): the swing ran 57 ticks; after the landing, swings that started right at the face ended within 0-22 ticks.
+- M21je (`dd76330`): no made-up swing point less than 1 m off the face.
+- M21jb (`c02e78f`): a glide may reach the face (gap 0). A glide kept 0.05 m off slid along the wall for 2 s; with gap 0 it landed after 0.4 s (two runs, logs 20261212-075626, -081242). M21jc: the glide's landing check reads X+0x6E0, which counted the height above the wall (1.77 -> 0.10 m) (VERIFIED-STATIC + RUNTIME).
+- M21jf (`81cfe72`): per-tick swing trace. Result (log 20261212-083426): each tick the hero moved along -n by an amount growing 0.02 m a tick (0.30 m in the last one), outside the swing's step. It began with `WS_GRAVITY_FORCE_REAPPROACH d=2.119` 0.2 s into the swing: the hold's REAPPROACH unpinned the hero and its own fall pulled him into the face (VERIFIED-RUNTIME). An M21jf clamp on 0x13364B0 was dropped before testing: that hook is the facing output.
+- M21jg: REAPPROACH waits while a native move (climb, swing, wings) runs. In-game check pending.
+
 ## 2026-12-12 M21is-M21iz: web swing on a wall
 
 - M21is (`469951e`): the swing start check 0x111BF60 left at once because bit 31 of TM+0x7C0 was set in a jump off a wall (0x90000000; the bit is also seen without the mod). It is cleared for that one call during a jump or fall with the face hold on. Result (log 20261212-050530): the point search is now asked (VERIFIED-RUNTIME).
