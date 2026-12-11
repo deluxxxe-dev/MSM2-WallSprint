@@ -735,7 +735,7 @@ print('M21eq-r5 PASS')
 print('M21eq-r6 PASS')
 assert '((debounceEvent&2)||jumpEnd||forceHold) && gWrTopVaultMs.load() && GetTickCount64() - gWrTopVaultMs.load() < 2000) {' in code and 'gbEnd("wr_top_vault", now, true);' in code
 print('M21er PASS')
-assert 'bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs) {' in code and 'if (faceWayBack(hp, tms, 8000)) {' in code and 'faceWayBack(hp,ms,3000)' in code and 'WS_FACE_FALL event=no_ground_way_back' in code
+assert 'bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs, bool needPin = true) {' in code and 'if (faceWayBack(hp, tms, 8000)) {' in code and 'faceWayBack(hp,ms,3000)' in code and 'WS_FACE_FALL event=no_ground_way_back' in code
 print('M21es PASS')
 assert 'const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax);' in code
 print('M21et PASS')
@@ -836,7 +836,7 @@ assert 'geSetBackMs.store(0); return true; }' in code
 print('M21gd PASS')
 assert 'const bool wuFar = std::isfinite(wuGh) && (wuGh > 5.f || (wuGh > 3.f && vOk && vy < -2.f));' in code
 print('M21ge PASS')
-assert 'else if (faceWayBack(p, nowMs, 1500)) {' in code and 'action=way_back n=%.3f,%.3f,%.3f' in code
+assert 'else if (faceWayBack(p, nowMs, 1500, false)) {' in code and 'action=way_back n=%.3f,%.3f,%.3f' in code
 print('M21gf PASS')
 assert 'event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f' in code and 'if(keepRel)for(int i=0;i<3;++i)keepP[i]=gfWrap.p[i];' in code
 print('M21gg PASS')
@@ -869,7 +869,7 @@ assert 'std::sqrt(2.f * kCamWrapAccel * deg)' in code and 'float rate = kCamUpDe
 print('M21gn PASS')
 assert 'geTurnFrame();   // M21go' in code and 'qpcSec(qpcNow() - geTurnGameQpc.load()) > 0.05' in code and 'if (qpcSec(now - geTurnGameQpc.load(std::memory_order_relaxed)) < 0.006) return;' in code
 print('M21go PASS')
-assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'gh > 0.03f && gh < 1.5f && std::fabs(n0i[1]) < 0.3f) {' in code and 'glideStart(gs, n0i, gh + (' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'gfl == 2 && gh > 0.03f && gh < 1.5f) ||' in code and 'glideStart(gs, n0i, gh + (' in code
 print('M21gp PASS')
 aj=code[code.index('bool faceAutoJumpRefuse('):code.index('reason=auto_jump_no_press n=%u')]
 assert 'if (gfl == 2 && std::isfinite(gh) && gh >= 1.5f)' in aj and 'ledgeWrap(wrRequestImage + 0xB44E0B0)' in aj and aj.index('if (press && ms - press <= 300) return false;')<aj.index('ledgeWrap(')
@@ -910,3 +910,9 @@ assert code.count('if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) |
 print('M21hg PASS')
 assert 'landMaj = landing && best >= 0 && bestC >= 5' in code and 'landing && gfN0[1].load() < -0.2f ? 60u : 150u' in code
 print('M21hh PASS')
+assert 'if (rr == 0xB44E0B0 && groundWrapNoWall()) return false;' in code and 'geGroundWrapMs.store(ms); geVetoUntilMs' in code and 'event=ground_wrap_no_wall' in code
+print('M21hi PASS')
+assert 'faceWayBack(p, nowMs, 1500, false)' in code and '(!needPin || gfPinnedNow.load())' in code and 'action=walk_off_face_fall' in code
+print('M21hj PASS')
+assert '(gfl != 2 && gfl != 0xFF && std::fabs(gh) > 0.03f && std::fabs(gh) < 0.3f)' in code
+print('M21hk PASS')

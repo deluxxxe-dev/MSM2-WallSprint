@@ -1,3 +1,22 @@
+# M21hi - ground wrap with no wall; M21hj - walk re-pin past the end of a face; M21hk - glide for a small gap after a pivot
+
+DLL of commit 784cad7. VERIFIED-RUNTIME unless noted.
+
+- M21hg-r1: LB sprint back over the corners at y 43-44 (10:05:00-03): three pivots, the automatic jump refused at two of them, no hop, no automatic traversal, WS kept.
+  In the run before, 0xB453400 was refused once (10:00:43.915 `reason=lb_auto_traversal`, the older M21ha rule).
+- LB walk over the corners at y 43-44: 1.00 / 1.54 / 1.54 / 0.86 deg per frame. Sprint back: 3.00 (camera 1.05 m away) / 1.51 / 1.51 / 2.82.
+- M21hi. LB ground wrap off a lip that sticks out (10:00:26.720, p -103.418,41.250,276.443): nothing under the new face (ground_h 4.6 -> 9.2, flag 2). The fall was
+  refused for 1.5 s, the hero ran 5 m down an empty plane, flipped to an underside that is not there and was thrown 18 m.
+  Change: a ground wrap with no wall within 1.5 m no longer refuses the game's fall (`ground_wrap_no_wall`).
+- M21hj. Walk up the leaning wall at x -89.7 without LB (10:09:23.364 and 10:16:05.310, two spots): the re-pin took the 20 deg steeper top strip, the hero walked past its end in
+  the blend, no wall, WS cancelled like B. The M21gf way back (`action=way_back`) is in no log of this folder: it needs the pinned flag, which is not set yet at the
+  first frame of a hold. Change: the flag is not needed there, and with the stick held the face fall runs instead of the cancel (`walk_off_face_fall`).
+- M21hk. The 2.82 deg frames of the sprint: the pivot ended 0.146 m outside the wall with the game already grounded (flag 0), so no glide ran and the hero swung 0.1 m across
+  the wall normal in every frame for 0.3 s. Change: the glide also takes a gap of 0.03-0.3 m with a grounded hero.
+- M21hh, M21hb-r1, M21he-r1: still not triggered (the M21hj cancel came first).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (three older assertions updated to the new expressions).
+- Runtime of M21hi, M21hj, M21hk: not run yet.
+
 # M21hg-r1 - no automatic traversal during a transfer; M21hh - faster landing re-pin; runtime results of M21hb, M21hf, M21hg, M21ha
 
 DLL of commit 077ddcb. VERIFIED-RUNTIME unless noted.
@@ -15,7 +34,7 @@ DLL of commit 077ddcb. VERIFIED-RUNTIME unless noted.
 - M21he-r1: not triggered (no fall on the cap within 3 s of a transfer in these runs).
 - Walk over the corners at y 42: 0.90 / 2.84 / 1.27 / 0.75 deg per frame. The 2.84 is one frame at the inner corner with the camera distance going 3.3 -> 2.7 m.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (M21db assertion updated to the new expression).
-- Runtime of M21hg-r1, M21hh: not run yet.
+- Runtime of M21hg-r1: see the entry above; M21hh: not triggered yet.
 
 # M21hg - no automatic edge jump during an LB wrap; M21hb-r1 - a graze on the roof edge is no landing
 
