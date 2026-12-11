@@ -1071,3 +1071,5 @@ assert 'constexpr float kSwFakeUp = 20.f, kSwFakeAhead = 12.f, kSwFakeLift = 7.5
 print('M21iu PASS')
 assert 'WS_FACE_SWING event=local_enter on=%u' in code
 print('M21iv PASS')
+assert 'bool swingPrepLocal(std::uintptr_t params)' in code and 'way=after_motion' in code and '!swingPrepLocal(params)) return swLocalOrig(st, params);' in code
+print('M21iw PASS')

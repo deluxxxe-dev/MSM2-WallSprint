@@ -5033,8 +5033,33 @@ void swingEnd(const char* why) { auto& w = swingRun; if (!w.on.exchange(false)) 
   float h[3]{}; swingHero(h); if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2])); }
 // the object's matrix, turned about the hero's place now; the game rebuilds it from the object before each tick
 void swingTurn(std::uintptr_t st, const float* hero) { auto& w = swingRun; if (!w.haveM) return; float g[16], iv[9]; ws::swing::gameMatrix(w.f, hero, w.m, g); ws::swing::inverseRows(g, iv); swingPut(st + 0x490, g, sizeof g); swingPut(st + 0x4D0, iv, sizeof iv); }
+// M21iw (log 20261212-061749, VERIFIED-RUNTIME): the motion side starts 3 ms before the visible side; it gets the attach point in world terms (params+0x2C
+// was the M21iu point) and its matrix (+0x490) is not built yet. So the motion start builds the frame when it comes first; the visible start then only puts
+// its attach point through that frame.
+bool swingFrameFor(const float* h, const float* A, const float* v, const float* n, ws::swing::Frame& f) {
+  const auto tr = gfTransform.load(std::memory_order_relaxed); float fw[3]{}; if (!tr || !msm2::readMemory(tr + 0x20, fw, 12)) return false;
+  const float d[3] = {A[0] - h[0], A[1] - h[1], A[2] - h[2]}; const float len = std::sqrt(ws::swing::dot(d, d)); if (!(len > 2.f && len < 250.f)) return false;
+  const float vn = ws::swing::dot(v, n); const float vp[3] = {v[0] - vn * n[0], v[1] - vn * n[1], v[2] - vn * n[2]}; const bool fast = ws::swing::dot(vp, vp) > 4.f;
+  const float* level = std::hypot(d[0], d[2]) > 1.f ? d : std::hypot(v[0], v[2]) > 1.f ? v : fw; return ws::swing::make(n, fast ? vp : fw, level, f); }
+bool swingPrepLocal(std::uintptr_t params) {
+  auto& w = swingRun; if (!params || !ws::settings::faceSwing.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f) return false;
+  float a[3], t[3], v[3], h[3], n[3], p0[3]; if (!msm2::readMemory(params + 0x2C, a, 12) || !msm2::readMemory(params + 0x38, t, 12) || !msm2::readMemory(params + 0x6C, v, 12) || !swingHero(h)) return false;
+  for (int i = 0; i < 3; ++i) { n[i] = gfN0[i].load(); p0[i] = gfP0[i].load(); }
+  ws::swing::Frame f; if (!swingFrameFor(h, a, v, n, f)) return false;
+  swingEnd("new_swing"); w.f = f; std::memcpy(w.n, n, 12); std::memcpy(w.p0, p0, 12); std::memcpy(w.aIn, a, 12); ws::swing::realPoint(f, h, a, w.aOut); ws::swing::realPoint(f, h, t, w.tOut);
+  std::memcpy(w.from, h, 12); std::memcpy(w.hero, h, 12); w.haveM = w.sent = false; w.ticks = w.cuts = 0; w.logT = 0; w.ms = GetTickCount64(); w.visual.store(0); w.state.store(0); w.on.store(true, std::memory_order_release);
+  if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=prep hero=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f a=%.2f,%.2f,%.2f attach=%.2f,%.2f,%.2f", h[0], h[1], h[2], n[0], n[1], n[2], v[0], v[1], v[2], a[0], a[1], a[2], w.aOut[0], w.aOut[1], w.aOut[2]);
+  return true; }
 void swingBegin(std::uintptr_t st, std::uintptr_t params) {
-  auto& w = swingRun; swingEnd("new_swing"); const auto tr = gfTransform.load(std::memory_order_relaxed);
+  auto& w = swingRun;
+  if (w.on.load(std::memory_order_acquire) && !w.visual.load() && GetTickCount64() - w.ms < 300) {   // the motion side came first (M21iw)
+    float m[16], a[3], A[3], al[3], tl[3]; if (msm2::readMemory(st + 0x160, m, sizeof m) && msm2::readMemory(st + 0x1AC, a, 12)) { ws::swing::toWorld(m, a, A);
+      const float off = std::hypot(A[0] - w.aIn[0], A[1] - w.aIn[1], A[2] - w.aIn[2]); bool ok = off < 0.5f;
+      if (ok) { ws::swing::toLocal(m, w.aOut, al); ws::swing::toLocal(m, w.tOut, tl); ok = swingPut(st + 0x1AC, al, 12) && swingPut(st + 0x1B8, al, 12) && swingPut(st + 0x1C4, tl, 12); }
+      if (ok) w.visual.store(st);
+      if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=begin state=0x%llx way=after_motion ok=%u off=%.2f attach=%.2f,%.2f,%.2f", (unsigned long long)st, unsigned(ok), off, w.aOut[0], w.aOut[1], w.aOut[2]); }
+    return; }
+  swingEnd("new_swing"); const auto tr = gfTransform.load(std::memory_order_relaxed);
   if (!ws::settings::faceSwing.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f || !tr || !params) return;
   float m[16], a[3], t[3], v[3], fw[3], h[3], A[3], T[3]; for (int i = 0; i < 3; ++i) { w.n[i] = gfN0[i].load(); w.p0[i] = gfP0[i].load(); }
   if (!swingHero(h) || !msm2::readMemory(st + 0x160, m, sizeof m) || !msm2::readMemory(st + 0x1AC, a, 12) || !msm2::readMemory(st + 0x1C4, t, 12) || !msm2::readMemory(params + 0x6C, v, 12) || !msm2::readMemory(tr + 0x20, fw, 12)) return;
@@ -5059,7 +5084,8 @@ std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
   if (params && gfOn.load(std::memory_order_relaxed) && swingLogs.load() < 300) { float a[3]{}, t[3]{}, v[3]{}, m[16]{}; msm2::readMemory(params + 0x2C, a, 12); msm2::readMemory(params + 0x38, t, 12); msm2::readMemory(params + 0x6C, v, 12); msm2::readMemory(st + 0x490, m, sizeof m);
     swingLogs.fetch_add(1); msm2::writeLog("WS_FACE_SWING event=local_enter on=%u age_ms=%lld a=%.2f,%.2f,%.2f t=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f m_x=%.2f,%.2f,%.2f m_place=%.2f,%.2f,%.2f a_in=%.2f,%.2f,%.2f", unsigned(w.on.load()),
       w.on.load() ? (long long)(GetTickCount64() - w.ms) : -1LL, a[0], a[1], a[2], t[0], t[1], t[2], v[0], v[1], v[2], m[0], m[1], m[2], m[12], m[13], m[14], w.aIn[0], w.aIn[1], w.aIn[2]); }
-  if (!w.on.load(std::memory_order_acquire) || GetTickCount64() - w.ms > 1000 || !params) return swLocalOrig(st, params);
+  if ((!w.on.load(std::memory_order_acquire) || GetTickCount64() - w.ms > 1000) && !swingPrepLocal(params)) return swLocalOrig(st, params);
+  if (!params) return swLocalOrig(st, params);
   float a[3]{}, v[3]{}, g[3]; const bool ok = msm2::readMemory(params + 0x2C, a, 12) && msm2::readMemory(params + 0x6C, v, 12); const bool same = std::hypot(a[0] - w.aIn[0], a[1] - w.aIn[1], a[2] - w.aIn[2]) < 0.05f;
   if (!ok || !same) { if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=other_attach ok=%u a=%.2f,%.2f,%.2f expected=%.2f,%.2f,%.2f", unsigned(ok), a[0], a[1], a[2], w.aIn[0], w.aIn[1], w.aIn[2]); swingEnd("other_attach"); return swLocalOrig(st, params); }
   float t[3]{}; msm2::readMemory(params + 0x38, t, 12); swingHero(w.hero); ws::swing::game(w.f, v, g); w.state.store(st);
