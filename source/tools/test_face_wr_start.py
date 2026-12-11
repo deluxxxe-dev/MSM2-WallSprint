@@ -120,7 +120,7 @@ print("PASS: M21h ledge-state wrap with LB and no entry from a running vanilla w
 hr=code.split('bool holdRefuse(std::uintptr_t requested) {',1)[1].split('\n}',1)[0]
 assert 'bool refuse = (wrapOn && wrapping && jump) || lbJump || (exitOn && crawl && gbHoldA.load() && ms - geWsExitMs.load() < 500);' in hr
 assert 'if (holdCb && *slotE30 == reinterpret_cast<std::uintptr_t>(&wrHoldCallback)) *slotE30 = 0;' in code
-assert 'if (std::isfinite(c) && c > 0.94f && c < 0.99966f)' in code and 'now - refLast >= 500' in code
+assert 'if (std::isfinite(c) && c > 0.94f && c < (geRefProbe.load() ? 0.99996f : 0.99966f))' in code and 'now - refLast >= 500' in code
 print("PASS: M21i wrap jump refusal, crawl refusal in holds, face re-levelling from the game's wall normal")
 
 # M21j: jump/air/ledge with LB in a hold start the wrap from the edge; LB refuses the sprint jump in holds; the WR exit
@@ -421,7 +421,7 @@ assert 'if(early && !wallSeen) { wgiBTaps.fetch_add(1);' in code
 assert 'early ? "cap_wall_seen":"edge"' in code
 print("M21bd PASS")
 # M21be: the wrap pivot is pulled back to the last grounded position on the old face
-assert 'if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); }' in code
+assert 'if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); for(int i=0;i<3;++i) geGroundedN[i].store(n0[i]); }' in code
 assert 'if (ov > 0.05f && ov < 3.0f && std::isfinite(ov)) back = ov;' in code
 assert 'grounded_age_s=%.3f overshoot=%.3f back=%.3f' in code
 print("M21be PASS")
@@ -437,8 +437,8 @@ print("M21bf PASS")
 assert 'HRESULT hr = wgiReadOrig(self, r);\n  kbStartOnce();' in code and '    kbStartOnce(); } }' in code
 print("M21bf-r1 PASS")
 # M21bg: after a wrap the grounded walk measures the real wall tilt and feeds the face relevel (1.5-20 deg)
-assert 'if(gf==0 && mlSs && mlTk-mlSs>=1000 && mlTk-mlSs<10000 && std::fabs(n0[1])<0.2f' in code and 'if(std::fabs(ang)>=1.5f && std::fabs(ang)<=20.f)' in code
-assert 'geRefP[i].store(current[i]);} geRefSeq.fetch_add(1);' in code and 'WS_FACE_MOTION_LEVEL tilt_deg=%.2f' in code
+assert 'if(gf==0 && mlSs && mlTk-mlSs>=1000 && mlTk-mlSs<10000 && std::fabs(n0[1])<0.2f' in code and 'if(std::fabs(ang)>=1.5f && std::fabs(ang)<=20.f && !probeHere)' in code
+assert 'geRefP[i].store(current[i]);} geRefProbe.store(false); geRefSeq.fetch_add(1);' in code and 'WS_FACE_MOTION_LEVEL tilt_deg=%.2f' in code
 print("M21bg PASS")
 # M21bg-r1: no measurement during the 1 s settle, 1.0 m baseline
 assert 'if(s>=1.0f && std::isfinite(h+s)) {' in code
@@ -456,7 +456,7 @@ assert 'if (streetNear) return allow; } }' in code and 'WS_GROUND_ENTRY event=fa
 print("M21bk PASS")
 # M21bl: during MOD air the camera follow point (manager +0x88/+0xDC/+0x1F0) is kept within 1.0 m of the hero
 assert 'constexpr float kLag = 1.0f, kLagN = 0.35f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};' in code
-assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
 assert 'if (l > 30.f) continue;' in code and 'WS_CAM_FOLLOW event=air_end' in code
 print("M21bl PASS")
 # M21bl-r1: follow point trace (before write / last write / mover current+desired)
@@ -807,7 +807,7 @@ assert 'event=pivot_ground_plane ground_h=%.3f' in code and 'gePivotEndedNow = g
 print('M21ft-r2 PASS')
 assert 'if (gfNoTakeoff.load(std::memory_order_relaxed)) { if (gfL.frames <= 4) { gfL.vy = 0.f; gfL.vh[0] = gfL.vh[1] = 0.f; } else gfNoTakeoff.store(false); }' in code and 'gfNoTakeoff.store(true);' in code
 print('M21ft-r3 PASS')
-assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);camFollowClamp(Bn);' in code and 'event=pivot_anchor_end clamps=%u' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'event=pivot_anchor_end clamps=%u' in code
 print('M21ft-r4 PASS')
 assert 'return !FaceAirFacing::unit(row0)||std::fabs(FaceAirFacing::dot(row0,row2))<0.95f;' in code
 print('M21fu PASS')
@@ -869,7 +869,7 @@ assert 'std::sqrt(2.f * kCamWrapAccel * deg)' in code and 'float rate = kCamUpDe
 print('M21gn PASS')
 assert 'geTurnFrame();   // M21go' in code and 'qpcSec(qpcNow() - geTurnGameQpc.load()) > 0.05' in code and 'if (qpcSec(now - geTurnGameQpc.load(std::memory_order_relaxed)) < 0.006) return;' in code
 print('M21go PASS')
-assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);camFollowClamp(Bn);' in code and 'gh > 0.03f && gh < 0.7f && std::fabs(n0i[1]) < 0.3f) {' in code and 'glideStart(gs, n0i, gh + (' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'gh > 0.03f && gh < 0.7f && std::fabs(n0i[1]) < 0.3f) {' in code and 'glideStart(gs, n0i, gh + (' in code
 print('M21gp PASS')
 aj=code[code.index('bool faceAutoJumpRefuse('):code.index('reason=auto_jump_no_press n=%u')]
 assert 'if (gfl == 2 && std::isfinite(gh) && gh >= 1.5f)' in aj and 'ledgeWrap(wrRequestImage + 0xB44E0B0)' in aj and aj.index('if (press && ms - press <= 300) return false;')<aj.index('ledgeWrap(')
@@ -884,3 +884,13 @@ T,v=0.25,5.4; h=1e-5
 out=lambda t:v*T*(t-2*t*t+t**3); fwd=lambda t:v*T*0.5*(t**3-0.5*t**4)
 assert abs((out(h)-out(0))/(h*T)-v)<1e-2 and abs((out(1)-out(1-h))/(h*T))<1e-2 and abs((fwd(1)-fwd(1-h))/(h*T)-v/2)<1e-2 and abs((fwd(h)-fwd(0))/(h*T))<1e-2
 print('M21gt PASS')
+assert 'event=restore_ground dist=%.3f try=%u' in code and 'dn>0.99f&&dist>0.2f&&dist<2.f&&rgTries<2' in code and 'geGroundedN[i].store(n0[i]);' in code
+print('M21gu PASS')
+assert 'geRefProbe.store(true); geRefSeq.fetch_add(1);' in code and 'geRefProbe.load() ? 0.99996f : 0.99966f' in code and 'reason=wall_under_feet' in code
+print('M21gv PASS')
+assert 'event=no_ground_cancel' in code and 'gfL.walkoff.elapsed>3.f&&ts-groundT>1.0' in code
+print('M21gx PASS')
+assert 'gbAddr - 0x5F4 + 0x6A0; float v[3];' in code and 'camGroundPoint(Bn,1.f-sm);' in code
+print('M21gy PASS')
+assert 'event=plane_to_ground' in code and 'std::fabs(di) > 0.05f && std::fabs(di) < 1.0f' in code
+print('M21gz PASS')

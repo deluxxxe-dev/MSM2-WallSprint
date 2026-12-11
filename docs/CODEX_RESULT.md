@@ -1,3 +1,24 @@
+# M21gu - M21gz - wall normal from the game's probe, camera follow in a wrap, no push-off, end of endless falls
+
+- Run 20261211-152700 (VERIFIED-RUNTIME, DLL with M21gr-M21gt), 06:28:33 walk wrap, 06:28:44 LB sprint wrap:
+  - M21gt PASS: speed 0.024-0.092 m per frame through the pivot and 0.08-0.11 after it (was 0.004 for 0.4 s); `carry_end reason=done`.
+  - M21gs PASS: `auto_jump_refused`, the hero stayed at y 15.96 (was +1.7 m). M21gp-r1 PASS: no hand-over step.
+  - New: 06:30:36 the hero turned into the building in the middle of the wall. Cause: M21bg read the relief (+-0.1-0.17 m over 1 m) as tilts of
+    -5.9 / 4.0 / 8.8 / -4.7 deg and left the hold normal at 0.996,0,-0.092 on a wall 1,0,0 (probe: 8 of 9 normals right).
+- Run 20261211-153420 (VERIFIED-RUNTIME, same DLL), camera node `[camera object + 0x8D0]` (+0x30 position) sampled from outside the game:
+  - The follow point left the hero by up to 0.8 m in the pivot, all of it along his up; on the screen he went 10 deg away and back in 0.35 s.
+    VERIFIED-STATIC: in mode 0 RVA 0x105F4D0 moves the hero position along his up to the height of the last ground point (gravity component +0x6A0).
+  - 06:36:23.03: hold plane 0.46 m in front of a grounded hero (h 0.007): pushed 1.5 m off the wall in one frame.
+  - 06:36:27 on: a face fall past a corner met nothing and went on for 55 s (1.5 km out of the map).
+- M21gv: a probe normal (>= 5 of 9, hit within 1.5 m) replaces the walk estimate and levels a hold 0.5-10 deg off at any time (`RELEVEL source=probe`).
+- M21gw: a fall request with that same wall right under the feet (0.3-1.5 m) is no corner: the hero glides back (`reason=wall_under_feet`).
+- M21gx: a face fall > 3 s with no game ground for 1 s is cancelled like B (`no_ground_cancel`).
+- M21gy: in the pivot (and <= 0.6 s after it in the air) the last ground point goes with the hero (`WS_CAM_GROUND_POINT`).
+- M21gz: a hero grounded at the hold start is the truth, the plane is moved to him (`plane_to_ground`).
+- M21gu (PINNED_FALL `stuck_cancel`, run 20261211-112837): a still hero who lost the ground glides back to his last grounded place (`restore_ground`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime: not run yet.
+
 # M21gr / M21gs / M21gt - no jump in a wrap, run speed kept round the corner, walk-off waits at a far-side corner
 
 - Run 20261211-150317 (VERIFIED-RUNTIME, DLL with M21go/M21gp/M21gq), same corner, three wraps (06:04:58, 06:05:30, 06:07:32):
@@ -11,7 +32,7 @@
 - M21gt: the pivot starts with the run speed, turns it into the new face's direction and leaves with half of it; for 0.3 s more the hero is kept at least on that run while the stick is held and a wall is under him (`carry_end reason=...`). Cap 7 m/s.
 - M21gr (open item from run 20261211-105621): with LB held the walk-off waits within 2 m of a `top_side_far` corner for 1.5 s (`walkoff_wait reason=top_side_far`), so it no longer starts the world-up try M21gd avoids.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (M21gt with a numeric continuity check).
-- Runtime: not run yet.
+- Runtime: M21gs/M21gt/M21gp-r1 PASS in run 20261211-152700, see M21gu above. M21gr: not run yet.
 
 # M21go / M21gp / M21gq - the rest of the wrap judder, and the late edge with LB + sprint
 

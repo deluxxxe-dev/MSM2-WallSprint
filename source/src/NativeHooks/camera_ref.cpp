@@ -1610,6 +1610,26 @@ void geTurnFrame() noexcept {
 // 0.2 s (eased); motion in the face plane is unchanged and the M21bd settle takes the rest.
 constexpr double kGgSec = 0.2;
 void carryStart(const float* p);
+// M21gv (run 20261211-152700 06:28:46.3-06:30:38.4, VERIFIED-RUNTIME): after a wrap the M21bg walk measurement read the wall's
+// relief (+-0.1-0.17 m over 1 m) as tilts of -5.9, 4.0, 8.8 and -4.7 deg; half of one was applied and stayed (n 0.996,0,-0.092
+// on a wall n 1,0,0). The next 9 m run left the wall by 0.6 m, the fall request was taken as a corner in the middle of the
+// wall and the hero turned into the building. The game's own probe (X+0x1C0 hit, 9 normals) held the real normal 8 of 9.
+// probeFace: the normal shared by >= 5 of 9 probe hits, with the hit within 1.5 m of the capsule along it. `side` is the
+// in-plane distance from the capsule to the hit (small: that wall is right under the feet).
+bool probeFace(float* n, float* side) {
+  float b[30], lc[3]; if (gbAddr <= 0x5F4 || !msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b) || !msm2::readMemory(gbAddr - 0x5F4 + 0x190, lc, sizeof lc)) return false;
+  for (int k = 0; k < 5; ++k) { const float* m = b + 3 + 3 * k; const float l = std::hypot(m[0], m[1], m[2]); if (!(l > 0.98f && l < 1.02f)) continue;
+    int c = 0; for (int j = 0; j < 9; ++j) { const float* o = b + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) ++c; }
+    if (c < 5) continue;
+    const float d[3] = {lc[0] - b[0], lc[1] - b[1], lc[2] - b[2]}, h = (d[0] * m[0] + d[1] * m[1] + d[2] * m[2]) / l;
+    const float r = std::hypot(d[0] - h * m[0] / l, d[1] - h * m[1] / l, d[2] - h * m[2] / l);
+    if (!std::isfinite(h + r) || std::fabs(h) > 1.5f) return false;
+    for (int i = 0; i < 3; ++i) n[i] = m[i] / l;
+    if (side) *side = r;
+    return true; }
+  return false;
+}
+std::atomic<bool> geRefProbe{false};   // M21gv: the published normal is the probe's (exact), not a walk estimate
 std::atomic<std::int64_t> ggQpc{0}; float ggA[3]{}, ggN[3]{}, ggH{}; unsigned ggCalls{};
 void glideStart(const float* p, const float* n, float h) {
   for (int i = 0; i < 3; ++i) { ggA[i] = p[i]; ggN[i] = n[i]; } ggH = h; ggCalls = 0; ggQpc.store(qpcNow(), std::memory_order_release);
@@ -2233,7 +2253,18 @@ std::atomic<float> geSbOldP[3]{},geSbOldN[3]{};std::atomic<std::uint64_t> geSbDo
 std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},geDsBackMs{0};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
 // M21be: last hero position the game reported grounded (gravity block flag 0) during a pinned face hold.
-std::atomic<float> geGroundedP[3]{}; std::atomic<double> geGroundedT{0.0};
+std::atomic<float> geGroundedP[3]{}; std::atomic<double> geGroundedT{0.0}; std::atomic<float> geGroundedN[3]{};
+// M21gu (run 20261211-112837 02:35:10.07-13.31, VERIFIED-RUNTIME): standing still on the cornice slope (n 0,-0.342,0.940), no LB,
+// the game's idle change moved the hero 1.1 m up and off the slope's end; with no ground (9999999, flag 2) the pinned fall
+// hung for 3 s and WS was cancelled like B. A pinned hero that stands still in the fall for 0.3 s with no ground now
+// glides back in 0.25 s to the last place the game saw him grounded on this face (0.2-2 m away), at most twice per 10 s.
+std::atomic<std::int64_t> rgQpc{0}; float rgA[3]{}, rgB[3]{};
+void restoreGroundClamp(float* b) noexcept {
+  const auto q0 = rgQpc.load(std::memory_order_acquire); if (!q0) return;
+  const float t = float(qpcSec(qpcNow() - q0) / 0.25), x = std::fmin(1.f, std::fmax(0.f, t)), s = x * x * (3.f - 2.f * x);
+  for (int i = 0; i < 3; ++i) b[i] = rgA[i] + (rgB[i] - rgA[i]) * s;
+  if (t >= 1.f) rgQpc.store(0);
+}
 std::atomic<std::uint64_t> geSettleUntilMs{0}, geSettleStartMs{0}; std::atomic<unsigned> geSettleRefusals{0}, geSettleShiftLogs{0}; std::atomic<float> geSettleShift{0.f};
 struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},delay{},dir[3]{},speed{}; } gfWrap; std::atomic<bool> geWrapHold{false},geForceHold{false};std::atomic<std::uint64_t> geWsExitMs{0};std::atomic<float> geFromN[3]{},geFromP[3]{},geToP[3]{};std::atomic<std::uint64_t> geTransferMs{0}; std::atomic<unsigned> gfWrapLogs{0};
 // M21ap (owner 2026-12-08 R2, log 20261208-072039): during the 0.25 s gravity turn of an LB wrap the hero position was not
@@ -2886,6 +2917,15 @@ void fallWrapKick(){
     if(fallNow&&gfl==2&&(!std::isfinite(gh)||gh>0.75f)){const std::uintptr_t htr=gfTransform.load();float hp[3]{};
       if(htr&&msm2::readMemory(htr+0x30,hp,12)&&std::isfinite(hp[0]+hp[1]+hp[2])&&faceWayBack(hp,ms,3000)){stillSince=0;static std::atomic<unsigned> wbLogs{0};
         if(wbLogs.fetch_add(1)<20)msm2::writeLog("WS_FACE_FALL event=no_ground_way_back n=%.3f,%.3f,%.3f since_transfer_ms=%llu ground_h=%.3f",geFromN[0].load(),geFromN[1].load(),geFromN[2].load(),(unsigned long long)(ms-geTransferMs.load()),gh);}}
+    { static std::uint64_t lostSince=0, rgWin=0; static unsigned rgTries=0; static std::atomic<unsigned> rgLogs{0}; const auto htr=gfTransform.load(); float hp[3]{};
+      const bool lost=fallNow&&gfl==2&&gh>100.f&&sp<0.5f&&gfMoveMag()<0.3f&&!geTransfer.load()&&!rgQpc.load();
+      if(!lost)lostSince=0; else if(!lostSince)lostSince=ms;
+      else if(ms-lostSince>=300&&htr&&msm2::readMemory(htr+0x30,hp,12)){ lostSince=0;
+        if(ms-rgWin>10000){rgWin=ms;rgTries=0;}
+        const float dn=geGroundedN[0].load()*gfN0[0].load()+geGroundedN[1].load()*gfN0[1].load()+geGroundedN[2].load()*gfN0[2].load();
+        const float dist=std::hypot(hp[0]-geGroundedP[0].load(),hp[1]-geGroundedP[1].load(),hp[2]-geGroundedP[2].load());
+        if(dn>0.99f&&dist>0.2f&&dist<2.f&&rgTries<2){ ++rgTries; for(int i=0;i<3;++i){rgA[i]=hp[i];rgB[i]=geGroundedP[i].load();} rgQpc.store(qpcNow(),std::memory_order_release); stillSince=0;
+          if(rgLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=restore_ground dist=%.3f try=%u p=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f",dist,rgTries,hp[0],hp[1],hp[2],rgB[0],rgB[1],rgB[2]); } } }
     if(!fallNow||sp>=0.5f||gfl!=2||!std::isfinite(gh)||gh<=0.75f)stillSince=0;
     else if(!stillSince)stillSince=ms;
     else if(ms-stillSince>=1500){stillSince=0;wgiBTaps.fetch_add(1);static std::atomic<unsigned> sfLogs{0};
@@ -3227,6 +3267,11 @@ void repinStep() {
   if (!stableSince || !(n[0] * lastN[0] + n[1] * lastN[1] + n[2] * lastN[2] >= 0.9995f)) { stableSince = ms; std::memcpy(lastN, n, sizeof lastN); return; }
   if (ms - stableSince < (nearAir ? 1u : 150u)) return;
   const float c = n[0] * gfN0[0].load() + n[1] * gfN0[1].load() + n[2] * gfN0[2].load();
+  // M21gv: a hold normal 0.5-10 deg off the wall under the feet is levelled to the probe normal, at any time in the hold.
+  if (c >= 0.985f && c < 0.99996f && !landing) { static std::uint64_t pubMs = 0; float pn[3], hp[3]{}; const auto htr = gfTransform.load();
+    if (ms - pubMs >= 500 && std::fabs(n[1]) < 0.2f && std::fabs(gfN0[1].load()) < 0.2f && probeFace(pn, nullptr) && pn[0] * n[0] + pn[1] * n[1] + pn[2] * n[2] > 0.9995f &&
+        htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) { pubMs = ms;
+      for (int i = 0; i < 3; ++i) { geRefN[i].store(pn[i]); geRefP[i].store(hp[i]); } geRefProbe.store(true); geRefSeq.fetch_add(1); } }
   if (c >= 0.985f) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }
   // M21ct (log 20261209-074422 22:46:41.99): a 45 deg building chamfer next to a face read c just below cos 45 and the
   // landing kept the old gravity on the face (10 fall/landing swaps, slow slide). Shallow now means <= 50 deg.
@@ -3276,6 +3321,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // M21cm diagnostic (log 20261209-053727 20:39:41-45, VERIFIED-RUNTIME): chained wraps round a thin body; the game ground
         // along the new face gravity at the hold decides whether a wall was there.
         msm2::writeLog("WS_GROUND_ENTRY event=hold_no_hop plane_d=%.3f fall_ignore_s=0.5 ground_h=%.3f air_flag=%u state=0x%llx", di, gh, unsigned(gfl), (unsigned long long)gHeroClassStateRva.load());
+        // M21gz (run 20261211-153420 06:36:23.02-.05, VERIFIED-RUNTIME): after a walk re-pin onto a 27 deg bevel the game had the
+        // hero on its ground (h 0.007, flag 0) but the hold plane lay 0.46 m in front of him; the correction, repeated in the
+        // three position calls of that frame, pushed him 1.5 m off the wall (20 deg on the screen in one frame). A grounded
+        // hero is on the real surface: the plane is moved to him.
+        if (geTransferMs.load() && GetTickCount64() - geTransferMs.load() < 1000 && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.15f && std::isfinite(di) && std::fabs(di) > 0.05f && std::fabs(di) < 1.0f) {
+          for (int i = 0; i < 3; ++i) { gfP0[i].store(p[i]); } gfStandoff.store(0.f);
+          static std::atomic<unsigned> gzLogs{0}; if (gzLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=plane_to_ground plane_d=%.3f ground_h=%.3f", di, gh); }
         // M21cn (log 20261209-054959 20:52:16-20, VERIFIED-RUNTIME): chained LB wraps round a thin sign use the face transfer,
         // which never arms the M21bd no-wall settle. Holds after transfers 1-2 saw a wall (h 0.000 flag 1, h -0.015 flag 0);
         // after transfer 3 h was 9.582 with flag 2 (no wall), the hero hung there 1.2 s, the game fell and the next transfer
@@ -3548,7 +3600,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // after that has no wall: the wrap is cancelled like B (gravity back to world up over 1 s, the game falls normally).
   if(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && gbAddr>0x5F4) {   // M21be grounded tracker
     std::uint8_t gf=0xFF; msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);
-    if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); }
+    if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); for(int i=0;i<3;++i) geGroundedN[i].store(n0[i]); }
     // M21bg (log 20261208-151502 06:18:24-32): the ground-wrap normal is the walk direction at the roof edge (HYPOTHESIS that
     // the wall is square to it) and the face pivot turns that guess; here it was ~16 deg off the real wall. Walking 8.7 m on,
     // the game kept the grounded hero on the real wall (x const) and the followed plane drifted 2.4 m away from him: REAPPROACH
@@ -3565,9 +3617,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       else { const float v2[2]={current[0]-mlA[0],current[2]-mlA[2]}, h=v2[0]*n2[0]+v2[1]*n2[1], t2[2]={v2[0]-h*n2[0],v2[1]-h*n2[1]}, s=std::hypot(t2[0],t2[1]);
         if(s>=1.0f && std::isfinite(h+s)) {
           const float ang=std::atan2(h,s)*57.29578f;
-          if(std::fabs(ang)>=1.5f && std::fabs(ang)<=20.f) {
+          float pf[3]; const bool probeHere=probeFace(pf,nullptr) && pf[0]*n0[0]+pf[1]*n0[1]+pf[2]*n0[2]>0.94f;   // M21gv: the real normal is known
+          if(std::fabs(ang)>=1.5f && std::fabs(ang)<=20.f && !probeHere) {
             float m[3]={n2[0]-h*t2[0]/(s*s),0.f,n2[1]-h*t2[1]/(s*s)}; const float ml=std::hypot(m[0],m[2]);
-            if(ml>0.5f) { for(int i=0;i<3;++i){geRefN[i].store(m[i]/ml);geRefP[i].store(current[i]);} geRefSeq.fetch_add(1);
+            if(ml>0.5f) { for(int i=0;i<3;++i){geRefN[i].store(m[i]/ml);geRefP[i].store(current[i]);} geRefProbe.store(false); geRefSeq.fetch_add(1);
               static std::atomic<unsigned> mlLogs{0};
               if(mlLogs.fetch_add(1)<60) msm2::writeLog("WS_FACE_MOTION_LEVEL tilt_deg=%.2f drift=%.3f along=%.3f n_old=%.3f,%.3f,%.3f n_meas=%.3f,0,%.3f since_wrap_ms=%llu",ang,h,s,n0[0],n0[1],n0[2],m[0]/ml,m[2]/ml,(unsigned long long)(mlTk-mlSs)); } }
           for(int i=0;i<3;++i) mlA[i]=current[i]; } }
@@ -3937,6 +3990,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfFallUp.store(vu);gfFallPlanar.store(planar);gfFallTime.store(gfL.walkoff.elapsed);
     gfWalkoffSpeed.store(std::sqrt(total));gfWalkoffDistance.store(distance);gfWalkoffFrames.store(gfL.walkoff.frames);
     if(walkoffEvent)msm2::writeLog("WS_FACE_FALL event=%s reason=%s t=%.3f v_u=%.3f v_plane=%.3f plane_d=%.3f frames=%u",walkoffEvent==1 ? "release":"land",walkoffEvent==1 ? "world_down_window_acceleration" : walkoffEvent==2 ? "game_fall_ended":"original_face_plane",gfL.walkoff.elapsed,vu,planar,distance,gfL.walkoff.frames);
+    // M21gx (run 20261211-153420 06:36:27.4-37:22, VERIFIED-RUNTIME): a face fall past a building corner (up 0.943,-0.332,0)
+    // met nothing and went on for 55 s at 30 m/s: 1.5 km out of the map and 540 m up. A face fall of > 3 s with no game
+    // ground in reach (height > 1000 = none) for its last second is cancelled like B (world gravity back over 1 s).
+    { static double groundT=0; static std::atomic<unsigned> gxLogs{0}; const double ts=qpcSec(now); float gh=0.f;
+      if(!gfL.walkoff.active||gbAddr<=0x5F4||!msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4)||(std::isfinite(gh)&&gh<1000.f))groundT=ts;
+      else if(gfL.walkoff.elapsed>3.f&&ts-groundT>1.0){groundT=ts;wgiBTaps.fetch_add(1);
+        if(gxLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=no_ground_cancel t=%.2f plane_d=%.1f action=cancel_like_b",gfL.walkoff.elapsed,distance);} }
     if(gfL.walkoff.active&&gfL.walkFrame.gameValid&&gfL.walkoff.frames%5==0&&gfL.walkoff.logs<300){++gfL.walkoff.logs;
       float along=0;for(int i=0;i<3;++i)along+=gfL.walkFrame.gameStep[i]*u[i];float tangent[3];for(int i=0;i<3;++i)tangent[i]=gfL.walkFrame.gameStep[i]-along*u[i];
       msm2::writeLog("WS_FACE_FALL event=sample reason=fall t=%.3f v_u=%.3f v_plane=%.3f plane_d=%.3f game_step_y=%.6f game_step_u=%.6f game_step_plane=%.6f game_step_valid=%u",gfL.walkoff.elapsed,vu,planar,distance,gfL.walkFrame.gameStep[1],along,std::hypot(tangent[0],tangent[1],tangent[2]),unsigned(gfL.walkFrame.gameValid));}
@@ -4231,6 +4291,23 @@ void glideClamp(float* b) noexcept {   // M21gp
   for (int i = 0; i < 3; ++i) { b[i] -= rn * ggN[i]; gfP0[i].store(a[i]); }
   ++ggCalls; if (t >= 1.0) { ggQpc.store(0); msm2::writeLog("WS_FACE_EDGE_WRAP event=glide_end reason=done calls=%u", ggCalls); }
 }
+// M21gy (run 20261211-153420 06:35-06:36, camera node sampled outside the game, VERIFIED-RUNTIME; follow calculation at RVA
+// 0x105F4D0, VERIFIED-STATIC): in mode 0 the camera follows the hero moved along his up to the height of the last ground
+// point (X+0x6A0). In a wrap that point stays on the old wall while the up turns, so the follow point left the hero by up
+// to 0.8 m (all of it along his up) and he went 10 deg over the screen and back within 0.35 s. During the pivot, and up to
+// 0.6 s after it while the game still has him in the air, the point goes with the hero; its start offset fades out.
+void camGroundPoint(const float* hp, float fade) noexcept {
+  static std::int64_t seen = 0; static float off[3]{}; if (gbAddr <= 0x5F4 || !std::isfinite(hp[0] + hp[1] + hp[2])) return;
+  const std::uintptr_t a = gbAddr - 0x5F4 + 0x6A0; float v[3]; const auto q0 = gePivot.qpc0.load();
+  if (!msm2::readMemory(a, v, 12) || !std::isfinite(v[0] + v[1] + v[2]) || std::hypot(v[0] - hp[0], v[1] - hp[1], v[2] - hp[2]) > 8.f) return;
+  if (q0 != seen) { seen = q0; for (int i = 0; i < 3; ++i) off[i] = v[i] - hp[i];
+    static std::atomic<unsigned> gyLogs{0}; if (gyLogs.fetch_add(1) < 40) msm2::writeLog("WS_CAM_GROUND_POINT event=start off=%.3f,%.3f,%.3f", off[0], off[1], off[2]); }
+  for (int i = 0; i < 3; ++i) { FloatStore fs{a + 4u * unsigned(i), hp[i] + off[i] * fade}; if (!ws_guarded_call(floatStoreCb, &fs)) return; }
+}
+void camGroundPointAfter(const float* hp) noexcept {
+  const std::uint64_t ss = geSettleStartMs.load(), ms = GetTickCount64(); if (!ss || ms < ss || ms - ss > 600 || !gfOn.load() || gfFaceAirNow.load() || gbAddr <= 0x5F4) return;
+  std::uint8_t fl = 0xFF; if (msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1) && fl == 2) camGroundPoint(hp, 0.f);
+}
 std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r8, std::uintptr_t r9) {
   if(tr&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load())geTurnFrame();   // M21go
   if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){std::int64_t q0=gePivot.qpc0.load();float B[3];
@@ -4239,7 +4316,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       geTurnDir(gePivot.from,gePivot.to,sm,up);   // M21gm
       float ul=std::hypot(up[0],up[1],up[2]);
       if(ul>1e-3f){float a=(B[0]-gePivot.k[0])*gePivot.e[0]+(B[1]-gePivot.k[1])*gePivot.e[1]+(B[2]-gePivot.k[2])*gePivot.e[2];
-        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;Bn[3]=1.f;for(int i=0;i<3;++i)Bn[i]+=gePivot.v*float(kGeTurnSec)*((t-2.f*t*t+t*t*t)*gePivot.to[i]+0.5f*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i]);gePivot.edits.fetch_add(1,std::memory_order_relaxed);wrapTraceSample(tr,Bn,1);
+        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;Bn[3]=1.f;for(int i=0;i<3;++i)Bn[i]+=gePivot.v*float(kGeTurnSec)*((t-2.f*t*t+t*t*t)*gePivot.to[i]+0.5f*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i]);gePivot.edits.fetch_add(1,std::memory_order_relaxed);camGroundPoint(Bn,1.f-sm);wrapTraceSample(tr,Bn,1);
         return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
   bool force=tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&gfOn.load(std::memory_order_relaxed)&&ws::drive::wsGravitySetPos.load(std::memory_order_relaxed)&&!killed.load();
   bool diagnostic=tr&&pos&&stateDiagOn.load()&&tr==stateHeroTransform.load()&&!killed.load();
@@ -4260,7 +4337,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       if(force){FaceFacingCallScope facingScope(tr);sp2HeroCalls.fetch_add(1,std::memory_order_relaxed);gmQpc.store(qpcNow(),std::memory_order_relaxed);static thread_local HeroFrameClock traceClock;static thread_local std::uintptr_t traceOwner=0;
         double traceNow=qpcSec(qpcNow());if(traceOwner!=tr){traceClock={};traceOwner=tr;}
         bool traceFrame=traceClock.step(traceNow,true);float gameRows[12]{};bool gameValid=msm2::readMemory(tr,gameRows,48);auto beforeWrites=airFacingWrites.load();
-        gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);wrapTraceSample(tr,Bn,2);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
+        gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);wrapTraceSample(tr,Bn,2);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
       if(captured){stateFrames.applied(B,Bn);frameLock.unlock();}
       if(force&&(Bn[0]!=B[0]||Bn[1]!=B[1]||Bn[2]!=B[2])){sp2Edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}
     }
@@ -4506,6 +4583,16 @@ bool ledgeWrap(std::uintptr_t requested) {
   // request with the game ground near (flag != 2 or ground_h < 0.75) no longer starts the face wrap.
   if (rr == 0xB44E0B0 && gbAddr > 0x5F4) { float gh = -1.f; std::uint8_t gfl = 0xFF;
     msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
+    // M21gw (same run, 06:30:36.181-36.614): the wall the hero stands on was right under him (0.59-0.8 m, in-plane distance
+    // of the probe hit < 0.2 m): that is no corner. The fall is refused and the hero glides back onto the wall (once / 1.5 s).
+    { static std::uint64_t wuMs = 0; static std::atomic<unsigned> wuLogs{0}; float pn[3], side = 9.f;
+      if (gfl == 2 && gh >= 0.3f && gh < 1.5f && std::fabs(gfN0[1].load()) < 0.3f && !gfFaceAirNow.load() && !geTransfer.load() && probeFace(pn, &side) && side < 0.4f &&
+          pn[0] * gfN0[0].load() + pn[1] * gfN0[1].load() + pn[2] * gfN0[2].load() > 0.985f) {
+        if (ggQpc.load()) return true;
+        float hp[3]{}; const float gn[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()}; const auto htr = gfTransform.load();
+        if (ms - wuMs > 1500 && htr && msm2::readMemory(htr + 0x30, hp, 12)) { wuMs = ms; glideStart(hp, gn, gh);
+          if (wuLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=wall_under_feet ground_h=%.3f side=%.3f", gh, side);
+          return true; } } }
     if (gfl != 0xFF && (gfl != 2 || (std::isfinite(gh) && gh >= 0.f && gh < 0.75f))) { static std::atomic<unsigned> ngLogs{0}; static std::uint64_t ngLogMs = 0;
       if (ms - ngLogMs > 500 && ngLogs.fetch_add(1) < 40) { ngLogMs = ms; msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_skipped reason=ground_near ground_h=%.3f flag=%u", gh, unsigned(gfl)); }
       // M21dr (owner video Corner.mp4 1.6-3.6 s / 9.6-12.4 s, log 20261209-173246 08:34:43.900-44.345, VERIFIED-RUNTIME):
@@ -5781,9 +5868,9 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         static unsigned refSeen = 0; static std::uint64_t refLast = 0; unsigned rs = geRefSeq.load();
         if (rs != refSeen && now - refLast >= 500 && std::fabs(gbN[1]) < 0.5f) { refSeen = rs; refLast = now;
           float t[3] = {geRefN[0].load(), geRefN[1].load(), geRefN[2].load()}, c = t[0] * gbN[0] + t[1] * gbN[1] + t[2] * gbN[2];
-          if (std::isfinite(c) && c > 0.94f && c < 0.99966f) { float m[3], ml = 0; for (int i = 0; i < 3; ++i) { m[i] = gbN[i] + (t[i] - gbN[i]) * 0.5f; ml += m[i] * m[i]; } ml = std::sqrt(ml);
+          if (std::isfinite(c) && c > 0.94f && c < (geRefProbe.load() ? 0.99996f : 0.99966f)) { float m[3], ml = 0; for (int i = 0; i < 3; ++i) { m[i] = gbN[i] + (t[i] - gbN[i]) * 0.5f; ml += m[i] * m[i]; } ml = std::sqrt(ml);
             if (ml > 0.5f) { for (int i = 0; i < 3; ++i) { gbN[i] = m[i] / ml; gfN0[i].store(gbN[i]); gfP0[i].store(geRefP[i].load()); }
-              if (geRefLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_RELEVEL angle_deg=%.2f n=%.3f,%.3f,%.3f", std::acos(std::fmin(1.f, c)) * 57.29578f, gbN[0], gbN[1], gbN[2]); } } }
+              if (geRefLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_RELEVEL angle_deg=%.2f n=%.3f,%.3f,%.3f source=%s", std::acos(std::fmin(1.f, c)) * 57.29578f, gbN[0], gbN[1], gbN[2], geRefProbe.load() ? "probe" : "motion"); } } }
         gbSetUp(gbN);
       }
     }
