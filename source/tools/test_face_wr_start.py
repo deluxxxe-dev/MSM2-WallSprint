@@ -1090,3 +1090,7 @@ assert 'constexpr float kSwClear = 1.2f;' in code and 'ws::swing::keepOff(w.n, d
 print('M21ja PASS')
 assert 'ws::swing::keepOff(w.n, dist, 0.f, o); w.cuts += cut; w.cut = cut;' in code
 print('M21jb PASS')
+assert 'WS_FACE_WINGS event=height t=%u x6e0=%.2f' in code
+print('M21jc PASS')
+assert 'if (std::isfinite(dd) && dd < kSwClear && w.keepV[1] < 0.f) w.keepV[1] = 0.f;' in code
+print('M21jd PASS')
