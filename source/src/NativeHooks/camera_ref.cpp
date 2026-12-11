@@ -774,7 +774,7 @@ std::atomic<std::uint64_t> gcInjectUntilMs{0};std::atomic<std::uintptr_t> gHeroS
 // M21ag-r2: gravity-tick counter and the tick count when the hero class machine entered HeroStateJump (keyboard jump rest).
 std::atomic<unsigned> gfTickNo{0}, gJumpEntryTick{0}; std::atomic<bool> gfNoTakeoff{false};   // M21ft-r3
 // M21ft-r4: in-plane anchor after a lifted walk-off pivot (the output keeps only the motion along the new face normal).
-std::atomic<float> gpAnchor[3]{}, gpN[3]{}; std::atomic<double> gpUntil{0}; std::atomic<unsigned> gpClamps{0};
+std::atomic<float> gpAnchor[3]{}, gpN[3]{}; std::atomic<double> gpUntil{0}; std::atomic<unsigned> gpClamps{0}, gpSeq{0};
 std::atomic<std::uint64_t> geEntryJumpUntilMs{0},geRtMaskUntilMs{0};std::atomic<std::uintptr_t> gHeroMachine{0};std::atomic<unsigned> geEntryJumpLogs{0},gcCrawlWrLogs{0};
 WgiVibration wgiLastVib{-1, -1, -1, -1};
 // M8j (2026-11-07): WS charge jump, controller only. M8i VERIFIED the game reads the pad through WGI
@@ -3009,6 +3009,8 @@ void rimStepBack() {
     return; }
 }
 bool ledgeWrap(std::uintptr_t requested); extern std::uintptr_t wrRequestImage;
+// M21ig: the wall behind the edge ahead of a walking hero (LB held), found by a ray shot back from beyond the edge. Written and read on the hero thread.
+struct RayEdge { float n[3]{}, p[3]{}; std::atomic<std::uint64_t> ms{0}; } rayEdge;
 void fallWrapKick(){
   rimStepBack();   // M21hq
   static std::uint64_t kickMs=0; static std::atomic<unsigned> kickLogs{0};
@@ -4452,7 +4454,10 @@ SetPos2Fn sp2Orig{}; std::atomic<std::uint64_t> sp2HeroCalls{0}, sp2Edits{0};
 extern std::atomic<std::int64_t> gmQpc;
 void postPivotClamp(float* b) noexcept {
   const double until = gpUntil.load(std::memory_order_relaxed); if (until == 0) return;
-  if (qpcSec(qpcNow()) >= until) { gpUntil.store(0); msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_anchor_end clamps=%u", gpClamps.load()); return; }
+  // M21ig (run 20261212-001443 15:20:50.87-51.14, VERIFIED-RUNTIME): 0.35 s after a pivot the hero walked on to the next face (72 deg) and 1.6 m up it; the anchor of the
+  // pivot was still on and put him back in one frame. A new face request ends it.
+  const bool next = gpSeq.load() != geReqSeq.load();
+  if (next || qpcSec(qpcNow()) >= until) { gpUntil.store(0); msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_anchor_end clamps=%u next_face=%u", gpClamps.load(), unsigned(next)); return; }
   float a[3], n[3]; for (int i = 0; i < 3; ++i) { a[i] = gpAnchor[i].load(); n[i] = gpN[i].load(); }
   const float rn = (b[0] - a[0]) * n[0] + (b[1] - a[1]) * n[1] + (b[2] - a[2]) * n[2]; if (!std::isfinite(rn)) return;
   for (int i = 0; i < 3; ++i) { b[i] = a[i] + rn * n[i]; }
@@ -4570,7 +4575,7 @@ struct RayObstacle { std::uint64_t ms{}; float dist{}, n[3]{}, p[3]{}; bool low{
 // with the stick released, because the walk follows the camera).
 void mountProbe(const float* p, std::uint64_t ms); std::uintptr_t camClearImage = 0; std::atomic<unsigned> ccLogs{0};
 void camClearCheck(const float* p, const float* vel, std::uint64_t ms, const float* turnEnd, const float* turnN) {
-  using namespace ws::camclear; static ws::rays::Ray ray[kViews]; static float dist[kViews]{}, azS[3]{}, nS[3]{}, eS[3]{}, pitchS = 0; static bool wait = false, full = false, turn = false; static int cur = 0, freeRuns = 0; static std::uint64_t next = 0;
+  using namespace ws::camclear; static ws::rays::Ray ray[kViews]; static float dist[kViews]{}, azS[3]{}, nS[3]{}, eS[3]{}, pitchS = 0; static bool wait = false, full = false, turn = false; static int cur = 0, freeRuns = 0, blocked = 0; static std::uint64_t next = 0, quiet = 0;
   auto drop = [&] { cur = 0; freeRuns = 0; wait = false; for (auto& r : ray) r.pending = false; camClear.wantPitch.store(0); camClear.wantYaw.store(0); camClear.gotYaw.store(0); };
   if (!ws::settings::cameraClear.load(std::memory_order_relaxed)) { if (cur) drop(); return; }
   if (camClear.player.exchange(false)) { if (ccLogs.fetch_add(1) < 200) msm2::writeLog("WS_CAMERA_CLEAR event=player_camera"); drop(); }
@@ -4580,12 +4585,14 @@ void camClearCheck(const float* p, const float* vel, std::uint64_t ms, const flo
   auto send = [&](int k) { const View v = kView[k]; dist[k] = -1.f; ray[k].pending = false; if ((k && v.yaw != 0.f && stick) || (k && pitchS + v.pitch > kMaxPitch)) return;
     float a[3], b[3]; line(eS, nS, azS, pitchS + v.pitch, v.yaw, a, b); if (rayQ.submit(ray[k], a, b, 20 + k)) dist[k] = -2.f; };
   if (wait && !turnEnd) {
-    bool all = true; for (int k = 0; k < kViews; ++k) if (ray[k].pending) { ws::rays::Hit h; const int r = rayQ.collect(ray[k], h); if (r == -1) { all = false; continue; } dist[k] = r == 1 ? h.distance : r == 0 ? kDistance : -1.f; }
+    bool all = true; for (int k = 0; k < kViews; ++k) if (ray[k].pending) { ws::rays::Hit h; const int r = rayQ.collect(ray[k], h); if (r == -1) { all = false; continue; } dist[k] = r == 1 ? h.distance + kSkip : r == 0 ? kDistance : -1.f; }
     if (!all) return;
     wait = false; if (dist[0] < 0) return;
+    if (!turn && cur == 0) { blocked = dist[0] < kFree ? blocked + 1 : 0; if (blocked == 1) { next = ms + 100; return; } }   // one blocked check may be a person or a car
+    if (!turn && ms < quiet) { next = ms + 150; return; }
     if (!full && dist[0] < kFree) { full = true; wait = true; for (int k = 1; k < kViews; ++k) send(k); return; }
     const int was = cur; cur = pick(dist, cur, freeRuns);
-    if (cur != was) { const View v = kView[cur]; camClear.gotYaw.store(0); camClear.wantPitch.store(v.pitch); camClear.wantYaw.store(v.yaw);
+    if (cur != was) { quiet = ms + 1000; blocked = 0; const View v = kView[cur]; camClear.gotYaw.store(0); camClear.wantPitch.store(v.pitch); camClear.wantYaw.store(v.yaw);
       if (ccLogs.fetch_add(1) < 200) msm2::writeLog("WS_CAMERA_CLEAR event=%s view=%d was=%d turn=%u pitch=%.2f free=%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", cur ? "turn" : "restore", cur, was, unsigned(turn), pitchS, dist[0], dist[1], dist[2], dist[3], dist[4], dist[5], dist[6], nS[0], nS[1], nS[2], eS[0], eS[1], eS[2]); }
     next = ms + 150; return; }
   if (!turnEnd && (ms < next || pivot || camUpTurning.load(std::memory_order_relaxed))) return;
@@ -4595,7 +4602,7 @@ void camClearCheck(const float* p, const float* vel, std::uint64_t ms, const flo
   rotateMinimal(u, nS, v, f); const float s = -(f[0] * nS[0] + f[1] * nS[1] + f[2] * nS[2]); for (int i = 0; i < 3; ++i) azS[i] = f[i] + s * nS[i];
   const float l = std::hypot(azS[0], azS[1], azS[2]); if (!(l > 0.2f)) return; for (float& c : azS) c /= l;
   pitchS = std::asin(std::fmax(-1.f, std::fmin(1.f, s))) - camClear.gotPitch.load(); turn = turnEnd != nullptr;
-  if (cur && kView[cur].yaw != 0.f && std::fabs(camClear.wantYaw.load() - camClear.gotYaw.load()) < 0.02f) { camClear.wantYaw.store(0); camClear.gotYaw.store(0); camClear.wantPitch.store(0); camClear.gotPitch.store(0); pitchS += kView[cur].pitch; cur = 0; }   // a finished yaw turn is the new normal view
+  if (cur && kView[cur].yaw != 0.f && std::fabs(camClear.wantYaw.load() - camClear.gotYaw.load()) < 0.02f) { camClear.wantYaw.store(0); camClear.gotYaw.store(0); cur = 0; }   // a finished yaw turn is the new normal view
   full = turn; wait = true; for (int k = 0; k < kViews; ++k) { ray[k].pending = false; dist[k] = -1.f; } send(0); if (full) for (int k = 1; k < kViews; ++k) send(k); else if (cur) send(cur);
 }
 void rayFrame(const float* p) {
@@ -4647,6 +4654,12 @@ void rayFrame(const float* p) {
     if (hit && !k) { rayObs.ms = ms; rayObs.dist = h.distance; std::memcpy(rayObs.n, h.n, 12); std::memcpy(rayObs.p, h.p, 12); }
     if (hit != was && !k && rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=obstacle low=%d high=%d dist=%.2f n=%.3f,%.3f,%.3f face=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f id=0x%x", int(hit), int(rayObs.high), hit ? h.distance : -1.f, h.n[0], h.n[1], h.n[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), h.p[0], h.p[1], h.p[2], h.id); }
   float n[3]{gfN0[0].load(), gfN0[1].load(), gfN0[2].load()}; const float vn = vel[0] * n[0] + vel[1] * n[1] + vel[2] * n[2]; float v[3]; for (int i = 0; i < 3; ++i) v[i] = vel[i] - vn * n[i]; const float sp = std::hypot(v[0], v[1], v[2]);
+  // M21ig: from beyond the edge, 0.25 m behind the face's plane, back against the walk: free air there means an edge, and the first hit is the wall behind it.
+  static ws::rays::Ray edge; static float edgeN[3]{}, edgeV[3]{}; static std::uint64_t edgeNext = 0;
+  if (edge.pending) { const int r = rayQ.collect(edge, h); if (r == 1 && std::fabs(h.n[0] * edgeN[0] + h.n[1] * edgeN[1] + h.n[2] * edgeN[2]) < 0.35f && h.n[0] * edgeV[0] + h.n[1] * edgeV[1] + h.n[2] * edgeV[2] > 0.2f && h.distance > 0.05f) {
+      std::memcpy(rayEdge.n, h.n, 12); std::memcpy(rayEdge.p, h.p, 12); rayEdge.ms.store(ms, std::memory_order_release); } }
+  if (!edge.pending && sp > 1.f && sp < 20.f && wgiLbDown.load() && !gePivot.on.load() && ms >= edgeNext) { const float reach = std::fmin(1.8f, std::fmax(0.8f, 0.25f * sp)); float a[3], b[3], off = 0.f; for (int i = 0; i < 3; ++i) off += (p[i] - gfP0[i].load()) * n[i];
+    if (std::fabs(off) < 0.8f) { for (int i = 0; i < 3; ++i) { edgeN[i] = n[i]; edgeV[i] = v[i] / sp; a[i] = p[i] - (off + 0.25f) * n[i] + reach * edgeV[i]; b[i] = a[i] - (reach + 0.5f) * edgeV[i]; } rayQ.submit(edge, a, b, 12); edgeNext = ms + 50; } }
   if (sp > 1.f && sp < 20.f) { for (int i = 0; i < 3; ++i) obsDir[i] = v[i] / sp;
     for (int k = 0; k < 2; ++k) if (!obs[k].pending) { const float lift = k ? 1.3f : 0.35f, reach = 0.6f + std::fmin(0.4f * sp, 3.5f); float a[3], b[3]; for (int i = 0; i < 3; ++i) { a[i] = p[i] + lift * n[i] + 0.45f * obsDir[i]; b[i] = a[i] + reach * obsDir[i]; } rayQ.submit(obs[k], a, b, k); } }
 }
@@ -5143,6 +5156,14 @@ bool ledgeWrap(std::uintptr_t requested) {
       if (best >= 0 && bestC >= 3) { const float* m = pb + 3 + 3 * best; const float hl = std::hypot(m[0], m[2]);
         static std::atomic<unsigned> ptLogs{0}; if (ptLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=probe_target n=%.3f,%.3f,%.3f count=%d square=%.3f,%.3f,%.3f", m[0] / hl, 0.f, m[2] / hl, bestC, d[0], d[1], d[2]);
         d[0] = m[0] / hl; d[2] = m[2] / hl; } } }
+  // M21ig (run 20261212-001443 15:20:50.256, VERIFIED-RUNTIME): an LB walk off the cornice underside at an angle took the travel direction as the new wall (-0.469,0,-0.883);
+  // the real one was -0.985,0,0.174, so the hero turned twice (89 + 72 deg) within 0.6 s. The wall is now known before the edge (ray) and used with its place.
+  bool known = false; float knownD = 0.f;
+  if (d[1] == 0.f) { const std::uint64_t age = GetTickCount64() - rayEdge.ms.load(std::memory_order_acquire); const float no0[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()}; const float* m = rayEdge.n;
+    const float hl = std::hypot(m[0], m[2]), c = hl > 0.f ? (m[0] * d[0] + m[2] * d[2]) / hl : 0.f; float far2 = 0.f; for (int i = 0; i < 3; ++i) { const float x = rayEdge.p[i] - gfEdgeP[i].load(); far2 += x * x; }
+    known = rayEdge.ms.load() && age < 350 && std::fabs(m[1]) < 0.3f && c > 0.2f && std::fabs(m[0] * no0[0] + m[1] * no0[1] + m[2] * no0[2]) < 0.35f && far2 < 6.25f;
+    if (known) { const float old[3] = {d[0], d[1], d[2]}; d[0] = m[0] / hl; d[2] = m[2] / hl; for (int i = 0; i < 3; ++i) knownD += (gfEdgeP[i].load() - rayEdge.p[i]) * d[i];
+      static std::atomic<unsigned> keLogs{0}; if (keLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_EDGE_WRAP event=edge_known n=%.3f,0,%.3f guess=%.3f,0,%.3f past_edge=%.3f age_ms=%llu", d[0], d[2], old[0], old[2], knownD, (unsigned long long)age); } }
   for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(d[i]); }
   if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {
     float q[3] = {gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()}, no[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
@@ -5168,7 +5189,8 @@ bool ledgeWrap(std::uintptr_t requested) {
       // M21hf (run 20261211-173810 08:44:45.596, VERIFIED-RUNTIME): the request came 3 ms after the last grounded frame, overshoot
       // 0.000: that counted as "no grounded point", the pivot ended 0.6 m further out and the hero had to glide 0.83 m to the
       // wall (other corners: 0.17-0.28 m). Grounded within 0.1 s and within 5 cm is a grounded point too.
-      const bool corner = back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);
+      if (known) back = knownD;   // M21ig: the corner is the real wall's plane (it may also lie a little ahead)
+      const bool corner = known || back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);
       const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;
       for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + (out - back) * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + endSo * d[i]); }
       // The pull-back is blended in over the swing (no snap).
@@ -5196,9 +5218,11 @@ bool ledgeWrap(std::uintptr_t requested) {
     const double gAge = qpcSec(qpcNow()) - geGroundedT.load();
     if (gAge >= 0.0 && gAge < 1.0 && groundedOnEdgeFace()) for (int i = 0; i < 3; ++i) back += (q[i] - geGroundedP[i].load()) * d[i];
     if (!(back > 0.05f && back < 3.f)) back = 0.f;
+    if (known) back = knownD;   // M21ig
+    const float endSo = known ? 0.1f : 0.4f;
     if (el > 0.3f && std::isfinite(el)) {
-      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] - back * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + 0.4f * d[i] - 0.5f * no[i]); }
-      gePivot.so = 0.4f; gePivot.so0 = so; gePivot.back = back; gePivot.lift = 0.5f; gePivot.v = 0.f; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] - back * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + endSo * d[i] - 0.5f * no[i]); }
+      gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back; gePivot.lift = 0.5f; gePivot.v = 0.f; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
       wrapTraceArm(no); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start source=level_face k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, back); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
@@ -6248,7 +6272,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
             // reached the output. For 0.8 s the output keeps only the motion along the new normal; in the face plane the hero
             // stays at the pivot end point.
             for (int i = 0; i < 3; ++i) { gpAnchor[i].store(gbPlane[i] + gh * gbN[i]); gpN[i].store(gbN[i]); }
-            gpClamps.store(0); gpUntil.store(qpcSec(qpcNow()) + 0.8);
+            gpClamps.store(0); gpSeq.store(geReqSeq.load()); gpUntil.store(qpcSec(qpcNow()) + 0.8);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_ground_plane ground_h=%.3f flag=2 plane=%.3f,%.3f,%.3f", gh, gbPlane[0], gbPlane[1], gbPlane[2]); } }
         gbState = 2; gbStart = now; geTurnQpc.store(0); gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }

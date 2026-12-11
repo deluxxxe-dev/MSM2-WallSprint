@@ -4,15 +4,16 @@
 #pragma once
 #include <cmath>
 namespace ws::camclear {
-constexpr float kTargetUp = 1.33f, kDistance = 4.5f, kFree = 3.4f, kMaxPitch = 1.1f;
+// The ray starts kSkip from the look point: nearer it hit the hero's own body (free 0.03-0.13 m, run 20261212-001443, VERIFIED-RUNTIME).
+constexpr float kSkip = 0.9f, kTargetUp = 1.33f, kDistance = 4.5f, kFree = 3.4f, kMaxPitch = 1.1f;
 struct View { float pitch, yaw; };   // added to the player's own view, in order of preference
 constexpr int kViews = 7;
-constexpr View kView[kViews] = {{0.f, 0.f}, {0.3f, 0.f}, {0.6f, 0.f}, {0.15f, 0.6f}, {0.15f, -0.6f}, {0.15f, 1.2f}, {0.15f, -1.2f}};
+constexpr View kView[kViews] = {{0.f, 0.f}, {0.3f, 0.f}, {0.6f, 0.f}, {0.f, 0.6f}, {0.f, -0.6f}, {0.f, 1.2f}, {0.f, -1.2f}};
 // from = the point the camera looks at, to = the camera place. n = face normal, az = horizontal view direction on the face (unit), pitch = angle below the face.
 inline void line(const float* feet, const float* n, const float* az, float pitch, float yaw, float* from, float* to) {
   const float s[3] = {n[1] * az[2] - n[2] * az[1], n[2] * az[0] - n[0] * az[2], n[0] * az[1] - n[1] * az[0]};   // left of az
   const float cy = std::cos(yaw), sy = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch);
-  for (int i = 0; i < 3; ++i) { const float f = cp * (cy * az[i] + sy * s[i]) - sp * n[i]; from[i] = feet[i] + kTargetUp * n[i]; to[i] = from[i] - kDistance * f; }
+  for (int i = 0; i < 3; ++i) { const float f = cp * (cy * az[i] + sy * s[i]) - sp * n[i]; const float c = feet[i] + kTargetUp * n[i]; from[i] = c - kSkip * f; to[i] = c - kDistance * f; }
 }
 // dist = free length per view (kDistance when nothing was hit, < 0 = not asked). cur = view in use. freeRuns counts how often the player's own view was free.
 inline int pick(const float* dist, int cur, int& freeRuns) {

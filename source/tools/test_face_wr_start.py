@@ -904,7 +904,7 @@ assert 'why = "wall_ahead"' in code and 'why = "pushed_back"' in code and 'decis
 print('M21hd PASS')
 assert 'return walkedJustNow() && d < -0.1f;' in code and '&&!walkedOverRidge(hp)&&geWalkedOffTr.load()!=geTransferMs.load()&&faceWayBack(hp,ms,3000)' in code
 print('M21he PASS')
-assert 'const bool corner = back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);' in code and 'const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;' in code
+assert 'const bool corner = known || back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);' in code and 'const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;' in code
 print('M21hf PASS')
 assert code.count('if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || ')==3 and '!w || ms - w >= 600) return false;' in code and 'rva != 0xB44F4C0 && rva != 0xB453400) || killed' in code
 print('M21hg PASS')
@@ -963,7 +963,7 @@ print('M21id PASS')
 assert 'camClearStep(rcx);' in code and 'camClearCheck(p, vel, ms, e, n);' in code and 'camClearCheck(p, vel, ms, nullptr, nullptr);' in code
 unit=root/'build/camera_clear_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/camera_clear.hpp"\n'+r'''using namespace ws::camclear;
-int main(){ float feet[3]={0,0,0},n[3]={0,1,0},az[3]={1,0,0},a[3],b[3]; line(feet,n,az,0.f,0.f,a,b); assert(std::fabs(a[1]-kTargetUp)<1e-5f&&std::fabs(b[0]+kDistance)<1e-4f&&std::fabs(b[1]-kTargetUp)<1e-4f);
+int main(){ float feet[3]={0,0,0},n[3]={0,1,0},az[3]={1,0,0},a[3],b[3]; line(feet,n,az,0.f,0.f,a,b); assert(std::fabs(a[1]-kTargetUp)<1e-5f&&std::fabs(a[0]+kSkip)<1e-4f&&std::fabs(b[0]+kDistance)<1e-4f&&std::fabs(b[1]-kTargetUp)<1e-4f);
 line(feet,n,az,0.5f,0.f,a,b); assert(b[1]>a[1]+1.f);
 line(feet,n,az,0.f,0.6f,a,b); assert(b[2]>1.f);
 int f=0; float open[kViews]={4.5f,-1,-1,-1,-1,-1,-1}; assert(pick(open,0,f)==0);
@@ -977,3 +977,6 @@ print('M21ie PASS')
 # M21if (log only): the game's parkour targets and requests
 assert 'mountProbeInstall(image, imageSize);' in code and 'mountProbe(p, ms);' in code and 'const auto r = mountReqOrig(mgr, target, a, b, c);' in code
 print('M21if PASS')
+# M21ig: the pivot anchor ends with the next face request; the wall behind the edge is known before the wrap
+assert 'const bool next = gpSeq.load() != geReqSeq.load();' in code and code.count('back = knownD;') == 2 and 'event=edge_known' in code and 'h.distance + kSkip' in code
+print('M21ig PASS')
