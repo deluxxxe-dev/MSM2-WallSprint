@@ -1,25 +1,24 @@
-# OPEN ITEMS (complete list, 2026-12-11, M21hu) - requested by the owner
+# OPEN ITEMS (complete list, 2026-12-12, M21ih)
 
 A. Changed, in-game check pending:
-- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside while walking; M21ht no top try at an inner corner; M21hu LB wrap off a level face (underside).
-- M21hi ground wrap off a lip with no wall.
-- M21hh faster landing re-pin from a leaning face; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge.
+- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
+- M21hh faster landing re-pin; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge; M21ia the game's parkour and swing on a face.
+- M21ig (anchor end, edge_known, camera check), M21ih (step camera target), M21if (parkour probe, log only).
 
 B. Changed earlier, the original situation has not come up again:
-- M21gr, M21gi, M21fe, M21gb, M21fw, M21dh, M21gu, M21gz-r1, M21ez, M21fa, M21fk, M21fm, M21fh (total cap).
-- M21hc: original case, the re-pin onto the 35 deg billboard.
+- M21gr, M21gi, M21fe, M21gb, M21fw, M21dh, M21gu, M21gz-r1, M21ez, M21fa, M21fk, M21fm, M21fh (total cap), M21hc (35 deg billboard).
 
 C. Known problems without a fix:
-- Camera distance drops 4-5 m -> 1-2 m within two frames in narrow spots (also with a still hero; most likely the camera collision of the game).
+- One camera frame of 4.31 deg at the first transfer of the billboard step.
 - Inner corner at the top: 2.5-2.8 deg in single frames.
 - Fall / landing pose swaps during transfers.
-- Web zip: landing past a side edge, late pose, sideways facing after the landing, about 1 m camera lag.
+- Web zip: late pose, sideways facing after the landing, about 1 m camera lag.
 - Air entry at a shallow angle; ground to flush wall wrap.
 - Polish: natural sprint turning, feet floating off the wall.
 
-D. Needs the owner: real pad (LB) and Parsec check, key map, Wisdoms merge, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB (leave the face as now, or stop at the edge?).
+D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
-E. Later features (docs/FEATURE_ROADMAP.md): settings and presets, obstacle detection, parkour / swing / combat on faces, distribution.
+E. Later features, movement first: web swing and web wings under face gravity, parkour on faces as on the ground (required for the final build; order free), then combat, settings menu, distribution.
 
 # CURRENT POSITION (read this first) — 2026-12-10 (M21ew-r2, commit c6940bd and later docs)
 

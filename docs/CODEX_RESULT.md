@@ -1,3 +1,51 @@
+## 2026-12-11 night (2): M21hu-r1 ... M21ib
+
+Built and checked in the game with DLL `b6fec33` (log 20261211-225031) unless noted:
+- M21hu-r1 (VERIFIED-RUNTIME, 2 of 2): LB off the outer edge of a level underside wraps to the side face (`pivot_start source=level_face`). Screen: max step 5.45 deg; the real wall was 0.79 m inside the guessed plane.
+- M21hv step camera: lean, return and commit seen on real 40 deg faces. A real step (ground, low wall, top) is not checked yet.
+- M21hw presets and live reload: Comfort and back to Default applied within about 1.5 s (VERIFIED-RUNTIME).
+- M21hx on/off switch: 2 presses do nothing, 3 presses toggle, OFF on a face ends like the cancel button, the vanilla wall run stays vanilla while OFF (VERIFIED-RUNTIME with F7). Pad button not tested.
+- M21hy / M21hz game collision rays: hits are correct after about 16 ms; a ray that hits nothing never returns a result (VERIFIED-RUNTIME).
+Written after that build:
+- M21hz-r1: the look-ahead uses the hero's own velocity. M21hz-r2: a ray without a result after 45 ms is a miss.
+- M21ia: the game's own parkour and web swing run untouched on a face (`FACE_PARKOUR`, `FACE_SWING`).
+- M21ib: the wrap ends on the real wall found by a ray (`WS_RAYS event=pivot_wall`).
+
+Finding (VERIFIED-RUNTIME, position samples at 1 kHz, runs w10 / post2): during a walk on a face the hero is, for about 10 ms of each 14 ms frame, lower than at the end of the frame. The gap grows frame by frame
+(0.01 -> 0.17 m on a flat wall, 0.09 -> 0.35 m during a transfer) and then drops to 0 at once; the camera target follows the upper place. This matches single-frame hero jumps of 0.15-0.2 m.
+
+### DLL `18886ea` (log 20261211-233734)
+- M21ib (VERIFIED-RUNTIME, 1 run): LB off the underside's outer edge, max 1.40 deg per frame on the screen (was 5.45).
+- M21hv on a real step (VERIFIED-RUNTIME, wall -> underside of a billboard -> billboard face): lean, commit, lean, commit. Two hero jumps were left (1.48 m, 2.5 m).
+- Sudden close camera (VERIFIED-RUNTIME): after a wrap the hero stands 0.9 m deep in a recess, its side is in the line from the hero to the camera, and the game pulls the camera from 4.2 m to 0.7 m in 4 frames.
+- Walk onto another face (VERIFIED-RUNTIME, older DLL): 0.15-0.22 m hero jump at each hold start.
+
+Written after that build, not run in the game yet:
+- M21ic: after a walk transfer the new hold is landed from its first frame (`WS_GROUND_ENTRY event=walk_pin`).
+- M21id: the pivot corner must be a grounded point of the walked face; a true wall up to 1.2 m outward is used; grounded means up to 0.35 m.
+- M21ie: the line between the camera and the hero's coming place is checked by ray; a blocked line turns the view (`CAMERA_CLEAR_VIEW`, log `WS_CAMERA_CLEAR`).
+- M21if (log only): what the game's parkour sees on a face and on the ground (`WS_PARKOUR_PROBE`).
+
+Parkour on faces (owner goal), VERIFIED-STATIC: the request for SprintMount / MountToVault (`HeroTransitionManager` slot 96, 0x1115320) takes the height as ledge.y - hero.y and the direction from x/z only
+(limits 1.1 m and 2.25 m). `HeroFreeRunTargeting` (component +0x240) and its step-up check also build their sweeps along the world's Y. Ledge grabs use authored ledge data.
+HYPOTHESIS: on a face the game therefore rates or places the targets wrong. The probe decides.
+
+### DLL `d352c20` (log 20261212-001443)
+- M21ic (VERIFIED-RUNTIME): `walk_pin` came at walk transfers; hero step at a transfer 0.10-0.14 m (was 0.15-0.22 m).
+- M21id (VERIFIED-RUNTIME, 1 run): billboard step with LB, largest hero step 0.118 m (was 1.48 and 2.5 m).
+- M21ie was faulty (VERIFIED-RUNTIME): the ray hit the hero's own body at 0.03-0.13 m and the camera turned by itself. Switched off by the ini for the rest of the run.
+- New: 1.61 m backward jump 0.35 s after a pivot. Cause: the post-pivot anchor was still active on the next face.
+- New: a diagonal exit off the underside took the travel direction as the wall and turned twice (89 + 72 deg).
+- Step camera on the billboard step: lean, commit, lean, commit (15:27:09.68-10.28). Cause: the look-ahead of the next face was applied to the face the hero still was on. One frame moved 4.31 deg; cause UNKNOWN.
+
+### Build `9483ffe` (installed 2026-12-12 00:44, runtime results in the next entry)
+- M21if (log only): `WS_PARKOUR_PROBE event=request | targets`.
+- M21ig: the post-pivot anchor ends with the next face request (`pivot_anchor_end ... next_face=1`); with LB a ray from beyond the edge finds the real wall (`event=edge_known`); the camera check starts 0.9 m
+  from the look point, needs two blocked results and changes at most once per second.
+- M21ih: the step camera looks at the face the hero is turning to, so a short step should end with `event=return`.
+- Reusable findings (parkour internals, collision rays, camera, test method): deluxxxe-dev/MSM2-Wisdoms, `docs/MOVEMENT_CAMERA_MODDING_GUIDE.md` (pull request 2, merge pending).
+
+
 # M21hu - travel direction on level faces (LB wrap off the cornice underside)
 
 DLL of commit d2e6cdd, run 20261211-212624. VERIFIED-RUNTIME unless noted.
