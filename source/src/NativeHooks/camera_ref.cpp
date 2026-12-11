@@ -325,6 +325,8 @@ constexpr float kCamUpDegPerSec = 150.f; constexpr std::uint64_t kExitBlendMs = 
 // M21gn (owner video 2026-12-11 14-19-21): at a wrap the camera went from rest to the full 150 deg/s in one frame and stopped
 // in one frame (image motion 1 -> 18 px/frame and 18 -> 0.2). During the wrap/entry camera turn the rate now ramps up and
 // down (1200 deg/s^2, at most 240 deg/s): 90 deg still takes about 0.6 s.
+namespace { extern std::atomic<bool> gfOn; extern std::atomic<float> gfN0[3]; }
+std::atomic<float> camNextN[3]{}; std::atomic<std::uint64_t> camNextMs{0};   // M21ih: the face the hero is turning to (set by rayFrame at a face request)
 std::atomic<int> camFaceAhead{0};   // M21hz: the face a turn leads to, from rays: 0 unknown, 1 long, 2 short (set by rayFrame)
 constexpr float kCamWrapAccel = 1200.f; float camUpRate{}; ws::CamStep camStep;   // turn speed: ws::settings::cameraTurnDegPerSec (240)
 float camUp[3]{}; bool camUpValid{}; double camUpLastT{}; std::atomic<bool> camUpSettled{true}, camUpTurning{false};
@@ -338,6 +340,12 @@ void exitBlend(std::uintptr_t r8) noexcept {
   if (!camUpValid || dt > 0.5) { camUp[0] = 0; camUp[1] = 1; camUp[2] = 0; camUpValid = true; camStep.reset(camUp); } // engage starts from world up
   // M21hv: see cam_step.hpp. Only for turns of the WS face itself (wrap / entry / re-pin window), never on the way out of WS.
   const bool wrapWin = GetTickCount64() < camWrapTurnUntilMs.load(std::memory_order_relaxed); const float raw[3]{tgt[0], tgt[1], tgt[2]};
+  // M21ih (run 20261212-001443 15:27:09.57-10.28, VERIFIED-RUNTIME): on a 1 m deep step (wall -> underside -> front face) the look-ahead of the front face ("long") was
+  // applied to the underside, where the hero still was: the camera went all the way to it and back. The target is now the face the hero is turning to, at once.
+  if (const std::uint64_t nm = camNextMs.load(std::memory_order_acquire); nm && wrapWin && ws::settings::cameraStepSmooth.load(std::memory_order_relaxed) > 0.f && !exitBlendStart.load(std::memory_order_relaxed)) {
+    const std::uint64_t age = GetTickCount64() - nm; float nn[3]; for (int i = 0; i < 3; ++i) nn[i] = camNextN[i].load(std::memory_order_relaxed);
+    const bool other = gfOn.load() && age > 60 && gfN0[0].load() * nn[0] + gfN0[1].load() * nn[1] + gfN0[2].load() * nn[2] < 0.98f;   // the hold is on another face: the request came to nothing
+    if (age > 700 || other) camNextMs.store(0); else for (int i = 0; i < 3; ++i) tgt[i] = nn[i]; }
   const int ahead = camFaceAhead.load(std::memory_order_relaxed);   // M21hz: no waiting on a long face, a longer wait on one that soon ends
   const ws::CamStep::Event stepEv = camStep.update(tgt, t, float(dt), wrapWin && !exitBlendStart.load(std::memory_order_relaxed), ws::settings::cameraStepSmooth.load(std::memory_order_relaxed), ws::settings::cameraStepHoldSec.load(std::memory_order_relaxed) * (ahead == 1 ? 0.1f : ahead == 2 ? 1.6f : 1.f));
   if (camStep.lean || stepEv != ws::CamStep::None) { const std::uint64_t until = GetTickCount64() + 1500; if (camWrapTurnUntilMs.load() < until) camWrapTurnUntilMs.store(until); }
@@ -4611,6 +4619,7 @@ void rayFrame(const float* p) {
   const std::int64_t now = qpcNow(); if (last && qpcSec(now - last) < 0.008) return; last = now; const std::uint64_t ms = GetTickCount64();
   const double t = qpcSec(now), dts = t - prevT; if (dts > 0.001 && dts < 0.1) { for (int i = 0; i < 3; ++i) vel[i] += 0.3f * ((p[i] - prev[i]) / float(dts) - vel[i]); } else if (dts >= 0.1) { for (float& c : vel) c = 0; }
   prevT = t; std::memcpy(prev, p, 12);
+  static float wayV[3]{}; static std::uint64_t wayMs = 0; if (gfOn.load() && std::hypot(vel[0], vel[1], vel[2]) > 1.f) { std::memcpy(wayV, vel, 12); wayMs = ms; }   // M21ih
   ws::rays::Hit h; unsigned count = 0; unsigned char raw[64]{};
   const unsigned rs = geReqSeq.load();
   // M21ib (run 20261211-225031 14:15:14.13-.60, VERIFIED-RUNTIME): the wrap off the underside ended on the guessed plane, 0.79 m outside the real wall: the hero then fell
@@ -4625,10 +4634,13 @@ void rayFrame(const float* p) {
     if (gePivot.on.load()) { gePivot.soAdd.store(0.f); float a = 0.f, f[3], b[3]; for (int i = 0; i < 3; ++i) a += (p[i] - gePivot.k[i]) * gePivot.e[i];
       for (int i = 0; i < 3; ++i) { pivTo[i] = gePivot.to[i]; pivT[i] = gePivot.k[i] + a * gePivot.e[i] - std::fmax(0.35f, gePivot.lift) * gePivot.from[i]; f[i] = pivT[i] + pivTo[i]; b[i] = pivT[i] - 1.6f * pivTo[i]; } rayQ.submit(pivRay, f, b, 9); }
     float n[3], q[3], o[3]; for (int i = 0; i < 3; ++i) { n[i] = geN[i].load(); q[i] = geP[i].load(); o[i] = face[i]; }
+    if (ws::rays::unit(n)) { const float nl = std::hypot(n[0], n[1], n[2]); for (int i = 0; i < 3; ++i) camNextN[i].store(n[i] / nl); camNextMs.store(ms, std::memory_order_release); }   // M21ih
     { float e[3]; const float h0 = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] + (p[2] - q[2]) * n[2]; for (int i = 0; i < 3; ++i) e[i] = gePivot.on.load() ? pivT[i] : p[i] - h0 * n[i]; camClearCheck(p, vel, ms, e, n); }   // M21ie
     // M21hz-r1 (run 20261211-225031 13:56-57, VERIFIED-RUNTIME): walking along the crease of two 40 deg faces gave no look-ahead, because the way was taken square to the
     // crease. The way is now the hero's own velocity, turned by the rotation from the old face to the new one.
-    const float c = n[0] * o[0] + n[1] * o[1] + n[2] * o[2], vo = vel[0] * o[0] + vel[1] * o[1] + vel[2] * o[2]; float w[3]; for (int i = 0; i < 3; ++i) w[i] = vel[i] - vo * o[i];
+    // M21ih: a hero stopped by the next face (speed 0.02) has no way; the last one of at least 1 m/s within 1.5 s is used.
+    const float* way = std::hypot(vel[0], vel[1], vel[2]) > 1.f || ms - wayMs > 1500 ? vel : wayV;
+    const float c = n[0] * o[0] + n[1] * o[1] + n[2] * o[2], vo = way[0] * o[0] + way[1] * o[1] + way[2] * o[2]; float w[3]; for (int i = 0; i < 3; ++i) w[i] = way[i] - vo * o[i];
     const float m = (w[0] * n[0] + w[1] * n[1] + w[2] * n[2]) / (c > -0.9f ? 1.f + c : 1.f); for (int i = 0; i < 3; ++i) w[i] -= m * (o[i] + n[i]);
     const float wl = std::hypot(w[0], w[1], w[2]), away = std::hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const bool ok = ws::rays::unit(n) && c > -0.9f && c < 0.985f && wl > 1.f && away < 4.f;
     if (!ok && rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=face_ahead result=skipped cos=%.3f speed=%.2f point_away=%.2f n=%.3f,%.3f,%.3f", c, wl, away, n[0], n[1], n[2]);

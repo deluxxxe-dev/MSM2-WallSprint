@@ -980,3 +980,6 @@ print('M21if PASS')
 # M21ig: the pivot anchor ends with the next face request; the wall behind the edge is known before the wrap
 assert 'const bool next = gpSeq.load() != geReqSeq.load();' in code and code.count('back = knownD;') == 2 and 'event=edge_known' in code and 'h.distance + kSkip' in code
 print('M21ig PASS')
+# M21ih: the step camera looks at the face the hero is turning to
+assert 'camNextMs.store(ms, std::memory_order_release);' in code and code.index('tgt[i] = nn[i]; }') < code.index('camStep.update(tgt') and '? vel : wayV;' in code
+print('M21ih PASS')
