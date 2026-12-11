@@ -846,3 +846,5 @@ assert 'event=top_from_side dir=%.3f,%.3f,%.3f' in code and 'if (d[1] > 0.5f && 
 print('M21gh PASS')
 assert 'action=set_back_undo n=%.3f,%.3f,%.3f' in code and 'geSbDoneMs.store(GetTickCount64());' in code and "!(geSbDoneMs.load() && nowMs - geSbDoneMs.load() < 1500)) { topTryMs = nowMs;" in code
 print('M21gi PASS')
+assert 'event=down_face_push lb=0 up=%.3f,%.3f,%.3f game_push_u=%.4f action=face_fall' in code and 'action=cancel_like_b",up[0],up[1],up[2],along); }' not in code
+print('M21gj PASS')

@@ -3042,7 +3042,10 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   // (the ledge wrap takes it); without LB the hold ends like B.
   if(up[1]< -0.2f){ static std::atomic<unsigned> upLogs{0};
     static std::uint64_t upCancelMs=0;
-    if(!wgiLbDown.load()){ const std::uint64_t um=GetTickCount64(); if(um-upCancelMs<500) return false; upCancelMs=um; wgiBTaps.fetch_add(1); if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=0 up=%.3f,%.3f,%.3f game_push_u=%.4f action=cancel_like_b",up[0],up[1],up[2],along); }
+    // M21gj (owner spec 2026-12-11, edges without LB): without LB the hero is not stopped at an edge; he steps off and falls
+    // along the face gravity, which stays until a new WS (new face entry, wrap or landing re-pin) or B. The former
+    // no-LB cancel like B here is replaced by the fall going on (no contact landing from this push), as the M21dy face fall.
+    if(!wgiLbDown.load()){ const std::uint64_t um=GetTickCount64(); if(um-upCancelMs>=500){ upCancelMs=um; if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=0 up=%.3f,%.3f,%.3f game_push_u=%.4f action=face_fall",up[0],up[1],up[2],along); } }
     // M21fq (run 20261210-235829 15:03:04.125-04.784, VERIFIED-RUNTIME): with LB and no wrap direction the face fall went on
     // upward through the cornice (y 8.4 -> 19). With LB the fall goes on only 0.35 s (time for the ledge wrap); then the hold
     // ends like B.

@@ -906,3 +906,8 @@ Owner runtime is not deployed by publication; normal Update-WS -> Install mods
 is the later owner installation step. Chat supplies numbered ON/OFF comparison;
 selection uses installed WS INI through the dedicated tool, full restart, Run
 only after selection; RESTORE exact original bytes. No improvement claim.
+
+## Open (owner decision 2026-12-11, not started)
+
+- Face-gravity fall altitude release: while falling along a face gravity (no LB edge fall, possibly upward), above a set altitude (higher than any building, out of vanilla reach) WS ends like B and world gravity returns. On/off by a WallSprint.ini key (later switchable from Mod Settings). Altitude value open: decide after finding the map's tallest building.
+- Test location: almost all runtime tests so far were at the cornice / billboard / post spot. After M21gi and the no-LB edge spec are checked there, tests move to owner-chosen locations (owner makes saves); the no-LB vertical edge fall test runs there.

@@ -1,3 +1,27 @@
+# M21gj - no-LB edge: the hero steps off and falls along the face gravity (owner spec 2026-12-11)
+
+- Owner spec:
+  - Without LB the hero is not stopped at an edge.
+  - He falls along the face gravity, which stays until a new WS (entry, wrap, landing re-pin) or B.
+  - LB behaviour is unchanged.
+- Runtime survey (VERIFIED-RUNTIME):
+  - Run 20261211-094339 00:58:22-36 (nolb.sh): W without LB at the cornice slope top (n 0,-0.351,0.936) did not move the hero (y 8.81).
+    - The underside above (0,-1,0) forms an inside corner of 69.5 deg with the slope, so this is not an edge to step off. The walk is blocked there (> 50 deg turns need LB).
+    - `fall_refused` (M21ew) is the game's idle fall request with its ground near (flag 0/1); it is not an edge stop.
+  - Run 20261211-100xxx (nolbside.sh): the climb went onto the slope instead of staying on the post face, and D walked along the slope to x -144. The vertical edge was not reached; that test moves to the new location.
+- Static: the only no-LB edge stop found is M21fl's `down_face_push lb=0 ... action=cancel_like_b` at the convex edge of a downward-facing face (underside, slope).
+  - The side walk-off without LB already falls along the face gravity (M21al/M21cc).
+  - ledgeWrap, near_fall_held, hold_edge, top_hold and set-back are LB-only.
+- Change (one, M21gj): that no-LB cancel is replaced by the face fall going on (`action=face_fall`, no contact landing from the push).
+- Kept: the stuck cancels (M21ee still fall, M21fg-r1 3 s pinned fall, M21dd/M21cc hang swaps). They act only when the hero does not move, as the owner's way out of a stuck hold.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gj PASS.
+
+# M21gi runtime check - not triggered
+
+- Run 20261211-094339 00:49:39-50:21 (VERIFIED-RUNTIME, DLL with M21gi, cwall.sh): the climb stage stopped at the slope edge without LB (`WS_FACE_OVERHANG event=fall_refused ny=-0.342`). The script's B then cancelled WS, and the later path went to other faces.
+  - `set_back_undo` did not occur; M21gi stays unverified at runtime.
+- Next: owner spec change for edges without LB (see M21gj).
+
 # M21gi - a failed set-back transfer goes back to the walked face (M21gh, M21ge-r1, M21gg runtime PASS)
 
 - Run 20261211-092600 (VERIFIED-RUNTIME, DLL with M21gh):
