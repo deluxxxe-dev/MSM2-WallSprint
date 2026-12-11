@@ -2264,8 +2264,6 @@ std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},ge
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
 // M21be: last hero position the game reported grounded (gravity block flag 0) during a pinned face hold.
 std::atomic<float> geGroundedP[3]{}; std::atomic<double> geGroundedT{0.0}; std::atomic<float> geGroundedN[3]{};
-// M21he: time with the game's ground under the hero since the last face transfer (sum, at most 50 ms per call).
-std::atomic<float> geFaceGroundSec{0.f};
 // M21gu (run 20261211-112837 02:35:10.07-13.31, VERIFIED-RUNTIME): standing still on the cornice slope (n 0,-0.342,0.940), no LB,
 // the game's idle change moved the hero 1.1 m up and off the slope's end; with no ground (9999999, flag 2) the pinned fall
 // hung for 3 s and WS was cancelled like B. A pinned hero that stands still in the fall for 0.3 s with no ground now
@@ -2912,6 +2910,10 @@ bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs) {
   geVetoUntilMs.store(tms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(tms + 600);
   return true;
 }
+bool walkedOverRidge(const float* hp) {   // M21he-r1
+  float d = 0.f; for (int i = 0; i < 3; ++i) d += (hp[i] - geFromP[i].load()) * geFromN[i].load();
+  return gfMoveMag() > 0.5f && d < -0.1f;
+}
 bool ledgeWrap(std::uintptr_t requested); extern std::uintptr_t wrRequestImage;
 void fallWrapKick(){
   static std::uint64_t kickMs=0; static std::atomic<unsigned> kickLogs{0};
@@ -2927,12 +2929,12 @@ void fallWrapKick(){
     // (n 0,-0.391,0.920, 23 deg) the game went into its fall with no ground (ground_h 9999999, flag 2); the hero stayed in
     // that fall 3.4 s until this stuck-fall cancel. Within 3 s of a shallow transfer such a fall goes back to the face the
     // hero came from at once (M21en way back, within 1 m of it).
-    // M21he (run 20261211-173810 08:42:32.261, VERIFIED-RUNTIME): after 1.0 s on the new face the hero walked off its real edge; the
-    // way back took him to the former slope, which is not there (transfer_no_wall, WS lost). The earlier uses that this path is
-    // for came 0.56-0.67 s after the transfer (<= 0.45 s of ground). With >= 0.6 s of ground the face is real: the walk-off
-    // detector starts the face fall.
-    if(fallNow&&gfl==2&&(!std::isfinite(gh)||gh>0.75f)&&geFaceGroundSec.load()<0.6f){const std::uintptr_t htr=gfTransform.load();float hp[3]{};
-      if(htr&&msm2::readMemory(htr+0x30,hp,12)&&std::isfinite(hp[0]+hp[1]+hp[2])&&faceWayBack(hp,ms,3000)){stillSince=0;static std::atomic<unsigned> wbLogs{0};
+    // M21he-r1 (08:42:32.261, 08:50:12.410, 09:04:12.589, VERIFIED-RUNTIME): the hero walked over a ridge onto the next face and off
+    // that face's real edge; the way back took him to the slope behind the ridge, which is not under him (transfer_no_wall, WS
+    // lost). In all three the stick was held and he was 0.29-0.32 m behind the former plane. The way backs that worked had a
+    // neutral stick. While walking and behind the former plane, the walk-off detector starts the face fall instead.
+    if(fallNow&&gfl==2&&(!std::isfinite(gh)||gh>0.75f)){const std::uintptr_t htr=gfTransform.load();float hp[3]{};
+      if(htr&&msm2::readMemory(htr+0x30,hp,12)&&std::isfinite(hp[0]+hp[1]+hp[2])&&!walkedOverRidge(hp)&&faceWayBack(hp,ms,3000)){stillSince=0;static std::atomic<unsigned> wbLogs{0};
         if(wbLogs.fetch_add(1)<20)msm2::writeLog("WS_FACE_FALL event=no_ground_way_back n=%.3f,%.3f,%.3f since_transfer_ms=%llu ground_h=%.3f",geFromN[0].load(),geFromN[1].load(),geFromN[2].load(),(unsigned long long)(ms-geTransferMs.load()),gh);}}
     { static std::uint64_t lostSince=0, rgWin=0; static unsigned rgTries=0; static std::atomic<unsigned> rgLogs{0}; const auto htr=gfTransform.load(); float hp[3]{};
       const bool lost=fallNow&&gfl==2&&gh>100.f&&sp<0.5f&&gfMoveMag()<0.3f&&!geTransfer.load()&&!rgQpc.load();
@@ -3635,8 +3637,6 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && gbAddr>0x5F4) {   // M21be grounded tracker
     std::uint8_t gf=0xFF; msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);
     if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); for(int i=0;i<3;++i) geGroundedN[i].store(n0[i]); }
-    { static std::uint64_t trSeen=0; static double last=0.0; const std::uint64_t tr=geTransferMs.load(); const double t=qpcSec(now), d=t-last; last=t;
-      if(tr!=trSeen){trSeen=tr;geFaceGroundSec.store(0.f);} else if(gf==0&&d>0.0)geFaceGroundSec.store(geFaceGroundSec.load()+float(d<0.05?d:0.05)); }
     // M21bg (log 20261208-151502 06:18:24-32): the ground-wrap normal is the walk direction at the roof edge (HYPOTHESIS that
     // the wall is square to it) and the face pivot turns that guess; here it was ~16 deg off the real wall. Walking 8.7 m on,
     // the game kept the grounded hero on the real wall (x const) and the followed plane drifted 2.4 m away from him: REAPPROACH
@@ -4799,7 +4799,11 @@ bool ledgeWrap(std::uintptr_t requested) {
       // M21be-r1 (log 20261208-141441 05:19:08): the last grounded point lay ~0.1 m outside the real new face, but the M21ar
       // +0.3 m and the 0.4 m end standoff still put the hero 0.8 m out (0.83 m settle drop). With a grounded point the pivot
       // uses it as the corner and ends 0.1 m off the new face; without one the M21ar offsets stay.
-      const float out = back > 0.f ? 0.f : 0.3f, endSo = back > 0.f ? 0.1f : 0.4f;
+      // M21hf (run 20261211-173810 08:44:45.596, VERIFIED-RUNTIME): the request came 3 ms after the last grounded frame, overshoot
+      // 0.000: that counted as "no grounded point", the pivot ended 0.6 m further out and the hero had to glide 0.83 m to the
+      // wall (other corners: 0.17-0.28 m). Grounded within 0.1 s and within 5 cm is a grounded point too.
+      const bool corner = back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);
+      const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;
       for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] + (out - back) * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + endSo * d[i]); }
       // The pull-back is blended in over the swing (no snap).
       // M21dc (owner video/log 20261209-124740 03:52:40-53:07): since M21be-r1 (165f6cb) the three statements below sat inside

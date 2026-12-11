@@ -360,7 +360,7 @@ assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_GROUND')==1
 print('M21aq PASS')
 # M21ar: plane 0.3 m out along the new normal, end standoff 0.4, fall refused for 1.2 s after a wrap.
 assert 'gePivot.k[i] = q[i] - so * no[i] + (out - back) * d[i];' in code and 'gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back;' in code
-assert 'const float out = back > 0.f ? 0.f : 0.3f, endSo = back > 0.f ? 0.1f : 0.4f;' in code
+assert 'const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;' in code
 assert 'if (rr == 0xB44E0B0 && gfOn.load() && ms - geLedgeWrapMs.load() < 1200) {' in code
 print('M21ar PASS')
 # M21as: the hold plane after a pivot wrap is the hero's end point (rest distance ~0, no re-approach fall).
@@ -902,5 +902,7 @@ assert 'event=repin_glide' in code and 'ggCamQpc.store(ggQpc.load())' in code an
 print('M21hc PASS')
 assert 'why = "wall_ahead"' in code and 'why = "pushed_back"' in code and 'decision=inner_corner' in code and 'wf < -0.7f' in code
 print('M21hd PASS')
-assert 'geFaceGroundSec.load()<0.6f){const' in code and 'if(tr!=trSeen){trSeen=tr;geFaceGroundSec.store(0.f);}' in code
+assert 'return gfMoveMag() > 0.5f && d < -0.1f;' in code and '&&!walkedOverRidge(hp)&&faceWayBack(hp,ms,3000)' in code
 print('M21he PASS')
+assert 'const bool corner = back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);' in code and 'const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;' in code
+print('M21hf PASS')

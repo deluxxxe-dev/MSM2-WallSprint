@@ -1,3 +1,18 @@
+# M21he-r1 - no way back while walking over a ridge; M21hf - pivot with no overshoot
+
+- M21he-r1. Comparison of all logged `no_ground_way_back` uses (VERIFIED-RUNTIME logs):
+  - Lost WS: 08:42:32.261, 08:50:12.410, 09:04:12.589 (2026-12-11). Stick held (0,1), hero 0.29-0.32 m behind the plane of the former face.
+  - Worked: run 20261210-141657 05:45:18.072, run 20261211-161355 07:21:33.477. Stick neutral.
+  - The case it was made for (run 20261210-113808) had the hero about 1 m in front of the former plane.
+  - Change: with the stick held (> 0.5) and the hero > 0.1 m behind the former plane the way back is skipped; the walk-off detector starts the face fall. The 0.6 s ground
+    time rule of M21he is removed.
+- M21hf. Run 20261211-173810 08:44:45.596: `grounded_age_s=0.003 overshoot=0.000` was handled like "no grounded point", pivot end 0.6 m further out, glide 0.83 m
+  (other corners 0.17-0.28 m). Change: grounded within 0.1 s and within 5 cm counts as a grounded corner.
+- Camera distance jump (4-5 m to 1-2 m in two frames): also seen with the hero standing still and only the mouse turning the view (i3.txt 2.09 s, VERIFIED-RUNTIME); the camera
+  then slides along a fixed plane (z 279.45). Reading: the game's own camera collision (strong evidence, not proven). No change.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (the M21be-r1 assertion was updated to the new expression).
+- Runtime of M21he-r1, M21hf: not run yet.
+
 # M21he - no way back from a face the hero really walked on
 
 - Run 20261211-173810 08:42:32.261 and run 20261211-174655 08:50:12.410 (VERIFIED-RUNTIME): low wall top at x -89.4, y 11.5. The hero went over the 34 deg
@@ -8,7 +23,8 @@
 - Earlier uses of this path came 0.56-0.67 s after the transfer. Now: with >= 0.6 s of ground on the new face (sum, `geFaceGroundSec`) the way back is skipped.
 - Not covered: the case of run 20261210-150745 (2.97 s) is now skipped by this rule too, not only by the 2.5 m distance.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
-- Runtime of M21he: not run yet.
+- Runtime of M21he (VERIFIED-RUNTIME, DLL of commit 7195481, 09:04:12.589): FAIL. The same loss came 0.63 s after the transfer with about 0.35 s of ground. The ground
+  time does not separate the cases; replaced by M21he-r1 above.
 
 # M21hc-r2 - the glide also right after a pivot; runtime results of M21hd, M21hc-r1
 
