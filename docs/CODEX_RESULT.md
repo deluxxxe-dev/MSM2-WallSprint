@@ -1,3 +1,18 @@
+# M21gr / M21gs / M21gt - no jump in a wrap, run speed kept round the corner, walk-off waits at a far-side corner
+
+- Run 20261211-150317 (VERIFIED-RUNTIME, DLL with M21go/M21gp/M21gq), same corner, three wraps (06:04:58, 06:05:30, 06:07:32):
+  - M21go PASS: hero up per frame 1.2, 2.9, 4.4, 5.9, 6.5, 7.3, 7.6, 7.7, 8.6, 8.1, 8.4, 7.2, 6.0, 4.3, 2.9, 1.0 deg (was 4.8, 3.4, 9.1, 4.8, 5.5, 11.4 ...).
+  - M21gp PASS: `glide_start h=0.259 / 0.322 / 0.242`, `glide_end reason=done`; the +-0.2 m shake along the new normal is gone. One 0.056 m step stayed at the hand-over.
+  - M21gq PASS: sprint + LB over the corner: `auto_jump_edge ... started=1`, overshoot 0.148 m (was 5.963 m).
+  - New finding (sprint wrap): 18 ms after the wrap start the game entered its jump 0xB44F0A0 and the hero rose 1.7 m along the edge during the pivot.
+  - New finding (walking wrap): the run speed stops at the corner (0.081 -> 0.004 m per frame) and comes back over about 0.4 s.
+- M21gs: the auto jump (no press within 300 ms) is also refused for 1.5 s after a wrap request while the face hold is off (`auto_jump_refused`).
+- M21gp-r1: the glide starts at the hero's current position (no hand-over step).
+- M21gt: the pivot starts with the run speed, turns it into the new face's direction and leaves with half of it; for 0.3 s more the hero is kept at least on that run while the stick is held and a wall is under him (`carry_end reason=...`). Cap 7 m/s.
+- M21gr (open item from run 20261211-105621): with LB held the walk-off waits within 2 m of a `top_side_far` corner for 1.5 s (`walkoff_wait reason=top_side_far`), so it no longer starts the world-up try M21gd avoids.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (M21gt with a numeric continuity check).
+- Runtime: not run yet.
+
 # M21go / M21gp / M21gq - the rest of the wrap judder, and the late edge with LB + sprint
 
 - Run 20261211-144433 (VERIFIED-RUNTIME, DLL with M21gm/M21gn), the owner's corner (x -103.5, z 279) at y 30, wraps at 05:47:55.2 and 05:51:47.4, `WS_WRAP_TRACE` per frame:
@@ -8,7 +23,7 @@
 - M21gp: after a side pivot with the game's ground 0.03-0.7 m away, the hero and the hold plane glide onto it together in 0.2 s (`glide_start` / `glide_end`). In 45 logged pivots of 12-10/12-11 that height matched the later rest position below 0.7 m.
 - M21gq (run 20261211-141102 05:13:53.999): sprinting with LB over the corner the game asked for its auto jump, not its fall. All 100+ requests were refused and no wrap started; the hero ran 5.96 m past the corner in the air, then no wall, WS cancelled. With LB and no ground (flag 2, >= 1.5 m) the auto jump now starts the wrap (`auto_jump_edge`).
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
-- Runtime: not run yet.
+- Runtime: PASS in run 20261211-150317, see M21gr above.
 
 # M21gm / M21gn - the wrap turn of the hero and the camera is continuous (owner video 2026-12-11 14-19-21)
 
