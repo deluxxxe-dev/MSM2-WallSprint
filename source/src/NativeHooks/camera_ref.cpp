@@ -5257,11 +5257,25 @@ std::uintptr_t swCheckDetour(std::uintptr_t tm, std::uintptr_t req) {
       std::int32_t g7c0 = 0, g68 = 0; std::uint8_t g803 = 0; std::uintptr_t b = 0; msm2::readMemory(tm + 0x7C0, &g7c0, 4); msm2::readMemory(tm + 0x803, &g803, 1); if (a && msm2::readMemory(a + 0x128, &b, 8) && b) msm2::readMemory(b + 0x68, &g68, 4);
       msm2::writeLog("WS_FACE_SWING event=check ret=%u hunt=%d ground_h=%.2f opened=%u gate_7c0=%d gate_68=%d gate_803=%u req=%u req32=%u state=0x%llx face_air=%u n=%.2f,%.2f,%.2f", unsigned(r & 0xFF), swHuntSeen, g, unsigned(opened), g7c0, g68, unsigned(g803 & 1), unsigned(req != 0), unsigned(f32), (unsigned long long)gHeroClassStateRva.load(), unsigned(gfFaceAirNow.load()), gfN0[0].load(), gfN0[1].load(), gfN0[2].load()); } }
   return r; }
+// M21ix (logs 20261212-055920 / -061749, VERIFIED-RUNTIME): a swing on a wall turns into SwingJump (0xB45D6B0) after 0.19-0.21 s. VERIFIED-STATIC: two functions
+// ask for SwingJump: 0x111C6A0 (only in the table at 0x543B2D0) and 0x1140D30 (called from 0xF3BBEA). Log-only: who called, the reason byte (r9) and the state.
+using SjFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
+SjFn sjOrig[2]{}; std::atomic<unsigned> sjLogs{0};
+void sjLog(int k, std::uintptr_t ret, std::uintptr_t r9) { if (!gfOn.load(std::memory_order_relaxed) || sjLogs.fetch_add(1) >= 120) return; const auto img = swImage.load();
+  float h[3]{}; swingHero(h); msm2::writeLog("WS_FACE_SWING event=swing_jump fn=%s caller=0x%llx reason=%u state=0x%llx swing_on=%u ticks=%u hero=%.2f,%.2f,%.2f", k ? "0x1140d30" : "0x111c6a0",
+    (unsigned long long)(img && ret > img ? ret - img : 0), unsigned(r9 & 0xFF), (unsigned long long)gHeroClassStateRva.load(), unsigned(swingRun.on.load()), swingRun.ticks, h[0], h[1], h[2]); }
+std::uintptr_t sjDetour0(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t i) {
+  sjLog(0, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)), d); return sjOrig[0](a, b, c, d, e, f, g, i); }
+std::uintptr_t sjDetour1(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t i) {
+  sjLog(1, reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)), d); return sjOrig[1](a, b, c, d, e, f, g, i); }
 void swCheckInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= 0x111BF60 + 64) return;
   const HookSpec h[2] = {{0x111BF60, "d0b1e6f4168ad76649ab10342dbb6e8bd3bb8b1b154436134ec8966c4cf15d97", reinterpret_cast<void*>(&swCheckDetour), reinterpret_cast<void**>(&swCheckOrig)},
     {0xF49540, "29214071656e09694698928456855f8d0cba9caad4a93a36de0b9b1026161ba4", reinterpret_cast<void*>(&swHuntDetour), reinterpret_cast<void**>(&swHuntOrig)}};
-  swImage = image; frameHooks(image, h, 2, "WS_FACE_SWING_CHECK"); }
+  swImage = image; frameHooks(image, h, 2, "WS_FACE_SWING_CHECK");
+  const HookSpec j[2] = {{0x111C6A0, "c1f4c3ebb0ec5ffdea09264cbb3ebce498c75f0926856f4d394c794b19dedc2b", reinterpret_cast<void*>(&sjDetour0), reinterpret_cast<void**>(&sjOrig[0])},
+    {0x1140D30, "f5d7a918ce3f528d386a279b60a47fca19d3f7afc7b3c0e7a381c662302d6f30", reinterpret_cast<void*>(&sjDetour1), reinterpret_cast<void**>(&sjOrig[1])}};
+  frameHooks(image, j, 2, "WS_FACE_SWING_JUMP"); }
 void blendInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kBlendRva + 64) return;
   blendImage = image; auto* t = reinterpret_cast<void*>(image + kBlendRva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + kBlendRva, &fb, nullptr);
