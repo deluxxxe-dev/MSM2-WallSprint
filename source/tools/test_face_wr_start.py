@@ -75,7 +75,7 @@ print("PASS: M21b B-cancel WR/WS block, same-face WR refusal in unpinned hold (s
 assert 'const char* decision = same ? "refused" : early ? "refused_settling" : horizontal ? "transfer" : "game";' in sf
 assert 'if (same || early) { wrVetoFired = true; return false; }' in sf and 'if (!horizontal) return allow;' in sf
 assert 'bool transfer = geTransfer.exchange(false) && gbState == 2;' in code and 'gfSummary("face_transfer")' in code
-assert 'gbFrom[0] * (1.f - s) + gbN[0] * s' in code and code.count('geHoldStartMs.store(')==2
+assert 'geTurnDir(gbFrom, gbN, s, up);' in code and code.count('geHoldStartMs.store(')==2
 print("PASS: M21c settle refusal of other faces and no-hop face-to-face transfer from the current normal")
 
 # M21d: only a B tap (< 0.3 s) cancels; held B arms the outer-edge wrap: a walk-off that leaves the face plane by 0.3 m
@@ -852,3 +852,18 @@ assert 'if ((nr == 0xB451430 || nr == 0xB44BC00) && br != nr && ws::drive::wsDod
 print('M21gk PASS')
 assert 'if (pbOk && unitN >= 3) { side = false;' in code and 'event=top_from_side_skipped reason=probe_empty' in code
 print('M21gl PASS')
+assert 'if (doSub) geTurnStep();' in code and 'geTurnDir(gePivot.from,gePivot.to,sm,up);' in code and 'const float t = geTurnT(geTurnQpc.load())' in code
+assert code.count('geTurnQpc.store(0);')==3 and '(gbState == 4 && gbN[1] <= 0.99f)' in code and 'camera_ref::wrapTickDue()' in (root/'src/msm2/telemetry.cpp').read_text(encoding='utf-8')
+turn=code[code.index('void geTurnDir('):code.index('void geTurnStep()')]
+unit=root/'build/ge_turn_tests.cpp'
+unit.write_text('#include <cmath>\n#include <cassert>\n'+turn+r'''
+int main(){const float n[3]={1,0,0};for(int deg=5;deg<=170;deg+=5){const float a=deg*3.14159265f/180.f,m[3]={std::cos(a),std::sin(a),0};
+for(int k=0;k<=20;++k){float o[3];geTurnDir(n,m,k/20.f,o);assert(std::fabs(std::hypot(o[0],o[1],o[2])-1.f)<1e-3f);
+assert(std::fabs(std::atan2(o[1],o[0])-a*k/20.f)<2e-3f);}}
+float o[3];geTurnDir(n,n,.5f,o);assert(std::fabs(o[0]-1.f)<1e-5f);}
+''')
+subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',str(unit),'-o',str(root/'build/ge_turn_tests')],check=True)
+subprocess.run([str(root/'build/ge_turn_tests')],check=True)
+print('M21gm PASS')
+assert 'std::sqrt(2.f * kCamWrapAccel * deg)' in code and 'float rate = kCamUpDegPerSec;' in code
+print('M21gn PASS')

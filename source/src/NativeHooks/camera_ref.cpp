@@ -319,6 +319,10 @@ constexpr bool kSetterPreserveFlags = true, kSetterYawLock = false; // M6s yaw l
 // (r8) is replaced with a camera up that turns toward the game's up at <= kCamUpDegPerSec. The camera stays engaged
 // after WS until that up is back to world up (or 3 s). Preserve flags keep the world view during the turn.
 constexpr float kCamUpDegPerSec = 150.f; constexpr std::uint64_t kExitBlendMs = 3000;
+// M21gn (owner video 2026-12-11 14-19-21): at a wrap the camera went from rest to the full 150 deg/s in one frame and stopped
+// in one frame (image motion 1 -> 18 px/frame and 18 -> 0.2). During the wrap/entry camera turn the rate now ramps up and
+// down (1200 deg/s^2, at most 240 deg/s): 90 deg still takes about 0.6 s.
+constexpr float kCamWrapDegPerSec = 240.f, kCamWrapAccel = 1200.f; float camUpRate{};
 float camUp[3]{}; bool camUpValid{}; double camUpLastT{}; std::atomic<bool> camUpSettled{true}, camUpTurning{false};
 void exitBlend(std::uintptr_t r8) noexcept {
   if (!setYawLock.load(std::memory_order_relaxed) || killed.load() || r8 < 0x10000 || r8 > UINTPTR_MAX - 16) return;
@@ -329,9 +333,13 @@ void exitBlend(std::uintptr_t r8) noexcept {
   LARGE_INTEGER q{}, f{}; QueryPerformanceCounter(&q); QueryPerformanceFrequency(&f); double t = double(q.QuadPart) / double(f.QuadPart), dt = camUpLastT > 0 ? t - camUpLastT : 0.; camUpLastT = t;
   if (!camUpValid || dt > 0.5) { camUp[0] = 0; camUp[1] = 1; camUp[2] = 0; camUpValid = true; } // engage starts from world up
   float d = std::fmax(-1.f, std::fmin(1.f, camUp[0] * tgt[0] + camUp[1] * tgt[1] + camUp[2] * tgt[2])), ang = std::acos(d);
-  float mx = float(kCamUpDegPerSec * 3.14159265f / 180.f * std::fmin(dt, 0.1));
+  float rate = kCamUpDegPerSec;
+  if (GetTickCount64() < camWrapTurnUntilMs.load(std::memory_order_relaxed)) {
+    const float deg = ang * 57.29578f; rate = std::fmin(std::fmin(camUpRate + kCamWrapAccel * float(std::fmin(dt, 0.1)), kCamWrapDegPerSec), std::sqrt(2.f * kCamWrapAccel * deg)); }
+  camUpRate = rate;
+  float mx = float(rate * 3.14159265f / 180.f * std::fmin(dt, 0.1));
   camUpTurning.store(ang > mx + 0.01f, std::memory_order_relaxed);
-  if (ang <= mx || ang < 1e-4f) std::memcpy(camUp, tgt, sizeof camUp);
+  if (ang <= mx || ang < 1e-4f) { std::memcpy(camUp, tgt, sizeof camUp); camUpRate = 0.f; }
   else { float k = mx / ang; float v[3]; for (int i = 0; i < 3; ++i) v[i] = camUp[i] + (tgt[i] - camUp[i]) * k; // small-step approach
     float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (!(l > 1e-3f)) return; for (int i = 0; i < 3; ++i) camUp[i] = v[i] / l; }
   camUpSettled.store(camUp[1] > 0.9998f, std::memory_order_relaxed);
@@ -1560,6 +1568,26 @@ void sbBlendStep() {
   float t = float(qpcSec(qpcNow() - b) / 1.0); if (t > 1.f) t = 1.f; if (t < 0.f) t = 0.f; float s = t * t * (3.f - 2.f * t);
   float up[3] = {sbN[0].load() * (1 - s), sbN[1].load() * (1 - s) + s, sbN[2].load() * (1 - s)};
   float l = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]); if (!(l > 1e-3f)) return;
+  for (int i = 0; i < 3; ++i) { up[i] /= l; std::uint32_t bits; std::memcpy(&bits, &up[i], 4); sgSubBits[i].store(bits, std::memory_order_relaxed); }
+}
+// M21gm (owner video 2026-12-11 14-19-21, run 20261211-141102 05:17:18.1 / 22.9, VERIFIED-RUNTIME): the up turn of a wrap or
+// entry ran on the 100 ms worker tick with GetTickCount64, so a 0.25 s turn had 3 steps (blend_ms=328 in every wrap) while
+// the pivot position followed the QPC clock. The up is now computed per gravity-setter call from one QPC start time, with
+// the same eased fraction the pivot position uses; the direction is a great-circle turn (even rate, also above 90 deg).
+constexpr double kGeTurnSec = 0.25;
+std::atomic<std::int64_t> geTurnQpc{0}; std::atomic<float> geTurnFrom[3]{}, geTurnTo[3]{};
+float geTurnT(std::int64_t q0) { float t = float(qpcSec(qpcNow() - q0) / kGeTurnSec); return t < 0.f ? 0.f : t > 1.f ? 1.f : t; }
+void geTurnDir(const float* a, const float* b, float s, float* out) {
+  float c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; c = std::fmax(-1.f, std::fmin(1.f, c));
+  const float th = std::acos(c), sn = std::sin(th); float wa = 1.f - s, wb = s;
+  if (sn > 0.02f) { wa = std::sin((1.f - s) * th) / sn; wb = std::sin(s * th) / sn; }
+  for (int i = 0; i < 3; ++i) out[i] = a[i] * wa + b[i] * wb;
+}
+void geTurnStep() {
+  const auto q0 = geTurnQpc.load(std::memory_order_acquire); if (!q0) return;
+  const float t = geTurnT(q0), s = t * t * (3.f - 2.f * t); float a[3], b[3], up[3];
+  for (int i = 0; i < 3; ++i) { a[i] = geTurnFrom[i].load(std::memory_order_relaxed); b[i] = geTurnTo[i].load(std::memory_order_relaxed); }
+  geTurnDir(a, b, s, up); const float l = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]); if (!(l > 1e-3f)) return;
   for (int i = 0; i < 3; ++i) { up[i] /= l; std::uint32_t bits; std::memcpy(&bits, &up[i], 4); sgSubBits[i].store(bits, std::memory_order_relaxed); }
 }
 // M12_WALK_MODEL_BEGIN: bounded circular fit; no camera data or game memory.
@@ -4108,14 +4136,40 @@ void postPivotClamp(float* b) noexcept {
   for (int i = 0; i < 3; ++i) { b[i] = a[i] + rn * n[i]; }
   gpClamps.fetch_add(1, std::memory_order_relaxed);
 }
+// M21gm trace (read-only): per hero SetPosition call from the wrap request for 1.2 s: written position, hero Transform up,
+// requested up, camera up (degrees turned from the old normal), camera yaw/pitch and the follow point distance.
+struct WrapTraceRec { float t, p[3], upA, wantA, camA, yaw, pitch, follow; unsigned phase; };
+constexpr unsigned kWtCap = 400; WrapTraceRec wtRec[kWtCap]; std::atomic<std::int64_t> wtQpc{0}; std::atomic<unsigned> wtN{0}; unsigned wtOut{}, wtWraps{}; float wtFrom[3]{};
+void wrapTraceArm(const float* from) { if (wtQpc.load() || wtWraps >= 12) return; ++wtWraps; std::memcpy(wtFrom, from, sizeof wtFrom); wtN.store(0); wtOut = 0; wtQpc.store(qpcNow(), std::memory_order_release); }
+void wrapTraceSample(std::uintptr_t tr, const float* p, unsigned phase) noexcept {
+  const auto q0 = wtQpc.load(std::memory_order_acquire); if (!q0) return;
+  const double t = qpcSec(qpcNow() - q0); const unsigned n = wtN.load(std::memory_order_relaxed); if (t > 1.2 || n >= kWtCap) return;
+  auto deg = [](const float* v) { const float l = std::hypot(v[0], v[1], v[2]); if (!(l > 0.1f)) return -1.f; return std::acos(std::fmax(-1.f, std::fmin(1.f, (v[0] * wtFrom[0] + v[1] * wtFrom[1] + v[2] * wtFrom[2]) / l))) * 57.29578f; };
+  WrapTraceRec& r = wtRec[n]; r.t = float(t); r.phase = phase; std::memcpy(r.p, p, 12);
+  float v[3]{}, a[2]{NAN, NAN}; r.upA = msm2::readMemory(tr + 0x10, v, 12) ? deg(v) : -1.f;
+  for (int i = 0; i < 3; ++i) { std::uint32_t b = sgSubBits[i].load(std::memory_order_relaxed); std::memcpy(&v[i], &b, 4); } r.wantA = deg(v);
+  r.camA = deg(camUp);
+  const auto mv = setRcx.load(std::memory_order_relaxed); if (mv > 0x10000 && mv < UINTPTR_MAX - 0x400) msm2::readMemory(mv + 0x2CC, a, 8); r.yaw = a[0]; r.pitch = a[1];
+  const auto m = ws_camref_this; r.follow = -1.f; if (m > 0x10000 && m < UINTPTR_MAX - 0x400 && msm2::readMemory(m + 0x88, v, 12)) r.follow = std::hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]);
+  wtN.store(n + 1, std::memory_order_release);
+}
+void wrapTraceDump() {   // worker tick: <= 8 lines per tick, after the window closed
+  const auto q0 = wtQpc.load(); if (!q0 || qpcSec(qpcNow() - q0) < 1.3) return;
+  const unsigned n = wtN.load(std::memory_order_acquire);
+  for (unsigned k = 0; k < 8 && wtOut < n; ++k) { char b[1200]; int at = 0;
+    for (unsigned j = 0; j < 8 && wtOut < n; ++j, ++wtOut) { const auto& r = wtRec[wtOut];
+      at += std::snprintf(b + at, sizeof b - at, "%s%.4f,%u,%.3f,%.3f,%.3f,%.1f,%.1f,%.1f,%.3f,%.3f,%.2f", j ? ";" : "", r.t, r.phase, r.p[0], r.p[1], r.p[2], r.upA, r.wantA, r.camA, r.yaw, r.pitch, r.follow); if (at > 1050) { ++wtOut; break; } }
+    msm2::writeLog("WS_WRAP_TRACE wrap=%u of=%u r=%s", wtWraps, n, b); }
+  if (wtOut >= n) wtQpc.store(0);
+}
 std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r8, std::uintptr_t r9) {
   if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){std::int64_t q0=gePivot.qpc0.load();float B[3];
     if(q0&&msm2::readMemory(pos,B,12)&&std::isfinite(B[0])&&std::isfinite(B[1])&&std::isfinite(B[2])){
-      float t=std::fmin(1.f,float(qpcSec(qpcNow())-qpcSec(q0))/0.25f);if(t<0.f)t=0.f;float sm=t*t*(3.f-2.f*t),up[3];
-      for(int i=0;i<3;++i){up[i]=gePivot.from[i]*(1.f-sm)+gePivot.to[i]*sm;}
+      float t=geTurnT(q0);float sm=t*t*(3.f-2.f*t),up[3];
+      geTurnDir(gePivot.from,gePivot.to,sm,up);   // M21gm
       float ul=std::hypot(up[0],up[1],up[2]);
       if(ul>1e-3f){float a=(B[0]-gePivot.k[0])*gePivot.e[0]+(B[1]-gePivot.k[1])*gePivot.e[1]+(B[2]-gePivot.k[2])*gePivot.e[2];
-        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;Bn[3]=1.f;gePivot.edits.fetch_add(1,std::memory_order_relaxed);
+        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;Bn[3]=1.f;gePivot.edits.fetch_add(1,std::memory_order_relaxed);wrapTraceSample(tr,Bn,1);
         return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
   bool force=tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&gfOn.load(std::memory_order_relaxed)&&ws::drive::wsGravitySetPos.load(std::memory_order_relaxed)&&!killed.load();
   bool diagnostic=tr&&pos&&stateDiagOn.load()&&tr==stateHeroTransform.load()&&!killed.load();
@@ -4136,7 +4190,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       if(force){FaceFacingCallScope facingScope(tr);sp2HeroCalls.fetch_add(1,std::memory_order_relaxed);gmQpc.store(qpcNow(),std::memory_order_relaxed);static thread_local HeroFrameClock traceClock;static thread_local std::uintptr_t traceOwner=0;
         double traceNow=qpcSec(qpcNow());if(traceOwner!=tr){traceClock={};traceOwner=tr;}
         bool traceFrame=traceClock.step(traceNow,true);float gameRows[12]{};bool gameValid=msm2::readMemory(tr,gameRows,48);auto beforeWrites=airFacingWrites.load();
-        gfStep(A,Bn);postPivotClamp(Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
+        gfStep(A,Bn);postPivotClamp(Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);wrapTraceSample(tr,Bn,2);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
       if(captured){stateFrames.applied(B,Bn);frameLock.unlock();}
       if(force&&(Bn[0]!=B[0]||Bn[1]!=B[1]||Bn[2]!=B[2])){sp2Edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}
     }
@@ -4545,6 +4599,7 @@ bool ledgeWrap(std::uintptr_t requested) {
       // 1.0-1.27 m off the new face (game ground 1.29-1.54 m) and the M21cn no-wall check (>= 1.5 m) cancelled about half.
       gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back; gePivot.lift = 0.f;
       gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      wrapTraceArm(no);
       camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f camera_turn_ms=2000 grounded_age_s=%.3f overshoot=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, gAge, ov, back); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
@@ -5142,6 +5197,7 @@ std::uintptr_t sgDetour(std::uintptr_t rcx, std::uintptr_t rdx, std::uintptr_t r
       // M10z-r10 (log Wall_Jump): the air A action (web zip) set another up and ended the hold; with the force the
       // face stays the ground until a new WS or B, so another surface no longer ends it.
       if ((otherWall && !force) || vertical) { doSub = false; sgSubActive.store(false); sgGameLanded.store(true); } } }
+  if (doSub) geTurnStep();   // M21gm
   if (doSub) { sub[0] = sgSubBits[0].load(); sub[1] = sgSubBits[1].load(); sub[2] = sgSubBits[2].load(); sgSubCalls.fetch_add(1, std::memory_order_relaxed); }
   auto r = sgOrig(rcx, doSub ? reinterpret_cast<std::uintptr_t>(sub) : rdx, r8, r9);
   if (doSub && sgAirPhase.load(std::memory_order_relaxed)) sbBlendStep();   // M10q (after the original)
@@ -5362,7 +5418,7 @@ void gfSummary(const char* why) {
 void gbEnd(const char* why, std::uint64_t now, bool writeVanilla = true) {
   if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end reason=%s edits=%u", why, gePivot.edits.load());
   geSettleUntilMs.store(0);
-  gfSummary(why); sbBlendQpc.store(0); gfContact.store(false);
+  gfSummary(why); geTurnQpc.store(0); sbBlendQpc.store(0); gfContact.store(false);
   sgSubActive.store(false); sgAirPhase.store(false); gbAirCam.store(false); bool wasLocked = sgLocked.exchange(false);
   if (gbState >= 2 && writeVanilla) { gbWrite(kGravVanilla); }
   gbActive = false; gbHoldA.store(false);
@@ -5439,6 +5495,8 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gbSetUp(from);
         sgSubBlock.store(gbAddr); sgSubActive.store(true); sgAirPhase.store(false); gbAirCam.store(false); gbHoldA.store(true); gbActive = true;
         if (gePivot.on.load()) { gbPlaneStandoff = 0.f; gePivot.qpc0.store(qpcNow()); }
+        for (int i = 0; i < 3; ++i) { geTurnFrom[i].store(gbFrom[i]); geTurnTo[i].store(gbN[i]); }
+        geTurnQpc.store(gePivot.on.load() ? gePivot.qpc0.load() : qpcNow(), std::memory_order_release);
         gbState = 4; gbBlendStart = now; gbAPresses = wgiBTaps.load();
         geEntryJumpUntilMs.store(GetTickCount64() + 1000);   // M21l: rotation (0.33 s) + first 0.6 s of the hold
         // M21cf (log 20261209 17:39:29-54, VERIFIED-RUNTIME): after the roof -> face ground entry the camera looked down the face
@@ -5459,8 +5517,8 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       } } }
   if (gbState == 4) {
     if (wgiBTaps.load() != gbAPresses) { geVetoUntilMs.store(0); geEntryJumpUntilMs.store(0); geBUntilMs.store(GetTickCount64() + kBCancelBlockMs); gbEnd("entry_cancel_by_B", now, true); msm2::writeLog("WS_B_CANCEL event=block_start ms=%llu", (unsigned long long)kBCancelBlockMs); }
-    else { float t = std::fmin(1.f, float(now - gbBlendStart) / 250.f), s = t * t * (3.f - 2.f * t);
-      float up[3] = {gbFrom[0] * (1.f - s) + gbN[0] * s, gbFrom[1] * (1.f - s) + gbN[1] * s, gbFrom[2] * (1.f - s) + gbN[2] * s}; float l = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
+    else { const float t = geTurnT(geTurnQpc.load()), s = t * t * (3.f - 2.f * t);
+      float up[3]; geTurnDir(gbFrom, gbN, s, up); float l = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
       if (l > 1e-3f) { for (float& c : up) c /= l; gbSetUp(up); }
       geVetoUntilMs.store(GetTickCount64() + 500);
       // M21an (log 20261208-023139 02:33:55-34:03): an LB wrap onto a world-up face (roof) kept a WS hold there; the game
@@ -5534,7 +5592,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
             for (int i = 0; i < 3; ++i) { gpAnchor[i].store(gbPlane[i] + gh * gbN[i]); gpN[i].store(gbN[i]); }
             gpClamps.store(0); gpUntil.store(qpcSec(qpcNow()) + 0.8);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_ground_plane ground_h=%.3f flag=2 plane=%.3f,%.3f,%.3f", gh, gbPlane[0], gbPlane[1], gbPlane[2]); } }
-        gbState = 2; gbStart = now; gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
+        gbState = 2; gbStart = now; geTurnQpc.store(0); gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");
         gfVy0.store(0.f); gfContact.store(false); sbBlendQpc.store(0); airFacingHoldTransform.store(hero.transform);
@@ -5641,7 +5699,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
   }
   prevVy = vy; prevOk = vOk;
 }
-void gbRestoreNow() { gfSummary("restore_now"); sbBlendQpc.store(0); ws::drive::stickMask.store(false); sgSubActive.store(false); sgAirPhase.store(false); gbAirCam.store(false); sgLocked.store(false); gbHoldA.store(false); if (gbActive) { gbWrite(kGravVanilla); gbActive = false; } gbState = 0; }
+void gbRestoreNow() { geTurnQpc.store(0); gfSummary("restore_now"); sbBlendQpc.store(0); ws::drive::stickMask.store(false); sgSubActive.store(false); sgAirPhase.store(false); gbAirCam.store(false); sgLocked.store(false); gbHoldA.store(false); if (gbActive) { gbWrite(kGravVanilla); gbActive = false; } gbState = 0; }
 void sgStatus(std::uint64_t now) { static std::uint64_t last = 0; static unsigned logs = 0; if (!sgTarget || now - last < 20000 || logs >= 20) return; last = now; ++logs;
   char line[900]; int len = std::snprintf(line, sizeof line, "WS_SET_GRAVITY_STATUS calls=%llu distinct_blocks=%u hero_block=0x%llx substituted_calls=%llu per_block=",
     (unsigned long long)sgCalls.load(), sgDistinct.load(), (unsigned long long)gbFound.load(), (unsigned long long)sgSubCalls.load());
@@ -5786,6 +5844,14 @@ void onWallSprintUpdate() noexcept {
   engagedManager.store(manager); engages.fetch_add(1); ws_camera_engage_ms.store(GetTickCount64());
 }
 
+// M21gm: the worker samples every 100 ms, so a wrap started up to 0.1 s after its request (the hero went on past the edge)
+// and the turned hero waited up to 0.1 s more for the new hold. A requested transfer and a running turn are now handled on
+// the 10 ms poll. A turn to world up keeps the 100 ms tick: its end test needs a fresh vertical speed (M21ge).
+bool wrapTickDue() noexcept {
+  if (!installed.load() || killed.load()) return false;
+  return (gbState == 2 && geTransfer.load()) || (gbState == 4 && gbN[1] <= 0.99f);
+}
+void wrapTick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion) noexcept { m10GravityTest(snapshot, motion, GetTickCount64()); }
 void diagnosticPoll() noexcept {
   if(!installed.load()||killed.load()||!ws::drive::wsGravityTest.load())return;
   static StateCadence cadence;auto now=GetTickCount64();if(!cadence.due(now))return;
@@ -5875,6 +5941,7 @@ void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool a
   m8ChargeMeasure(snapshot, now);
   m9VelocitySearch(snapshot, motion, now);
   m10GravityTest(snapshot, motion, now);
+  wrapTraceDump();
   sgStatus(now);
   m5eDistance(snapshot, now);
   m5ePitch(snapshot, now);

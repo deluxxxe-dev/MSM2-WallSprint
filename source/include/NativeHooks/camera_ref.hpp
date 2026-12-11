@@ -11,6 +11,9 @@ void onWallSprintUpdate() noexcept;
 void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool available, float stickX, float stickY, bool stick) noexcept;
 // Fast worker poll; bounded read-only state capture at50ms, default OFF via existing gravity-test gate.
 void diagnosticPoll() noexcept;
+// M21gm: worker poll (10 ms) while a wrap transfer is requested or its turn runs.
+bool wrapTickDue() noexcept;
+void wrapTick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion) noexcept;
 void kill() noexcept;
 void stop() noexcept;
 }

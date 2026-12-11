@@ -1,3 +1,17 @@
+# M21gm / M21gn - the wrap turn of the hero and the camera is continuous (owner video 2026-12-11 14-19-21)
+
+- Owner: the hero and the camera rotate with visible steps at an LB wrap.
+- Evidence (video 854x480 at 60 fps, matched to run 20261211-141102 wraps 05:17:18.115 and 05:17:22.920):
+  - Camera (OBSERVED, image motion per frame): 1 -> 9.6 -> 15.8 -> about 18 px, constant for 0.65 s, then 18.6 -> 0.2 px in one frame. This is the fixed 150 deg/s rate (M6z) with no ramp.
+  - Hero (VERIFIED-STATIC): the up blend of a wrap/entry ran on the 100 ms worker tick with GetTickCount64, so the 0.25 s turn had 3-4 steps. VERIFIED-RUNTIME: `blend_ms=328` in every wrap.
+  - Latency: request -> start 77 and 88 ms, turn end -> new hold about 78 ms more.
+  - Not explained yet: image stalls at video frames 97-98 (then a double step) and uneven steps at 377-382.
+- M21gm: the up is computed per gravity-setter call from a QPC clock (great-circle turn, same eased fraction as the pivot position). A requested transfer and a running turn are handled on the 10 ms poll; a turn to world up keeps the 100 ms tick because its end test needs a fresh vertical speed (M21ge).
+- M21gn: during the wrap/entry camera turn the rate ramps (1200 deg/s^2, max 240 deg/s); 90 deg still takes about 0.6 s. Other camera turns keep 150 deg/s.
+- Diagnostic: `WS_WRAP_TRACE` (read-only, 12 wraps per run): t, phase, position, hero up / requested up / camera up angles, camera yaw/pitch, follow distance.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS, with a new numeric test of the turn function (5-170 deg).
+- Runtime: not run yet.
+
 # M21gl - an empty probe does not make a rising edge a top (new location, owner save 13:34)
 
 - New test location (owner save "Save 1 manual 1", 2026-12-11 13:34): a low roof at (-90.7, 12.6, 259.0) next to a taller building, across the street from a white stone building.
