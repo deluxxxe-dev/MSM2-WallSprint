@@ -87,6 +87,7 @@ void loadPlayerSettings(const std::wstring& path,const char* why){
  ws::settings::faceZipSpeed.store(f(L"FACE_ZIP_SPEED",18.f,5.f,40.f));
  ws::settings::faceParkour.store(f(L"FACE_PARKOUR",1.f,0.f,1.f)>=0.5f);ws::settings::faceSwing.store(f(L"FACE_SWING",1.f,0.f,1.f)>=0.5f);
  ws::settings::cameraClear.store(f(L"CAMERA_CLEAR_VIEW",1.f,0.f,1.f)>=0.5f);
+ ws::settings::cameraKeepFollow.store(f(L"CAMERA_KEEP_FOLLOW",1.f,0.f,1.f)>=0.5f);
  ws::settings::surfaceRays.store(f(L"SURFACE_RAYS",1.f,0.f,1.f)>=0.5f);
  const float centre=f(L"CAMERA_AUTOCENTER",GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_CAMERA_AUTOCENTER",0,path.c_str())==1?1.f:0.f,0.f,1.f);
  ws::drive::cameraAutoCenter.store(centre>=0.5f);

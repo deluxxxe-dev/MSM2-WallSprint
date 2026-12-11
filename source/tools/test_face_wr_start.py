@@ -983,3 +983,21 @@ print('M21ig PASS')
 # M21ih: the step camera looks at the face the hero is turning to
 assert 'camNextMs.store(ms, std::memory_order_release);' in code and code.index('tgt[i] = nn[i]; }') < code.index('camStep.update(tgt') and '? vel : wayV;' in code
 print('M21ih PASS')
+# M21ii: the edge pivot starts at the hero's place with his speed
+assert 'wjTrack.note(Bn,qpcSec(qpcNow()));gePivot.edits' in code and 'if(force)wjTrack.note(Bn,qpcSec(qpcNow()));' in code
+unit=root/'build/wrap_join_tests.cpp'
+unit.write_text('#include <cassert>\n#include "msm2/wrap_join.hpp"\n'+r"""using namespace ws::wrapjoin;
+int main(){ Track tr; double t=10; for(int f=0;f<8;++f){float z=100.f+0.083f*f; float a[3]={1,2,z-0.01f},b[3]={1,2,z}; tr.note(a,t); tr.note(b,t+0.002); t+=1.0/60;}
+assert(std::fabs(tr.v[2]-4.98f)<0.05f&&std::fabs(tr.v[0])<1e-4f); const float z=100.f+0.083f*7;
+float p0[3]={1,2,z-0.083f},e[3]={1,0,0},own[3]={0,0,0}; Join j; j.start(5,tr,p0,e,own,0.33f,t); assert(j.key==5);
+float at0=p0[2]+j.at(2,0.f); assert(at0>z+0.05f&&at0<z+0.11f);   // goes on by one frame, no step back
+const float h=0.01f; assert(std::fabs((j.at(2,h)-j.at(2,0.f))/(h*0.33f)-4.98f)<0.4f); assert(std::fabs(j.at(2,1.f))<1e-6f&&std::fabs(j.at(2,0.999f))<1e-4f);
+float far[3]={1,2,z-3.f}; j.start(6,tr,far,e,own,0.33f,t); assert(j.at(2,0.f)==0.f&&j.at(2,0.3f)==0.f);
+float side[3]={1.2f,2,z}; j.start(7,tr,side,e,own,0.33f,t); assert(std::fabs(j.at(0,0.f))<1e-6f);
+j.start(8,tr,p0,e,own,0.33f,t+1.0); assert(j.at(2,0.f)==0.f); }""")
+subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(root/'include'),str(unit),'-o',str(root/'build/wrap_join_tests')],check=True)
+subprocess.run([str(root/'build/wrap_join_tests')],check=True)
+print('M21ii PASS')
+# M21ij: no jump of the camera's follow point at a change of surface
+assert 'blendInstall(image, imageSize);' in code and 'return blendOrig(comp, out, target, force);' in code and 'ms - onMs.load(std::memory_order_relaxed) < 400' in code
+print('M21ij PASS')

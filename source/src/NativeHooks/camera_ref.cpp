@@ -26,6 +26,7 @@
 #include "msm2/actor_writer.hpp"
 #include "msm2/cam_step.hpp"
 #include "msm2/camera_clear.hpp"
+#include "msm2/wrap_join.hpp"
 #include "msm2/surface_rays.hpp"
 #include "msm2/ws_settings.hpp"
 #include "msm2/drive_command.hpp"
@@ -4675,6 +4676,9 @@ void rayFrame(const float* p) {
   if (sp > 1.f && sp < 20.f) { for (int i = 0; i < 3; ++i) obsDir[i] = v[i] / sp;
     for (int k = 0; k < 2; ++k) if (!obs[k].pending) { const float lift = k ? 1.3f : 0.35f, reach = 0.6f + std::fmin(0.4f * sp, 3.5f); float a[3], b[3]; for (int i = 0; i < 3; ++i) { a[i] = p[i] + lift * n[i] + 0.45f * obsDir[i]; b[i] = a[i] + reach * obsDir[i]; } rayQ.submit(obs[k], a, b, k); } }
 }
+// M21ii (runs step6 / step7, DLL 9483ffe, VERIFIED-RUNTIME): at the start of a pivot off an underside the hero went back 0.083 m (one frame of his run) and stood
+// for a frame; with the camera's own jump (M21ij) that was 3.2-3.7 deg on the screen in one frame.
+ws::wrapjoin::Track wjTrack; ws::wrapjoin::Join wjJoin; float wjT0{}; std::atomic<unsigned> wjLogs{0};   // hero thread
 std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r8, std::uintptr_t r9) {
   if(tr&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load())geTurnFrame();   // M21go
   if(tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()&&raysOn.load(std::memory_order_relaxed)){float rp[3];if(msm2::readMemory(pos,rp,12))rayFrame(rp);}   // M21hz
@@ -4685,7 +4689,11 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       float ul=std::hypot(up[0],up[1],up[2]);
       if(ul>1e-3f){float a=(B[0]-gePivot.k[0])*gePivot.e[0]+(B[1]-gePivot.k[1])*gePivot.e[1]+(B[2]-gePivot.k[2])*gePivot.e[2];
         float rayAdd=0.f;if(const float ra=gePivot.soAdd.load(std::memory_order_acquire)){const float a0=gePivot.addT0.load(),x=std::fmin(1.f,std::fmax(0.f,(t-a0)/std::fmax(0.05f,1.f-a0)));rayAdd=ra*x*x*(3.f-2.f*x);}   // M21ib
-        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm+rayAdd)*up[i]/ul;Bn[3]=1.f;for(int i=0;i<3;++i)Bn[i]+=gePivot.v*float(kGeTurnSec)*((t-2.f*t*t+t*t*t)*gePivot.to[i]+kCarryStart*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i]);gePivot.edits.fetch_add(1,std::memory_order_relaxed);camGroundPoint(Bn,1.f-sm);wrapTraceSample(tr,Bn,1);
+        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm+rayAdd)*up[i]/ul;Bn[3]=1.f;for(int i=0;i<3;++i)Bn[i]+=gePivot.v*float(kGeTurnSec)*((t-2.f*t*t+t*t*t)*gePivot.to[i]+kCarryStart*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i]);
+        if(wjJoin.key!=q0){float own[3];for(int i=0;i<3;++i)own[i]=gePivot.v*(t<0.1f?gePivot.to[i]:0.f);wjJoin.start(q0,wjTrack,Bn,gePivot.e,own,float(kGeTurnSec)*(1.f-t),qpcSec(qpcNow()));wjT0=t;   // M21ii
+          if(wjLogs.fetch_add(1)<80)msm2::writeLog("WS_FACE_EDGE_WRAP event=join off=%.3f,%.3f,%.3f speed=%.2f,%.2f,%.2f t=%.2f",wjJoin.d[0],wjJoin.d[1],wjJoin.d[2],wjTrack.v[0],wjTrack.v[1],wjTrack.v[2],t);}
+        {const float x=std::fmin(1.f,(t-wjT0)/std::fmax(0.1f,1.f-wjT0));for(int i=0;i<3;++i)Bn[i]+=wjJoin.at(i,x);}
+        wjTrack.note(Bn,qpcSec(qpcNow()));gePivot.edits.fetch_add(1,std::memory_order_relaxed);camGroundPoint(Bn,1.f-sm);wrapTraceSample(tr,Bn,1);
         return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
   bool force=tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&gfOn.load(std::memory_order_relaxed)&&ws::drive::wsGravitySetPos.load(std::memory_order_relaxed)&&!killed.load();
   bool diagnostic=tr&&pos&&stateDiagOn.load()&&tr==stateHeroTransform.load()&&!killed.load();
@@ -4708,6 +4716,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
         bool traceFrame=traceClock.step(traceNow,true);float gameRows[12]{};bool gameValid=msm2::readMemory(tr,gameRows,48);auto beforeWrites=airFacingWrites.load();
         gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);idleAnchor(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);wrapTraceSample(tr,Bn,2);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
       if(captured){stateFrames.applied(B,Bn);frameLock.unlock();}
+      if(force)wjTrack.note(Bn,qpcSec(qpcNow()));   // M21ii
       if(force&&(Bn[0]!=B[0]||Bn[1]!=B[1]||Bn[2]!=B[2])){sp2Edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}
     }
   }
@@ -4850,6 +4859,31 @@ void jlInstall(std::uintptr_t image, std::size_t imageSize) {
   jlImage.store(image);
   if (ok) ok = MH_CreateHook(reinterpret_cast<void*>(t), reinterpret_cast<void*>(&jlDetour), reinterpret_cast<void**>(&jlOrig)) == MH_OK && MH_EnableHook(reinterpret_cast<void*>(t)) == MH_OK;
   msm2::writeLog("WS_JUMP_LAND_HOOK installed=%u rva=0x12ec470 sha256=%s read_only=1", unsigned(ok), hash[0] ? hash : "none");
+}
+// M21ij (run step7, VERIFIED-RUNTIME + VERIFIED-STATIC): the camera follows the hero through a CameraTargetBlender (component +0x48 = tracked place, about 0.05 s behind him).
+// Its update 0x333DA80(component, out, target, force) goes there smoothly, or at once when `force` or the byte +0x12A (one request, set by 0x333D690) is set. At a change of surface
+// the game asked for that, and the view jumped by the whole distance (0.18-0.23 m). While the hero is on a face, or was 0.4 s ago, and the tracked place is near him, it stays smooth.
+constexpr std::uintptr_t kBlendRva = 0x333DA80; constexpr char kBlendSha[] = "f9aa8d75d35dd0364cc9b593777f042d77f4b05b6d9c62dfee50b4c474ad27f3";
+using BlendFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
+BlendFn blendOrig{}; std::uintptr_t blendImage{}; std::atomic<unsigned> blendLogs{0};
+struct ByteClear { std::uintptr_t a; }; void byteClearCb(void* c) { *reinterpret_cast<volatile unsigned char*>(static_cast<ByteClear*>(c)->a) = 0; }
+std::uintptr_t blendDetour(std::uintptr_t comp, std::uintptr_t out, std::uintptr_t target, std::uintptr_t force) {
+  static std::atomic<std::uint64_t> onMs{0}; const std::uint64_t ms = GetTickCount64(); if (gfOn.load(std::memory_order_relaxed) || gePivot.on.load(std::memory_order_relaxed)) onMs.store(ms, std::memory_order_relaxed);
+  if (comp && target && !killed.load(std::memory_order_relaxed) && ms - onMs.load(std::memory_order_relaxed) < 400) {
+    unsigned char f[3]{}; float at[3]{}, hp[3]{}; const std::uintptr_t tr = gfTransform.load(std::memory_order_relaxed);
+    if (msm2::readMemory(comp + 0x128, f, 3) && (f[2] || (force & 0xFF)) && tr && msm2::readMemory(comp + 0x48, at, 12) && msm2::readMemory(tr + 0x30, hp, 12)) {
+      const float d = std::hypot(at[0] - hp[0], at[1] - hp[1], at[2] - hp[2]); const bool keep = ws::settings::cameraKeepFollow.load(std::memory_order_relaxed) && !f[0] && std::isfinite(d) && d < 1.5f; bool done = keep;
+      if (keep && f[2]) { ByteClear b{comp + 0x12A}; done = ws_guarded_call(byteClearCb, &b); }
+      if (blendLogs.fetch_add(1, std::memory_order_relaxed) < 200) msm2::writeLog("WS_CAMERA_FOLLOW event=%s dist=%.3f force=%u flag=%u locked=%u caller=0x%llx", done ? "snap_kept_smooth" : "snap", d, unsigned(force & 0xFF), unsigned(f[2]), unsigned(f[0]), (unsigned long long)(reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage));
+      if (done) force &= ~std::uintptr_t(0xFF); } }
+  return blendOrig(comp, out, target, force);
+}
+void blendInstall(std::uintptr_t image, std::size_t imageSize) {
+  if (!image || imageSize <= kBlendRva + 64) return;
+  blendImage = image; auto* t = reinterpret_cast<void*>(image + kBlendRva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + kBlendRva, &fb, nullptr);
+  bool ok = fe && fb == image && fe->BeginAddress == kBlendRva && msm2::readMemory(image + kBlendRva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, kBlendSha);
+  if (ok) ok = MH_CreateHook(t, reinterpret_cast<void*>(&blendDetour), reinterpret_cast<void**>(&blendOrig)) == MH_OK && MH_EnableHook(t) == MH_OK;
+  msm2::writeLog("WS_CAMERA_FOLLOW event=hook installed=%u rva=0x333da80 sha256=%s", unsigned(ok), hash[0] ? hash : "none");
 }
 constexpr std::uintptr_t kMoverRva = 0x3519E10;
 constexpr char kMoverSha[] = "c6b4e9c1adfdb3701a9dcb1a33507ae1e2a06a9fce7312fcf4ca713498ffc34e";   // first 64 bytes
@@ -6498,6 +6532,7 @@ void configure(bool verified, std::uintptr_t image, std::size_t imageSize) {
   sp2Install(image, imageSize);  // M10z-r15 hero SetPosition
   jlInstall(image, imageSize);   // M21af-r6 jump state slot 28 (log only)
   mountProbeInstall(image, imageSize);   // M21if (log only)
+  blendInstall(image, imageSize);   // M21ij
   if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&ws_camref_thunk), &ws_camref_original) != MH_OK) return;
   installed = MH_EnableHook(reinterpret_cast<void*>(target)) == MH_OK;
   if (installed.load()) {ws_wallsprint_update_listener.store(&onWallSprintUpdate, std::memory_order_release);
