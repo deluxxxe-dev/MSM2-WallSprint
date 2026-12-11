@@ -4368,7 +4368,10 @@ namespace m21bl { constexpr float kLag = 1.0f, kLagN = 0.35f; constexpr unsigned
 std::atomic<unsigned> frames{0}, writes{0}, modeForces{0}; std::atomic<float> maxLag{0.f}; std::uintptr_t okMgr{}; }
 void camFollowClamp(const float* hp) {
   using namespace m21bl;
-  if (!(gfFaceAirNow.load(std::memory_order_relaxed) || gfAir.load(std::memory_order_relaxed)) || killed.load(std::memory_order_relaxed)) return;
+  // M21in (run 20261212-023748 17:43:36.66-.94, VERIFIED-RUNTIME): the game's climb over an obstacle uses follow mode 3 too. On a wall the point ran 1.37 m ahead along the
+  // world's up and went back to the hero in one frame at the end of the climb (4.8 degrees on the screen, 1.0 m nearer). The climb on a face uses the same rule as MOD air.
+  const bool climb = nativeMoveNow.load(std::memory_order_relaxed) == 1 && gfOn.load(std::memory_order_relaxed);
+  if (!(gfFaceAirNow.load(std::memory_order_relaxed) || gfAir.load(std::memory_order_relaxed) || climb) || killed.load(std::memory_order_relaxed)) return;
   if (!std::isfinite(hp[0] + hp[1] + hp[2])) return;
   const std::uintptr_t m = ws_camref_this; if (!m || m > UINTPTR_MAX - 0x400) return;
   if (m != okMgr) { MEMORY_BASIC_INFORMATION mb{};
@@ -4976,7 +4979,7 @@ std::uintptr_t blendDetour(std::uintptr_t comp, std::uintptr_t out, std::uintptr
     if (msm2::readMemory(comp + 0x128, f, 3) && (f[2] || (force & 0xFF)) && tr && msm2::readMemory(comp + 0x48, at, 12) && msm2::readMemory(tr + 0x30, hp, 12)) {
       const float d = std::hypot(at[0] - hp[0], at[1] - hp[1], at[2] - hp[2]); const bool keep = ws::settings::cameraKeepFollow.load(std::memory_order_relaxed) && !f[0] && std::isfinite(d) && d < 1.5f; bool done = keep;
       if (keep && f[2]) { ByteClear b{comp + 0x12A}; done = ws_guarded_call(byteClearCb, &b); }
-      if (blendLogs.fetch_add(1, std::memory_order_relaxed) < 200) msm2::writeLog("WS_CAMERA_FOLLOW event=%s dist=%.3f force=%u flag=%u locked=%u caller=0x%llx", done ? "snap_kept_smooth" : "snap", d, unsigned(force & 0xFF), unsigned(f[2]), unsigned(f[0]), (unsigned long long)(reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage));
+      if (d > 0.02f && blendLogs.fetch_add(1, std::memory_order_relaxed) < 200) msm2::writeLog("WS_CAMERA_FOLLOW event=%s dist=%.3f force=%u flag=%u locked=%u caller=0x%llx", done ? "snap_kept_smooth" : "snap", d, unsigned(force & 0xFF), unsigned(f[2]), unsigned(f[0]), (unsigned long long)(reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage));
       if (done) force &= ~std::uintptr_t(0xFF); } }
   return blendOrig(comp, out, target, force);
 }

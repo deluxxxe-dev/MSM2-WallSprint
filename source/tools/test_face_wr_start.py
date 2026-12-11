@@ -1019,3 +1019,6 @@ print('M21il PASS')
 # M21im: the ledge states' facing is the way in along the face, only for the hero and only while such a climb runs
 assert 'ret > 0x121F000 && ret < 0x1221000 && ctrl == faceVault.ctrl.load(std::memory_order_relaxed) && vaultIs(' in code and 'return motionSetOrig(ctrl, disp, f, a, b); }' in code and 'motionSetOrig(ctrl, disp, facing, a, b);' in code
 print('M21im PASS')
+# M21in: the camera's follow point stays with the hero during a climb on a face (no follow mode 3)
+assert 'const bool climb = nativeMoveNow.load(std::memory_order_relaxed) == 1 && gfOn.load(std::memory_order_relaxed);' in code and 'gfAir.load(std::memory_order_relaxed) || climb)' in code and 'if (d > 0.02f && blendLogs.fetch_add' in code
+print('M21in PASS')
