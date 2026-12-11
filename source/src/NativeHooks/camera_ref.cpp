@@ -3240,7 +3240,7 @@ void repinStep() {
   bool nearAir = false;
   // M21db diagnostic: why a near-ground walk frame did not re-pin (rate limited).
   auto diag = [&](const char* why, const float* dn, float dc) { static std::uint64_t dMs = 0; static std::atomic<unsigned> dLogs{0};
-    if (nearAir && ms - dMs > 100 && dLogs.fetch_add(1) < 60) { dMs = ms; msm2::writeLog("WS_FACE_REPIN event=near_skip why=%s n=%.3f,%.3f,%.3f c=%.3f", why, dn ? dn[0] : 0.f, dn ? dn[1] : 0.f, dn ? dn[2] : 0.f, dc); } };
+    if ((nearAir || landing) && ms - dMs > 100 && dLogs.fetch_add(1) < 60) { dMs = ms; msm2::writeLog("WS_FACE_REPIN event=near_skip why=%s n=%.3f,%.3f,%.3f c=%.3f", why, dn ? dn[0] : 0.f, dn ? dn[1] : 0.f, dn ? dn[2] : 0.f, dc); } };
   if (!landing) { const std::uint64_t tr = geTransferMs.load(), hs = geHoldStartMs.load();
     // M21fc (run 20261210-165702 07:58:22.289-23.904, VERIFIED-RUNTIME): an LB sprint wrap round the lamp wall's left edge
     // went onto the guessed side normal -0.997,0,-0.072 (square to the old face); the real side face is -0.939,0,0.344
@@ -3270,7 +3270,13 @@ void repinStep() {
       for (int j = 0; j < 9; ++j) { const float* o = b + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) { ++c; if (j < k) dup = true; } }
       if (dup) continue;
       if (c > bestC) { secondC = bestC; bestC = c; best = k; } else if (c > secondC) secondC = c; }
-    if (landing || best < 0 || bestC < 4 || bestC <= secondC) { const float* m = b + 3 + 3 * (best < 0 ? 1 : best); diag("mixed_normals", m, float(bestC)); stableSince = 0; return; }
+    // M21hh (run 20261211-184320 09:46:59.868-47:00.974, VERIFIED-RUNTIME): a face fall with up 0.876,-0.482,0 landed on the window wall
+    // n 1,0,0; the landing re-pin came 1.11 s later and the landing settle meanwhile slid the hero 4 m up the wall (the tilted
+    // gravity pushes him up there). HYPOTHESIS: the probe was mixed on the window frames and the landing needed 9 of 9. A landing
+    // now takes a group of >= 5 of 9 that is shallow (c >= 0.6428, others wait), and from a face leaning down (up.y < -0.2) the
+    // normal has to stay only 60 ms instead of 150 ms.
+    const float* hm = b + 3 + 3 * (best < 0 ? 0 : best); const bool landMaj = landing && best >= 0 && bestC >= 5 && hm[0] * gfN0[0].load() + hm[1] * gfN0[1].load() + hm[2] * gfN0[2].load() >= 0.6428f;
+    if ((landing && !landMaj) || best < 0 || bestC < 4 || bestC <= secondC) { const float* m = b + 3 + 3 * (best < 0 ? 1 : best); diag("mixed_normals", m, float(bestC)); stableSince = 0; return; }
     for (int i = 0; i < 3; ++i) { nMaj[i] = b[3 + 3 * best + i]; }
     // M21fv (diagnostic): at the post chamfer corner the majority picked n=0.672,-0.018,0.740 (a face facing back along
     // the walk) before the pivot onto the chamfer -0.741,0,0.672. Log every normal group, its count, its dot with the
@@ -3299,7 +3305,7 @@ void repinStep() {
       if (ms - farLogMs > 1000 && farLogs.fetch_add(1) < 20) { farLogMs = ms; msm2::writeLog("WS_FACE_REPIN event=probe_far mode=%s plane_dist=%.2f", landing ? "landing" : "walk", pd); }
       stableSince = 0; return; } }
   if (!stableSince || !(n[0] * lastN[0] + n[1] * lastN[1] + n[2] * lastN[2] >= 0.9995f)) { stableSince = ms; std::memcpy(lastN, n, sizeof lastN); return; }
-  if (ms - stableSince < (nearAir ? 1u : 150u)) return;
+  if (ms - stableSince < (nearAir ? 1u : landing && gfN0[1].load() < -0.2f ? 60u : 150u)) return;
   const float c = n[0] * gfN0[0].load() + n[1] * gfN0[1].load() + n[2] * gfN0[2].load();
   // M21gv: a hold normal 0.5-10 deg off the wall under the feet is levelled to the probe normal, at any time in the hold.
   if (c >= 0.985f && c < 0.99996f && !landing) { static std::uint64_t pubMs = 0; float pn[3], hp[3]{}; const auto htr = gfTransform.load();
@@ -4894,9 +4900,12 @@ std::atomic<unsigned> faAutoJumpRefused{0};
 // entry callback, which has no jump refusal: the game went into its jump 0xB44F4C0. Its world-vertical hop moved the hero
 // 0.75 m up and 1.4 m down along the new wall, and the landing 0xB44FD00 then held him for 1.1 s. For 0.6 s after an LB edge
 // wrap starts, a jump request without a press is refused in every callback; a walked wrap has no jump either.
+// M21hg-r1 (run 20261211-183526 09:37:14.026-.837, VERIFIED-RUNTIME): through the same gap came the automatic traversal 0xB453400, 0.1 s after
+// the pivot start (M21ha refuses it only while pinned): it carried the hero 6 m off the face and WS was cancelled. It is refused
+// too, and the 0.6 s also run from every face transfer (the inner corner has the same gap).
 bool wrapJumpRefuse(std::uintptr_t requested) {
-  const std::uintptr_t rva = requested ? requested - wrRequestImage : 0; const std::uint64_t ms = GetTickCount64(), w = geLedgeWrapMs.load();
-  if ((rva != 0xB44F0A0 && rva != 0xB44F4C0) || killed.load() || !wgiLbDown.load() || !w || ms - w >= 600) return false;
+  const std::uintptr_t rva = requested ? requested - wrRequestImage : 0; const std::uint64_t ms = GetTickCount64(), w = std::max<std::uint64_t>(geLedgeWrapMs.load(), geTransferMs.load());
+  if ((rva != 0xB44F0A0 && rva != 0xB44F4C0 && rva != 0xB453400) || killed.load() || !wgiLbDown.load() || !w || ms - w >= 600) return false;
   const std::uint64_t kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
   static std::atomic<unsigned> logs{0}; static std::atomic<std::uint64_t> seen{0};

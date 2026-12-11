@@ -596,7 +596,7 @@ print('M21cz PASS')
 assert 'int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&' in code and 'nearGroundWait=ngMs-ngSince<1000;' in code
 print('M21da PASS')
 
-assert 'if (ms - stableSince < (nearAir ? 1u : 150u)) return;' in code and 'event=near_skip why=%s' in code
+assert 'if (ms - stableSince < (nearAir ? 1u : landing && gfN0[1].load() < -0.2f ? 60u : 150u)) return;' in code and 'event=near_skip why=%s' in code
 print('M21db PASS')
 
 assert '      gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);' in code
@@ -906,5 +906,7 @@ assert 'return gfMoveMag() > 0.5f && d < -0.1f;' in code and '&&!walkedOverRidge
 print('M21he PASS')
 assert 'const bool corner = back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);' in code and 'const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;' in code
 print('M21hf PASS')
-assert code.count('if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || ')==3 and '!w || ms - w >= 600) return false;' in code
+assert code.count('if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || ')==3 and '!w || ms - w >= 600) return false;' in code and 'rva != 0xB44F4C0 && rva != 0xB453400) || killed' in code
 print('M21hg PASS')
+assert 'landMaj = landing && best >= 0 && bestC >= 5' in code and 'landing && gfN0[1].load() < -0.2f ? 60u : 150u' in code
+print('M21hh PASS')

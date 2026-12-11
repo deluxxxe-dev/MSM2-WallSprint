@@ -1,3 +1,22 @@
+# M21hg-r1 - no automatic traversal during a transfer; M21hh - faster landing re-pin; runtime results of M21hb, M21hf, M21hg, M21ha
+
+DLL of commit 077ddcb. VERIFIED-RUNTIME unless noted.
+
+- M21hf PASS (run 20261211-183526, 09:37): two pivots with `overshoot=0.000` ended 0.26 / 0.21 m above the wall (was 0.83).
+- M21hg fired (09:37:12.547 `reason=wrap_auto_jump`), M21ha fired for the first time (09:37:12.486 `lb_auto_traversal`). No hop along the wall in that wrap.
+- New in the same sprint: 0.1 s after the next pivot start the game went into its automatic traversal 0xB453400 through the same gap (hold off during the transfer). It carried
+  the hero 6 m off the face, 0xB4662B0 followed and WS was cancelled (09:37:14.026-.837). M21hg-r1: 0xB453400 is refused as well, and the 0.6 s also run from every
+  face transfer.
+- M21hb PASS (run 20261211-183909, 09:42:37.959-39.371): off the leaning top without LB, fall of 15.9 m, stop at the wall opposite (`down_face_hit graze=0 ground_h=0.134`), re-pin
+  after 0.16 s, upright. Before: 220 m through buildings. The graze branch (M21hb-r1) has not run yet.
+- M21hh (run 20261211-184320, 09:46:59.868): the same from the 29 deg slope (up 0.876,-0.482,0). The landing re-pin came 1.11 s late and the landing settle slid the hero 4 m up the wall.
+  HYPOTHESIS: the probe was mixed on the window frames. Change: a landing takes a shallow group of >= 5 of 9 normals; 60 ms instead of 150 ms from a face leaning down; the
+  skip reason is logged for landings too.
+- M21he-r1: not triggered (no fall on the cap within 3 s of a transfer in these runs).
+- Walk over the corners at y 42: 0.90 / 2.84 / 1.27 / 0.75 deg per frame. The 2.84 is one frame at the inner corner with the camera distance going 3.3 -> 2.7 m.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (M21db assertion updated to the new expression).
+- Runtime of M21hg-r1, M21hh: not run yet.
+
 # M21hg - no automatic edge jump during an LB wrap; M21hb-r1 - a graze on the roof edge is no landing
 
 Run 20261211-181634 (VERIFIED-RUNTIME, DLL of commit fe6807d):
