@@ -1065,3 +1065,5 @@ assert 'gate_7c0=%d gate_68=%d gate_803=%u' in code and 'if (!toGame && w.cut &&
 print('M21ir PASS')
 assert 'const std::uint32_t g = gate & 0x7FFFFFFFu; opened = swingPut(tm + 0x7C0, &g, 4);' in code and 'now == (gate & 0x7FFFFFFFu)) swingPut(tm + 0x7C0, &gate, 4);' in code
 print('M21is PASS')
+assert 'WS_FACE_SWING event=hunt caller=' in code and 'msm2::readMemory(a + 0xFBCC, rec, sizeof rec);' in code
+print('M21it PASS')
