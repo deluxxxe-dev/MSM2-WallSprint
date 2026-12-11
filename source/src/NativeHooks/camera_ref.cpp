@@ -3490,6 +3490,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
           glideStart(gs, n0i, gh + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); ggCamQpc.store(ggQpc.load());
           static std::atomic<unsigned> hcLogs{0}; if (hcLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=repin_glide ground_h=%.3f plane_d=%.3f lead=%.3f flag=%u", gh, di, lead, unsigned(gfl)); }
+        // M21ic (run 20261211-212624 12:53:32.391-.552, 1 kHz position samples, VERIFIED-RUNTIME): after a walk onto a sloped or level face the
+        // new hold counted as "not landed" for 0.16 s. Its 0.05 m stand-off and its own position stores replaced the game's ground smoothing
+        // (the drawn hero is moved by at most 0.5 m/s onto the real surface): 0.21 m off the face in one frame, 2.4 deg on the screen. A hero
+        // whom the game reports grounded in its walk or idle state is landed from the first frame on; no position is written for him.
+        else if (const auto icState = gHeroClassStateRva.load(); tms && nowMs - tms < 1000 && !gePivot.on.load() && !ggQpc.load() && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.15f && std::isfinite(di) && std::fabs(di) < 3.0f && (icState == 0xB4519A0 || icState == 0xB4595E0)) {
+          gfL.pinned = true; gfL.left = true; gfL.pinT = 0.f; gfL.vy = 0.f; for (float& c : gfL.vg) c = 0.f; gfL.pinPresses = wgiPresses.load(); gfL.fallGuard.resetMotion(); gfL.stop.landed(qpcSec(now));
+          static std::atomic<unsigned> icLogs{0}; if (icLogs.fetch_add(1) < 60) msm2::writeLog("WS_GROUND_ENTRY event=walk_pin ground_h=%.3f plane_d=%.3f state=0x%llx", gh, di, (unsigned long long)icState); }
         // M21ef (runs 20261209-232120 14:23:35.4 h 1.736 and 233447 14:37:01.579 h 1.515, VERIFIED-RUNTIME): an underside
         // wrap starts while the hero is still falling (vy -5.8), so the underside is 1.5-1.8 m away at the check; after the
         // way back the hero had risen to it (y 8.85 under the panel). For an underside target the limit is 3 m.
