@@ -1094,3 +1094,7 @@ assert 'WS_FACE_WINGS event=height t=%u x6e0=%.2f' in code
 print('M21jc PASS')
 assert 'if (std::isfinite(dd) && dd < kSwClear && w.keepV[1] < 0.f) w.keepV[1] = 0.f;' in code
 print('M21jd PASS')
+assert 'constexpr float kSwMinHeight = 1.f;' in code and 'else if (swFakeState == 2) r &= ~std::uintptr_t(0xFF); }' in code
+print('M21je PASS')
+assert 'float swFaceN = 0.f; unsigned swFaceCuts = 0;' in code and 'face_n=%.3f face_cuts=%u' in code
+print('M21jf PASS')

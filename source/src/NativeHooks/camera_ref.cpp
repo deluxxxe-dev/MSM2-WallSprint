@@ -5111,6 +5111,7 @@ constexpr float kSwClear = 1.2f;
 // M21jd (log 20261212-075626, VERIFIED-RUNTIME): the steps the swing gave were outward (step.n = +0.025 m) while the hero moved 0.68 m into the face in
 // 8 ticks: he is moved by the velocity sent here (game v.y -3.2 m/s = into the face), not by the step. Within kSwClear the part of the swing's velocity
 // that goes into the face (game y < 0) is dropped, in what is sent and in what the swing keeps.
+float swFaceN = 0.f; unsigned swFaceCuts = 0;   // M21jf, see swFaceDetour
 float swingDist() { const auto& w = swingRun; return (w.hero[0] - w.p0[0]) * w.n[0] + (w.hero[1] - w.p0[1]) * w.n[1] + (w.hero[2] - w.p0[2]) * w.n[2]; }
 std::uintptr_t swSendDetour(std::uintptr_t st, float dt) { const auto r = swSendOrig(st, dt);
   if (swingMine(st)) { auto& w = swingRun; float v[3], q[3]; if (msm2::readMemory(st + 0x598, w.keepV, 12) && msm2::readMemory(st + 0x5BC, w.keepR, 12)) { const float dd = swingDist(); if (std::isfinite(dd) && dd < kSwClear && w.keepV[1] < 0.f) w.keepV[1] = 0.f; ws::swing::real(w.f, w.keepV, v); ws::swing::real(w.f, w.keepR, q); w.sent = true; swingPut(st + 0x598, v, 12); swingPut(st + 0x5BC, q, 12); } }
@@ -5120,10 +5121,17 @@ std::uintptr_t swStepDetour(std::uintptr_t st, float* out, float dt, std::uintpt
   const bool cut = std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, kSwClear, o); float vy = 0; msm2::readMemory(st + 0x59C, &vy, 4);
   if (cut) { ++w.cuts; if (vy < 0.f) { const float z = 0.f; swingPut(st + 0x59C, &z, 4); } }
   const double now = qpcSec(qpcNow()); if (now - w.logT > 0.1 && swingLogs.fetch_add(1) < 300) { w.logT = now; float v[3]{}, A[3]{}, a[3]{}; msm2::readMemory(st + 0x598, v, 12); if (msm2::readMemory(st + 0x4F8, a, 12)) ws::swing::toWorld(w.m, a, A);
-    msm2::writeLog("WS_FACE_SWING event=sample t=%u dt=%.4f hero=%.2f,%.2f,%.2f dist=%.2f game_step=%.3f,%.3f,%.3f step=%.3f,%.3f,%.3f v_game=%.2f,%.2f,%.2f attach=%.2f,%.2f,%.2f cut=%u", w.ticks, dt, w.hero[0], w.hero[1], w.hero[2], dist, out[0], out[1], out[2], o[0], o[1], o[2], v[0], v[1], v[2], A[0], A[1], A[2], unsigned(cut)); }
+    msm2::writeLog("WS_FACE_SWING event=sample t=%u dt=%.4f hero=%.2f,%.2f,%.2f dist=%.2f game_step=%.3f,%.3f,%.3f step=%.3f,%.3f,%.3f v_game=%.2f,%.2f,%.2f attach=%.2f,%.2f,%.2f cut=%u face_n=%.3f face_cuts=%u", w.ticks, dt, w.hero[0], w.hero[1], w.hero[2], dist, out[0], out[1], out[2], o[0], o[1], o[2], v[0], v[1], v[2], A[0], A[1], A[2], unsigned(cut), swFaceN, swFaceCuts); swFaceN = 0.f; }
   for (int i = 0; i < 3; ++i) out[i] = o[i];
   return r; }
-std::uintptr_t swFaceDetour(std::uintptr_t st, float* out, float dt, std::uintptr_t flag) { const auto r = swFaceOrig(st, out, dt, flag); if (out && swingMine(st)) { float o[3]; ws::swing::real(swingRun.f, out, o); for (int i = 0; i < 3; ++i) out[i] = o[i]; } return r; }
+// M21jf (log 20261212-081346, VERIFIED-RUNTIME): from t=25 to t=32 the hero went 1.5 m into the face (0.21 m a tick) while the step above was 0.06 m a
+// tick and pointed out. The second move output (0x13364B0) was turned but not held off the face; it now gets the same clearance, and its push along n
+// is summed for the sample log (face_n, before the clamp).
+std::uintptr_t swFaceDetour(std::uintptr_t st, float* out, float dt, std::uintptr_t flag) { const auto r = swFaceOrig(st, out, dt, flag);
+  if (out && swingMine(st)) { auto& w = swingRun; float o[3]; ws::swing::real(w.f, out, o); swFaceN += o[0] * w.n[0] + o[1] * w.n[1] + o[2] * w.n[2]; const float dist = swingDist();
+    if (std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, kSwClear, o)) ++swFaceCuts;
+    for (int i = 0; i < 3; ++i) out[i] = o[i]; }
+  return r; }
 float* swStickDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t h, std::uintptr_t i, std::uintptr_t j, std::uintptr_t k, std::uintptr_t l, std::uintptr_t o) {
   const bool swing = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x1335DBE; const std::uintptr_t st = swing ? swingRun.state.load(std::memory_order_relaxed) : 0; float cam[16]{}; bool turned = false;
   if (swing && c == st + 0x460 && swingMine(st)) { auto& w = swingRun; float m[16], q[16]; if (msm2::readMemory(st + 0x3D4, m, sizeof m) && msm2::readMemory(st + 0x414, q, sizeof q)) { ws::swing::gameMatrix(w.f, w.hero, m, m); ws::swing::gameMatrix(w.f, w.hero, q, cam); turned = swingPut(st + 0x3D4, m, sizeof m) && swingPut(st + 0x414, cam, sizeof cam); } }
@@ -5239,16 +5247,21 @@ bool swGateAir(std::uintptr_t c) { return c == 0xB44F0A0 || c == 0xB44F4C0 || c 
 // d^2 <= (D-c)(2h-c-D). So the anchor is 25 m out and d is 90 % of that limit (at most 20 m).
 constexpr float kSwFakeUp = 25.f, kSwFakeClear = 0.6f, kSwFakeAheadMax = 20.f, kSwFakeLift = 7.5f;
 inline float swFakeAhead(float D) { const float k = (D - kSwFakeClear) * (2.f * kSwFakeUp - kSwFakeClear - D); return k > 0.f ? std::fmin(kSwFakeAheadMax, 0.9f * std::sqrt(k)) : 0.f; }
+// M21je (log 20261212-075626, VERIFIED-RUNTIME): with Shift still held after a landing, four swings began right at the face (dist -0.09..0.09) and
+// each ended within 0-22 ticks. On a face the query now answers "no point" while the hero is less than 1 m off it.
+constexpr float kSwMinHeight = 1.f;
+int swFakeState = 0;   // 1 = made up, 2 = refused (too close to the face)
 bool swFake(float* pt, float* al, float* ve) { const auto tr = gfTransform.load(std::memory_order_relaxed); float h[3], v[3]{}, fw[3]{};
   if (!swingHero(h)) return false;
   msm2::readMemory(tr + 0x20, fw, 12); float u[3] = {fw[0], 0.f, fw[2]}; if (!ws::swing::unit(u)) { u[0] = 1.f; u[2] = 0.f; } (void)v;
-  float D = 0.f; for (int i = 0; i < 3; ++i) D += (h[i] - gfP0[i].load()) * gfN0[i].load(); const float ahead = swFakeAhead(D);
+  float D = 0.f; for (int i = 0; i < 3; ++i) D += (h[i] - gfP0[i].load()) * gfN0[i].load(); if (!(D >= kSwMinHeight)) { swFakeState = 2; return false; } const float ahead = swFakeAhead(D); swFakeState = 1;
   for (int i = 0; i < 3; ++i) { pt[i] = h[i] + u[i] * ahead; ve[i] = -u[i]; } pt[1] = h[1] + kSwFakeUp; std::memcpy(al, pt, 12); al[1] -= kSwFakeLift; return true; }
 std::atomic<std::uintptr_t> swImage{0}; std::atomic<unsigned> swHuntLogs{0}; double swHuntLogT[3]{};
 std::uintptr_t swHuntDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e) {
   auto r = swHuntOrig(a, b, c, d, e); bool fake = false; const auto cls = gHeroClassStateRva.load();
   if (b && c && d && e && ws::settings::faceSwing.load(std::memory_order_relaxed) && gfOn.load(std::memory_order_relaxed) && !killed.load() && gfN0[1].load() <= 0.7f && (swGateAir(cls) || cls == 0xB454950)) {
-    float pt[3], al[3], ve[3]; const std::int32_t zero = 0; if (swFake(pt, al, ve) && swingPut(b, pt, 12) && swingPut(c, al, 12) && swingPut(d, ve, 12) && swingPut(e, &zero, 4)) { fake = true; r = (r & ~std::uintptr_t(0xFF)) | 1; } }
+    float pt[3], al[3], ve[3]; const std::int32_t zero = 0; swFakeState = 0; if (swFake(pt, al, ve) && swingPut(b, pt, 12) && swingPut(c, al, 12) && swingPut(d, ve, 12) && swingPut(e, &zero, 4)) { fake = true; r = (r & ~std::uintptr_t(0xFF)) | 1; }
+    else if (swFakeState == 2) r &= ~std::uintptr_t(0xFF); }
   swHuntSeen = int(r & 0xFF);
   const auto ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)); const auto img = swImage.load(); const std::uintptr_t cr = img && ret > img ? ret - img : 0;
   const int k = cr == 0x111BFF2 ? 0 : cr == 0x1141296 ? 1 : 2; const double now = qpcSec(qpcNow());
