@@ -1,3 +1,24 @@
+# M21gi runtime retest - not triggered; new open items
+
+- Run 20261211-105621 02:04:51-05:12 (VERIFIED-RUNTIME, DLL with M21gk, cwall.sh):
+  - Cornice wall top: `world_up_no_top ground_h=3.816 ... set_back_face ... vy=-4.45` (M21ge-r1 falling rule).
+  - The set-back transfer started 0.54 m off the chamfer face and held, so M21gi (`set_back_undo`) was not needed.
+  - At the left corner of that face: `top_side_far dist=2.948 ... action=hold_edge` (M21gd).
+  - 0.4 s later the LB walk-off path (`armed source=walk`, dir.y 0.710, snapped to world up) started a top wrap at the same corner anyway; it bypasses the M21gd hold.
+  - Then world up, `world_up_no_top ground_h=11.492 ... back_to_face ... vy=-17.57`, `transfer_no_wall h=11.108 ... cancel_like_b`, and a street fall. OPEN: the walk-off top path needs the same far-side-face hold as ledgeWrap.
+- Run 20261211-112038 02:27:22 (cwall.sh): the setup climb failed (hero on the street); no data for M21gi.
+- Run 20261211-112837 02:35:10-13 (cwall.sh): at the slope top (inside corner with the underside) the climb stopped. Then `fall_kick ground_h=9999999` and `PINNED_FALL event=stuck_cancel ms=3000 ... cancel_like_b`. OPEN: check whether this stuck cancel fires in normal no-LB play at that corner.
+- Earlier, run 20261211-104702: the test hung at the title menu (lock screen; input did not reach the game).
+- M21gi stays unverified at runtime: in three set-back cases (M21ga run, 21:52; run 22:44; run 02:04) the set-back face held, and the failing case seen once (run 20261211-092xxx 00:31:35) has not come back.
+
+# M21gk runtime check - PASS
+
+- Run 20261211-104959 01:55:36-42 (VERIFIED-RUNTIME, DLL with M21gk, nolbu2.sh):
+  - LB+W onto the underside; LB up at 37.248; W off its outer edge with no LB: `skipped reason=lb_not_held`, `down_face_push lb=0 ... action=face_fall`.
+  - The hero fell upward along the face gravity, y 8.6 -> 33.5.
+  - ALT at 39.360: `WS_DODGE_CANCEL event=b_tap from=0xb44e0b0` (machine -> 0xB44BC00), then `cancel_by_B`.
+  - World gravity was back: the hero peaked at y 36.6 and fell to the street (y 1.0, 42.05).
+
 # M21gk - the air dodge counts as B (M21gj runtime PASS)
 
 - Run 20261211-102253 01:28:18-54 (VERIFIED-RUNTIME, DLL with M21gj, nolbu.sh; LB was released late, so the underside -> front wrap ran with LB):

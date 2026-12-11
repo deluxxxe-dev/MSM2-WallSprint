@@ -911,3 +911,17 @@ only after selection; RESTORE exact original bytes. No improvement claim.
 
 - Face-gravity fall altitude release: while falling along a face gravity (no LB edge fall, possibly upward), above a set altitude (higher than any building, out of vanilla reach) WS ends like B and world gravity returns. On/off by a WallSprint.ini key (later switchable from Mod Settings). Altitude value open: decide after finding the map's tallest building.
 - Test location: almost all runtime tests so far were at the cornice / billboard / post spot. After M21gi and the no-LB edge spec are checked there, tests move to owner-chosen locations (owner makes saves); the no-LB vertical edge fall test runs there.
+
+## No-LB edge spec status (2026-12-11)
+
+- M21gj (no-LB edge of a downward face keeps the face-gravity fall): VERIFIED-RUNTIME. Underside outer edge without LB, upward fall y 8.3 -> 470 (run 20261211-1027xx) and y 8.6 -> 33.5 (run 20261211-104959); no cancel.
+- No-LB top edge of a vertical face: VERIFIED-RUNTIME (run 20261211-102253 01:28:27). The hero fell 3.1 m along the face gravity onto the building wall behind (contact landing), and WS went on.
+- M21gk (air dodge 0xB44BC00 counts as B): VERIFIED-RUNTIME. ALT during the upward fall gave cancel_by_B and world gravity (run 20261211-104959 01:55:39).
+- Not verified at runtime:
+  - No-LB fall onto a face at a different angle.
+  - A convex slope edge without LB: the cornice slope's top is an inside corner, and no convex slope edge was found here.
+  - No-LB vertical (building corner) edge.
+  - M21gi.
+- Open:
+  - The LB walk-off top path bypasses the M21gd hold (run 20261211-105621 02:05:01).
+  - stuck_cancel at the slope/underside inside corner (run 20261211-112837 02:35:13).
