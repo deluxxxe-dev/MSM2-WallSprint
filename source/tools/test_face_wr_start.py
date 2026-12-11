@@ -874,7 +874,7 @@ print('M21gp PASS')
 aj=code[code.index('bool faceAutoJumpRefuse('):code.index('reason=auto_jump_no_press n=%u')]
 assert 'if (gfl == 2 && std::isfinite(gh) && gh >= 1.5f)' in aj and 'ledgeWrap(wrRequestImage + 0xB44E0B0)' in aj and aj.index('if (press && ms - press <= 300) return false;')<aj.index('ledgeWrap(')
 print('M21gq PASS')
-assert 'event=walkoff_wait reason=top_side_far' in code and 'sfWas=sf;if(sf)nearGroundWait=true;' in code and code.count('geSideFarMs.store(')==1
+assert 'event=walkoff_wait reason=top_side_far' in code and 'sfWas=sf;if(sf)nearGroundWait=true;' in code and code.count('geSideFarMs.store(')==2
 print('M21gr PASS')
 assert '(r == 0xB44F0A0 || r == 0xB44F4C0) && GetTickCount64() - geLedgeWrapMs.load() < 1500' in ej and 'if (press && ms - press <= 300) return false;' in ej
 print('M21gs PASS')
@@ -932,3 +932,5 @@ assert 'q[1]=faceGuardY(gfL.pLast,p);' in code and 'return result+push;' in code
 print('M21hr PASS')
 assert 'event=overhang_push keep=%u' in code and 'if(keep) return raw;' in code
 print('M21hs PASS')
+assert 'event=top_opposed_side' in code and 'if (sb < 0 && par >= 3 && tdl > 0.2f)' in code
+print('M21ht PASS')

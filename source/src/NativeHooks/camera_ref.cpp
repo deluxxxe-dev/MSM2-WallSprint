@@ -4875,6 +4875,18 @@ bool ledgeWrap(std::uintptr_t requested) {
           // face's end, the held A walked him further into the air, a second no-top way back found no wall and WS was
           // cancelled (street fall). An outside corner with only a far side face in the probe is now held at the edge
           // (no world-up try), like the no-LB edges.
+          // M21ht (run 20261211-212624 12:43:51.239-.846, VERIFIED-RUNTIME): an LB walk up-left on the chamfer -0.707,0,0.707 reached an
+          // inner corner (probe 5x the chamfer, 4x 0.174,0,0.985, which faces the walker); the edge was taken as a top, the hero turned
+          // 90 deg, found no top and turned back 0.33 s later. A side group (>= 3) against the horizontal travel (< -0.3) next to >= 3 of
+          // the old face is now held at the edge like M21gd. Straight up (horizontal travel <= 0.2) still tries the top.
+          if (sb < 0 && par >= 3 && tdl > 0.2f) { int oc = 0; const float* om = nullptr;
+            for (int k = 0; k < 9; ++k) { const float* m = pb + 3 + 3 * k; const float ml = std::hypot(m[0], m[1], m[2]);
+              if (!(ml > 0.98f && ml < 1.02f) || std::fabs(m[1]) >= 0.3f || m[0] * on[0] + m[1] * on[1] + m[2] * on[2] > 0.966f || (m[0] * tdx + m[2] * tdz) / tdl >= -0.3f) continue;
+              int c = 0; for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) ++c; }
+              if (c > oc) { oc = c; om = m; } }
+            if (oc >= 3) { static std::atomic<unsigned> opLogs{0}; static std::uint64_t opMs = 0;
+              if (ms - opMs > 500 && opLogs.fetch_add(1) < 40) { opMs = ms; msm2::writeLog("WS_FACE_EDGE_WRAP event=top_opposed_side n=%.3f,%.3f,%.3f count=%d action=hold_edge", om[0], om[1], om[2], oc); }
+              for (int i = 0; i < 3; ++i) { geSideFarP[i].store(gfEdgeP[i].load()); } geSideFarMs.store(GetTickCount64()); geSetBackMs.store(0); return true; } }
           if (sb >= 0 && sc >= 3 && !(sdist < 1.f)) { static std::atomic<unsigned> sfLogs{0}; static std::uint64_t sfMs = 0;
             if (ms - sfMs > 500 && sfLogs.fetch_add(1) < 40) { sfMs = ms; msm2::writeLog("WS_FACE_EDGE_WRAP event=top_side_far dist=%.3f count=%d action=hold_edge", sdist, sc); }
             for (int i = 0; i < 3; ++i) { geSideFarP[i].store(gfEdgeP[i].load()); } geSideFarMs.store(GetTickCount64());   // M21gr

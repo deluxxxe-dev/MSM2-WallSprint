@@ -1,8 +1,8 @@
-# OPEN ITEMS (complete list, 2026-12-11, M21hs) - requested by the owner
+# OPEN ITEMS (complete list, 2026-12-11, M21ht) - requested by the owner
 
 A. Changed, in-game check pending:
-- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hr/M21hs LB walk along the cornice slope (hero went through the underside).
-- M21hi ground wrap off a lip with no wall; M21hj walk past the end of a leaning face.
+- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside while walking; M21ht no top try at an inner corner.
+- M21hi ground wrap off a lip with no wall.
 - M21hh faster landing re-pin from a leaning face; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge.
 
 B. Changed earlier, the original situation has not come up again:
@@ -12,15 +12,12 @@ B. Changed earlier, the original situation has not come up again:
 C. Known problems without a fix:
 - Camera distance drops 4-5 m -> 1-2 m within two frames in narrow spots (also with a still hero; most likely the camera collision of the game).
 - Inner corner at the top: 2.5-2.8 deg in single frames.
-- Position drift of 0.09-0.19 m on a face (M21ho limits it to 0.1 m in the idle).
-- LB+A along the post face stops at the corner under the cornice (x -182, y 7.75-9.1).
-- Walking out from the cornice slope leaves the game in its landing state.
 - Fall / landing pose swaps during transfers.
 - Web zip: landing past a side edge, late pose, sideways facing after the landing, about 1 m camera lag.
 - Air entry at a shallow angle; ground to flush wall wrap.
 - Polish: natural sprint turning, feet floating off the wall.
 
-D. Needs the owner: real pad (LB) and Parsec check, key map, Wisdoms merge, stale c38 copy, save slot 6 (made by an earlier test, left as is).
+D. Needs the owner: real pad (LB) and Parsec check, key map, Wisdoms merge, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB (leave the face as now, or stop at the edge?).
 
 E. Later features (docs/FEATURE_ROADMAP.md): settings and presets, obstacle detection, parkour / swing / combat on faces, distribution.
 

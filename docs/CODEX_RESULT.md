@@ -1,3 +1,23 @@
+# M21ht - no top try at an inner corner that faces the walker; runtime of M21hr
+
+DLL of commit d2e6cdd, run 20261211-212624. VERIFIED-RUNTIME unless noted.
+
+- M21hr PASS at the failing place (x -165.2, n 0,-0.391,0.920): the stand stays at y 8.8520 (was creeping to 8.965). The LB+A walk goes slope -> post face -> 45 deg chamfer ->
+  35 deg face, no step through the underside and no cancel.
+- LB+A from the slope top at x -170 (three runs, y 8.70-8.84): slope -> underside -> bevel -> upper wall, no stop. Measured once on the screen: max 1.33 deg per frame.
+  The old stop at the post corner (x -182, y 7.75-9.1) did not come up in these runs.
+- The stuck landing state after walking out from the slope did not come up: six short S/A/D presses, W, W+A, W+D, sprint W+D, all without LB, each back to walk and idle.
+- W+A / W+D against the underside without LB does not slide sideways (0.00 m in 2.5 s). For comparison, on the street against a wall the game slides 0.29 m in 2 s. No change planned.
+- M21hs: not triggered (no `overhang_push` line).
+- New (12:43:51.239-.846): LB walk up-left on the chamfer into an inner corner (probe 5x -0.707,0,0.707 and 4x 0.174,0,0.985). The edge was taken as a top: 90 deg turn, `world_up_no_top`,
+  back 0.33 s later. Over all logs with `top_probe` (21 requests with a result, 19 of them up): 4 tops were real, and their probe shows the same 9x old face as most failures, so the
+  probe cannot tell a real top in general. Only the opposed side group is used.
+- M21ht: a side group (>= 3) against the horizontal travel (dot < -0.3) next to >= 3 normals of the old face holds the hero at the edge (log `top_opposed_side`). Straight up still tries the top.
+- Test tooling incident: a leftover route script mixed its keys into the title menu and a new game started (autosave in slot 4, empty before; left as is). Key scripts now take a lock and stop when the
+  game's log changes.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (the M21gr assert was updated: two stores of geSideFarMs).
+- Runtime of M21ht: not run yet.
+
 # M21hr - the push along a downward face is not a fall; M21hs - keep the push out of an underside; runtime of M21ho, M21hj
 
 DLL of commit 7621524. VERIFIED-RUNTIME unless noted.
