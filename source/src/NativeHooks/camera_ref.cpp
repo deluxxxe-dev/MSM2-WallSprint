@@ -2281,6 +2281,7 @@ struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},d
 // controlled; the game walked it on past the edge and the new hold started 0.86-1.44 m off the new face (float). While the
 // pivot runs, every hero SetPosition keeps only the game's motion along the edge line and puts the hero at the old
 // standoff above the edge, along the blended up: the hero turns round the edge like on the ground.
+std::atomic<bool> gcyWallAhead{false}; std::atomic<float> gcyDir[3]{};   // M21hd: the carried run meets a wall / its direction
 struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}, so0{}, back{}, lift{}, v{}, f[3]{}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
 struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0}; } geGroundWalk; std::atomic<unsigned> geGroundWrapLogs{0};
 // M21er-r1: time of the last game change WR 0xB467FD0 -> climb over the top 0xB4507C0.
@@ -3357,10 +3358,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           // last one (one 0.056 m step). It starts at the hero's current position now; the target plane is unchanged.
           const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
           glideStart(gs, n0i, gh + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); }
-        else if (tms && nowMs - tms < 1000 && !(geSettleStartMs.load() && nowMs - geSettleStartMs.load() < 1000) && !gePivot.on.load() && gpUntil.load() == 0 && !ggQpc.load() && gfl == 2 && gh > 0.05f && gh < 1.0f && std::fabs(n0i[1]) < 0.3f) {   // M21hc
+        else if (tms && nowMs - tms < 1000 && !(geSettleStartMs.load() && nowMs - geSettleStartMs.load() < 1000) && !gePivot.on.load() && gpUntil.load() == 0 && !ggQpc.load() && std::fabs(n0i[1]) < 0.3f && ((gfl == 2 && gh > 0.05f && gh < 1.0f) || (gfl != 2 && std::fabs(gh) < 0.15f))) {   // M21hc
+          // M21hc-r1 (run 20261211-170237 08:04:07.894-08.06, VERIFIED-RUNTIME): after an inner corner the hero was on the wall
+          // (h -0.032, flag 0) but not pinned for 0.16 s; he came off by 0.17 m and the landing pulled him back (0.30 m in one
+          // frame). The glide also runs with a wall already at his feet and keeps him on it until the landing.
           const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
           glideStart(gs, n0i, gh + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); ggCamQpc.store(ggQpc.load());
-          static std::atomic<unsigned> hcLogs{0}; if (hcLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=repin_glide ground_h=%.3f plane_d=%.3f lead=%.3f", gh, di, lead); }
+          static std::atomic<unsigned> hcLogs{0}; if (hcLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=repin_glide ground_h=%.3f plane_d=%.3f lead=%.3f flag=%u", gh, di, lead, unsigned(gfl)); }
         // M21ef (runs 20261209-232120 14:23:35.4 h 1.736 and 233447 14:37:01.579 h 1.515, VERIFIED-RUNTIME): an underside
         // wrap starts while the hero is still falling (vy -5.8), so the underside is 1.5-1.8 m away at the check; after the
         // way back the hero had risen to it (y 8.85 under the panel). For an underside target the limit is 3 m.
@@ -4289,9 +4293,13 @@ void wrapTraceDump() {   // worker tick: <= 8 lines per tick, after the window c
 }
 // M21gt: after the pivot the hero is kept at least on the carried run (half speed -> full in 0.1 s, 0.3 s in all) while the
 // stick is held and the game sees a wall under him; the game's own walk takes over as soon as it is ahead.
-std::atomic<std::int64_t> gcyQpc{0}; float gcyA[3]{}, gcyF[3]{}, gcyV{}, gcyAdd{};
+// M21hd (run 20261211-170237 08:04:20.58-22.14, VERIFIED-RUNTIME): an LB sprint wrap onto a 2 m wide face with an inner corner
+// at its end: 0.15 s after the pivot the game reported the wall ahead (WR request, normal 0,0,1) and then set the hero back
+// by 0.1-0.25 m per frame, but the carry put him forward again and through that wall; the next edge was found inside the
+// building (no wall, WS cancelled). The carry now ends at such a request or when the game sets the hero back.
+std::atomic<std::int64_t> gcyQpc{0}; float gcyA[3]{}, gcyF[3]{}, gcyV{}, gcyAdd{}, gcyLast{};
 void carryStart(const float* p) {
-  for (int i = 0; i < 3; ++i) { gcyA[i] = p[i]; gcyF[i] = gePivot.f[i]; } gcyV = gePivot.v; gcyAdd = 0.f; gcyQpc.store(qpcNow(), std::memory_order_release);
+  for (int i = 0; i < 3; ++i) { gcyA[i] = p[i]; gcyF[i] = gePivot.f[i]; } gcyV = gePivot.v; gcyAdd = 0.f; gcyLast = 0.f; gcyWallAhead.store(false); for (int i = 0; i < 3; ++i) gcyDir[i].store(gcyF[i]); gcyQpc.store(qpcNow(), std::memory_order_release);
 }
 void carryStep(float* b) noexcept {
   const auto q0 = gcyQpc.load(std::memory_order_acquire); if (!q0) return;
@@ -4300,9 +4308,11 @@ void carryStep(float* b) noexcept {
   const float same = gfN0[0].load() * gcyF[0] + gfN0[1].load() * gcyF[1] + gfN0[2].load() * gcyF[2];
   if (t >= 0.3f) why = "done"; else if (!gfOn.load() || gfFaceAirNow.load() || std::fabs(same) > 0.2f) why = "hold_changed";
   else if (std::hypot(wgiLx.load(), wgiLy.load()) < 0.3f) why = "stick_released"; else if (fl == 2 && !(gh < 1.f)) why = "no_ground";
+  const float bf = (b[0] - gcyA[0]) * gcyF[0] + (b[1] - gcyA[1]) * gcyF[1] + (b[2] - gcyA[2]) * gcyF[2];
+  if (!why && gcyWallAhead.load()) why = "wall_ahead"; else if (!why && bf < gcyLast - 0.05f) why = "pushed_back";   // M21hd
   if (why) { gcyQpc.store(0); msm2::writeLog("WS_FACE_EDGE_WRAP event=carry_end reason=%s t=%.3f speed=%.2f added_m=%.3f", why, t, gcyV, gcyAdd); return; }
   const float c = gcyV * (t < 0.1f ? 0.5f * t + 2.5f * t * t : 0.075f + (t - 0.1f));
-  const float bf = (b[0] - gcyA[0]) * gcyF[0] + (b[1] - gcyA[1]) * gcyF[1] + (b[2] - gcyA[2]) * gcyF[2], add = std::fmin(c - bf, 0.25f);
+  const float add = std::fmin(c - bf, 0.25f); gcyLast = bf + std::fmax(add, 0.f);
   if (!(add > 0.f)) return;
   for (int i = 0; i < 3; ++i) b[i] += add * gcyF[i];
   gcyAdd += add;
@@ -5131,6 +5141,14 @@ bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t req
   // M21e: after a transfer, a WR back onto the face just left is refused for 1 s (no ping-pong at the edge).
   float cb = (pn[3] * geFromN[0].load() + pn[4] * geFromN[1].load() + pn[5] * geFromN[2].load()) / nl;
   if (std::isfinite(cb) && cb >= kSameFaceCos && GetTickCount64() - geTransferMs.load() < kTransferSettleMs) early = true;
+  // M21hd: within 1 s of a wrap pivot the hero runs into a wall that stands across his way (normal against the run) and is not
+  // the face just left (>= 0.5 m off its plane): with LB that is an inner corner and is taken at once, not after the 1 s.
+  if (early && !same && !gePivot.on.load() && GetTickCount64() - geTransferMs.load() < kTransferSettleMs && GetTickCount64() - geSettleStartMs.load() < kTransferSettleMs) {
+    const float wf = (pn[3] * gcyDir[0].load() + pn[4] * gcyDir[1].load() + pn[5] * gcyDir[2].load()) / nl;
+    if (std::isfinite(wf) && wf < -0.7f) { gcyWallAhead.store(true);
+      const float od = (pn[0] - geFromP[0].load()) * geFromN[0].load() + (pn[1] - geFromP[1].load()) * geFromN[1].load() + (pn[2] - geFromP[2].load()) * geFromN[2].load();
+      if (wgiLbDown.load() && std::isfinite(od) && std::fabs(od) >= 0.5f && std::isfinite(c) && std::fabs(c) < 0.5f) { early = false;
+        static std::atomic<unsigned> hdLogs{0}; if (hdLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WR_SAME_FACE decision=inner_corner n=%.3f,%.3f,%.3f old_plane_d=%.3f run_dot=%.2f", pn[3] / nl, pn[4] / nl, pn[5] / nl, od, wf); } } }
   bool horizontal = std::fabs(pn[4] / nl) < 0.3f && std::isfinite(pn[0] + pn[1] + pn[2]);
   const char* decision = same ? "refused" : early ? "refused_settling" : horizontal ? "transfer" : "game";
   if (geSameFaceLogs.fetch_add(1) < 12) msm2::writeLog("WS_FACE_WR_SAME_FACE decision=%s cos=%.3f plane_d=%.3f n=%.3f,%.3f,%.3f", decision, c, d, pn[3] / nl, pn[4] / nl, pn[5] / nl);

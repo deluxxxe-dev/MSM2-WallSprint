@@ -900,3 +900,5 @@ assert 'surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f)' in code and 'if(up[1]
 print('M21hb PASS')
 assert 'event=repin_glide' in code and 'ggCamQpc.store(ggQpc.load())' in code and 'camGroundPoint(hp, 1.f - x * x * (3.f - 2.f * x), cq); return; }' in code
 print('M21hc PASS')
+assert 'why = "wall_ahead"' in code and 'why = "pushed_back"' in code and 'decision=inner_corner' in code and 'wf < -0.7f' in code
+print('M21hd PASS')

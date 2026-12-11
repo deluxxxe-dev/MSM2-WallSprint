@@ -1,3 +1,17 @@
+# M21hd, M21hc-r1 - the carried run stops at a wall, inner corners at once, no lift-off after an inner corner
+
+- Run 20261211-170237 (VERIFIED-RUNTIME, DLL of commit d8f5ac6 = M21hc), upper part (y 44) of the corner building with an inner corner between two outer ones:
+  - Walk with LB: three wraps in a row (08:04:06.06 outer, 07.63 inner by `BLOCKED_WRAP`, 08.24 outer), no loss. Outer ones 0.91 and 1.54 deg per frame.
+  - Inner corner: 2.34 deg per frame; after the hold start (08:04:07.894, ground_h -0.032, flag 0) the hero was not pinned for 0.16 s, came off by 0.17 m
+    and was pulled back (0.30 m in one frame).
+  - Sprint with LB back over it FAILED (08:04:20.58-22.14): after the first wrap the M21gt carry pushed the hero 2.07 m on, through the wall of the inner
+    corner; the next edge was found inside the building, `transfer_no_wall`, WS cancelled.
+- M21hd: the carry ends at a WR request for a wall across the run (`wall_ahead`) or when the game sets the hero back by > 0.05 m (`pushed_back`). With LB
+  such a wall, >= 0.5 m off the plane of the face just left, is taken as an inner corner at once (`decision=inner_corner`), not after the 1 s block.
+- M21hc-r1: the glide after a face change also runs with the wall already at the feet, until the landing pins the hero.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime of M21hd, M21hc-r1: not run yet.
+
 # M21hc - glide after a face change without a pivot; runtime results of M21gw, M21gp-r2
 
 - Run 20261211-163345 (VERIFIED-RUNTIME, DLL of commit 7480a1c = M21hb), old area, cornice and left chamfer:
