@@ -1577,6 +1577,7 @@ void sbBlendStep() {
 constexpr double kGeTurnSec = 0.25;
 std::atomic<std::int64_t> geTurnQpc{0}; std::atomic<float> geTurnFrom[3]{}, geTurnTo[3]{};
 float geTurnT(std::int64_t q0) { float t = float(qpcSec(qpcNow() - q0) / kGeTurnSec); return t < 0.f ? 0.f : t > 1.f ? 1.f : t; }
+void gbWrite(const float* v);
 void geTurnDir(const float* a, const float* b, float s, float* out) {
   float c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; c = std::fmax(-1.f, std::fmin(1.f, c));
   const float th = std::acos(c), sn = std::sin(th); float wa = 1.f - s, wb = s;
@@ -1589,6 +1590,29 @@ void geTurnStep() {
   for (int i = 0; i < 3; ++i) { a[i] = geTurnFrom[i].load(std::memory_order_relaxed); b[i] = geTurnTo[i].load(std::memory_order_relaxed); }
   geTurnDir(a, b, s, up); const float l = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]); if (!(l > 1e-3f)) return;
   for (int i = 0; i < 3; ++i) { up[i] /= l; std::uint32_t bits; std::memcpy(&bits, &up[i], 4); sgSubBits[i].store(bits, std::memory_order_relaxed); }
+}
+// M21go (run 20261211-144433 05:47:55.2, WS_WRAP_TRACE, VERIFIED-RUNTIME): the hero up turned 4.8 / 3.4 / 9.1 / 4.8 / 5.5 /
+// 11.4 deg per frame although the pivot position was even: the gravity setter (M21gm) is not called for the hero in the
+// turn, so the block only got the worker's values (its own ~10 ms clock, beating with the 15 ms frames). The first hero
+// SetPosition call of each frame now writes the turn's up into the block; the worker writes only when none came for 50 ms.
+std::atomic<std::int64_t> geTurnGameQpc{0};
+void geTurnFrame() noexcept {
+  if (!geTurnQpc.load(std::memory_order_acquire)) return;
+  const auto now = qpcNow(); if (qpcSec(now - geTurnGameQpc.load(std::memory_order_relaxed)) < 0.006) return;
+  geTurnGameQpc.store(now, std::memory_order_relaxed); geTurnStep();
+  float u[3]; for (int i = 0; i < 3; ++i) { const std::uint32_t b = sgSubBits[i].load(std::memory_order_relaxed); std::memcpy(&u[i], &b, 4); }
+  const float want[9] = {-u[0], -u[1], -u[2], u[0], u[1], u[2], u[0], u[1], u[2]}; gbWrite(want);
+}
+// M21gp (same run 05:47:55.47-.73, VERIFIED-RUNTIME): the pivot ended 0.249 m outside the real wall (the game's ground height
+// along the new gravity, X+0x440, read exactly that; rest position 0.249 m further in). The hero was unpinned for 0.2 s:
+// the game's fall and the plane clamp moved him -0.13..+0.23 m to and fro per frame, then the settle pulled him in within
+// 4 frames. After a side pivot with the ground 0.03-0.7 m away the hero and the hold plane now glide onto it together in
+// 0.2 s (eased); motion in the face plane is unchanged and the M21bd settle takes the rest.
+constexpr double kGgSec = 0.2;
+std::atomic<std::int64_t> ggQpc{0}; float ggA[3]{}, ggN[3]{}, ggH{}; unsigned ggCalls{};
+void glideStart(const float* p, const float* n, float h) {
+  for (int i = 0; i < 3; ++i) { ggA[i] = p[i]; ggN[i] = n[i]; } ggH = h; ggCalls = 0; ggQpc.store(qpcNow(), std::memory_order_release);
+  msm2::writeLog("WS_FACE_EDGE_WRAP event=glide_start h=%.3f ms=200 p=%.3f,%.3f,%.3f", h, p[0], p[1], p[2]);
 }
 // M12_WALK_MODEL_BEGIN: bounded circular fit; no camera data or game memory.
 constexpr double kFacePi = 3.14159265358979323846;
@@ -3257,6 +3281,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // started inside that fall (5.2 m world drop in the 328 ms blend). Same rule as M21bd: no wall seen within 1 s of a
         // face transfer -> cancel like B.
         const std::uint64_t tms = geTransferMs.load(), nowMs = GetTickCount64();
+        if (tms && nowMs - tms < 1000 && nowMs - geSettleStartMs.load() < 150 && geSettleUntilMs.load() && gpUntil.load() == 0 && gfl == 2 && gh > 0.03f && gh < 0.7f && std::fabs(n0i[1]) < 0.3f) glideStart(p, n0i, gh);   // M21gp
         // M21ef (runs 20261209-232120 14:23:35.4 h 1.736 and 233447 14:37:01.579 h 1.515, VERIFIED-RUNTIME): an underside
         // wrap starts while the hero is still falling (vy -5.8), so the underside is 1.5-1.8 m away at the check; after the
         // way back the hero had risen to it (y 8.85 under the panel). For an underside target the limit is 3 m.
@@ -4162,7 +4187,18 @@ void wrapTraceDump() {   // worker tick: <= 8 lines per tick, after the window c
     msm2::writeLog("WS_WRAP_TRACE wrap=%u of=%u r=%s", wtWraps, n, b); }
   if (wtOut >= n) wtQpc.store(0);
 }
+void glideClamp(float* b) noexcept {   // M21gp
+  const auto q0 = ggQpc.load(std::memory_order_acquire); if (!q0) return;
+  const double t = qpcSec(qpcNow() - q0) / kGgSec; const float x = t > 1.0 ? 1.f : t < 0.0 ? 0.f : float(t), in = ggH * x * x * (3.f - 2.f * x);
+  const float same = gfN0[0].load() * ggN[0] + gfN0[1].load() * ggN[1] + gfN0[2].load() * ggN[2];
+  if (!gfOn.load() || gfFaceAirNow.load() || !(same > 0.99f)) { ggQpc.store(0); msm2::writeLog("WS_FACE_EDGE_WRAP event=glide_end reason=hold_changed calls=%u", ggCalls); return; }
+  float a[3]; for (int i = 0; i < 3; ++i) { a[i] = ggA[i] - in * ggN[i]; }
+  const float rn = (b[0] - a[0]) * ggN[0] + (b[1] - a[1]) * ggN[1] + (b[2] - a[2]) * ggN[2]; if (!std::isfinite(rn)) return;
+  for (int i = 0; i < 3; ++i) { b[i] -= rn * ggN[i]; gfP0[i].store(a[i]); }
+  ++ggCalls; if (t >= 1.0) { ggQpc.store(0); msm2::writeLog("WS_FACE_EDGE_WRAP event=glide_end reason=done calls=%u", ggCalls); }
+}
 std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r8, std::uintptr_t r9) {
+  if(tr&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load())geTurnFrame();   // M21go
   if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){std::int64_t q0=gePivot.qpc0.load();float B[3];
     if(q0&&msm2::readMemory(pos,B,12)&&std::isfinite(B[0])&&std::isfinite(B[1])&&std::isfinite(B[2])){
       float t=geTurnT(q0);float sm=t*t*(3.f-2.f*t),up[3];
@@ -4190,7 +4226,7 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       if(force){FaceFacingCallScope facingScope(tr);sp2HeroCalls.fetch_add(1,std::memory_order_relaxed);gmQpc.store(qpcNow(),std::memory_order_relaxed);static thread_local HeroFrameClock traceClock;static thread_local std::uintptr_t traceOwner=0;
         double traceNow=qpcSec(qpcNow());if(traceOwner!=tr){traceClock={};traceOwner=tr;}
         bool traceFrame=traceClock.step(traceNow,true);float gameRows[12]{};bool gameValid=msm2::readMemory(tr,gameRows,48);auto beforeWrites=airFacingWrites.load();
-        gfStep(A,Bn);postPivotClamp(Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);wrapTraceSample(tr,Bn,2);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
+        gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);camFollowClamp(Bn);airFacingStep();blockedScanStep(A);stuckStateStep(A);wrapTraceSample(tr,Bn,2);if(traceFrame)stopTraceSample(Bn,gameRows,gameValid,airFacingWrites.load()>beforeWrites);faceWrPublish(traceFrame);}
       if(captured){stateFrames.applied(B,Bn);frameLock.unlock();}
       if(force&&(Bn[0]!=B[0]||Bn[1]!=B[1]||Bn[2]!=B[2])){sp2Edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}
     }
@@ -4675,6 +4711,16 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
     if (!wgiLbDown.load() && std::isfinite(gh) && gh >= 1.5f) { static std::atomic<unsigned> leapLogs{0};
       if (leapLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_LEAP event=allowed rva=0x%llx ground_h=%.3f plane_d=%.3f stick=%.2f,%.2f", (unsigned long long)rva, gh, gfPlaneDNow.load(), wgiLx.load(), wgiLy.load());
       return false; } }
+  // M21gq (run 20261211-141102 05:13:53.999-54.732, VERIFIED-RUNTIME): sprinting with LB over a building corner the game asked
+  // for its auto jump, not its fall (ground_h 9999999, flag 2). Every request was refused here and none started the wrap:
+  // the hero ran on in the air for 0.73 s and the wrap came 5.96 m past the corner (no wall, WS cancelled). With LB held
+  // and no ground (flag 2, >= 1.5 m) the auto jump is the edge and starts the same wrap as the fall request.
+  if (wgiLbDown.load() && gbAddr > 0x5F4) { float gh = -1.f; std::uint8_t gfl = 0xFF;
+    msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
+    if (gfl == 2 && std::isfinite(gh) && gh >= 1.5f) { const std::uint64_t before = geLedgeWrapMs.load(); const bool held = ledgeWrap(wrRequestImage + 0xB44E0B0);
+      static std::atomic<unsigned> ajLogs{0}; static std::uint64_t ajMs = 0;
+      if (ms - ajMs > 500 && ajLogs.fetch_add(1) < 40) { ajMs = ms; msm2::writeLog("WS_FACE_EDGE_WRAP event=auto_jump_edge rva=0x%llx ground_h=%.3f held=%u started=%u", (unsigned long long)rva, gh, unsigned(held), unsigned(geLedgeWrapMs.load() != before)); }
+      if (held) { wrVetoFired = true; return true; } } }
   const unsigned n = faAutoJumpRefused.fetch_add(1);
   // M21ci diagnostic (log 20261209-031953 18:22:22.7-24.1, VERIFIED-RUNTIME): an S+Shift sprint on the upper face got 300+
   // refusals in 1.3 s ending at a real 4.5 m drop. Game ground (X+0x440, face-gravity height, M21ch runtime) at each refusal
@@ -5519,7 +5565,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
     if (wgiBTaps.load() != gbAPresses) { geVetoUntilMs.store(0); geEntryJumpUntilMs.store(0); geBUntilMs.store(GetTickCount64() + kBCancelBlockMs); gbEnd("entry_cancel_by_B", now, true); msm2::writeLog("WS_B_CANCEL event=block_start ms=%llu", (unsigned long long)kBCancelBlockMs); }
     else { const float t = geTurnT(geTurnQpc.load()), s = t * t * (3.f - 2.f * t);
       float up[3]; geTurnDir(gbFrom, gbN, s, up); float l = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
-      if (l > 1e-3f) { for (float& c : up) c /= l; gbSetUp(up); }
+      if (l > 1e-3f && qpcSec(qpcNow() - geTurnGameQpc.load()) > 0.05) { for (float& c : up) c /= l; gbSetUp(up); }   // M21go: fallback
       geVetoUntilMs.store(GetTickCount64() + 500);
       // M21an (log 20261208-023139 02:33:55-34:03): an LB wrap onto a world-up face (roof) kept a WS hold there; the game
       // then flickered fall 0xB44E0B0 <-> JumpLandIdle 0xB459DD0 every ~0.2 s while standing. A world-up target is plain

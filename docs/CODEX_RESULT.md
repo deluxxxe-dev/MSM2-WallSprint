@@ -1,3 +1,15 @@
+# M21go / M21gp / M21gq - the rest of the wrap judder, and the late edge with LB + sprint
+
+- Run 20261211-144433 (VERIFIED-RUNTIME, DLL with M21gm/M21gn), the owner's corner (x -103.5, z 279) at y 30, wraps at 05:47:55.2 and 05:51:47.4, `WS_WRAP_TRACE` per frame:
+  - Camera (M21gn): 0.3 -> 4.4 -> 0.2 deg per frame, no plateau and no hard stop. PASS.
+  - Hero up (M21gm): the turn takes 0.25 s (`blend_ms=250/265`, was 328) but the steps are uneven (4.8, 3.4, 9.1, 4.8, 5.5, 11.4 deg). The gravity setter is not called for the hero in the turn, so the block only got the worker's values.
+  - New finding: for 0.2 s after the pivot the hero moves -0.13..+0.23 m to and fro along the new normal. He is unpinned 0.249 m outside the real wall; the game's fall and the plane clamp work against each other.
+- M21go: the first hero SetPosition call of a frame writes the turn's up into the gravity block; the worker writes only when no such call came for 50 ms.
+- M21gp: after a side pivot with the game's ground 0.03-0.7 m away, the hero and the hold plane glide onto it together in 0.2 s (`glide_start` / `glide_end`). In 45 logged pivots of 12-10/12-11 that height matched the later rest position below 0.7 m.
+- M21gq (run 20261211-141102 05:13:53.999): sprinting with LB over the corner the game asked for its auto jump, not its fall. All 100+ requests were refused and no wrap started; the hero ran 5.96 m past the corner in the air, then no wall, WS cancelled. With LB and no ground (flag 2, >= 1.5 m) the auto jump now starts the wrap (`auto_jump_edge`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime: not run yet.
+
 # M21gm / M21gn - the wrap turn of the hero and the camera is continuous (owner video 2026-12-11 14-19-21)
 
 - Owner: the hero and the camera rotate with visible steps at an LB wrap.
