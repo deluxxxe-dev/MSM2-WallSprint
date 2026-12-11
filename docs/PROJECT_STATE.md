@@ -914,7 +914,7 @@ only after selection; RESTORE exact original bytes. No improvement claim.
 
 ## No-LB edge spec status (2026-12-11)
 
-- M21gj (no-LB edge of a downward face keeps the face-gravity fall): VERIFIED-RUNTIME. Underside outer edge without LB, upward fall y 8.3 -> 470 (run 20261211-1027xx) and y 8.6 -> 33.5 (run 20261211-104959); no cancel.
+- M21gj (no-LB edge of a downward face keeps the face-gravity fall): VERIFIED-RUNTIME. Underside outer edge without LB, upward fall y 8.3 -> 470 (run 20261211-103015) and y 8.6 -> 33.5 (run 20261211-104959); no cancel.
 - No-LB top edge of a vertical face: VERIFIED-RUNTIME (run 20261211-102253 01:28:27). The hero fell 3.1 m along the face gravity onto the building wall behind (contact landing), and WS went on.
 - M21gk (air dodge 0xB44BC00 counts as B): VERIFIED-RUNTIME. ALT during the upward fall gave cancel_by_B and world gravity (run 20261211-104959 01:55:39).
 - Not verified at runtime:
