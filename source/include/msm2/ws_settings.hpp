@@ -19,6 +19,7 @@ inline std::atomic<unsigned> switchPadMask{0x40};     // Windows.Gaming.Input Ga
 inline std::atomic<int> switchKey{0x76};              // virtual key (F7); 0 = none
 inline std::atomic<unsigned> switchPresses{3}, switchWindowMs{1000};
 inline std::atomic<bool> switchSound{true};
+inline std::atomic<bool> cameraClear{true};           // M21ie: turn the view away from a wall that would cover the hero (CAMERA_CLEAR_VIEW)
 inline std::atomic<bool> surfaceRays{true};           // M21hy: ray queries (WallSprint.ini SURFACE_RAYS, read at the start)
 inline std::atomic<bool> faceParkour{true}, faceSwing{true};   // M21ia: the game's own parkour / web swing on a face (FACE_PARKOUR, FACE_SWING)
 // Reserved for upcoming features (not used yet): leave-wall gravity reset time, wall-jump strength, etc.

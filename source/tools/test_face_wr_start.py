@@ -959,3 +959,18 @@ print('M21ic PASS')
 assert code.count('&& groundedOnEdgeFace())') == 2 and 'bool groundedOnEdgeFace() noexcept {' in code
 assert 'add > -1.6f && add < 1.2f' in code and code.count('std::fabs(gh) < 0.35f && std::isfinite(di)') == 2
 print('M21id PASS')
+# M21ie: free line between the camera and the hero
+assert 'camClearStep(rcx);' in code and 'camClearCheck(p, vel, ms, e, n);' in code and 'camClearCheck(p, vel, ms, nullptr, nullptr);' in code
+unit=root/'build/camera_clear_tests.cpp'
+unit.write_text('#include <cassert>\n#include "msm2/camera_clear.hpp"\n'+r'''using namespace ws::camclear;
+int main(){ float feet[3]={0,0,0},n[3]={0,1,0},az[3]={1,0,0},a[3],b[3]; line(feet,n,az,0.f,0.f,a,b); assert(std::fabs(a[1]-kTargetUp)<1e-5f&&std::fabs(b[0]+kDistance)<1e-4f&&std::fabs(b[1]-kTargetUp)<1e-4f);
+line(feet,n,az,0.5f,0.f,a,b); assert(b[1]>a[1]+1.f);
+line(feet,n,az,0.f,0.6f,a,b); assert(b[2]>1.f);
+int f=0; float open[kViews]={4.5f,-1,-1,-1,-1,-1,-1}; assert(pick(open,0,f)==0);
+float side[kViews]={1.f,1.f,4.5f,4.5f,-1,-1,-1}; f=0; assert(pick(side,0,f)==2&&pick(side,2,f)==2);
+float back[kViews]={4.5f,-1,4.5f,-1,-1,-1,-1}; f=0; for(int i=0;i<4;++i)assert(pick(back,2,f)==2); assert(pick(back,2,f)==0);
+float shut[kViews]={1.f,1.f,1.f,1.f,1.f,1.f,1.f}; f=0; assert(pick(shut,0,f)==0);
+float g=0; for(int i=0;i<200;++i){float s=step(0.6f,g,1.f/60);assert(std::fabs(s)<=1.4f/60+1e-5f);g+=s;} assert(std::fabs(g-0.6f)<0.01f); }''')
+subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(root/'include'),str(unit),'-o',str(root/'build/camera_clear_tests')],check=True)
+subprocess.run([str(root/'build/camera_clear_tests')],check=True)
+print('M21ie PASS')

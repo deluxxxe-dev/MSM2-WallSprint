@@ -25,6 +25,7 @@
 #include "msm2/hook_capture.hpp"
 #include "msm2/actor_writer.hpp"
 #include "msm2/cam_step.hpp"
+#include "msm2/camera_clear.hpp"
 #include "msm2/surface_rays.hpp"
 #include "msm2/ws_settings.hpp"
 #include "msm2/drive_command.hpp"
@@ -414,6 +415,24 @@ void wrapForward(std::uintptr_t rdx) noexcept {
   std::memcpy(reinterpret_cast<void*>(rdx), f, 12);
 }
 namespace { void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept; void zipCentre(std::uintptr_t rcx) noexcept; bool camFaceAirNow() noexcept; }
+namespace {
+std::int64_t qpcNow(); double qpcSec(std::int64_t d);
+// M21ie: view change wanted by the line-of-sight check (rayFrame, hero thread) and the part already applied (camera setter).
+struct CamClear { std::atomic<float> wantPitch{0}, wantYaw{0}, gotPitch{0}, gotYaw{0}; std::atomic<bool> player{false}; std::atomic<std::uint64_t> quietUntilMs{0}; std::atomic<unsigned> writes{0}; } camClear;
+void camClearStep(std::uintptr_t mover) noexcept {
+  static double lastT = 0; const double t = qpcSec(qpcNow()); const float dt = float(t - lastT); lastT = t;
+  const float wp = camClear.wantPitch.load(std::memory_order_relaxed), wy = camClear.wantYaw.load(std::memory_order_relaxed); float gp = camClear.gotPitch.load(std::memory_order_relaxed), gy = camClear.gotYaw.load(std::memory_order_relaxed);
+  if (killed.load(std::memory_order_relaxed) || (wp == gp && wy == gy) || !mover || mover > UINTPTR_MAX - 0x400) return;
+  float rx = 0, ry = 0; const float th = ws::settings::stickManualThreshold.load(std::memory_order_relaxed);
+  if ((msm2::writer::readRightStickInput(rx, ry) && rx * rx + ry * ry > th * th) || msm2::writer::mouseMovedWithin(ws::settings::mouseManualMs.load(std::memory_order_relaxed))) {   // the player's camera wins
+    camClear.wantPitch.store(0); camClear.wantYaw.store(0); camClear.gotPitch.store(0); camClear.gotYaw.store(0); camClear.player.store(true); camClear.quietUntilMs.store(GetTickCount64() + 1500); return; }
+  const float dp = ws::camclear::step(wp, gp, dt), dy = ws::camclear::step(wy, gy, dt); if (dp == 0.f && dy == 0.f) { camClear.gotPitch.store(wp); camClear.gotYaw.store(wy); return; }
+  float a[2]; if (!msm2::readMemory(mover + 0x2CC, a, sizeof a) || !std::isfinite(a[0] + a[1]) || std::fabs(a[0]) > 100.f || std::fabs(a[1]) > 10.f) return;
+  MEMORY_BASIC_INFORMATION mi{}; if (!VirtualQuery(reinterpret_cast<void*>(mover + 0x2CC), &mi, sizeof mi) || mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) return;
+  a[0] += dy; a[1] += dp; std::memcpy(reinterpret_cast<void*>(mover + 0x2CC), a, sizeof a); if (holdAngles) { holdYaw += dy; holdPitch += dp; }
+  camClear.gotPitch.store(gp + dp); camClear.gotYaw.store(gy + dy); camClear.writes.fetch_add(1, std::memory_order_relaxed);
+}
+}
 extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rdx, std::uintptr_t r8, std::uintptr_t r9) noexcept {
   float r8In[3]{}; const bool r8Ok = r8 > 0x10000 && r8 < UINTPTR_MAX - 16 && msm2::readMemory(r8, r8In, sizeof r8In);   // M21dt diagnostic input
   if (kSetterYawLock) yawLock(rdx);
@@ -426,6 +445,7 @@ extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rd
   // sideways. The hold now stays off only while the hero is in the face air (jump/zip; M21du centres the zip there).
   if (!exitBlendStart.load(std::memory_order_relaxed) && !camUpTurning.load(std::memory_order_relaxed) && !(gbAirCam.load(std::memory_order_relaxed) && camFaceAirNow())) angleHold(rcx); // the hold would undo the re-expressed angles while the up turns; M10p: off while airborne in wall gravity (re-centering)
   zipCentre(rcx);   // M21du
+  camClearStep(rcx);   // M21ie
   setR9.store(r9, std::memory_order_relaxed);
   std::uintptr_t outR9 = r9;
   // M21bc (owner log 20261208-112636 02:28:12-18, VERIFIED-RUNTIME): every setter call during the face hold had the preserve
@@ -4544,6 +4564,40 @@ void camGroundPointAfter(const float* hp) noexcept {
 // (b) While the hero walks on a face, two rays look ahead at 0.35 m and 1.3 m above the face: what stands in the way and how high it is (log only for now).
 ws::rays::Queries rayQ; std::atomic<bool> raysOn{false};
 struct RayObstacle { std::uint64_t ms{}; float dist{}, n[3]{}, p[3]{}; bool low{}, high{}; }; RayObstacle rayObs; std::atomic<unsigned> rayLogs{0}, rayFirst{0};
+// M21ie (run 20261211-233734 14:41:39.7, VERIFIED-RUNTIME): the hero stood 0.9 m deep between two 45 deg walls after a wrap, the camera 4 m to the side: a wall in
+// the line, and the game pulled the camera from 4.2 m to 0.7 m in four frames (43 deg on the screen). The line from the camera to the hero's coming place is now
+// checked: at every turn onto a new face for the end of that turn, else every 150 ms for the place 0.35 s ahead. A blocked line turns the view (pitch first, yaw only
+// with the stick released, because the walk follows the camera).
+std::uintptr_t camClearImage = 0; std::atomic<unsigned> ccLogs{0};
+void camClearCheck(const float* p, const float* vel, std::uint64_t ms, const float* turnEnd, const float* turnN) {
+  using namespace ws::camclear; static ws::rays::Ray ray[kViews]; static float dist[kViews]{}, azS[3]{}, nS[3]{}, eS[3]{}, pitchS = 0; static bool wait = false, full = false, turn = false; static int cur = 0, freeRuns = 0; static std::uint64_t next = 0;
+  auto drop = [&] { cur = 0; freeRuns = 0; wait = false; for (auto& r : ray) r.pending = false; camClear.wantPitch.store(0); camClear.wantYaw.store(0); camClear.gotYaw.store(0); };
+  if (!ws::settings::cameraClear.load(std::memory_order_relaxed)) { if (cur) drop(); return; }
+  if (camClear.player.exchange(false)) { if (ccLogs.fetch_add(1) < 200) msm2::writeLog("WS_CAMERA_CLEAR event=player_camera"); drop(); }
+  if (ms < camClear.quietUntilMs.load()) return;
+  const bool pivot = gePivot.on.load(); if (!gfOn.load() && !pivot && !turnEnd) { if (cur && !sbBlendQpc.load()) { drop(); } return; }
+  const bool stick = gfMoveMag() > 0.25f;
+  auto send = [&](int k) { const View v = kView[k]; dist[k] = -1.f; ray[k].pending = false; if ((k && v.yaw != 0.f && stick) || (k && pitchS + v.pitch > kMaxPitch)) return;
+    float a[3], b[3]; line(eS, nS, azS, pitchS + v.pitch, v.yaw, a, b); if (rayQ.submit(ray[k], a, b, 20 + k)) dist[k] = -2.f; };
+  if (wait && !turnEnd) {
+    bool all = true; for (int k = 0; k < kViews; ++k) if (ray[k].pending) { ws::rays::Hit h; const int r = rayQ.collect(ray[k], h); if (r == -1) { all = false; continue; } dist[k] = r == 1 ? h.distance : r == 0 ? kDistance : -1.f; }
+    if (!all) return;
+    wait = false; if (dist[0] < 0) return;
+    if (!full && dist[0] < kFree) { full = true; wait = true; for (int k = 1; k < kViews; ++k) send(k); return; }
+    const int was = cur; cur = pick(dist, cur, freeRuns);
+    if (cur != was) { const View v = kView[cur]; camClear.gotYaw.store(0); camClear.wantPitch.store(v.pitch); camClear.wantYaw.store(v.yaw);
+      if (ccLogs.fetch_add(1) < 200) msm2::writeLog("WS_CAMERA_CLEAR event=%s view=%d was=%d turn=%u pitch=%.2f free=%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", cur ? "turn" : "restore", cur, was, unsigned(turn), pitchS, dist[0], dist[1], dist[2], dist[3], dist[4], dist[5], dist[6], nS[0], nS[1], nS[2], eS[0], eS[1], eS[2]); }
+    next = ms + 150; return; }
+  if (!turnEnd && (ms < next || pivot || camUpTurning.load(std::memory_order_relaxed))) return;
+  float v[9]; if (!camClearImage || !msm2::readMemory(camClearImage + 0xC2F0FA0 - 0x18, v, sizeof v)) return; for (float x : v) if (!std::isfinite(x)) return;
+  if (std::fabs(std::hypot(v[0], v[1], v[2]) - 1.f) > 0.02f || std::hypot(v[6] - p[0], v[7] - p[1], v[8] - p[2]) > 14.f || !camUpValid) return;
+  float u[3] = {camUp[0], camUp[1], camUp[2]}, f[3]; for (int i = 0; i < 3; ++i) { nS[i] = turnEnd ? turnN[i] : gfN0[i].load(); eS[i] = turnEnd ? turnEnd[i] : p[i] + 0.35f * vel[i]; } if (!ws::rays::unit(nS) || !ws::rays::unit(u)) return;
+  rotateMinimal(u, nS, v, f); const float s = -(f[0] * nS[0] + f[1] * nS[1] + f[2] * nS[2]); for (int i = 0; i < 3; ++i) azS[i] = f[i] + s * nS[i];
+  const float l = std::hypot(azS[0], azS[1], azS[2]); if (!(l > 0.2f)) return; for (float& c : azS) c /= l;
+  pitchS = std::asin(std::fmax(-1.f, std::fmin(1.f, s))) - camClear.gotPitch.load(); turn = turnEnd != nullptr;
+  if (cur && kView[cur].yaw != 0.f && std::fabs(camClear.wantYaw.load() - camClear.gotYaw.load()) < 0.02f) { camClear.wantYaw.store(0); camClear.gotYaw.store(0); camClear.wantPitch.store(0); camClear.gotPitch.store(0); pitchS += kView[cur].pitch; cur = 0; }   // a finished yaw turn is the new normal view
+  full = turn; wait = true; for (int k = 0; k < kViews; ++k) { ray[k].pending = false; dist[k] = -1.f; } send(0); if (full) for (int k = 1; k < kViews; ++k) send(k); else if (cur) send(cur);
+}
 void rayFrame(const float* p) {
   static std::int64_t last = 0; static ws::rays::Ray ahead[3], obs[2]; static unsigned seq = 0; static int got[3]{}; static std::uint64_t aheadMs = 0; static float an[3]{}, obsDir[3]{}, prev[3]{}, face[3]{0, 1, 0}; static double prevT = 0; static float vel[3]{};
   if (!raysOn.load(std::memory_order_relaxed) || !rayQ.enabled() || !std::isfinite(p[0] + p[1] + p[2])) return;
@@ -4564,6 +4618,7 @@ void rayFrame(const float* p) {
     if (gePivot.on.load()) { gePivot.soAdd.store(0.f); float a = 0.f, f[3], b[3]; for (int i = 0; i < 3; ++i) a += (p[i] - gePivot.k[i]) * gePivot.e[i];
       for (int i = 0; i < 3; ++i) { pivTo[i] = gePivot.to[i]; pivT[i] = gePivot.k[i] + a * gePivot.e[i] - std::fmax(0.35f, gePivot.lift) * gePivot.from[i]; f[i] = pivT[i] + pivTo[i]; b[i] = pivT[i] - 1.6f * pivTo[i]; } rayQ.submit(pivRay, f, b, 9); }
     float n[3], q[3], o[3]; for (int i = 0; i < 3; ++i) { n[i] = geN[i].load(); q[i] = geP[i].load(); o[i] = face[i]; }
+    { float e[3]; const float h0 = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] + (p[2] - q[2]) * n[2]; for (int i = 0; i < 3; ++i) e[i] = gePivot.on.load() ? pivT[i] : p[i] - h0 * n[i]; camClearCheck(p, vel, ms, e, n); }   // M21ie
     // M21hz-r1 (run 20261211-225031 13:56-57, VERIFIED-RUNTIME): walking along the crease of two 40 deg faces gave no look-ahead, because the way was taken square to the
     // crease. The way is now the hero's own velocity, turned by the rotation from the old face to the new one.
     const float c = n[0] * o[0] + n[1] * o[1] + n[2] * o[2], vo = vel[0] * o[0] + vel[1] * o[1] + vel[2] * o[2]; float w[3]; for (int i = 0; i < 3; ++i) w[i] = vel[i] - vo * o[i];
@@ -4580,6 +4635,7 @@ void rayFrame(const float* p) {
     if (!wait) { const int res = got[0] == -2 || got[1] == -2 ? 0 : got[0] == 1 && got[1] == 1 ? (got[2] == 1 ? 1 : 2) : 2; camFaceAhead.store(res);
       if (rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=face_ahead result=%s found=%d,%d,%d n=%.3f,%.3f,%.3f took_ms=%llu", res == 1 ? "long" : res == 2 ? "short" : "unknown", got[0], got[1], got[2], an[0], an[1], an[2], (unsigned long long)(ms - aheadMs));
       aheadMs = 0; } }
+  camClearCheck(p, vel, ms, nullptr, nullptr);   // M21ie
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) { rayObs.low = rayObs.high = false; return; }
   for (int k = 0; k < 2; ++k) { if (!obs[k].pending) continue;
@@ -5681,7 +5737,7 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
 void wrRequestInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kWrRequestRva + 64) return;
   wrRequestImage = image; wrRequestImageSize = imageSize;
-  if (ws::settings::surfaceRays.load()) { rayQ.configure(image); raysOn.store(rayQ.enabled()); }   // M21hy
+  if (ws::settings::surfaceRays.load()) { rayQ.configure(image); camClearImage = image; raysOn.store(rayQ.enabled()); }   // M21hy
   auto t = image + kWrRequestRva; unsigned char code[64]{}; char hash[65]{};
   DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(t, &fb, nullptr);
   bool ok = fe && fb == image && fe->BeginAddress == kWrRequestRva && msm2::readMemory(t, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, kWrRequestSha);
