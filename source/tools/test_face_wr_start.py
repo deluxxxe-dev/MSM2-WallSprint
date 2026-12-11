@@ -934,7 +934,7 @@ assert 'event=overhang_push keep=%u' in code and 'if(keep) return raw;' in code
 print('M21hs PASS')
 assert 'event=top_opposed_side' in code and 'if (sb < 0 && par >= 3 && tdl > 0.2f)' in code
 print('M21ht PASS')
-assert 'event=level_face_walk' in code and 'event=pivot_start source=level_face' in code and 'std::fabs(n0[1])>0.95f' in code
+assert 'event=level_face_walk' in code and 'event=pivot_start source=level_face' in code and 'std::fabs(n0[1])>0.95f' in code and 'gfL.walkFrame.gameValid&&dt>0.002f&&gHeroClassStateRva.load()==0xB4519A0' in code
 print('M21hu PASS')
 assert 'void wsSwitchTick(' in code and 'wsSwitchTick(now);' in code and 'switchInput(pc, mask' in code and 'switchInput(kc, vk' in code
 assert 'ws::drive::wsOn.load()&&state.entered){hardClose("ws_switched_off")' in (root/'src/NativeHooks/native_source_override.cpp').read_text() and 'if(!ws::drive::wsOn.load(std::memory_order_relaxed)){driveLastOutValid=false;return;}' in (root/'src/msm2/actor_writer.cpp').read_text()
@@ -945,3 +945,5 @@ assert(!tap(0)&&!tap(200)&&tap(400));assert(!tap(5000)&&!tap(5900)&&!tap(6100)&&
 subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',str(unit),'-o',str(root/'build/switch_count_tests')],check=True)
 subprocess.run([str(root/'build/switch_count_tests')],check=True)
 print('M21hx PASS')
+assert 'rayFrame(rp);' in code and 'rayQ.configure(image);' in code and 'camFaceAhead.store(res);' in code
+print('M21hz PASS')
