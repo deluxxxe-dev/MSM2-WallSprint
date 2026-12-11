@@ -1,3 +1,21 @@
+# M21gz-r1, M21ha, M21hb - set-back wall, automatic traversal at a corner, face fall through buildings
+
+- Run 20261211-160822 (VERIFIED-RUNTIME, DLL of commit 3688095 = M21gp-r2), corner x -103.6 z 279.4:
+  - 6 measured wraps (3 walk, 3 sprint), all clean: hero on the screen at most 1.04-1.23 deg per frame, follow point 0.10-0.13 m off, hero step
+    at most 0.23 m, glide 0.17-0.28 m. A glide start above 0.7 m (the M21gp-r2 case) was not seen.
+  - Upper part (y 40-45), where the wall is set back by 2.4 m: 07:11:18.309 the half-angle retry ended with plane_d -1.740 and ground_h 0.044; the
+    game's plane was outside the 1.0 m limit of M21gz, the hero was moved 1.79 m in one frame. M21gz-r1: limit 3.0 m.
+  - Same place, sprint with LB back over the corner, 07:11:31.700: the game started its automatic traversal 0xB453400 2.3 m onto a thin slab; two wraps
+    found no wall and the camera was pressed to 1 m. M21ha: with LB and no jump press this state is refused for up to 0.4 s.
+- Run 20261211-161355 (VERIFIED-RUNTIME, same DLL), 07:21:44.579-52.53: hold on a face that leans out 14 deg (up 0.972,-0.236,0), face fall without LB past
+  the top edge toward the next building (ground_h 14.7). The hero went 220 m through the buildings at 30 m/s until `no_ground_cancel t=7.95`.
+  - Cause (static, code): the M21fl / M21gj rule for downward faces (up.y < -0.2) drops every contact. The samples show the push as the game's world fall
+    alone (game_step_u = game_step_y * up.y).
+  - M21hb: that share is taken off; a rest > 0.02 m per call is a real contact and lands the fall (`down_face_contact`). A flat underside is as before.
+    A face fall of more than 150 m is cancelled (`far_cancel`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime of M21gz-r1, M21ha, M21hb: not run yet.
+
 # M21gp-r2 - glide onto the wall up to 1.5 m; runtime results of M21gu-M21gz
 
 - Runs 20261211-154927 / -155241 / -155535 (VERIFIED-RUNTIME, DLL of commit 09bdbee), corner at x -103.6 z 279.4, view matrix sampled from outside:
@@ -11,7 +29,7 @@
   the capsule, 0.86 m above the feet; it read 1.556 m here).
 - Not seen yet at runtime: M21gr, M21gu (`restore_ground`), M21gw (`wall_under_feet`), M21gz (`plane_to_ground`).
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
-- Runtime: not run yet.
+- Runtime: see the entry above.
 
 # M21gu - M21gz - wall normal from the game's probe, camera follow in a wrap, no push-off, end of endless falls
 

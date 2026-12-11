@@ -892,5 +892,9 @@ assert 'event=no_ground_cancel' in code and 'gfL.walkoff.elapsed>3.f&&ts-groundT
 print('M21gx PASS')
 assert 'gbAddr - 0x5F4 + 0x6A0; float v[3];' in code and 'camGroundPoint(Bn,1.f-sm);' in code
 print('M21gy PASS')
-assert 'event=plane_to_ground' in code and 'std::fabs(di) > 0.05f && std::fabs(di) < 1.0f' in code
+assert 'event=plane_to_ground' in code and 'std::fabs(di) > 0.05f && std::fabs(di) < 3.0f' in code
 print('M21gz PASS')
+assert 'reason=lb_auto_traversal max_ms=400' in code and 'return ms - since.load() < 400; }' in code
+print('M21ha PASS')
+assert 'surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f)' in code and 'if(up[1]< -0.2f&&surfacePush>0.02f)' in code and 'event=far_cancel' in code
+print('M21hb PASS')

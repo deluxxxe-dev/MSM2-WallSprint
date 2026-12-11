@@ -3137,7 +3137,15 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   // LB ledge wrap never ran; without LB each release "landed" (contact) 1.7 m higher, and the hero rose from y 9.8 to ~35 in
   // 27 cycles until the M21fg-r1 stuck cancel. On a face with up.y < -0.2 that push is no contact: with LB the fall goes on
   // (the ledge wrap takes it); without LB the hold ends like B.
-  if(up[1]< -0.2f){ static std::atomic<unsigned> upLogs{0};
+  // M21hb (run 20261211-161355 07:21:44.579-52.53, VERIFIED-RUNTIME): a hold on a nearly vertical face that leans out 14 deg
+  // (up 0.972,-0.236,0) fell past the top edge toward the next building (ground_h 14.7) and this rule threw every contact
+  // away: the hero flew 220 m through the buildings at 30 m/s. In the samples the push was the game's world fall alone
+  // (game_step_u = game_step_y * up.y to 1e-5), so that share is taken off and the rest is a real push from a surface. On a
+  // flat underside (0,-1,0) nothing is left and the rule works as before.
+  const float worldDy=desired[1]-actual[1],surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f);
+  if(up[1]< -0.2f&&surfacePush>0.02f){ static std::atomic<unsigned> hbLogs{0};
+    if(hbLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_contact up=%.3f,%.3f,%.3f push_u=%.4f surface_push=%.4f t=%.3f plane_d=%.3f",up[0],up[1],up[2],along,surfacePush,gfL.walkoff.elapsed,distance); }
+  else if(up[1]< -0.2f){ static std::atomic<unsigned> upLogs{0};
     static std::uint64_t upCancelMs=0;
     // M21gj (owner spec 2026-12-11, edges without LB): without LB the hero is not stopped at an edge; he steps off and falls
     // along the face gravity, which stays until a new WS (new face entry, wrap or landing re-pin) or B. The former
@@ -3329,7 +3337,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // hero on its ground (h 0.007, flag 0) but the hold plane lay 0.46 m in front of him; the correction, repeated in the
         // three position calls of that frame, pushed him 1.5 m off the wall (20 deg on the screen in one frame). A grounded
         // hero is on the real surface: the plane is moved to him.
-        if (geTransferMs.load() && GetTickCount64() - geTransferMs.load() < 1000 && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.15f && std::isfinite(di) && std::fabs(di) > 0.05f && std::fabs(di) < 1.0f) {
+        if (geTransferMs.load() && GetTickCount64() - geTransferMs.load() < 1000 && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.15f && std::isfinite(di) && std::fabs(di) > 0.05f && std::fabs(di) < 3.0f) {   // M21gz-r1: 1.740 m at a set-back wall (run 20261211-160802 07:11:18.309)
           for (int i = 0; i < 3; ++i) { gfP0[i].store(p[i]); } gfStandoff.store(0.f);
           static std::atomic<unsigned> gzLogs{0}; if (gzLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=plane_to_ground plane_d=%.3f ground_h=%.3f", di, gh); }
         // M21cn (log 20261209-054959 20:52:16-20, VERIFIED-RUNTIME): chained LB wraps round a thin sign use the face transfer,
@@ -3997,7 +4005,11 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // M21gx (run 20261211-153420 06:36:27.4-37:22, VERIFIED-RUNTIME): a face fall past a building corner (up 0.943,-0.332,0)
     // met nothing and went on for 55 s at 30 m/s: 1.5 km out of the map and 540 m up. A face fall of > 3 s with no game
     // ground in reach (height > 1000 = none) for its last second is cancelled like B (world gravity back over 1 s).
+    // M21hb: the same run kept passing under buildings, so the ground was never out of reach for 1 s until 224.9 m. A face
+    // fall of more than 150 m is cancelled the same way.
     { static double groundT=0; static std::atomic<unsigned> gxLogs{0}; const double ts=qpcSec(now); float gh=0.f;
+      static bool farDone=false; if(!gfL.walkoff.active)farDone=false;
+      else if(!farDone&&distance< -150.f){farDone=true;wgiBTaps.fetch_add(1);msm2::writeLog("WS_FACE_FALL event=far_cancel t=%.2f plane_d=%.1f action=cancel_like_b",gfL.walkoff.elapsed,distance);}
       if(!gfL.walkoff.active||gbAddr<=0x5F4||!msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4)||(std::isfinite(gh)&&gh<1000.f))groundT=ts;
       else if(gfL.walkoff.elapsed>3.f&&ts-groundT>1.0){groundT=ts;wgiBTaps.fetch_add(1);
         if(gxLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=no_ground_cancel t=%.2f plane_d=%.1f action=cancel_like_b",gfL.walkoff.elapsed,distance);} }
@@ -4835,6 +4847,17 @@ std::atomic<unsigned> faAutoJumpRefused{0};
 bool faceAutoJumpRefuse(std::uintptr_t requested) {
   // M21bx: after 0xB44F0A0 was refused, the game requested 0xB44F4C0 (another jump) without a press.
   const std::uintptr_t rva = requested ? requested - wrRequestImage : 0;
+  // M21ha (run 20261211-160802 07:11:31.700-33.0, VERIFIED-RUNTIME): an LB sprint reached a corner (edge at x -105.95) and the
+  // game started its automatic traversal 0xB453400 there: the hero leapt 2.3 m to the edge of a thin slab, two wraps found no
+  // wall and the camera was pressed to 1 m. With LB held the corner is a wrap: without a jump press the traversal is refused
+  // for up to 0.4 s, so the run goes over the edge and the wrap starts; at a step in mid-face it only comes 0.4 s later.
+  if (requested && rva == 0xB453400 && wgiLbDown.load() && gfOn.load() && gfPinnedNow.load() && !gfFaceAirNow.load() && !killed.load()) {
+    static std::atomic<std::uint64_t> since{0}, last{0}; static std::atomic<unsigned> haLogs{0};
+    const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
+    if (press && ms - press <= 300) return false;
+    if (ms - last.exchange(ms) > 1000) { since.store(ms);
+      if (haLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb453400 reason=lb_auto_traversal max_ms=400"); }
+    return ms - since.load() < 400; }
   if (!requested || (rva != 0xB44F0A0 && rva != 0xB44F4C0) || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
