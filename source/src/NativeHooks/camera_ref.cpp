@@ -4568,7 +4568,7 @@ struct RayObstacle { std::uint64_t ms{}; float dist{}, n[3]{}, p[3]{}; bool low{
 // the line, and the game pulled the camera from 4.2 m to 0.7 m in four frames (43 deg on the screen). The line from the camera to the hero's coming place is now
 // checked: at every turn onto a new face for the end of that turn, else every 150 ms for the place 0.35 s ahead. A blocked line turns the view (pitch first, yaw only
 // with the stick released, because the walk follows the camera).
-std::uintptr_t camClearImage = 0; std::atomic<unsigned> ccLogs{0};
+void mountProbe(const float* p, std::uint64_t ms); std::uintptr_t camClearImage = 0; std::atomic<unsigned> ccLogs{0};
 void camClearCheck(const float* p, const float* vel, std::uint64_t ms, const float* turnEnd, const float* turnN) {
   using namespace ws::camclear; static ws::rays::Ray ray[kViews]; static float dist[kViews]{}, azS[3]{}, nS[3]{}, eS[3]{}, pitchS = 0; static bool wait = false, full = false, turn = false; static int cur = 0, freeRuns = 0; static std::uint64_t next = 0;
   auto drop = [&] { cur = 0; freeRuns = 0; wait = false; for (auto& r : ray) r.pending = false; camClear.wantPitch.store(0); camClear.wantYaw.store(0); camClear.gotYaw.store(0); };
@@ -4636,6 +4636,7 @@ void rayFrame(const float* p) {
       if (rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=face_ahead result=%s found=%d,%d,%d n=%.3f,%.3f,%.3f took_ms=%llu", res == 1 ? "long" : res == 2 ? "short" : "unknown", got[0], got[1], got[2], an[0], an[1], an[2], (unsigned long long)(ms - aheadMs));
       aheadMs = 0; } }
   camClearCheck(p, vel, ms, nullptr, nullptr);   // M21ie
+  mountProbe(p, ms);   // M21if
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) { rayObs.low = rayObs.high = false; return; }
   for (int k = 0; k < 2; ++k) { if (!obs[k].pending) continue;
@@ -4774,6 +4775,42 @@ std::uintptr_t lpDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, 
   msm2::writeLog("WS_LAND_PRED n=%u since_air_ms=%lld ret=%u hold=%u state=0x%llx j24c=%.3f j25c=%.3f s278=%.3f sub=%u mv=%u m600=%.3f,%.3f m6dc=%.3f read_only=1",
     n, am ? (long long)(GetTickCount64() - am) : -1LL, res, unsigned(gbHoldA.load()), (unsigned long long)gHeroClassStateRva.load(), j24c, j25c, s278, sub, unsigned(okm), m6[0], m6[1], m6dc);
   return r;
+}
+// M21if probe (read-only): what the game's parkour sees on a face and on the ground. Static (2026-12-12): HeroTransitionManager slot 96 (0x1115320) asks for
+// SprintMount / MountToVault from a target (normal +4, ledge point +0x10); its height is ledge.y - hero.y and its direction x/z only, so it assumes the world's up.
+// Slot 97 (0x1115180) takes the best target of HeroFreeRunTargeting (component +0x240: best +0x5B30, valid +0x5B71, list +0x5D18 stride 0x50, count +0x5EE8).
+constexpr std::uintptr_t kMountReqRva = 0x1115320, kMountBestRva = 0x1115180;
+constexpr char kMountReqSha[] = "a7bb387e80f5a94ac5c72640b3339ec735d3dd18ae98752fe42d7bd0099563b1", kMountBestSha[] = "ff18afc3a1a9f77205573915e23e73c108a9cd69b6969a3b07c3e2a1a1a4fe13";
+using MountReqFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
+using MountBestFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, float, std::uintptr_t, std::uintptr_t);
+MountReqFn mountReqOrig{}; MountBestFn mountBestOrig{}; std::atomic<std::uintptr_t> mountMgr{0}; std::atomic<unsigned> mountLogs{0}, mountBestCalls{0};
+std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::uintptr_t a, std::uintptr_t b, std::uintptr_t c) {
+  float hp[3]{}, sp = 0; unsigned char t[0x50]{}; const bool ok = msm2::readMemory(mgr + 0x710, hp, sizeof hp) && msm2::readMemory(target, t, sizeof t); msm2::readMemory(mgr + 0x7D4, &sp, 4);
+  const auto r = mountReqOrig(mgr, target, a, b, c); mountMgr.store(mgr, std::memory_order_relaxed);
+  static std::uint64_t last = 0; static unsigned lastR = 9; const auto now = GetTickCount64(); const unsigned res = unsigned(r & 0xFF);
+  if (ok && (res != lastR || now - last > 150) && mountLogs.fetch_add(1) < 600) { last = now; lastR = res; float n[3], q[3]; std::memcpy(n, t + 4, 12); std::memcpy(q, t + 0x10, 12);
+    msm2::writeLog("WS_PARKOUR_PROBE event=request ret=%u hold=%u state=0x%llx d=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f hero=%.2f,%.2f,%.2f speed=%.2f args=%u,%u,%u flags=%02x,%02x,%02x read_only=1", res, unsigned(gfOn.load()), (unsigned long long)gHeroClassStateRva.load(),
+      q[0] - hp[0], q[1] - hp[1], q[2] - hp[2], n[0], n[1], n[2], hp[0], hp[1], hp[2], sp, unsigned(a & 0xFF), unsigned(b & 0xFF), unsigned(c & 0xFF), t[0x44], t[0x45], t[0x46]); }
+  return r;
+}
+std::uintptr_t mountBestDetour(std::uintptr_t mgr, std::uintptr_t a, std::uintptr_t dir, float angle, std::uintptr_t b, std::uintptr_t c) {
+  mountMgr.store(mgr, std::memory_order_relaxed); mountBestCalls.fetch_add(1, std::memory_order_relaxed); return mountBestOrig(mgr, a, dir, angle, b, c); }
+// hero thread, every 400 ms while the stick is held in the run state: the targets the game has right now
+void mountProbe(const float* p, std::uint64_t ms) {
+  static std::uint64_t next = 0; static unsigned logs = 0, lastCalls = 0; if (ms < next || logs >= 500 || gfMoveMag() < 0.25f || gHeroClassStateRva.load() != 0xB4519A0) return; next = ms + 400;
+  const auto mgr = mountMgr.load(std::memory_order_relaxed); std::uintptr_t list = 0, comp = 0; if (!mgr || !msm2::readMemory(mgr + 0x658, &list, 8) || !list || !msm2::readMemory(list + 0x240, &comp, 8) || !comp) return;
+  unsigned char valid = 0, best[0x50]{}, c[4][0x50]{}; std::uint32_t n = 0; if (!msm2::readMemory(comp + 0x5B71, &valid, 1) || !msm2::readMemory(comp + 0x5EE8, &n, 4) || !msm2::readMemory(comp + 0x5B30, best, sizeof best) || !msm2::readMemory(comp + 0x5D18, c, sizeof c)) return;
+  char t[300]{}; int o = 0; for (unsigned i = 0; i < n && i < 4; ++i) { float q[3], m[3]; std::memcpy(q, c[i] + 0x10, 12); std::memcpy(m, c[i] + 4, 12); o += std::snprintf(t + o, sizeof t - o, " [%.1f,%.1f,%.1f n %.1f,%.1f,%.1f]", q[0] - p[0], q[1] - p[1], q[2] - p[2], m[0], m[1], m[2]); if (o >= int(sizeof t) - 1) break; }
+  float q[3]; std::memcpy(q, best + 0x10, 12); const unsigned calls = mountBestCalls.load(); ++logs;
+  msm2::writeLog("WS_PARKOUR_PROBE event=targets hold=%u best=%u best_d=%.2f,%.2f,%.2f count=%u calls=%u p=%.1f,%.1f,%.1f list=%s read_only=1", unsigned(gfOn.load()), unsigned(valid), valid ? q[0] - p[0] : 0.f, valid ? q[1] - p[1] : 0.f, valid ? q[2] - p[2] : 0.f, n, calls - lastCalls, p[0], p[1], p[2], t); lastCalls = calls;
+}
+void mountProbeInstall(std::uintptr_t image, std::size_t imageSize) {
+  if (!image || imageSize <= kMountReqRva + 64) return;
+  const struct { std::uintptr_t rva; const char* sha; void* to; void** orig; } h[2] = {{kMountReqRva, kMountReqSha, reinterpret_cast<void*>(&mountReqDetour), reinterpret_cast<void**>(&mountReqOrig)}, {kMountBestRva, kMountBestSha, reinterpret_cast<void*>(&mountBestDetour), reinterpret_cast<void**>(&mountBestOrig)}};
+  for (const auto& x : h) { auto* t = reinterpret_cast<void*>(image + x.rva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + x.rva, &fb, nullptr);
+    bool ok = fe && fb == image && fe->BeginAddress == x.rva && msm2::readMemory(image + x.rva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, x.sha);
+    if (ok) ok = MH_CreateHook(t, x.to, x.orig) == MH_OK && MH_EnableHook(t) == MH_OK;
+    msm2::writeLog("WS_PARKOUR_PROBE event=hook installed=%u rva=0x%llx sha256=%s read_only=1", unsigned(ok), (unsigned long long)x.rva, hash[0] ? hash : "none"); }
 }
 void jlInstall(std::uintptr_t image, std::size_t imageSize) {
   if (image && imageSize > kLandPredRva + 64) {
@@ -6424,6 +6461,7 @@ void configure(bool verified, std::uintptr_t image, std::size_t imageSize) {
   if (ws::drive::wsWrRequestDiag.load()) wrRequestInstall(image, imageSize);   // M20d read-only WR request diagnostic
   sp2Install(image, imageSize);  // M10z-r15 hero SetPosition
   jlInstall(image, imageSize);   // M21af-r6 jump state slot 28 (log only)
+  mountProbeInstall(image, imageSize);   // M21if (log only)
   if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&ws_camref_thunk), &ws_camref_original) != MH_OK) return;
   installed = MH_EnableHook(reinterpret_cast<void*>(target)) == MH_OK;
   if (installed.load()) {ws_wallsprint_update_listener.store(&onWallSprintUpdate, std::memory_order_release);

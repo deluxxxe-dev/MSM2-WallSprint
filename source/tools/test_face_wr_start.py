@@ -974,3 +974,6 @@ float g=0; for(int i=0;i<200;++i){float s=step(0.6f,g,1.f/60);assert(std::fabs(s
 subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(root/'include'),str(unit),'-o',str(root/'build/camera_clear_tests')],check=True)
 subprocess.run([str(root/'build/camera_clear_tests')],check=True)
 print('M21ie PASS')
+# M21if (log only): the game's parkour targets and requests
+assert 'mountProbeInstall(image, imageSize);' in code and 'mountProbe(p, ms);' in code and 'const auto r = mountReqOrig(mgr, target, a, b, c);' in code
+print('M21if PASS')
