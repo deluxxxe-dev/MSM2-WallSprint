@@ -928,3 +928,7 @@ assert 'geWalkedOffTr.store(tms);' in code and code.count('geWalkedOffTr') == 3
 print('M21hp PASS')
 assert 'trailStep(current,n0); }' in code and 'event=rim_step_back' in code and 'ms - since < 600' in code and code.count('rimStepBack();') == 1
 print('M21hq PASS')
+assert 'q[1]=faceGuardY(gfL.pLast,p);' in code and 'return result+push;' in code and 'event=normal_push_kept' in code
+print('M21hr PASS')
+assert 'event=overhang_push keep=%u' in code and 'if(keep) return raw;' in code
+print('M21hs PASS')

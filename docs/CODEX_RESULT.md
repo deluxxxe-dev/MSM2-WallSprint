@@ -1,3 +1,20 @@
+# M21hr - the push along a downward face is not a fall; M21hs - keep the push out of an underside; runtime of M21ho, M21hj
+
+DLL of commit 7621524. VERIFIED-RUNTIME unless noted.
+
+- M21ho PASS at its original case: three stops at the slope top without LB (x -170.91, y 8.79-8.80, n 0,-0.342,0.940): `event=held` each time, no `stuck_cancel`, no fall.
+- M21hj / M21hp (top.sh 260.6): `walk_off_face_fall`, then a face fall released to the world, landing after 0.6 s. No way back, no swaps on the edge.
+- Post corner with LB+A at y 5.4: passes the 45 deg chamfer (-0.707,0,0.707) and the next 35 deg face (-0.985,0,0.174) without a stop.
+- New failure (run 20261211-204616 12:08:13-15.7), LB+A along the cornice slope n 0,-0.391,0.920 from y 8.96:
+  - Standing, the game pushed the hero 0.168 m out along the normal every frame (0,-0.066,+0.155) and snapped him back. The fall guard undid the world-down 0.066 m,
+    so the hero crept up the face (this is the idle drift that M21ho limits).
+  - Walking, `FALL_UNDO speed_over_9` undid 0.13, 0.14, 0.26, 0.39, 0.51 m in five frames. The hero went through the underside (y 8.85 -> 10.0), no wall was found and WS was cancelled.
+- M21hr: on a face with n.y < -0.1 the part of the step along +n is taken out before the guard and added again after it (log `event=normal_push_kept`).
+- M21hs: on a face with n.y < -0.2, in the game's walk with flag 0/1 and |ground_h| < 0.6 m, a step under 0.6 m is not undone (log `event=overhang_push keep=`).
+  HYPOTHESIS: the 0.13-0.51 m steps are the game pushing him out of the underside. The log line shows the whole step, the ground height and the flag.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime of M21hq, M21hr, M21hs: not run yet.
+
 # M21hp - no way back after a walk-off; M21hq - step back from a rim; runtime of M21hk, M21hl, M21hj
 
 DLL of commit 3824f0b. VERIFIED-RUNTIME unless noted.

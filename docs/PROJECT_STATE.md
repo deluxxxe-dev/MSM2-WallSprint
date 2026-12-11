@@ -1,7 +1,7 @@
-# OPEN ITEMS (complete list, 2026-12-11, M21hq) - requested by the owner
+# OPEN ITEMS (complete list, 2026-12-11, M21hs) - requested by the owner
 
 A. Changed, in-game check pending:
-- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21ho idle hero at the slope corner; M21hp walk-off without way back; M21hq step back from a rim.
+- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hr/M21hs LB walk along the cornice slope (hero went through the underside).
 - M21hi ground wrap off a lip with no wall; M21hj walk past the end of a leaning face.
 - M21hh faster landing re-pin from a leaning face; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge.
 

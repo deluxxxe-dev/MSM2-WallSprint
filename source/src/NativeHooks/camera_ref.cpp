@@ -3080,16 +3080,34 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   float v=std::fmin(2.f+9.8f*float(now-gfL.lfsStart),10.f), m=std::fmin(std::fmin(std::fmin(h,v*dt),kSettleMax-gfL.lfsMoved),kChainMax-chainMoved);
   if(m>0.f){for(int i=0;i<3;++i){q[i]-=m*un[i];p0[i]-=m*un[i];gfP0[i].store(p0[i]);} gfL.lfsMoved+=m; chainMoved+=m;}
   ++gfL.lfsFrames; }
-float faceGuardY(float current, float desired) {
+// M21hr (run 20261211-204616 12:08:09.4-13.0, VERIFIED-RUNTIME): on the cornice slope (n 0,-0.391,0.920) the game pushes the standing
+// hero 0.168 m out along the face normal every frame and snaps him back. On a face that points down this push has a world-down part
+// (0.066 m); the guard undid it as a fall, so the hero crept up the face and into the underside above. That part is not a fall now.
+// M21hs (same run 12:08:13.58-.66; that the push comes from the underside is a HYPOTHESIS): walking there, steps of 0.13-0.51 m world-down were undone
+// and the hero went through the underside (y 8.85 -> 10.0): no wall, WS cancelled. On a face that points down, in the game's walk
+// with its ground near (flag 0/1, |h| < 0.6 m), a step below 0.6 m is kept. Other faces are unchanged.
+float faceGuardY(const float* from, const float* to) {
+  static std::atomic<unsigned> hrLogs{0}, hsLogs{0};
+  const float current=from[1], raw=to[1], ny=gfN0[1].load();
+  const float out=(to[0]-from[0])*gfN0[0].load()+(to[1]-from[1])*ny+(to[2]-from[2])*gfN0[2].load();
+  const float push=ny< -0.1f&&std::isfinite(out)&&out>0.f&&out<0.6f ? std::fmax(out*ny,std::fmin(0.f,raw-current)) : 0.f;
+  const float desired=raw-push;
   bool locoDown=gfLocoDownNow.load(std::memory_order_relaxed);
   bool walking=gfMoveMag()>0.25f||locoDown;
   float result=gfL.fallGuard.apply(current,desired,walking,locoDown ? FaceLocomotionDown::kFrameLimit : -1.f);
+  if(result!=desired && ny< -0.2f && walking && gbAddr>0x5F4 && gHeroClassStateRva.load()==0xB4519A0 && current-raw<0.6f) {
+    std::uint8_t fl=0xFF; float gh=1e9f; msm2::readMemory(gbAddr-0x5F4+0x45C,&fl,1); msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4);
+    const bool keep=fl<=1&&std::isfinite(gh)&&std::fabs(gh)<0.6f;
+    if(hsLogs.fetch_add(1)<60) msm2::writeLog("WS_FACE_FALL_UNDO event=overhang_push keep=%u step=%.3f,%.3f,%.3f ground_h=%.3f flag=%u p=%.3f,%.3f,%.3f",unsigned(keep),to[0]-from[0],to[1]-from[1],to[2]-from[2],gh,unsigned(fl),from[0],from[1],from[2]);
+    if(keep) return raw;
+  }
+  if(push< -0.02f && result==desired && hrLogs.fetch_add(1)<20) msm2::writeLog("WS_FACE_FALL_UNDO event=normal_push_kept out=%.3f push_y=%.3f walking=%u",out,push,unsigned(walking));
   if(result!=desired) {
     gfPinDrops.fetch_add(1,std::memory_order_relaxed);
     if(walking && gfFallUndoLogs.fetch_add(1)<100)
       msm2::writeLog("WS_FACE_FALL_UNDO frame=%u speed=%.3f reason=%s undo_y=%.4f",gfL.frames,gfL.fallGuard.speed,gfL.fallGuard.reason,result-desired);
   }
-  return result;
+  return result+push;
 }
 // Both first and later SetPosition calls expose allowed downward steps in the existing bounded sample stream.
 void faceMoveSample(const float* current, const float* desired, const float* corrected, const char* call) {
@@ -3534,7 +3552,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if(mvA&&mvB&&faceFacingNativeTransform==tr&&faceFallContact(mvA,p,mvB,now))return;
   if (!newFrame) {
     if (mvB && mvA && gfL.pinned && !gfL.faceAir) {
-      mvB[1] = faceGuardY(mvA[1],p[1]);
+      mvB[1] = faceGuardY(mvA,p);
       faceMoveSample(mvA, p, mvB, "same"); }
     else if (mvB && mvA && (gfL.faceAir || gfL.walkoff.active)) { for (int i = 0; i < 3; ++i) mvB[i] = mvA[i]; }   // M10z-r18: our model owns the face jump
     else if (mvB) for (int i = 0; i < 3; ++i) mvB[i] = p[i] + gfL.lastCorr[i];
@@ -4037,7 +4055,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if (gfL.pinned && !sbBlendQpc.load(std::memory_order_relaxed)) {
     q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
     // M13: ordinary downward walking has no speed budget; only a detected fall is undone.
-    q[1]=faceGuardY(gfL.pLast[1],p[1]);
+    q[1]=faceGuardY(gfL.pLast,p);
     // M21t: while the game is still airborne after our face-jump landing, the hero stays at the landing point and the game
     // gets a neutral stick (no air control); for 0.5 s after the game's air state ends, world-down steps are undone and
     // the walk-off release is held back. Cap 0.8 s of game air.
