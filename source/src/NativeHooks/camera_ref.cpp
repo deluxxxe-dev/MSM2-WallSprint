@@ -5153,9 +5153,10 @@ std::uintptr_t wiTickDetour(std::uintptr_t st, float dt) {
   if (!wingMine(st)) return wiTickOrig(st, dt);
   auto& w = wingRun; float h[3]; if (killed.load() || !gfOn.load(std::memory_order_relaxed) || !swingHero(h)) { wingEnd("no_hold"); return wiTickOrig(st, dt); }
   std::memcpy(w.hero, h, 12); ++w.ticks; wingTurn(st, true); w.ticking.store(true); const auto r = wiTickOrig(st, dt); w.ticking.store(false); wingTurn(st, false); return r; }
-std::uintptr_t wiInputDetour(std::uintptr_t st, float dt) { const auto r = wiInputOrig(st, dt);
+// M21iq-r1 (log 20261212-034816, VERIFIED-RUNTIME): MinHook refused the input step 0x14430B0 (status 8). The tick calls 0x1444F60 right after it (0x14422F3 -> 0x1442300, only caller), so the inputs are turned there before it runs.
+std::uintptr_t wiInputDetour(std::uintptr_t st, float dt) {
   if (wingRun.ticking.load() && wingMine(st)) { auto& w = wingRun; float m[16], d[3]; if (msm2::readMemory(st + 0x784, m, sizeof m)) { ws::swing::gameMatrix(w.f, w.hero, m, m); swingPut(st + 0x784, m, sizeof m); } if (msm2::readMemory(st + 0x7C4, d, 12)) { ws::swing::game(w.f, d, d); swingPut(st + 0x7C4, d, 12); } }
-  return r; }
+  return wiInputOrig(st, dt); }
 std::uintptr_t wiSendDetour(std::uintptr_t st, float* step, float* way, std::uintptr_t x) {
   if (!step || !way || !wingRun.ticking.load() || !wingMine(st) || reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage != 0x1443DBB) return wiSendOrig(st, step, way, x);
   auto& w = wingRun; float o[3], f[3]; ws::swing::real(w.f, step, o); ws::swing::real(w.f, way, f); const float dist = (w.hero[0] - w.p0[0]) * w.n[0] + (w.hero[1] - w.p0[1]) * w.n[1] + (w.hero[2] - w.p0[2]) * w.n[2];
@@ -5165,10 +5166,10 @@ std::uintptr_t wiSendDetour(std::uintptr_t st, float* step, float* way, std::uin
   return wiSendOrig(st, o, f, x); }
 std::uintptr_t wiExitDetour(std::uintptr_t st, std::uintptr_t x) { if (wingMine(st)) wingEnd("exit"); return wiExitOrig(st, x); }
 void wingInstall(std::uintptr_t image, std::size_t imageSize) {
-  if (!image || imageSize <= 0x14430B0 + 64) return;
+  if (!image || imageSize <= 0x1444F60 + 64) return;
   blendImage = image; const HookSpec h[5] = {
     {0x14394A0, "5b513562095d78eabf34621cdc1f8ae389cd3e31f031ce2ab56da189dc141cb9", reinterpret_cast<void*>(&wiStartDetour), reinterpret_cast<void**>(&wiStartOrig)}, {0x1441FC0, "6be88e32da42b760f6b276d00360bf95e1236f5372554d21378f7f6412785f0f", reinterpret_cast<void*>(&wiTickDetour), reinterpret_cast<void**>(&wiTickOrig)},
-    {0x14430B0, "60a50b5388b42508875aad19d7156446e28ebebd4cebaaed8c7846cef8d603af", reinterpret_cast<void*>(&wiInputDetour), reinterpret_cast<void**>(&wiInputOrig)}, {0x11A1BD0, "501d1a2fe35b6e0ac946ada0cdab845fac296bc0e05de4b0de5a8dea6283bc09", reinterpret_cast<void*>(&wiSendDetour), reinterpret_cast<void**>(&wiSendOrig)},
+    {0x1444F60, "c518b3f09a797db86c017dd32d64f12d1dc72c54e14e83c624a918f16a193525", reinterpret_cast<void*>(&wiInputDetour), reinterpret_cast<void**>(&wiInputOrig)}, {0x11A1BD0, "501d1a2fe35b6e0ac946ada0cdab845fac296bc0e05de4b0de5a8dea6283bc09", reinterpret_cast<void*>(&wiSendDetour), reinterpret_cast<void**>(&wiSendOrig)},
     {0x143A2F0, "cd5fe585f1324e19128c9f87a81298f1cbf8a19c88812b2cad83065650c8662a", reinterpret_cast<void*>(&wiExitDetour), reinterpret_cast<void**>(&wiExitOrig)}};
   frameHooks(image, h, 5, "WS_FACE_WINGS"); }
 void blendInstall(std::uintptr_t image, std::size_t imageSize) {
