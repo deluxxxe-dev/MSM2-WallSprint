@@ -1,0 +1,34 @@
+// Web swing under a face's gravity (M21ip). The game's swing works with the world's up. It keeps doing that in a frame turned so that the world's up is the face's normal:
+// real vector = R * game vector. Pure math, unit tested.
+#pragma once
+#include <cmath>
+namespace ws::swing {
+inline float dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+inline void cross(const float* a, const float* b, float* o) { const float r[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; for (int i = 0; i < 3; ++i) o[i] = r[i]; }
+inline bool unit(float* v) { const float l = std::sqrt(dot(v, v)); if (!(l > 1e-4f) || !std::isfinite(l)) return false; for (int i = 0; i < 3; ++i) v[i] /= l; return true; }
+struct Frame { float r[3][3]{}; bool on{false}; };
+// n = the face's normal, way = the travel direction on the face, level = the direction the game swings to in the world (its height is ignored)
+inline bool make(const float* n, const float* way, const float* level, Frame& f) {
+  f.on = false; float up[3] = {n[0], n[1], n[2]}; if (!unit(up)) return false;
+  const float c = dot(way, up); float ff[3]; for (int i = 0; i < 3; ++i) ff[i] = way[i] - c * up[i];
+  if (!unit(ff)) return false;
+  float fr[3]; cross(up, ff, fr);
+  float wf[3] = {level[0], 0.f, level[2]}; if (!unit(wf)) return false;
+  const float y[3] = {0.f, 1.f, 0.f}; float wr[3]; cross(y, wf, wr);
+  for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) f.r[i][j] = fr[i] * wr[j] + up[i] * y[j] + ff[i] * wf[j];
+  f.on = true; return true;
+}
+inline void real(const Frame& f, const float* v, float* o) { float r[3]; for (int i = 0; i < 3; ++i) r[i] = f.r[i][0] * v[0] + f.r[i][1] * v[1] + f.r[i][2] * v[2]; for (int i = 0; i < 3; ++i) o[i] = r[i]; }
+inline void game(const Frame& f, const float* v, float* o) { float r[3]; for (int i = 0; i < 3; ++i) r[i] = f.r[0][i] * v[0] + f.r[1][i] * v[1] + f.r[2][i] * v[2]; for (int i = 0; i < 3; ++i) o[i] = r[i]; }
+inline void realPoint(const Frame& f, const float* h, const float* p, float* o) { float d[3] = {p[0] - h[0], p[1] - h[1], p[2] - h[2]}; real(f, d, d); for (int i = 0; i < 3; ++i) o[i] = h[i] + d[i]; }
+inline void gamePoint(const Frame& f, const float* h, const float* p, float* o) { float d[3] = {p[0] - h[0], p[1] - h[1], p[2] - h[2]}; game(f, d, d); for (int i = 0; i < 3; ++i) o[i] = h[i] + d[i]; }
+// rows 0-2 = axes, row 3 = place (row vectors: world = local * m); turned about h into the game's frame
+inline void gameMatrix(const Frame& f, const float* h, const float* m, float* o) { for (int i = 0; i < 16; ++i) o[i] = m[i]; for (int k = 0; k < 3; ++k) game(f, m + 4 * k, o + 4 * k); gamePoint(f, h, m + 12, o + 12); }
+inline void inverseRows(const float* m, float* o) { for (int c = 0; c < 3; ++c) for (int r = 0; r < 3; ++r) o[3 * c + r] = m[4 * r + c]; }   // the 3x3 part, for an orthonormal m
+inline void toWorld(const float* m, const float* l, float* o) { for (int i = 0; i < 3; ++i) o[i] = l[0] * m[i] + l[1] * m[4 + i] + l[2] * m[8 + i] + m[12 + i]; }
+inline void toLocal(const float* m, const float* w, float* o) { const float d[3] = {w[0] - m[12], w[1] - m[13], w[2] - m[14]}; for (int r = 0; r < 3; ++r) o[r] = dot(d, m + 4 * r); }
+// the hero stays at least `clear` above the face: cuts the part of the step that goes deeper. dist = his height over the face before the step. true = the step was cut
+inline bool keepOff(const float* n, float dist, float clear, float* step) { const float s = dot(step, n); const float want = std::fmax(s, std::fmin(0.05f, clear - dist)); if (!(want > s + 1e-6f)) return false; for (int i = 0; i < 3; ++i) step[i] += (want - s) * n[i]; return true; }
+// the stick's direction on the world's level plane, from a camera whose up is the world's up (right = up x forward)
+inline bool stick(const float* camF, float sx, float sy, float* o) { float f[3] = {camF[0], 0.f, camF[2]}; if (!unit(f)) return false; const float r[3] = {f[2], 0.f, -f[0]}; for (int i = 0; i < 3; ++i) o[i] = f[i] * sy + r[i] * sx; return unit(o); }
+}
