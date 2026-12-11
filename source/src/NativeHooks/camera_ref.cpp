@@ -2298,6 +2298,9 @@ std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},ge
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
 // M21be: last hero position the game reported grounded (gravity block flag 0) during a pinned face hold.
 std::atomic<float> geGroundedP[3]{}; std::atomic<double> geGroundedT{0.0}; std::atomic<float> geGroundedN[3]{};
+// M21id (run 20261211-233734 14:45:21.297, VERIFIED-RUNTIME): wall -> 1 m deep underside of a billboard -> billboard face. The last grounded point was still on the wall
+// (0.5 s old); the wrap off the underside used it as its corner, 1.8 m behind the hero: 2.5 m in one frame. Only a point of the walked face counts.
+bool groundedOnEdgeFace() noexcept { return geGroundedN[0].load()*gfEdgeN[0].load()+geGroundedN[1].load()*gfEdgeN[1].load()+geGroundedN[2].load()*gfEdgeN[2].load()>0.9f; }
 // M21gu (run 20261211-112837 02:35:10.07-13.31, VERIFIED-RUNTIME): standing still on the cornice slope (n 0,-0.342,0.940), no LB,
 // the game's idle change moved the hero 1.1 m up and off the slope's end; with no ground (9999999, flag 2) the pinned fall
 // hung for 3 s and WS was cancelled like B. A pinned hero that stands still in the fall for 0.3 s with no ground now
@@ -3464,7 +3467,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // hero on its ground (h 0.007, flag 0) but the hold plane lay 0.46 m in front of him; the correction, repeated in the
         // three position calls of that frame, pushed him 1.5 m off the wall (20 deg on the screen in one frame). A grounded
         // hero is on the real surface: the plane is moved to him.
-        if (geTransferMs.load() && GetTickCount64() - geTransferMs.load() < 1000 && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.15f && std::isfinite(di) && std::fabs(di) > 0.05f && std::fabs(di) < 3.0f) {   // M21gz-r1: 1.740 m at a set-back wall (run 20261211-160802 07:11:18.309)
+        if (geTransferMs.load() && GetTickCount64() - geTransferMs.load() < 1000 && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.35f && std::isfinite(di) && std::fabs(di) > 0.05f && std::fabs(di) < 3.0f) {   // M21id: 0.15 -> 0.35 (h 0.239 at the billboard step: 1.48 m in one frame)   // M21gz-r1: 1.740 m at a set-back wall (run 20261211-160802 07:11:18.309)
           for (int i = 0; i < 3; ++i) { gfP0[i].store(p[i]); } gfStandoff.store(0.f);
           static std::atomic<unsigned> gzLogs{0}; if (gzLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=plane_to_ground plane_d=%.3f ground_h=%.3f", di, gh); }
         // M21cn (log 20261209-054959 20:52:16-20, VERIFIED-RUNTIME): chained LB wraps round a thin sign use the face transfer,
@@ -3494,7 +3497,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // new hold counted as "not landed" for 0.16 s. Its 0.05 m stand-off and its own position stores replaced the game's ground smoothing
         // (the drawn hero is moved by at most 0.5 m/s onto the real surface): 0.21 m off the face in one frame, 2.4 deg on the screen. A hero
         // whom the game reports grounded in its walk or idle state is landed from the first frame on; no position is written for him.
-        else if (const auto icState = gHeroClassStateRva.load(); tms && nowMs - tms < 1000 && !gePivot.on.load() && !ggQpc.load() && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.15f && std::isfinite(di) && std::fabs(di) < 3.0f && (icState == 0xB4519A0 || icState == 0xB4595E0)) {
+        else if (const auto icState = gHeroClassStateRva.load(); tms && nowMs - tms < 1000 && !gePivot.on.load() && !ggQpc.load() && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.35f && std::isfinite(di) && std::fabs(di) < 3.0f && (icState == 0xB4519A0 || icState == 0xB4595E0)) {
           gfL.pinned = true; gfL.left = true; gfL.pinT = 0.f; gfL.vy = 0.f; for (float& c : gfL.vg) c = 0.f; gfL.pinPresses = wgiPresses.load(); gfL.fallGuard.resetMotion(); gfL.stop.landed(qpcSec(now));
           static std::atomic<unsigned> icLogs{0}; if (icLogs.fetch_add(1) < 60) msm2::writeLog("WS_GROUND_ENTRY event=walk_pin ground_h=%.3f plane_d=%.3f state=0x%llx", gh, di, (unsigned long long)icState); }
         // M21ef (runs 20261209-232120 14:23:35.4 h 1.736 and 233447 14:37:01.579 h 1.515, VERIFIED-RUNTIME): an underside
@@ -4554,7 +4557,7 @@ void rayFrame(const float* p) {
   static ws::rays::Ray pivRay; static float pivT[3]{}, pivTo[3]{};
   if (pivRay.pending) { const int r = rayQ.collect(pivRay, h); if (r != -1) { const bool on = gePivot.on.load(); float d = 0.f, c = 0.f;
       if (r == 1) for (int i = 0; i < 3; ++i) { d += (h.p[i] - pivT[i]) * pivTo[i]; c += h.n[i] * pivTo[i]; }
-      const float add = d + 0.02f - gePivot.so; const bool use = r == 1 && on && c > 0.8f && std::fabs(add) > 0.03f && add > -1.6f && add < 0.6f;
+      const float add = d + 0.02f - gePivot.so; const bool use = r == 1 && on && c > 0.8f && std::fabs(add) > 0.03f && add > -1.6f && add < 1.2f;   // M21id: +0.611 at a billboard step was a true wall (cos 1.000)
       if (use) { const std::int64_t q0 = gePivot.qpc0.load(); gePivot.addT0.store(q0 ? std::fmin(0.95f, std::fmax(0.f, geTurnT(q0))) : 0.f); gePivot.soAdd.store(add, std::memory_order_release); }
       if (rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=pivot_wall hit=%d wall_off=%.3f cos=%.3f n=%.3f,%.3f,%.3f add=%.3f used=%u pivot_on=%u t=%.2f", r, d, c, h.n[0], h.n[1], h.n[2], add, unsigned(use), unsigned(on), gePivot.addT0.load()); } }
   if (rs != seq) { seq = rs; camFaceAhead.store(0); aheadMs = 0;
@@ -5064,7 +5067,7 @@ bool ledgeWrap(std::uintptr_t requested) {
       // dropped 1.5 m (jerky wrap). The pivot is pulled back along the travel to the last position where the game reported
       // the hero grounded on the old face (gravity block flag 0, within 1 s, 0.3-3 m behind); otherwise unchanged (M21ar).
       double gAge = qpcSec(qpcNow()) - geGroundedT.load(); float ov = 0.f, back = 0.f;
-      if (gAge >= 0.0 && gAge < 1.0) ov = (q[0] - geGroundedP[0].load()) * d[0] + (q[1] - geGroundedP[1].load()) * d[1] + (q[2] - geGroundedP[2].load()) * d[2];
+      if (gAge >= 0.0 && gAge < 1.0 && groundedOnEdgeFace()) ov = (q[0] - geGroundedP[0].load()) * d[0] + (q[1] - geGroundedP[1].load()) * d[1] + (q[2] - geGroundedP[2].load()) * d[2];
       if (ov > 0.05f && ov < 3.0f && std::isfinite(ov)) back = ov;   // M21be-r2: 0.3 -> 0.05 (05:34:25 corner, ov 0.25)
       // M21be-r1 (log 20261208-141441 05:19:08): the last grounded point lay ~0.1 m outside the real new face, but the M21ar
       // +0.3 m and the 0.4 m end standoff still put the hero 0.8 m out (0.83 m settle drop). With a grounded point the pivot
@@ -5098,7 +5101,7 @@ bool ledgeWrap(std::uintptr_t requested) {
     const float e[3] = {no[1] * d[2] - no[2] * d[1], no[2] * d[0] - no[0] * d[2], no[0] * d[1] - no[1] * d[0]}; const float el = std::hypot(e[0], e[1], e[2]);
     float so = 0.f, back = 0.f; for (int i = 0; i < 3; ++i) so += (q[i] - gfP0[i].load()) * no[i]; so = std::fmin(0.6f, std::fmax(0.f, std::isfinite(so) ? so : 0.f));
     const double gAge = qpcSec(qpcNow()) - geGroundedT.load();
-    if (gAge >= 0.0 && gAge < 1.0) for (int i = 0; i < 3; ++i) back += (q[i] - geGroundedP[i].load()) * d[i];
+    if (gAge >= 0.0 && gAge < 1.0 && groundedOnEdgeFace()) for (int i = 0; i < 3; ++i) back += (q[i] - geGroundedP[i].load()) * d[i];
     if (!(back > 0.05f && back < 3.f)) back = 0.f;
     if (el > 0.3f && std::isfinite(el)) {
       for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] - back * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + 0.4f * d[i] - 0.5f * no[i]); }

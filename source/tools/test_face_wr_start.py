@@ -951,3 +951,11 @@ assert 'const int nmKind=' in code and 'else if(nmRelease&&walkoffEvent==0' in c
 print('M21ia PASS')
 assert 'gePivot.so*sm+rayAdd)*up[i]/ul' in code and 'gbPlane[i] += ra * gbN[i];' in code
 print('M21ib PASS')
+# M21ic: a hold after a walk onto another face is landed from its first frame when the game reports the hero grounded in walk or idle
+assert 'event=walk_pin' in code and '(icState == 0xB4519A0 || icState == 0xB4595E0)' in code and '!gePivot.on.load() && !ggQpc.load() && gfl == 0' in code
+assert code.index('event=repin_glide') < code.index('event=walk_pin')
+print('M21ic PASS')
+# M21id: the pivot corner must be a grounded point of the walked face; a true wall up to 1.2 m outward is used; grounded up to 0.35 m
+assert code.count('&& groundedOnEdgeFace())') == 2 and 'bool groundedOnEdgeFace() noexcept {' in code
+assert 'add > -1.6f && add < 1.2f' in code and code.count('std::fabs(gh) < 0.35f && std::isfinite(di)') == 2
+print('M21id PASS')

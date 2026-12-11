@@ -323,3 +323,6 @@ The roadmap is a reminder of the intended end-state, not permission to skip the 
 - Part E additions and order (owner, 2026-12-11 23:22): stable web swing and web wings while the gravity is changed are part of E. Inside E the movement features come first:
   1. web swing under face gravity, 2. web wings under face gravity, 3. parkour on faces (obstacles, mounts, vaults), then the rest (combat on faces, ModSettings menu, distribution).
   The order of the other open items (A-C) does not change.
+- Parkour on faces (owner, 2026-12-11 about 23:58), required for the final build: parkour on a face works the same as on the ground, together with the camera rework. No special move for one step height. The order is free; the parts must not conflict.
+  Known so far: the game's SprintMount did start on faces (15 cases in the logs, steps of about 0.5 m at 6-8 m/s; VERIFIED-RUNTIME); at a billboard edge about 1.5 m high the game requested nothing (one run, VERIFIED-RUNTIME). Why is open.
+  The wall climb configuration has ledge tolerances (LedgeNormalTolSprint, VertToleranceClimb, input angles; VERIFIED-STATIC names only); that they decide it is a HYPOTHESIS.
