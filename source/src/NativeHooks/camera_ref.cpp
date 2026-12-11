@@ -5052,8 +5052,14 @@ using SwStepFn = std::uintptr_t (*)(std::uintptr_t, float*, float, std::uintptr_
 using SwStickFn = float* (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
 SwEnterFn swVisualOrig{}, swLocalOrig{}, swExitOrig{}; SwMatFn swMatOrig{}; SwTickFn swTickOrig{}, swSendOrig{}; SwStepFn swStepOrig{}, swFaceOrig{}; SwStickFn swStickOrig{};
 std::uintptr_t swVisualDetour(std::uintptr_t st, std::uintptr_t params) { const auto r = swVisualOrig(st, params); swingBegin(st, params); return r; }
+// M21iv (log 20261212-055920, VERIFIED-RUNTIME): the first swing on a wall began (event=begin) but the motion side never logged event=start and the
+// hero fell along the world's y. Log the order: every motion start while the face hold is on, with the attach point it gets and its matrix place.
 std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
-  auto& w = swingRun; if (!w.on.load(std::memory_order_acquire) || GetTickCount64() - w.ms > 1000 || !params) return swLocalOrig(st, params);
+  auto& w = swingRun;
+  if (params && gfOn.load(std::memory_order_relaxed) && swingLogs.load() < 300) { float a[3]{}, t[3]{}, v[3]{}, m[16]{}; msm2::readMemory(params + 0x2C, a, 12); msm2::readMemory(params + 0x38, t, 12); msm2::readMemory(params + 0x6C, v, 12); msm2::readMemory(st + 0x490, m, sizeof m);
+    swingLogs.fetch_add(1); msm2::writeLog("WS_FACE_SWING event=local_enter on=%u age_ms=%lld a=%.2f,%.2f,%.2f t=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f m_x=%.2f,%.2f,%.2f m_place=%.2f,%.2f,%.2f a_in=%.2f,%.2f,%.2f", unsigned(w.on.load()),
+      w.on.load() ? (long long)(GetTickCount64() - w.ms) : -1LL, a[0], a[1], a[2], t[0], t[1], t[2], v[0], v[1], v[2], m[0], m[1], m[2], m[12], m[13], m[14], w.aIn[0], w.aIn[1], w.aIn[2]); }
+  if (!w.on.load(std::memory_order_acquire) || GetTickCount64() - w.ms > 1000 || !params) return swLocalOrig(st, params);
   float a[3]{}, v[3]{}, g[3]; const bool ok = msm2::readMemory(params + 0x2C, a, 12) && msm2::readMemory(params + 0x6C, v, 12); const bool same = std::hypot(a[0] - w.aIn[0], a[1] - w.aIn[1], a[2] - w.aIn[2]) < 0.05f;
   if (!ok || !same) { if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=other_attach ok=%u a=%.2f,%.2f,%.2f expected=%.2f,%.2f,%.2f", unsigned(ok), a[0], a[1], a[2], w.aIn[0], w.aIn[1], w.aIn[2]); swingEnd("other_attach"); return swLocalOrig(st, params); }
   float t[3]{}; msm2::readMemory(params + 0x38, t, 12); swingHero(w.hero); ws::swing::game(w.f, v, g); w.state.store(st);

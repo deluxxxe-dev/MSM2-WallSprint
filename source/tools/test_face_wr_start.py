@@ -1069,3 +1069,5 @@ assert 'WS_FACE_SWING event=hunt caller=' in code and 'msm2::readMemory(a + 0xFB
 print('M21it PASS')
 assert 'constexpr float kSwFakeUp = 20.f, kSwFakeAhead = 12.f, kSwFakeLift = 7.5f;' in code and 'r = (r & ~std::uintptr_t(0xFF)) | 1;' in code
 print('M21iu PASS')
+assert 'WS_FACE_SWING event=local_enter on=%u' in code
+print('M21iv PASS')
