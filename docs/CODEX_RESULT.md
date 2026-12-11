@@ -1,3 +1,25 @@
+# M21hl - no slow-down at the pivot end; M21hm - next edge right after an inner corner; M21hn - short step over a ridge; M21ho - idle hero stays in place
+
+DLL of commit 1782acd. VERIFIED-RUNTIME unless noted.
+
+- Corner at y 35 (one corner): LB walk 1.27, LB sprint 1.16 deg per frame. LB walk at y 44-47: 1.04 / 3.14 / 0.91 / 4.50. The 4.50 is one frame in which the camera distance went
+  3.47 -> 1.74 m; the turns themselves stay below 1.8.
+- M21hl (runs of 784cad7, 10:05:00.26, 10:05:01.69): at the pivot end the hero slowed from 5-8 m/s to 3.4 m/s for two frames (2.4-2.7 deg). The pivot ended with half of the run speed
+  and the carry began there. Change: 75 %.
+- M21hm (10:32:42.84-43.99): LB sprint, inner corner onto a 2 m wide face. The auto jump request at its far edge came 0.18 s after the new hold (0.8 m past the edge). M21hg-r1
+  refused it without starting the wrap, the re-pin window refused the fall 0.08 s later, the hero ran 2.2 m into the air: no wall, WS cancelled. Regression of M21hg-r1.
+  Change: pinned, LB, flag 2 and no ground within 1.5 m pass both refusals; the last-grounded point is also kept during the glide.
+- M21hn (10:38:44.134-47.763): 0.3 s step over the cap of the leaning wall. The stick was up 83 ms later, so the M21he-r1 rule did not count and the way back took him to the end
+  of the slope: 8 fall / landing swaps, hang cancel. Change: a walk within the last 0.5 s counts as walking (also for M21hj).
+- M21ho (10:54:20.146-23.451): inner corner of the cornice slope and its underside, no LB, stick released. The game's idle (ground_h -0.152, flag 1) pushed the hero 1.07 m up the slope
+  through the underside in 0.35 s. No ground inside: `stuck_cancel` after 3 s, he fell to the floor inside the building (y 9.0) and the next WS began on the back
+  side of a wall (n 0.985,0,-0.174). This is the old open item "stuck_cancel at the slope top"; M21gu (way back to the last grounded place) did not fire.
+  Change: while pinned, idle and with a neutral stick the hero stays within 0.1 m of where the idle began (face plane only), log `WS_FACE_IDLE_ANCHOR`.
+- Old area, LB+A from the slope at y 8.8 (10:52:54-53:07): slope, underside, bevel, chamfer, upper wall without a stop.
+- M21hi, M21hj, M21hk: not triggered in these runs.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (older assertions updated to the new expressions).
+- Runtime of M21hl, M21hm, M21hn, M21ho: not run yet.
+
 # M21hi - ground wrap with no wall; M21hj - walk re-pin past the end of a face; M21hk - glide for a small gap after a pivot
 
 DLL of commit 784cad7. VERIFIED-RUNTIME unless noted.

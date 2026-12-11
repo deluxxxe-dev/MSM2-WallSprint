@@ -456,7 +456,7 @@ assert 'if (streetNear) return allow; } }' in code and 'WS_GROUND_ENTRY event=fa
 print("M21bk PASS")
 # M21bl: during MOD air the camera follow point (manager +0x88/+0xDC/+0x1F0) is kept within 1.0 m of the hero
 assert 'constexpr float kLag = 1.0f, kLagN = 0.35f; constexpr unsigned kOffs[5] = {0x88, 0x94, 0xDC, 0xE8, 0x1F0};' in code
-assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);idleAnchor(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);airFacingStep();' in code and '  camFollowLog();' in code
 assert 'if (l > 30.f) continue;' in code and 'WS_CAM_FOLLOW event=air_end' in code
 print("M21bl PASS")
 # M21bl-r1: follow point trace (before write / last write / mover current+desired)
@@ -583,7 +583,7 @@ assert 'stop("slope_kept", n)' not in code
 print('M21cw PASS')
 
 assert 'geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(ms + 600); }' in code
-assert 'if (const std::uint64_t rbu = gfRepinBlendUntilMs.load(); ms < rbu) {' in code and 'rbLogged.exchange(rbu) != rbu' in code
+assert 'if (const std::uint64_t rbu = gfRepinBlendUntilMs.load(); ms < rbu && !pinnedEdgeNow()) {' in code and 'rbLogged.exchange(rbu) != rbu' in code
 print('M21cx PASS')
 
 assert 'HHOOK h = SetWindowsHookExW(WH_MOUSE_LL, llMouseProc, self, 0);' in code
@@ -807,7 +807,7 @@ assert 'event=pivot_ground_plane ground_h=%.3f' in code and 'gePivotEndedNow = g
 print('M21ft-r2 PASS')
 assert 'if (gfNoTakeoff.load(std::memory_order_relaxed)) { if (gfL.frames <= 4) { gfL.vy = 0.f; gfL.vh[0] = gfL.vh[1] = 0.f; } else gfNoTakeoff.store(false); }' in code and 'gfNoTakeoff.store(true);' in code
 print('M21ft-r3 PASS')
-assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'event=pivot_anchor_end clamps=%u' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);idleAnchor(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'event=pivot_anchor_end clamps=%u' in code
 print('M21ft-r4 PASS')
 assert 'return !FaceAirFacing::unit(row0)||std::fabs(FaceAirFacing::dot(row0,row2))<0.95f;' in code
 print('M21fu PASS')
@@ -869,7 +869,7 @@ assert 'std::sqrt(2.f * kCamWrapAccel * deg)' in code and 'float rate = kCamUpDe
 print('M21gn PASS')
 assert 'geTurnFrame();   // M21go' in code and 'qpcSec(qpcNow() - geTurnGameQpc.load()) > 0.05' in code and 'if (qpcSec(now - geTurnGameQpc.load(std::memory_order_relaxed)) < 0.006) return;' in code
 print('M21go PASS')
-assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'gfl == 2 && gh > 0.03f && gh < 1.5f) ||' in code and 'glideStart(gs, n0i, gh + (' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);idleAnchor(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'gfl == 2 && gh > 0.03f && gh < 1.5f) ||' in code and 'glideStart(gs, n0i, gh + (' in code
 print('M21gp PASS')
 aj=code[code.index('bool faceAutoJumpRefuse('):code.index('reason=auto_jump_no_press n=%u')]
 assert 'if (gfl == 2 && std::isfinite(gh) && gh >= 1.5f)' in aj and 'ledgeWrap(wrRequestImage + 0xB44E0B0)' in aj and aj.index('if (press && ms - press <= 300) return false;')<aj.index('ledgeWrap(')
@@ -878,7 +878,7 @@ assert 'event=walkoff_wait reason=top_side_far' in code and 'sfWas=sf;if(sf)near
 print('M21gr PASS')
 assert '(r == 0xB44F0A0 || r == 0xB44F4C0) && GetTickCount64() - geLedgeWrapMs.load() < 1500' in ej and 'if (press && ms - press <= 300) return false;' in ej
 print('M21gs PASS')
-assert 'gePivot.v*float(kGeTurnSec)*((t-2.f*t*t+t*t*t)*gePivot.to[i]+0.5f*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i])' in code and code.count('carryStart(mvA ? mvA : p);')==1 and 'event=carry_end reason=%s' in code
+assert 'gePivot.v*float(kGeTurnSec)*((t-2.f*t*t+t*t*t)*gePivot.to[i]+kCarryStart*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i])' in code and code.count('carryStart(mvA ? mvA : p);')==1 and 'event=carry_end reason=%s' in code
 # the carried path is C1: run speed at the start, half of it (new direction) at the pivot end
 T,v=0.25,5.4; h=1e-5
 out=lambda t:v*T*(t-2*t*t+t**3); fwd=lambda t:v*T*0.5*(t**3-0.5*t**4)
@@ -902,7 +902,7 @@ assert 'event=repin_glide' in code and 'ggCamQpc.store(ggQpc.load())' in code an
 print('M21hc PASS')
 assert 'why = "wall_ahead"' in code and 'why = "pushed_back"' in code and 'decision=inner_corner' in code and 'wf < -0.7f' in code
 print('M21hd PASS')
-assert 'return gfMoveMag() > 0.5f && d < -0.1f;' in code and '&&!walkedOverRidge(hp)&&faceWayBack(hp,ms,3000)' in code
+assert 'return walkedJustNow() && d < -0.1f;' in code and '&&!walkedOverRidge(hp)&&faceWayBack(hp,ms,3000)' in code
 print('M21he PASS')
 assert 'const bool corner = back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);' in code and 'const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;' in code
 print('M21hf PASS')
@@ -916,3 +916,11 @@ assert 'faceWayBack(p, nowMs, 1500, false)' in code and '(!needPin || gfPinnedNo
 print('M21hj PASS')
 assert '(gfl != 2 && gfl != 0xFF && std::fabs(gh) > 0.03f && std::fabs(gh) < 0.3f)' in code
 print('M21hk PASS')
+assert code.count('kCarryStart') == 5 and 'kCarryStart*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i]' in code
+print('M21hl PASS')
+assert 'ms < rbu && !pinnedEdgeNow()' in code and 'if (rva != 0xB453400 && pinnedEdgeNow()) return false;' in code and '(gfL.pinned || ggQpc.load()) && !gfL.faceAir && !sbBlendQpc.load()' in code
+print('M21hm PASS')
+assert code.count('walkedJustNow()') == 3 and 'age < 0.5 && gfLastWalk.speed > 0.5f' in code
+print('M21hn PASS')
+assert 'gHeroClassStateRva.load() != 0xB4595E0 || gfMoveMag() > 0.1f' in code and 'WS_FACE_IDLE_ANCHOR event=held' in code and 'constexpr float kIdleMax = 0.1f' in code
+print('M21ho PASS')

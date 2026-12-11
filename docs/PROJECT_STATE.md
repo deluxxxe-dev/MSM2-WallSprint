@@ -1,3 +1,30 @@
+# OPEN ITEMS (complete list, 2026-12-11, commit 1782acd) - requested by the owner
+
+A. Changed, in-game check pending:
+- M21hi ground wrap off a lip with no wall; M21hj walk past the end of a leaning face; M21hk swing across the wall after a pivot.
+- M21hh faster landing re-pin from a leaning face; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge.
+
+B. Changed earlier, the original situation has not come up again:
+- M21gr, M21gi, M21fe, M21gb, M21fw, M21dh, M21gu, M21gz-r1, M21ez, M21fa, M21fk, M21fm, M21fh (total cap).
+- M21hc: original case, the re-pin onto the 35 deg billboard.
+
+C. Known problems without a fix:
+- Camera distance drops 4-5 m -> 1-2 m within two frames in narrow spots (also with a still hero; most likely the camera collision of the game).
+- Inner corner at the top: 2.5-2.8 deg in single frames.
+- LB sprint: 2.4-2.7 deg for two frames at the pivot end (the hero slows for two frames while the camera is 3 m away).
+- Position drift of 0.09-0.19 m on a face.
+- LB+A along the post face stops at the corner under the cornice (x -182, y 7.75-9.1).
+- Walking out from the cornice slope leaves the game in its landing state.
+- `stuck_cancel` at the inner corner at the slope top without LB.
+- Fall / landing pose swaps during transfers.
+- Web zip: landing past a side edge, late pose, sideways facing after the landing, about 1 m camera lag.
+- Air entry at a shallow angle; ground to flush wall wrap.
+- Polish: natural sprint turning, feet floating off the wall.
+
+D. Needs the owner: real pad (LB) and Parsec check, key map, Wisdoms merge, stale c38 copy, save slot 6 (made by an earlier test, left as is).
+
+E. Later features (docs/FEATURE_ROADMAP.md): settings and presets, obstacle detection, parkour / swing / combat on faces, distribution.
+
 # CURRENT POSITION (read this first) — 2026-12-10 (M21ew-r2, commit c6940bd and later docs)
 
 Details per step: `docs/CODEX_RESULT.md` (newest first). Branch `codex/v01c20-edi-value-provenance`, no main merge.
