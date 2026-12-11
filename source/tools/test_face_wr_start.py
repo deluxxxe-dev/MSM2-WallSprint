@@ -844,3 +844,5 @@ assert code.count('vy=%.2f", wuGh, unsigned(wuFl), wuBackN[0]') == 2
 print('M21ge-r1 PASS')
 assert 'event=top_from_side dir=%.3f,%.3f,%.3f' in code and 'if (d[1] > 0.5f && d[1] <= 0.7f && hs > 0.2f && std::fabs(gfEdgeN[1].load()) < 0.3f' in code
 print('M21gh PASS')
+assert 'action=set_back_undo n=%.3f,%.3f,%.3f' in code and 'geSbDoneMs.store(GetTickCount64());' in code and "!(geSbDoneMs.load() && nowMs - geSbDoneMs.load() < 1500)) { topTryMs = nowMs;" in code
+print('M21gi PASS')

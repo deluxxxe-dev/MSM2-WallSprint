@@ -1,3 +1,15 @@
+# M21gi - a failed set-back transfer goes back to the walked face (M21gh, M21ge-r1, M21gg runtime PASS)
+
+- Run 20261211-092600 (VERIFIED-RUNTIME, DLL with M21gh):
+  - bb.sh:
+    - `rearm_keep_point p=...,120.732 now=...,123.054`, then the pivot at z 120.205 and `pivot_ground_plane ground_h=1.328` (M21gg PASS).
+    - Billboard top `world_up_end ground_h=1.793 vy=-2.45` was kept as a top (M21ge-r1 PASS).
+  - cwall.sh:
+    - `top_from_side dir=-0.512,0.690,-0.512` (M21gh PASS), then world up, then `world_up_no_top ground_h=11.554 ... set_back_face ... vy=-7.98`. The hero had fallen 2 m in the up blend.
+    - The set-back transfer started 2.6 m off the chamfer face, below its bottom: `transfer_no_wall h=7.997 ... cancel_like_b`, street fall.
+- Change (one, M21gi): a no-wall within 1.5 s of a set-back transfer goes once onto the face walked on (edge point, old normal) and sets the no-top memory, so that edge is held (`action=set_back_undo`). top_retry is skipped there.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gi PASS.
+
 # M21gh - a rising edge with no side face in the probe is a top (M21gg runtime PASS, M21ge-r1)
 
 - Run 20261211-090303 (VERIFIED-RUNTIME, DLL with M21gf/M21gg):

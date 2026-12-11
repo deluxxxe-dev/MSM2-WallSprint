@@ -2175,6 +2175,7 @@ std::atomic<float> gfEdgeP[3]{},gfEdgeDir[3]{},gfEdgeN[3]{};std::atomic<bool> gf
 std::atomic<float> geNoTopP[3]{};std::atomic<std::uint64_t> geNoTopMs{0};
 // M21ga: parallel face behind a top edge (probe at the top wrap): point, normal, time.
 std::atomic<float> geSetBackP[3]{},geSetBackN[3]{};std::atomic<std::uint64_t> geSetBackMs{0};
+std::atomic<float> geSbOldP[3]{},geSbOldN[3]{};std::atomic<std::uint64_t> geSbDoneMs{0};
 // M21dx: the face and edge point of the last M21dw downward_side wrap, for the way back when it finds no wall.
 std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},geDsBackMs{0};std::atomic<std::uint64_t> geLedgeWrapMs{0};std::atomic<unsigned> geLedgeLogs{0};
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
@@ -3239,7 +3240,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // than 0.3 now tries the top (world up, same request as a top ledge wrap) once instead of the cancel.
         if (tms && nowMs - tms < 1000 && gfl != 0xFF && !wallSeen) {
           static std::uint64_t topTryMs = 0; const float ey = gfEdgeDir[1].load();
-          if (nowMs - geLedgeWrapMs.load() < 1500 && ey > 0.3f && ey <= 0.7f && nowMs - topTryMs > 3000 && !geTransfer.load()) { topTryMs = nowMs;
+          if (nowMs - geLedgeWrapMs.load() < 1500 && ey > 0.3f && ey <= 0.7f && nowMs - topTryMs > 3000 && !geTransfer.load() && !(geSbDoneMs.load() && nowMs - geSbDoneMs.load() < 1500)) { topTryMs = nowMs;
             for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(i == 1 ? 1.f : 0.f); }
             geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=top_retry dir_y=%.3f p=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), ey, gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()); }
@@ -3278,6 +3279,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           // the walk re-pin took the cornice wall -0.707,0,0.707 at y 11.1, just under its bottom edge; 328 ms later there
           // was no wall (h 4.165) and WS was cancelled like B. Before the cancel the M21en way back to the face the shallow
           // transfer came from (within 1 m of it, 2.5 m of the transfer point, once per 10 s) is tried.
+          // M21gi (run 20261211-092600 00:31:34.759-35.557, VERIFIED-RUNTIME): after top_from_side the up blend found no top
+          // (ground 11.554, vy -7.98: the hero fell 2 m in the blend) and the set-back transfer started 2.6 m off the
+          // billboard chamfer face, below its bottom: no wall (h 7.997), cancel like B. A no-wall within 1.5 s of a set-back
+          // transfer now goes once onto the face the hero walked on (edge point, old normal) and holds that edge (no-top
+          // memory), as the M21fy way back.
+          else if (geSbDoneMs.load() && nowMs - geSbDoneMs.load() < 1500) { geSbDoneMs.store(0);
+            for (int i = 0; i < 3; ++i) { geP[i].store(geSbOldP[i].load()); geN[i].store(geSbOldN[i].load()); geNoTopP[i].store(geSbOldP[i].load()); }
+            geNoTopMs.store(nowMs); gfNoTakeoff.store(true);
+            geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
+            msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=set_back_undo n=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), geSbOldN[0].load(), geSbOldN[1].load(), geSbOldN[2].load()); }
           else if (faceWayBack(p, nowMs, 1500)) {
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=way_back n=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), geFromN[0].load(), geFromN[1].load(), geFromN[2].load()); }
           else { wgiBTaps.fetch_add(1);
@@ -5474,6 +5485,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       if (wuSetBack) {
         for (int i = 0; i < 3; ++i) { geP[i].store(geSetBackP[i].load()); geN[i].store(wuBackN[i]); }
         geSetBackMs.store(0); gfNoTakeoff.store(true);
+        for (int i = 0; i < 3; ++i) { geSbOldP[i].store(gfEdgeP[i].load()); geSbOldN[i].store(wuBackN[i]); } geSbDoneMs.store(GetTickCount64());
         geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);
         msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=set_back_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f vy=%.2f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], geSetBackP[0].load(), geSetBackP[1].load(), geSetBackP[2].load(), vOk ? vy : 99.f);
         gbState = 2;
