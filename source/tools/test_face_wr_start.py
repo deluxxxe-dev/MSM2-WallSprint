@@ -934,3 +934,5 @@ assert 'event=overhang_push keep=%u' in code and 'if(keep) return raw;' in code
 print('M21hs PASS')
 assert 'event=top_opposed_side' in code and 'if (sb < 0 && par >= 3 && tdl > 0.2f)' in code
 print('M21ht PASS')
+assert 'event=level_face_walk' in code and 'event=pivot_start source=level_face' in code and 'std::fabs(n0[1])>0.95f' in code
+print('M21hu PASS')

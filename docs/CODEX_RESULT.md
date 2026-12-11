@@ -1,3 +1,16 @@
+# M21hu - travel direction on level faces (LB wrap off the cornice underside)
+
+DLL of commit d2e6cdd, run 20261211-212624. VERIFIED-RUNTIME unless noted.
+
+- Fourth LB+A run from the slope top (12:53:31-34.4): slope -> post face -> bevel -0.457,-0.764,0.456 -> underside 0,-1,0, then off the underside's left edge at x -189: `fall_kick started=0`,
+  walk-off release 0.30 s later, wrap request 0.64 s after the game's fall. The hero was 1 m lower by then: no wall (h 8.358), WS cancelled, street. Up to 19 deg per frame on the screen.
+- Cause (VERIFIED-STATIC + log `walk_age_s=0.96`): `faceBasis` has no up direction for a level face (|n.y| > 0.98), so `FaceWalkModel::observe` never records a walk there and `gfEdgeValid`
+  stays false. Every LB wrap off such a face was late. Over all logs 55 of 58 `fall_kick` lines have started=0 (other causes included).
+- Change: on a face with |n.y| > 0.95 the edge direction comes from the game's own steps (walk state, stick held, averaged, kept 0.3 s; log `level_face_walk`). `ledgeWrap` swings the hero off
+  such a face with the M21fs pivot round the last grounded point (log `pivot_start source=level_face`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime of M21ht, M21hu: not run yet.
+
 # M21ht - no top try at an inner corner that faces the walker; runtime of M21hr
 
 DLL of commit d2e6cdd, run 20261211-212624. VERIFIED-RUNTIME unless noted.

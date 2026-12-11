@@ -4144,6 +4144,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   { float mv=std::hypot(gfL.moveVel[0],gfL.moveVel[1],gfL.moveVel[2]);bool ok=gfL.pinned&&!gfL.faceAir&&gfL.moveDirT<0.3f&&mv>1.f&&std::isfinite(mv);
     if(ok){float d[3]={gfL.moveDir[0],gfL.moveDir[1],gfL.moveDir[2]};float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];for(int i=0;i<3;++i)d[i]-=dn*n0[i];
       float l=std::hypot(d[0],d[1],d[2]);if(l>0.5f){for(int i=0;i<3;++i){gfEdgeP[i].store(q[i]);gfEdgeDir[i].store(d[i]/l);gfEdgeN[i].store(n0[i]);gfLastWalk.dir[i]=d[i]/l;}gfLastWalk.speed=mv;gfLastWalk.t=qpcSec(now);}else ok=false;}
+    // M21hu (run 20261211-212624 12:53:33.515-34.419, VERIFIED-RUNTIME): the walk model measures against the face's up direction. A level
+    // face (cornice underside 0,-1,0) has none, so no walk was ever recorded there: at its edge the LB wrap found no direction (`fall_kick
+    // started=0`), started 0.64 s late after a 1 m fall, found no wall and WS was cancelled. On a level face the travel now comes
+    // from the game's own steps (walk state, stick held, averaged over about 4 frames, kept for 0.3 s like the model's).
+    if(!ok&&gfL.pinned&&!gfL.faceAir&&std::fabs(n0[1])>0.95f){ static float lv[3]{}; static double lt=-1; const double tn=qpcSec(now);
+      if(gfL.walkFrame.gameValid&&gfL.frameDt>0.002f&&gHeroClassStateRva.load()==0xB4519A0&&gfMoveMag()>0.25f){ const float* g=gfL.walkFrame.gameStep; const float gn=g[0]*n0[0]+g[1]*n0[1]+g[2]*n0[2];
+        const float k=tn-lt>0.2?1.f:0.25f; for(int i=0;i<3;++i)lv[i]+=k*((g[i]-gn*n0[i])/gfL.frameDt-lv[i]); lt=tn; }
+      const float l=std::hypot(lv[0],lv[1],lv[2]); static std::atomic<unsigned> lvLogs{0}; static double lvLog=0;
+      if(lt>=0&&tn>=lt&&tn-lt<0.3&&l>1.f&&l<12.f){ ok=true; for(int i=0;i<3;++i){gfEdgeP[i].store(q[i]);gfEdgeDir[i].store(lv[i]/l);gfEdgeN[i].store(n0[i]);gfLastWalk.dir[i]=lv[i]/l;} gfLastWalk.speed=l; gfLastWalk.t=lt;
+        if(tn-lvLog>2&&lvLogs.fetch_add(1)<20){lvLog=tn;msm2::writeLog("WS_FACE_EDGE_WRAP event=level_face_walk dir=%.3f,%.3f,%.3f speed=%.2f",lv[0]/l,lv[1]/l,lv[2]/l,l);} } }
     gfEdgeValid.store(ok,std::memory_order_relaxed); }
   gfFaceAirNow.store(gfL.faceAir,std::memory_order_relaxed);
   gfAir.store(!gfL.pinned || gfL.faceAir,std::memory_order_relaxed);
@@ -4956,6 +4966,19 @@ bool ledgeWrap(std::uintptr_t requested) {
       wrapTraceArm(no);
       camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f camera_turn_ms=2000 grounded_age_s=%.3f overshoot=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, gAge, ov, back); } }
+  // M21hu: the same pivot as M21fs (walk-off path) for a wrap off a level face, round the last grounded point (0.4 m off and 0.5 m up the new face).
+  if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f && std::fabs(gfEdgeN[1].load()) > 0.95f) {
+    const float q[3] = {gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()}, no[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
+    const float e[3] = {no[1] * d[2] - no[2] * d[1], no[2] * d[0] - no[0] * d[2], no[0] * d[1] - no[1] * d[0]}; const float el = std::hypot(e[0], e[1], e[2]);
+    float so = 0.f, back = 0.f; for (int i = 0; i < 3; ++i) so += (q[i] - gfP0[i].load()) * no[i]; so = std::fmin(0.6f, std::fmax(0.f, std::isfinite(so) ? so : 0.f));
+    const double gAge = qpcSec(qpcNow()) - geGroundedT.load();
+    if (gAge >= 0.0 && gAge < 1.0) for (int i = 0; i < 3; ++i) back += (q[i] - geGroundedP[i].load()) * d[i];
+    if (!(back > 0.05f && back < 3.f)) back = 0.f;
+    if (el > 0.3f && std::isfinite(el)) {
+      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i] - back * d[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + 0.4f * d[i] - 0.5f * no[i]); }
+      gePivot.so = 0.4f; gePivot.so0 = so; gePivot.back = back; gePivot.lift = 0.5f; gePivot.v = 0.f; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      wrapTraceArm(no); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);
+      msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start source=level_face k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, back); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
   if (!geTransfer.exchange(true)) { geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
   if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_request state=0x%llx p=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",

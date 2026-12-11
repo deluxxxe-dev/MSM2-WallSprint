@@ -1,7 +1,7 @@
-# OPEN ITEMS (complete list, 2026-12-11, M21ht) - requested by the owner
+# OPEN ITEMS (complete list, 2026-12-11, M21hu) - requested by the owner
 
 A. Changed, in-game check pending:
-- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside while walking; M21ht no top try at an inner corner.
+- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside while walking; M21ht no top try at an inner corner; M21hu LB wrap off a level face (underside).
 - M21hi ground wrap off a lip with no wall.
 - M21hh faster landing re-pin from a leaning face; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge.
 
