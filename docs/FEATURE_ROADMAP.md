@@ -320,3 +320,6 @@ The roadmap is a reminder of the intended end-state, not permission to skip the 
   the camera only leans on a short one and follows fully after 0.6 s on it (`include/msm2/cam_step.hpp`, settings CAMERA_STEP_SMOOTH / CAMERA_STEP_HOLD_MS / CAMERA_TURN_DEG_PER_SEC).
 - WS on/off switch: default ON. OFF = plain vanilla behaviour, no WS of any kind until it is switched on again. Trigger: a rarely used button pressed several times in a short time, so
   it cannot fire by accident. An active face hold ends like B when it is switched off.
+- Part E additions and order (owner, 2026-12-11 23:22): stable web swing and web wings while the gravity is changed are part of E. Inside E the movement features come first:
+  1. web swing under face gravity, 2. web wings under face gravity, 3. parkour on faces (obstacles, mounts, vaults), then the rest (combat on faces, ModSettings menu, distribution).
+  The order of the other open items (A-C) does not change.
