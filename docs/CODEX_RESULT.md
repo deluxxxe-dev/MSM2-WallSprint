@@ -1,3 +1,15 @@
+# M21gk - the air dodge counts as B (M21gj runtime PASS)
+
+- Run 20261211-102253 01:28:18-54 (VERIFIED-RUNTIME, DLL with M21gj, nolbu.sh; LB was released late, so the underside -> front wrap ran with LB):
+  - Without LB, W up the billboard front (0,0,1) to its top edge: `skipped reason=lb_not_held`, then the face fall along -z.
+  - After 3.1 m: `FACE_FALL event=land reason=contact` on the building wall behind (z 116.2, same normal). WS went on: W climbed it to y 108.
+  - S then walked down to the billboard top corner, where ALT gave `cancel_by_B` (on the face).
+- Run 20261211-103015 01:34:57-36:30 (VERIFIED-RUNTIME, DLL with M21gj, nolbu2.sh): LB+W onto the underside, LB up 0.5 s later, W off its outer edge.
+  - `down_face_push lb=0 ... action=face_fall` repeated with no cancel; the hero fell along the face gravity (+y) from y 8.3 to 470 (M21gj PASS).
+  - The ALT in that fall: 0xB44E0B0 -> 0xB44BC00 -> 0xB44E0B0 (HYPOTHESIS: air dodge). It was not taken as B.
+- Change (one, M21gk): entry into 0xB44BC00 during a face hold counts as a B tap, like the roll 0xB451430 (M21ao).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gk PASS (M21ao assert updated).
+
 # M21gj - no-LB edge: the hero steps off and falls along the face gravity (owner spec 2026-12-11)
 
 - Owner spec:

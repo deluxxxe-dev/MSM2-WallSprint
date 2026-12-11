@@ -338,7 +338,7 @@ assert 'gbEnd("wrap_world_up", now, true);' in code
 assert "} else if (t >= 1.f) {\n        bool gePivotEndedNow = false;\n        if (gePivot.on.exchange(false))" in code and "\n        gbState = 2; gbStart = now;" in code   # M21ap: pivot end logged first
 print("PASS: M21an an LB wrap onto a world-up face ends the hold after the up blend")
 # M21ao: the game's dodge (roll state 0xB451430) during a face hold counts as a B tap (keyboard dodge included).
-assert 'if (nr == 0xB451430 && br != 0xB451430 && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {' in code
+assert 'if ((nr == 0xB451430 || nr == 0xB44BC00) && br != nr && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {' in code
 assert 'wgiBTaps.fetch_add(1); static std::atomic<unsigned> dcLogs{0};' in code
 assert ini.getint('WallSprint','WALLSPRINT_WS_DODGE_CANCEL')==1
 assert 'L"WALLSPRINT_WS_DODGE_CANCEL",0,' in (root/'src/msm2/telemetry.cpp').read_text()
@@ -848,3 +848,5 @@ assert 'action=set_back_undo n=%.3f,%.3f,%.3f' in code and 'geSbDoneMs.store(Get
 print('M21gi PASS')
 assert 'event=down_face_push lb=0 up=%.3f,%.3f,%.3f game_push_u=%.4f action=face_fall' in code and 'action=cancel_like_b",up[0],up[1],up[2],along); }' not in code
 print('M21gj PASS')
+assert 'if ((nr == 0xB451430 || nr == 0xB44BC00) && br != nr && ws::drive::wsDodgeCancel' in code
+print('M21gk PASS')
