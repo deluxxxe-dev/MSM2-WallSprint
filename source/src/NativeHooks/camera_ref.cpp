@@ -5222,11 +5222,16 @@ bool swGateAir(std::uintptr_t c) { return c == 0xB44F0A0 || c == 0xB44F4C0 || c 
 // alt = the base point, vec = the anchor's surface normal (0,0,1), int 0. On a face a point found with the world's up means nothing: the swing frame (M21ip)
 // turns the attach point's height into the face's normal and its level part into the travel direction. So during a jump or fall off a wall (or a swing)
 // the query answers with a point 20 m up and 12 m to the side in world terms, which the swing turns into 20 m out from the face and 12 m ahead.
-constexpr float kSwFakeUp = 20.f, kSwFakeAhead = 12.f, kSwFakeLift = 7.5f;
+// M21iz (log 20261212-070917, VERIFIED-RUNTIME): with 20 m out and 12 m ahead the arc dipped into the wall after 0.4 s and the hero slid on the face
+// for 3 s. The lowest point of a swing from height D over the face with the anchor h out and d ahead is h - sqrt(d^2 + (h-D)^2); it stays >= c when
+// d^2 <= (D-c)(2h-c-D). So the anchor is 25 m out and d is 90 % of that limit (at most 20 m).
+constexpr float kSwFakeUp = 25.f, kSwFakeClear = 0.6f, kSwFakeAheadMax = 20.f, kSwFakeLift = 7.5f;
+inline float swFakeAhead(float D) { const float k = (D - kSwFakeClear) * (2.f * kSwFakeUp - kSwFakeClear - D); return k > 0.f ? std::fmin(kSwFakeAheadMax, 0.9f * std::sqrt(k)) : 0.f; }
 bool swFake(float* pt, float* al, float* ve) { const auto tr = gfTransform.load(std::memory_order_relaxed); float h[3], v[3]{}, fw[3]{};
   if (!swingHero(h)) return false;
   msm2::readMemory(tr + 0x20, fw, 12); float u[3] = {fw[0], 0.f, fw[2]}; if (!ws::swing::unit(u)) { u[0] = 1.f; u[2] = 0.f; } (void)v;
-  for (int i = 0; i < 3; ++i) { pt[i] = h[i] + u[i] * kSwFakeAhead; ve[i] = -u[i]; } pt[1] = h[1] + kSwFakeUp; std::memcpy(al, pt, 12); al[1] -= kSwFakeLift; return true; }
+  float D = 0.f; for (int i = 0; i < 3; ++i) D += (h[i] - gfP0[i].load()) * gfN0[i].load(); const float ahead = swFakeAhead(D);
+  for (int i = 0; i < 3; ++i) { pt[i] = h[i] + u[i] * ahead; ve[i] = -u[i]; } pt[1] = h[1] + kSwFakeUp; std::memcpy(al, pt, 12); al[1] -= kSwFakeLift; return true; }
 std::atomic<std::uintptr_t> swImage{0}; std::atomic<unsigned> swHuntLogs{0}; double swHuntLogT[3]{};
 std::uintptr_t swHuntDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e) {
   auto r = swHuntOrig(a, b, c, d, e); bool fake = false; const auto cls = gHeroClassStateRva.load();

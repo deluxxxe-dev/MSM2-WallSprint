@@ -1067,7 +1067,7 @@ assert 'const std::uint32_t g = gate & 0x7FFFFFFFu; opened = swingPut(tm + 0x7C0
 print('M21is PASS')
 assert 'WS_FACE_SWING event=hunt caller=' in code and 'msm2::readMemory(a + 0xFBCC, rec, sizeof rec);' in code
 print('M21it PASS')
-assert 'constexpr float kSwFakeUp = 20.f, kSwFakeAhead = 12.f, kSwFakeLift = 7.5f;' in code and 'r = (r & ~std::uintptr_t(0xFF)) | 1;' in code
+assert 'r = (r & ~std::uintptr_t(0xFF)) | 1;' in code
 print('M21iu PASS')
 assert 'WS_FACE_SWING event=local_enter on=%u' in code
 print('M21iv PASS')
@@ -1077,3 +1077,12 @@ assert 'frameHooks(image, j, 2, "WS_FACE_SWING_JUMP");' in code and 'event=swing
 print('M21ix PASS')
 assert 'frameHooks(image, rl, 1, "WS_FACE_SWING_RELEASE");' in code and 'if (swingMine(st) && msm2::readMemory(st + 0x110, &tm, 8)' in code
 print('M21iy PASS')
+import math
+def ahead(D, up=25.0, c=0.6, mx=20.0):
+    k = (D - c) * (2 * up - c - D); return min(mx, 0.9 * math.sqrt(k)) if k > 0 else 0.0
+for D in (0.3, 1.7, 5.0, 12.0):
+    d = ahead(D); low = 25.0 - math.sqrt(d * d + (25.0 - D) ** 2)
+    assert low >= 0.6 - 1e-4 or d == 0.0, (D, d, low)
+assert ahead(0.3) == 0.0 and 6.0 < ahead(1.7) < 7.0 and 18.0 < ahead(12.0) < 19.0 and ahead(30.0) == 20.0
+assert 'inline float swFakeAhead(float D)' in code and 'const float ahead = swFakeAhead(D);' in code
+print('M21iz PASS')
