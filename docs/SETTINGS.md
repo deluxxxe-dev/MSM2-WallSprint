@@ -19,7 +19,10 @@ so the values can be changed while the game runs (VERIFIED-RUNTIME 2026-12-11, l
 | CAMERA_CLEAR_VIEW | 1 | 1 = the view turns a little when a wall stands between the hero and the camera; 0 = off (new, runtime check pending) |
 | CAMERA_AUTOCENTER | 0 | 1 = vanilla auto-centering of the wall run camera |
 | FACE_ZIP_SPEED | 18 | speed of the web zip along a face (m/s) |
-| FACE_PARKOUR / FACE_SWING | 1 | the game's own parkour / web swing runs untouched on a face (new, runtime check pending) |
+| FACE_PARKOUR | 1 | the game's own climb over an obstacle on a face, with the face's ledge data and facing (VERIFIED-RUNTIME on a wall) |
+| FACE_SWING | 1 | the game's web swing in the face's frame (hooks on; a swing does not start on a wall yet) |
+| FACE_WINGS | 1 | the game's web wings in the face's frame (glides on a wall; no landing on the face yet) |
+| CAMERA_KEEP_FOLLOW | 1 | the camera's follow point may not run away from the hero at a surface change (0.35 m along the normal, 1 m along the face, 4 m/s) |
 | SURFACE_RAYS | 1 | look-ahead with the game's own collision queries; start only |
 | WS_SWITCH_PAD_BUTTON | DPAD_UP | pad button of the on/off switch: DPAD_UP DPAD_DOWN DPAD_LEFT DPAD_RIGHT L3 R3 VIEW MENU NONE (real pad check pending; what D-pad Up does in the game is not confirmed) |
 | WS_SWITCH_KEY | F7 | key of the switch: F1-F24, A-Z, 0-9 or NONE (VERIFIED-RUNTIME with F7) |

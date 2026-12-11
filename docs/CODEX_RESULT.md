@@ -1,3 +1,30 @@
+## 2026-12-12 morning: M21ii ... M21iq
+
+Numbers are degrees per drawn frame on the screen, taken from outside the game at about 1 kHz (VERIFIED-RUNTIME unless noted).
+
+### Edge pivot and landing
+- M21ii / M21ij: no step back of the hero and no camera jump when an edge pivot starts. The game's camera blender is called with `force=1` very often at distance 0; only a forced call with a real distance is a jump.
+- M21il (DLL `7b315ab`, log 20261212-024743): a landing on an underside glides (`underside_glide`), at most 0.03 m per frame (was 0.51 m in one frame).
+
+### Parkour over an obstacle on a face
+- M21ik, M21ik-r1: the mod finds the step with rays and asks the game for its own climb; ledge data and ledge frame are replaced with the face's. The request is queued, the state starts about 45 ms later, so the data stays armed until then.
+- M21im (DLL `7de9df0`, log 20261212-023748): the game flattened the hero's facing to the world's level plane and he left the climb sideways. The facing is replaced in 0x351DC70 while the mod's climb runs (`WS_FACE_VAULT event=facing`). Seen: the hero runs straight on up the wall.
+- M21in, M21io (DLL `560fb3c`, log 20261212-030753): the camera's follow point ran up to 1.37 m ahead and came back in one frame. Its distance and speed are limited now (`WS_CAMERA_FOLLOW event=limited`). Climb over the 1.3 m step: 1.13 per frame (was 4.77).
+- Post corner, same DLL (log 20261212-031533): the three frames of 4 degrees are gone.
+
+### Left on these routes
+- The hero is pushed out by 0.2-0.4 m two or three times at the post corner (n -0.63,-0.46,0.63); single frames up to 4.2 degrees.
+- Recess beside the post: the game pulls the camera to 0.85 m; single frames up to 4.8 degrees.
+
+### Web swing and web wings on a face (part E)
+- Keyboard (VERIFIED-RUNTIME): swing = Shift held in the air; Space held in the air is the web zip; web wings = F in the air.
+- M21ip (DLL `c2ecf92`): the game's swing runs in a frame turned so that the face's normal is its up. Two of its nine functions start with a VEX instruction that MinHook cannot decode; all nine stayed off (all-or-nothing install, VERIFIED-RUNTIME).
+- M21ip-r1 (DLL `9eef99c`): own 8-byte trampoline for that start (`include/msm2/vex_hook.hpp`, unit tested). All nine hooks on (VERIFIED-RUNTIME).
+- Swing on a wall: does not start (VERIFIED-RUNTIME, logs 20261212-034816 / 041716). M21ir log: the ground height check passes (1.7-8.7 m), but the swing point search is not even asked; one of three early gates in 0x111BF60 is closed. The next build logs the three gates.
+- M21iq / M21iq-r1 (DLL `0486354`, log 20261212-041716): web wings start on a wall and glide along it (first glide on a face, VERIFIED-RUNTIME). MinHook refused the input step 0x14430B0 (status 8); the inputs are turned before 0x1444F60, its only following call.
+- Left: the glide does not land on the face. It is held 0.05 m off it and its speed into the face grew to 9.5 m/s (M21iq-r2 removes that part; built, not run). Its landing checks read velocity and ground data in world terms (VERIFIED-STATIC, 0x1439CB0, 0x143F9C0).
+- M21iq-r2: a glide in the face air is no longer ended and restarted by the native move tracking.
+
 ## 2026-12-11 night (2): M21hu-r1 ... M21ib
 
 Built and checked in the game with DLL `b6fec33` (log 20261211-225031) unless noted:

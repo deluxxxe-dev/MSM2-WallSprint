@@ -1061,4 +1061,5 @@ subprocess.run([str(root/'build/vex_hook_tests')],check=True)
 assert 'wingInstall(image, imageSize);' in code and 'ws::settings::faceWings.load(std::memory_order_relaxed) ? 3 : 0' in code and '!= 0x1443DBB) return wiSendOrig(st, step, way, x);' in code and 'wingTurn(st, true); w.ticking.store(true);' in code and 'w.ticking.store(false); wingTurn(st, false); return r; }' in code and '{0x1444F60, "c518b3f0' in code and 'return wiInputOrig(st, dt); }' in code
 print('M21iq PASS')
 assert 'swCheckInstall(image, imageSize);' in code and 'WS_FACE_SWING event=check ret=%u hunt=%d ground_h=%.2f' in code and 'frameHooks(image, h, 2, "WS_FACE_SWING_CHECK")' in code
+assert 'gate_7c0=%d gate_68=%d gate_803=%u' in code and 'if (!toGame && w.cut && k < 2)' in code and 'nativeMoveKind(gHeroClassStateRva.load())==nativeMove.kind' in code
 print('M21ir PASS')

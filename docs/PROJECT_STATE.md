@@ -1,15 +1,17 @@
-# OPEN ITEMS (complete list, 2026-12-12, M21ih)
+# OPEN ITEMS (complete list, 2026-12-12, M21ir)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
-- M21hh faster landing re-pin; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge; M21ia the game's parkour and swing on a face.
-- M21ig (anchor end, edge_known, camera check), M21ih (step camera target), M21if (parkour probe, log only).
+- M21hh faster landing re-pin; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge.
+- M21ig (anchor end, edge_known, camera check), M21ih (step camera target), M21ij (camera at a pivot start), M21iq-r2 (wings velocity into the face), LB step over the billboard with M21io.
 
 B. Changed earlier, the original situation has not come up again:
 - M21gr, M21gi, M21fe, M21gb, M21fw, M21dh, M21gu, M21gz-r1, M21ez, M21fa, M21fk, M21fm, M21fh (total cap), M21hc (35 deg billboard).
 
 C. Known problems without a fix:
-- One camera frame of 4.31 deg at the first transfer of the billboard step.
+- Post corner (n -0.63,-0.46,0.63): the hero is pushed out by 0.2-0.4 m two or three times; single camera frames up to 4.2 deg.
+- Recess beside the post: the game pulls the camera to 0.85 m; single frames up to 4.8 deg.
+- Height jumps of about 0.3 m over a rim on an underside.
 - Inner corner at the top: 2.5-2.8 deg in single frames.
 - Fall / landing pose swaps during transfers.
 - Web zip: late pose, sideways facing after the landing, about 1 m camera lag.
@@ -18,7 +20,11 @@ C. Known problems without a fix:
 
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
-E. Later features, movement first: web swing and web wings under face gravity, parkour on faces as on the ground (required for the final build; order free), then combat, settings menu, distribution.
+E. Later features, movement first:
+- Parkour on faces: the climb over an obstacle works on a wall (M21ik-M21io); other parkour moves not checked.
+- Web swing on a face: hooks work, the swing does not start (a gate in 0x111BF60; M21ir logs it).
+- Web wings on a face: glide works, no landing on the face yet.
+- Then combat, settings menu, distribution.
 
 # CURRENT POSITION (read this first) — 2026-12-10 (M21ew-r2, commit c6940bd and later docs)
 
