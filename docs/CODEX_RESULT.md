@@ -1,3 +1,22 @@
+# M21hp - no way back after a walk-off; M21hq - step back from a rim; runtime of M21hk, M21hl, M21hj
+
+DLL of commit 3824f0b. VERIFIED-RUNTIME unless noted.
+
+- Corners at y 43-44: LB walk 0.89 / 1.55 / 0.99, LB sprint back 2.87 / 1.47 / 1.44 deg per frame. The 2.87 is at the start of the run with the camera 1 m away.
+- M21hk PASS: the sprint pivot ended 0.23-0.32 m off the wall and glided on; the 2.8 deg swing after the last corner is gone.
+- M21hl: no two-frame slow-down at the pivot ends of this sprint (max step 1.47 / 1.44).
+- M21ho: `WS_FACE_IDLE_ANCHOR` held twice at a normal stop (0.10-0.12 m); the stop stays smooth (0.126, 0.047, 0.036, 0.026, 0.012 m per frame). The slope corner itself not run yet.
+- M21hj fired (11:14:29.684 `walk_off_face_fall`), but 0.37 s later the no-ground fall took the way back all the same and the hero swapped fall / landing on the edge.
+  M21hp: a transfer that ended as a walk-off gets no way back any more.
+- M21hq (11:19:28-31.938): the hero stopped on the very end of the cap (half of the capsule past it, game ground 5.7 m away, flag 2): fall / landing swaps for 1.5 s, hang way
+  back, no wall, WS cancelled. Change: neutral stick, 0.6 s in fall / landing without moving 0.2 m, flag 2 and no ground within 0.75 m -> glide back 0.3-1 m to the
+  place he walked on before (`rim_step_back`, two tries per 10 s).
+- Standing on a raised strip the position alternates by 0.17 m along the normal inside a frame (game down, MOD back). Not visible: the hero on the screen moves < 2 px in 25 captures.
+- Test tooling: keys went into the Windows search panel when it was in front (20:29-20:31). The key sender now sends nothing unless the game window is in front.
+- M21hm, M21hn, M21hi, M21hh: not triggered in these runs.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (two older assertions updated).
+- Runtime of M21hp, M21hq: not run yet.
+
 # M21hl - no slow-down at the pivot end; M21hm - next edge right after an inner corner; M21hn - short step over a ridge; M21ho - idle hero stays in place
 
 DLL of commit 1782acd. VERIFIED-RUNTIME unless noted.

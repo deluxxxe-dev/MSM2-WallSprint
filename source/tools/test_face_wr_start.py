@@ -421,7 +421,7 @@ assert 'if(early && !wallSeen) { wgiBTaps.fetch_add(1);' in code
 assert 'early ? "cap_wall_seen":"edge"' in code
 print("M21bd PASS")
 # M21be: the wrap pivot is pulled back to the last grounded position on the old face
-assert 'if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); for(int i=0;i<3;++i) geGroundedN[i].store(n0[i]); }' in code
+assert 'if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); for(int i=0;i<3;++i) geGroundedN[i].store(n0[i]); trailStep(current,n0); }' in code
 assert 'if (ov > 0.05f && ov < 3.0f && std::isfinite(ov)) back = ov;' in code
 assert 'grounded_age_s=%.3f overshoot=%.3f back=%.3f' in code
 print("M21be PASS")
@@ -902,7 +902,7 @@ assert 'event=repin_glide' in code and 'ggCamQpc.store(ggQpc.load())' in code an
 print('M21hc PASS')
 assert 'why = "wall_ahead"' in code and 'why = "pushed_back"' in code and 'decision=inner_corner' in code and 'wf < -0.7f' in code
 print('M21hd PASS')
-assert 'return walkedJustNow() && d < -0.1f;' in code and '&&!walkedOverRidge(hp)&&faceWayBack(hp,ms,3000)' in code
+assert 'return walkedJustNow() && d < -0.1f;' in code and '&&!walkedOverRidge(hp)&&geWalkedOffTr.load()!=geTransferMs.load()&&faceWayBack(hp,ms,3000)' in code
 print('M21he PASS')
 assert 'const bool corner = back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);' in code and 'const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;' in code
 print('M21hf PASS')
@@ -924,3 +924,7 @@ assert code.count('walkedJustNow()') == 3 and 'age < 0.5 && gfLastWalk.speed > 0
 print('M21hn PASS')
 assert 'gHeroClassStateRva.load() != 0xB4595E0 || gfMoveMag() > 0.1f' in code and 'WS_FACE_IDLE_ANCHOR event=held' in code and 'constexpr float kIdleMax = 0.1f' in code
 print('M21ho PASS')
+assert 'geWalkedOffTr.store(tms);' in code and code.count('geWalkedOffTr') == 3
+print('M21hp PASS')
+assert 'trailStep(current,n0); }' in code and 'event=rim_step_back' in code and 'ms - since < 600' in code and code.count('rimStepBack();') == 1
+print('M21hq PASS')

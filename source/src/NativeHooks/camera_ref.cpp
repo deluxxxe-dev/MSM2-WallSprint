@@ -2923,8 +2923,41 @@ bool walkedOverRidge(const float* hp) {   // M21he-r1
   float d = 0.f; for (int i = 0; i < 3; ++i) d += (hp[i] - geFromP[i].load()) * geFromN[i].load();
   return walkedJustNow() && d < -0.1f;
 }
+// M21hp (run 20261211-201150 11:14:29.684-34.9, VERIFIED-RUNTIME): M21hj let the hero walk off the leaning top (`walk_off_face_fall`); 0.37 s
+// later the no-ground fall took the way back all the same (stick up for more than 0.5 s by then, the hero in front of the former
+// plane) and he swapped fall / landing on the edge. A transfer that ended as a walk-off gets no way back any more.
+std::atomic<std::uint64_t> geWalkedOffTr{0};
+// M21hq (run 20261211-201707 11:19:28-31.938, VERIFIED-RUNTIME): a hero who stopped on the very end of a face (half of the capsule past it,
+// game ground 5.7 m away, flag 2) swapped fall / landing on the rim until the hang way back, which found no wall: WS cancelled. With a
+// neutral stick and 0.6 s in fall / landing without moving 0.2 m he now steps back 0.3-1 m to the place he walked on before
+// (M21gu glide, 0.25 s, same two tries per 10 s). The last walked places are kept every 0.1 m.
+struct GeTrail { float p[3]{}, n[3]{}; } geTrail[16]; unsigned geTrailN = 0;
+void trailStep(const float* p, const float* n) {
+  const std::uintptr_t c = gHeroClassStateRva.load(); if (c != 0xB4519A0 && c != 0xB4595E0) return;
+  if (geTrailN) { const GeTrail& l = geTrail[(geTrailN - 1) % 16]; if (std::hypot(p[0] - l.p[0], p[1] - l.p[1], p[2] - l.p[2]) < 0.1f) return; }
+  GeTrail& t = geTrail[geTrailN++ % 16]; std::memcpy(t.p, p, 12); std::memcpy(t.n, n, 12);
+}
+void rimStepBack() {
+  static std::uint64_t since = 0, win = 0; static unsigned tries = 0; static float at[3]{}; static std::atomic<unsigned> logs{0};
+  const std::uintptr_t c = gHeroClassStateRva.load(), htr = gfTransform.load(); const std::uint64_t ms = GetTickCount64(); float hp[3]{};
+  if ((c != 0xB44E0B0 && c != 0xB459DD0) || gfMoveMag() > 0.3f || geTransfer.load() || rgQpc.load() || ggQpc.load() || gePivot.on.load() || killed.load() || !gfOn.load() || gbAddr <= 0x5F4
+      || !htr || !msm2::readMemory(htr + 0x30, hp, 12) || !std::isfinite(hp[0] + hp[1] + hp[2])) { since = 0; return; }
+  if (!since || std::hypot(hp[0] - at[0], hp[1] - at[1], hp[2] - at[2]) > 0.2f) { since = ms; std::memcpy(at, hp, 12); return; }
+  if (ms - since < 600 || !gfPinnedNow.load() || gfFaceAirNow.load()) return;
+  float gh = -1.f; std::uint8_t gfl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
+  if (gfl != 2 || (std::isfinite(gh) && gh <= 0.75f)) return;
+  if (ms - win > 10000) { win = ms; tries = 0; } if (tries >= 2) return;
+  for (unsigned k = 0; k < 16 && k < geTrailN; ++k) { const GeTrail& t = geTrail[(geTrailN - 1 - k) % 16];
+    const float d = std::hypot(hp[0] - t.p[0], hp[1] - t.p[1], hp[2] - t.p[2]);
+    if (d > 1.f) break;
+    if (d < 0.3f || t.n[0] * gfN0[0].load() + t.n[1] * gfN0[1].load() + t.n[2] * gfN0[2].load() < 0.99f) continue;
+    ++tries; since = 0; for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = t.p[i]; } rgQpc.store(qpcNow(), std::memory_order_release);
+    if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_FALL event=rim_step_back dist=%.3f try=%u ground_h=%.3f p=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f", d, tries, gh, hp[0], hp[1], hp[2], t.p[0], t.p[1], t.p[2]);
+    return; }
+}
 bool ledgeWrap(std::uintptr_t requested); extern std::uintptr_t wrRequestImage;
 void fallWrapKick(){
+  rimStepBack();   // M21hq
   static std::uint64_t kickMs=0; static std::atomic<unsigned> kickLogs{0};
   // M21ee (run 20261209-232120 14:23:36.4-47.3, VERIFIED-RUNTIME): after an M21dy face fall the pinned hero slid down the
   // old plane to the street (y 1.603, z 119.19) and stayed 11 s in the game's fall with its ground 3.4 m away along the
@@ -2943,7 +2976,7 @@ void fallWrapKick(){
     // lost). In all three the stick was held and he was 0.29-0.32 m behind the former plane. The way backs that worked had a
     // neutral stick. While walking and behind the former plane, the walk-off detector starts the face fall instead.
     if(fallNow&&gfl==2&&(!std::isfinite(gh)||gh>0.75f)){const std::uintptr_t htr=gfTransform.load();float hp[3]{};
-      if(htr&&msm2::readMemory(htr+0x30,hp,12)&&std::isfinite(hp[0]+hp[1]+hp[2])&&!walkedOverRidge(hp)&&faceWayBack(hp,ms,3000)){stillSince=0;static std::atomic<unsigned> wbLogs{0};
+      if(htr&&msm2::readMemory(htr+0x30,hp,12)&&std::isfinite(hp[0]+hp[1]+hp[2])&&!walkedOverRidge(hp)&&geWalkedOffTr.load()!=geTransferMs.load()&&faceWayBack(hp,ms,3000)){stillSince=0;static std::atomic<unsigned> wbLogs{0};
         if(wbLogs.fetch_add(1)<20)msm2::writeLog("WS_FACE_FALL event=no_ground_way_back n=%.3f,%.3f,%.3f since_transfer_ms=%llu ground_h=%.3f",geFromN[0].load(),geFromN[1].load(),geFromN[2].load(),(unsigned long long)(ms-geTransferMs.load()),gh);}}
     { static std::uint64_t lostSince=0, rgWin=0; static unsigned rgTries=0; static std::atomic<unsigned> rgLogs{0}; const auto htr=gfTransform.load(); float hp[3]{};
       const bool lost=fallNow&&gfl==2&&gh>100.f&&sp<0.5f&&gfMoveMag()<0.3f&&!geTransfer.load()&&!rgQpc.load();
@@ -3468,7 +3501,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           // 20 deg steeper top strip, the hero walked past its end during the blend and WS was cancelled like B. The M21gf way back
           // has never fired in any log: at the first frame of a hold the pinned flag is not set yet. It no longer needs that flag
           // here; with the stick held the hero has walked off the face and falls along the face gravity instead (M21dy rule).
-          else if (nowMs - geLedgeWrapMs.load() >= 1500 && walkedJustNow()) { static std::atomic<unsigned> hjLogs{0};
+          else if (nowMs - geLedgeWrapMs.load() >= 1500 && walkedJustNow()) { static std::atomic<unsigned> hjLogs{0}; geWalkedOffTr.store(tms);
             if (hjLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=walk_off_face_fall", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); }
           else if (faceWayBack(p, nowMs, 1500, false)) {
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=way_back n=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), geFromN[0].load(), geFromN[1].load(), geFromN[2].load()); }
@@ -3666,7 +3699,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // after that has no wall: the wrap is cancelled like B (gravity back to world up over 1 s, the game falls normally).
   if((gfL.pinned || ggQpc.load()) && !gfL.faceAir && !sbBlendQpc.load() && gbAddr>0x5F4) {   // M21be grounded tracker; M21hm: also in the glide
     std::uint8_t gf=0xFF; msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);
-    if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); for(int i=0;i<3;++i) geGroundedN[i].store(n0[i]); }
+    if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); for(int i=0;i<3;++i) geGroundedN[i].store(n0[i]); trailStep(current,n0); }
     // M21bg (log 20261208-151502 06:18:24-32): the ground-wrap normal is the walk direction at the roof edge (HYPOTHESIS that
     // the wall is square to it) and the face pivot turns that guess; here it was ~16 deg off the real wall. Walking 8.7 m on,
     // the game kept the grounded hero on the real wall (x const) and the followed plane drifted 2.4 m away from him: REAPPROACH

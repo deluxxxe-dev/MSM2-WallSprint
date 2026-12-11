@@ -1,7 +1,8 @@
-# OPEN ITEMS (complete list, 2026-12-11, commit 1782acd) - requested by the owner
+# OPEN ITEMS (complete list, 2026-12-11, M21hq) - requested by the owner
 
 A. Changed, in-game check pending:
-- M21hi ground wrap off a lip with no wall; M21hj walk past the end of a leaning face; M21hk swing across the wall after a pivot.
+- M21hm next edge right after an inner corner; M21hn short step over a ridge; M21ho idle hero at the slope corner; M21hp walk-off without way back; M21hq step back from a rim.
+- M21hi ground wrap off a lip with no wall; M21hj walk past the end of a leaning face.
 - M21hh faster landing re-pin from a leaning face; M21hb-r1 graze on a roof edge; M21he-r1 no way back over a ridge.
 
 B. Changed earlier, the original situation has not come up again:
@@ -11,11 +12,9 @@ B. Changed earlier, the original situation has not come up again:
 C. Known problems without a fix:
 - Camera distance drops 4-5 m -> 1-2 m within two frames in narrow spots (also with a still hero; most likely the camera collision of the game).
 - Inner corner at the top: 2.5-2.8 deg in single frames.
-- LB sprint: 2.4-2.7 deg for two frames at the pivot end (the hero slows for two frames while the camera is 3 m away).
-- Position drift of 0.09-0.19 m on a face.
+- Position drift of 0.09-0.19 m on a face (M21ho limits it to 0.1 m in the idle).
 - LB+A along the post face stops at the corner under the cornice (x -182, y 7.75-9.1).
 - Walking out from the cornice slope leaves the game in its landing state.
-- `stuck_cancel` at the inner corner at the slope top without LB.
 - Fall / landing pose swaps during transfers.
 - Web zip: landing past a side edge, late pose, sideways facing after the landing, about 1 m camera lag.
 - Air entry at a shallow angle; ground to flush wall wrap.
