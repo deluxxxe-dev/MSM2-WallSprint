@@ -1,3 +1,23 @@
+# M21hg - no automatic edge jump during an LB wrap; M21hb-r1 - a graze on the roof edge is no landing
+
+Run 20261211-181634 (VERIFIED-RUNTIME, DLL of commit fe6807d):
+
+- M21hg. LB sprint over the upper corner, 09:22:50.709:
+  - The first auto jump request (0xB44F4C0) started the wrap and was refused. The hold ended for the transfer 2 ms later; the same request came again by the entry
+    callback, which has no jump refusal, and the game went into its jump.
+  - Camera sampler: hero y 44.09 -> 44.84 -> 43.36 within 0.6 s (the hop goes along the new wall, sideways for the camera), then the landing 0xB44FD00 held him
+    51.30-52.40 with W pressed. The same 0.75 m hop is in run 20261211-171755 08:19:42.
+  - Change: for 0.6 s after an LB edge wrap starts, 0xB44F0A0 / 0xB44F4C0 without a jump press is refused in all three callbacks (`reason=wrap_auto_jump`).
+- M21hb-r1. Walk past the leaning top (up 0.972,-0.236,0) without LB, 09:19:59.765:
+  - No fall through the building. At 09:20:00.013 a push of 0.08 m from the low roof edge counted as landing (`down_face_contact`), game ground 5.2 m away, flag 2.
+  - He swapped fall / landing for 6.6 s, then the hang cancel ended WS.
+  - Change: with flag 2 and the game ground > 1.5 m away the push is a graze, the fall goes on (`down_face_hit graze=1`).
+- Walk with LB over the three upper corners at y 44.4: 1.20 / 2.51 / 2.43 deg per frame. The hero step is even (0.08-0.12 m); the camera is only 1.5-2 m away in the 2 m nook.
+  At y 42 the same corners gave 1.27 / 1.56 / 1.38.
+- M21he-r1 and M21hf were not triggered in this run.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS (two older assertions updated to the new expressions).
+- Runtime of M21hg, M21hb-r1: not run yet.
+
 # M21he-r1 - no way back while walking over a ridge; M21hf - pivot with no overshoot
 
 - M21he-r1. Comparison of all logged `no_ground_way_back` uses (VERIFIED-RUNTIME logs):

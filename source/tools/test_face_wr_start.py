@@ -310,7 +310,7 @@ fa=code.split('bool faceAirActionRefuse(std::uintptr_t requested) {',1)[1].split
 assert 'requested - wrRequestImage != kLedgeStateRva' in fa and 'if (!air && !fall) return false;' in fa and 'ms - press > 600' in fa
 assert 'if (fromKb || !air) gfZipReq.fetch_add(1);' in fa and 'writeMemory' not in fa
 assert 'if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }' in code
-assert 'if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;' in code
+assert 'if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;' in code
 assert 'if (sp && !prevSpace) { kbJumpMs.store(GetTickCount64()); }' in code and 'GetAsyncKeyState(VK_SPACE)' in code
 assert 'impulse=true;source="facing";' in code
 print("PASS: M21ai face air jump press refuses the game's air action and zips along the face (pad/keyboard, facing fallback)")
@@ -896,7 +896,7 @@ assert 'event=plane_to_ground' in code and 'std::fabs(di) > 0.05f && std::fabs(d
 print('M21gz PASS')
 assert 'reason=lb_auto_traversal max_ms=400' in code and 'return ms - since.load() < 400; }' in code
 print('M21ha PASS')
-assert 'surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f)' in code and 'if(up[1]< -0.2f&&surfacePush>0.02f)' in code and 'event=far_cancel' in code
+assert 'surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f)' in code and 'if(up[1]< -0.2f&&surfacePush>0.02f&&!graze)' in code and 'graze=gfl==2&&std::isfinite(gh)&&gh>1.5f;' in code and 'event=far_cancel' in code
 print('M21hb PASS')
 assert 'event=repin_glide' in code and 'ggCamQpc.store(ggQpc.load())' in code and 'camGroundPoint(hp, 1.f - x * x * (3.f - 2.f * x), cq); return; }' in code
 print('M21hc PASS')
@@ -906,3 +906,5 @@ assert 'return gfMoveMag() > 0.5f && d < -0.1f;' in code and '&&!walkedOverRidge
 print('M21he PASS')
 assert 'const bool corner = back > 0.f || (gAge >= 0.0 && gAge < 0.1 && std::fabs(ov) <= 0.05f);' in code and 'const float out = corner ? 0.f : 0.3f, endSo = corner ? 0.1f : 0.4f;' in code
 print('M21hf PASS')
+assert code.count('if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || ')==3 and '!w || ms - w >= 600) return false;' in code
+print('M21hg PASS')

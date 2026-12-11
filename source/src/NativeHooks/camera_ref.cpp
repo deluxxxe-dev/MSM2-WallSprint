@@ -3158,7 +3158,14 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   // (game_step_u = game_step_y * up.y to 1e-5), so that share is taken off and the rest is a real push from a surface. On a
   // flat underside (0,-1,0) nothing is left and the rule works as before.
   const float worldDy=desired[1]-actual[1],surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f);
-  if(up[1]< -0.2f&&surfacePush>0.02f){ static std::atomic<unsigned> hbLogs{0};
+  // M21hb-r1 (run 20261211-181634 09:20:00.013-06.702, VERIFIED-RUNTIME): falling past the leaning top (up 0.972,-0.236,0) the hero
+  // grazed the low parapet on the roof side (push 0.08 m in one frame); that "landed" him on a plane with nothing under it
+  // (game ground 5.2 m away, flag 2), and he swapped fall / landing for 6.6 s until the hang cancel. While the game says air and
+  // its ground along the face gravity is still > 1.5 m away, such a push is a graze and the fall goes on.
+  bool graze=false; if(up[1]< -0.2f&&surfacePush>0.02f&&gbAddr>0x5F4){ float gh=-1.f; std::uint8_t gfl=0xFF;
+    msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1); graze=gfl==2&&std::isfinite(gh)&&gh>1.5f;
+    static std::atomic<unsigned> gzLogs{0}; if(gzLogs.fetch_add(1)<60)msm2::writeLog("WS_FACE_FALL event=down_face_hit graze=%d ground_h=%.3f flag=%u surface_push=%.4f t=%.3f plane_d=%.3f",int(graze),gh,unsigned(gfl),surfacePush,gfL.walkoff.elapsed,distance); }
+  if(up[1]< -0.2f&&surfacePush>0.02f&&!graze){ static std::atomic<unsigned> hbLogs{0};
     if(hbLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_contact up=%.3f,%.3f,%.3f push_u=%.4f surface_push=%.4f t=%.3f plane_d=%.3f",up[0],up[1],up[2],along,surfacePush,gfL.walkoff.elapsed,distance); }
   else if(up[1]< -0.2f){ static std::atomic<unsigned> upLogs{0};
     static std::uint64_t upCancelMs=0;
@@ -4882,6 +4889,20 @@ void faceReqLog(std::uintptr_t requested, bool allow, const char* path) {
 // each landing (repeated auto jumps); on flat ground a sprint does not jump by itself. While held on a face (not in the
 // face air), a jump-state request without a jump press in the last 300 ms is refused. F8 stops it.
 std::atomic<unsigned> faAutoJumpRefused{0};
+// M21hg (run 20261211-181634 09:22:50.709-.713 and 08:19:42.336, VERIFIED-RUNTIME): on an LB sprint over a corner the first auto jump
+// request started the wrap and was refused; the hold ended for the transfer 2 ms later and the same request then came by the
+// entry callback, which has no jump refusal: the game went into its jump 0xB44F4C0. Its world-vertical hop moved the hero
+// 0.75 m up and 1.4 m down along the new wall, and the landing 0xB44FD00 then held him for 1.1 s. For 0.6 s after an LB edge
+// wrap starts, a jump request without a press is refused in every callback; a walked wrap has no jump either.
+bool wrapJumpRefuse(std::uintptr_t requested) {
+  const std::uintptr_t rva = requested ? requested - wrRequestImage : 0; const std::uint64_t ms = GetTickCount64(), w = geLedgeWrapMs.load();
+  if ((rva != 0xB44F0A0 && rva != 0xB44F4C0) || killed.load() || !wgiLbDown.load() || !w || ms - w >= 600) return false;
+  const std::uint64_t kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
+  if (press && ms - press <= 300) return false;
+  static std::atomic<unsigned> logs{0}; static std::atomic<std::uint64_t> seen{0};
+  if (seen.exchange(w) != w && logs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0x%llx reason=wrap_auto_jump since_wrap_ms=%llu", (unsigned long long)rva, (unsigned long long)(ms - w));
+  return true;
+}
 bool faceAutoJumpRefuse(std::uintptr_t requested) {
   // M21bx: after 0xB44F0A0 was refused, the game requested 0xB44F4C0 (another jump) without a press.
   const std::uintptr_t rva = requested ? requested - wrRequestImage : 0;
@@ -5022,14 +5043,14 @@ bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, st
   faceReqLog(requested, allow, "hold");
   if (crawlEntryRefuse(requested)) return false;
   if (overhangFallRefuse(requested)) return false;
-  if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
+  if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
 }
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "veto");
   if (crawlEntryRefuse(requested)) return false;
   if (overhangFallRefuse(requested)) return false;
-  if (entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested)) return false;
+  if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested == wrRequestImage + kWrStateRva) { wrVetoFired = true; if (!wrCtxCaptured) wrCaptureContext(owner, context); return false; }
   return allow;
@@ -5038,7 +5059,7 @@ bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t request
 // vetoing WR while the entry is in progress. Every other request returns the game's own decision.
 bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "entry");
-  if (entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
+  if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
   if (crawlEntryRefuse(requested)) return false;
   // M21eq (run 20261210-033658 18:40:26.616, VERIFIED-RUNTIME): a sprint from a ledge into a wall 0.5 m away went loco ->
   // crawl start 0xB4635E0 within 28 ms, then the game's WR from the crawl -> the old WR path -> the hold stayed in the crawl
