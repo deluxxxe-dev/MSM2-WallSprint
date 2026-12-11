@@ -999,7 +999,7 @@ subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=addre
 subprocess.run([str(root/'build/wrap_join_tests')],check=True)
 print('M21ii PASS')
 # M21ij: no jump of the camera's follow point at a change of surface
-assert 'blendInstall(image, imageSize);' in code and 'return blendOrig(comp, out, target, force);' in code and 'ms - onMs.load(std::memory_order_relaxed) < 400' in code
+assert 'blendInstall(image, imageSize); followInstall(image, imageSize);' in code and 'return blendOrig(comp, out, target, force);' in code and 'ms - onMs.load(std::memory_order_relaxed) < 400' in code
 print('M21ij PASS')
 # M21ik: the game's own parkour over an obstacle on a face
 assert 'vaultRequest(mgr) ? (r | 1) : r' in code and 'vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c);' in code and 'nowMs - armed < 400) { vaultArmMs.store(0);' in code and 'if (ret == kMountPickFrameRet)' in code
@@ -1022,3 +1022,13 @@ print('M21im PASS')
 # M21in: the camera's follow point stays with the hero during a climb on a face (no follow mode 3)
 assert 'const bool climb = nativeMoveNow.load(std::memory_order_relaxed) == 1 && gfOn.load(std::memory_order_relaxed);' in code and 'gfAir.load(std::memory_order_relaxed) || climb)' in code and 'if (d > 0.02f && blendLogs.fetch_add' in code
 print('M21in PASS')
+# M21io: the camera's follow point keeps a smooth offset from the hero on a face
+assert 'ret == 0x1065F87 ? 0 : ret == 0x1065FD4 ? 1 : -1; if (k < 0 || !out || mgr != ws_camref_this) return r;' in code and 'if (!on) { lim[k].track(o, now); held[k] = false; return r; }' in code
+unit=root/'build/follow_limit_tests.cpp'
+unit.write_text('#include <cassert>\n#include "msm2/follow_limit.hpp"\n'+r"""using namespace ws::follow;
+int main(){ float n[3]={0,0,1},o[3]={0,1.4f,0.6f},c[3]; cut(o,n,c); assert(std::fabs(std::sqrt(c[0]*c[0]+c[1]*c[1]+c[2]*c[2])-1)<1e-4f); float a[3]={0.1f,0.2f,-0.9f}; cut(a,n,c); assert(std::fabs(c[2]+0.35f)<1e-5f&&c[1]==0.2f);
+Limit l; float s[3]={0,1.4f,0},z[3]{}; l.track(s,1.0); float p=1.4f; double t=1.0; for(int i=0;i<60;++i){ t+=0.0147; l.step(z,t); assert(p-l.o[1]<0.0602f&&l.o[1]<=p); p=l.o[1]; } assert(p<0.01f);
+Limit m; m.step(s,1.0); assert(m.o[1]==1.4f); float f[3]={0,9,0}; m.step(f,1.01); assert(m.o[1]==9); m.step(s,2.0); assert(m.o[1]==1.4f); }""")
+subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(root/'include'),str(unit),'-o',str(root/'build/follow_limit_tests')],check=True)
+subprocess.run([str(root/'build/follow_limit_tests')],check=True)
+print('M21io PASS')

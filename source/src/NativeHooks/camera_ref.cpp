@@ -28,6 +28,7 @@
 #include "msm2/camera_clear.hpp"
 #include "msm2/wrap_join.hpp"
 #include "msm2/face_vault.hpp"
+#include "msm2/follow_limit.hpp"
 #include "msm2/surface_rays.hpp"
 #include "msm2/ws_settings.hpp"
 #include "msm2/drive_command.hpp"
@@ -4983,6 +4984,35 @@ std::uintptr_t blendDetour(std::uintptr_t comp, std::uintptr_t out, std::uintptr
       if (done) force &= ~std::uintptr_t(0xFF); } }
   return blendOrig(comp, out, target, force);
 }
+// M21io (runs 20261212-023748 17:43:36.9 and -024743 17:53:57.0, VERIFIED-RUNTIME): after a climb and at a post corner the follow point went back to the hero in one frame
+// (1.37 m and 1.57 m; 4.2-4.8 degrees on the screen). Static: the follow point of a frame comes from 0x105F4D0(manager, out, mode, ..), called twice by 0x1065E50 (the two
+// modes it blends); the base is the translation of the matrix at [[manager+0x10]]. Mode 0 uses the hero's own up, the others the world's height. On a face (and until the offset has
+// settled after it) the offset from that base is the mode 0 one, cut to 0.35 m along the normal and 1 m along the face, 0 in the other modes, and it changes smoothly.
+constexpr std::uintptr_t kFollowRva = 0x105F4D0; constexpr char kFollowSha[] = "e2294c1e0c3bbc537239827e687506a5e7bdb319e95de3c43bfa7930ffaef582";
+using FollowFn = std::uintptr_t (*)(std::uintptr_t, float*, unsigned, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t); FollowFn followOrig{};
+std::uintptr_t followDetour(std::uintptr_t mgr, float* out, unsigned mode, std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e) {
+  const auto r = followOrig(mgr, out, mode, a, b, c, d, e); const std::uintptr_t ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage;
+  const int k = ret == 0x1065F87 ? 0 : ret == 0x1065FD4 ? 1 : -1; if (k < 0 || !out || mgr != ws_camref_this) return r;
+  std::uintptr_t q = 0, mx = 0; float base[3]; if (!msm2::readMemory(mgr + 0x10, &q, 8) || !q || !msm2::readMemory(q, &mx, 8) || !mx || !msm2::readMemory(mx + 0x30, base, 12)) return r;
+  static ws::follow::Limit lim[2]; static std::uint64_t faceMs = 0; static bool held[2]{}; static std::atomic<unsigned> logs{0};
+  const double now = qpcSec(qpcNow()); const std::uint64_t ms = GetTickCount64(); float o[3] = {out[0] - base[0], out[1] - base[1], out[2] - base[2]}; if (!std::isfinite(o[0] + o[1] + o[2])) return r;
+  if (gfOn.load(std::memory_order_relaxed) || gePivot.on.load(std::memory_order_relaxed) || geTransfer.load()) faceMs = ms;
+  const bool face = faceMs && ms - faceMs < 400, on = ws::settings::cameraKeepFollow.load(std::memory_order_relaxed) && !killed.load(std::memory_order_relaxed) && (face || (held[k] && ms - faceMs < 1500));
+  if (!on) { lim[k].track(o, now); held[k] = false; return r; }
+  float to[3] = {o[0], o[1], o[2]}; if (face) { const float n[3] = {gfN0[0].load(std::memory_order_relaxed), gfN0[1].load(std::memory_order_relaxed), gfN0[2].load(std::memory_order_relaxed)}; const float z[3]{}; ws::follow::cut(mode == 0 ? o : z, n, to); }
+  const float left = lim[k].step(to, now); const float dx = lim[k].o[0] - o[0], dy = lim[k].o[1] - o[1], dz = lim[k].o[2] - o[2], moved = std::sqrt(dx * dx + dy * dy + dz * dz);
+  held[k] = face || left > 0.02f; static std::uint64_t logMs[2]{};
+  if (moved > 0.25f && ms - logMs[k] > 200 && logs.fetch_add(1) < 200) { logMs[k] = ms; msm2::writeLog("WS_CAMERA_FOLLOW event=limited call=%d mode=%u face=%u game=%.3f,%.3f,%.3f used=%.3f,%.3f,%.3f", k, mode, unsigned(face), o[0], o[1], o[2], lim[k].o[0], lim[k].o[1], lim[k].o[2]); }
+  for (int i = 0; i < 3; ++i) out[i] = base[i] + lim[k].o[i];
+  return r;
+}
+void followInstall(std::uintptr_t image, std::size_t imageSize) {
+  if (!image || imageSize <= kFollowRva + 64) return;
+  blendImage = image; auto* t = reinterpret_cast<void*>(image + kFollowRva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + kFollowRva, &fb, nullptr);
+  bool ok = fe && fb == image && fe->BeginAddress == kFollowRva && msm2::readMemory(image + kFollowRva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, kFollowSha);
+  if (ok) ok = MH_CreateHook(t, reinterpret_cast<void*>(&followDetour), reinterpret_cast<void**>(&followOrig)) == MH_OK && MH_EnableHook(t) == MH_OK;
+  msm2::writeLog("WS_CAMERA_FOLLOW event=limit_hook installed=%u rva=0x105f4d0 sha256=%s", unsigned(ok), hash[0] ? hash : "none");
+}
 void blendInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kBlendRva + 64) return;
   blendImage = image; auto* t = reinterpret_cast<void*>(image + kBlendRva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + kBlendRva, &fb, nullptr);
@@ -6637,7 +6667,7 @@ void configure(bool verified, std::uintptr_t image, std::size_t imageSize) {
   sp2Install(image, imageSize);  // M10z-r15 hero SetPosition
   jlInstall(image, imageSize);   // M21af-r6 jump state slot 28 (log only)
   mountProbeInstall(image, imageSize);   // M21if (log only)
-  blendInstall(image, imageSize);   // M21ij
+  blendInstall(image, imageSize); followInstall(image, imageSize);   // M21ij
   if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&ws_camref_thunk), &ws_camref_original) != MH_OK) return;
   installed = MH_EnableHook(reinterpret_cast<void*>(target)) == MH_OK;
   if (installed.load()) {ws_wallsprint_update_listener.store(&onWallSprintUpdate, std::memory_order_release);
