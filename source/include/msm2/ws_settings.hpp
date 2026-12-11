@@ -22,7 +22,7 @@ inline std::atomic<bool> switchSound{true};
 inline std::atomic<bool> cameraClear{true};           // M21ie: turn the view away from a wall that would cover the hero (CAMERA_CLEAR_VIEW)
 inline std::atomic<bool> cameraKeepFollow{true};      // M21ij: no jump of the camera's follow point at a change of surface (CAMERA_KEEP_FOLLOW)
 inline std::atomic<bool> surfaceRays{true};           // M21hy: ray queries (WallSprint.ini SURFACE_RAYS, read at the start)
-inline std::atomic<bool> faceParkour{true}, faceSwing{true};   // M21ia: the game's own parkour / web swing on a face (FACE_PARKOUR, FACE_SWING)
+inline std::atomic<bool> faceParkour{true}, faceSwing{true}, faceWings{true};   // M21ia: the game's own parkour / web swing on a face (FACE_PARKOUR, FACE_SWING)
 // Reserved for upcoming features (not used yet): leave-wall gravity reset time, wall-jump strength, etc.
 inline std::atomic<float> gravityResetSeconds{0.f};
 }

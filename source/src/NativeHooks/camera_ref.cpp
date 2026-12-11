@@ -29,6 +29,7 @@
 #include "msm2/wrap_join.hpp"
 #include "msm2/face_vault.hpp"
 #include "msm2/follow_limit.hpp"
+#include "msm2/vex_hook.hpp"
 #include "msm2/swing_frame.hpp"
 #include "msm2/surface_rays.hpp"
 #include "msm2/ws_settings.hpp"
@@ -3161,7 +3162,9 @@ int nativeMoveKind(std::uintptr_t c) {
   switch (c) {
     case 0xB453400: case 0xB4536F0: case 0xB441AF0: case 0xB4420F0: case 0xB450DC0: case 0xB454C50: return ws::settings::faceParkour.load(std::memory_order_relaxed) ? 1 : 0;  // SprintMount, SprintMountToVault, LedgeVault, LedgeJump, ParkourPivot, VaultDismount
     case 0xB454950: case 0xB45D1B0: return ws::settings::faceSwing.load(std::memory_order_relaxed) ? 2 : 0;   // Swing, SwingCorner
+    case 0xB4691D0: return ws::settings::faceWings.load(std::memory_order_relaxed) ? 3 : 0;   // M21iq: WingsuitGlide
     default: return 0; } }
+const char* nativeMoveName(int k) { return k == 1 ? "parkour" : k == 2 ? "swing" : "wings"; }
 struct NativeMove { int kind{}; double start{}, logT{}, t{}; float from[3]{}, last[3]{}, vel[3]{}; } nativeMove; std::atomic<int> nativeMoveNow{0}; std::atomic<unsigned> nativeMoveLogs{0};
 float faceGuardY(const float* from, const float* to) {
   static std::atomic<unsigned> hrLogs{0}, hsLogs{0};
@@ -3716,14 +3719,14 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     if(nmKind&&nm.kind!=nmKind){ nm={};nm.kind=nmKind;nm.start=nm.t=nt;std::memcpy(nm.from,np,12);std::memcpy(nm.last,np,12);nmLand=gfL.walkoff.active;
       if(gfL.faceAir){airFacingEnd("native_move");gfL.faceAir=false;gfL.faceJumpT=-1.f;for(int i=0;i<3;++i)gfL.vg[i]=gfL.dash[i]=0;}
       gfL.landHold=false;gfL.landCarryOn=false;gfL.stop.active=false;
-      if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=start kind=%s state=0x%llx walkoff=%u p=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",nmKind==1 ? "parkour":"swing",(unsigned long long)gHeroClassStateRva.load(),unsigned(gfL.walkoff.active),np[0],np[1],np[2],n0[0],n0[1],n0[2]); }
+      if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=start kind=%s state=0x%llx walkoff=%u p=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",nativeMoveName(nmKind),(unsigned long long)gHeroClassStateRva.load(),unsigned(gfL.walkoff.active),np[0],np[1],np[2],n0[0],n0[1],n0[2]); }
     if(nm.kind){ const double dts=nt-nm.t; if(dts>0.004&&dts<0.1){for(int i=0;i<3;++i)nm.vel[i]+=0.4f*((np[i]-nm.last[i])/float(dts)-nm.vel[i]);} if(dts>0.004){nm.t=nt;std::memcpy(nm.last,np,12);} }
     if(nmKind){ nearGroundWait=true;gfL.fallIgnoreUntil=std::max(gfL.fallIgnoreUntil,nt+(nmKind==1 ? 0.25 : 0.0));gfL.fallGuard.resetMotion();gfL.pinPresses=wgiPresses.load(std::memory_order_relaxed);
       if(nt-nm.logT>0.1&&nativeMoveLogs.fetch_add(1)<200){nm.logT=nt;msm2::writeLog("WS_FACE_NATIVE_MOVE event=sample t=%.2f p=%.3f,%.3f,%.3f v=%.2f,%.2f,%.2f v_n=%.2f",nt-nm.start,np[0],np[1],np[2],nm.vel[0],nm.vel[1],nm.vel[2],nm.vel[0]*n0[0]+nm.vel[1]*n0[1]+nm.vel[2]*n0[2]);} }
     else if(nm.kind){ std::uint8_t nf=0xFF;float ng=-1.f;if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&nf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&ng,4);}
       if(gfL.pinned)for(int i=0;i<3;++i){p0[i]=np[i];gfP0[i].store(p0[i]);}
-      nmRelease=gfL.pinned&&nm.kind==2&&nf==2;   // out of a swing the hero flies on with the swing's speed and falls toward the face
-      if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=end kind=%s state=0x%llx t=%.2f moved=%.2f flag=%u ground_h=%.3f v=%.2f,%.2f,%.2f release=%u",nm.kind==1 ? "parkour":"swing",(unsigned long long)gHeroClassStateRva.load(),nt-nm.start,std::hypot(np[0]-nm.from[0],np[1]-nm.from[1],np[2]-nm.from[2]),unsigned(nf),ng,nm.vel[0],nm.vel[1],nm.vel[2],unsigned(nmRelease));
+      nmRelease=gfL.pinned&&nm.kind>=2&&nf==2;   // out of a swing the hero flies on with the swing's speed and falls toward the face
+      if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=end kind=%s state=0x%llx t=%.2f moved=%.2f flag=%u ground_h=%.3f v=%.2f,%.2f,%.2f release=%u",nativeMoveName(nm.kind),(unsigned long long)gHeroClassStateRva.load(),nt-nm.start,std::hypot(np[0]-nm.from[0],np[1]-nm.from[1],np[2]-nm.from[2]),unsigned(nf),ng,nm.vel[0],nm.vel[1],nm.vel[2],unsigned(nmRelease));
       nm.kind=0; }
     nativeMoveNow.store(nmKind,std::memory_order_relaxed); }
   int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
@@ -5093,22 +5096,81 @@ std::uintptr_t swExitDetour(std::uintptr_t st, std::uintptr_t x) {
     if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=release v=%.2f,%.2f,%.2f", v[0], v[1], v[2]);
     swingEnd("exit"); }
   return swExitOrig(st, x); }
+struct HookSpec { std::uintptr_t rva; const char* sha; void* to; void** orig; };
+// M21ip-r1 (log 20261212-033159, VERIFIED-RUNTIME): two of the nine functions start with a VEX instruction, which MinHook's decoder does not read
+struct VexHook { std::uintptr_t at; long long head, patch; } vexHooks[8]; unsigned vexCount{};
+bool vexWrite(std::uintptr_t at, long long v) { DWORD old = 0; auto* p = reinterpret_cast<void*>(at); if (!VirtualProtect(p, 8, PAGE_EXECUTE_READWRITE, &old)) return false;
+  InterlockedExchange64(reinterpret_cast<volatile LONG64*>(at), v); VirtualProtect(p, 8, old, &old); FlushInstructionCache(GetCurrentProcess(), p, 8); return true; }
+bool vexCreate(std::uintptr_t at, void* to, void** orig) {
+  unsigned char head[8]{}, out[ws::vex::kBlock], patch[8]; if (vexCount >= 8 || !msm2::readMemory(at, head, 8) || !ws::vex::known(head)) return false;
+  void* block = nullptr; const std::uintptr_t base = at & ~std::uintptr_t(0xFFFF);
+  for (std::uintptr_t d = 0x10000; !block && d < 0x70000000 && base > d; d += 0x10000) block = VirtualAlloc(reinterpret_cast<void*>(base - d), 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+  if (!block) return false;
+  DWORD old = 0; if (!ws::vex::build(head, at, reinterpret_cast<std::uint64_t>(block), reinterpret_cast<std::uint64_t>(to), out, patch)) { VirtualFree(block, 0, MEM_RELEASE); return false; }
+  std::memcpy(block, out, sizeof out); if (!VirtualProtect(block, 4096, PAGE_EXECUTE_READ, &old)) { VirtualFree(block, 0, MEM_RELEASE); return false; }
+  FlushInstructionCache(GetCurrentProcess(), block, sizeof out); VexHook h{at, 0, 0}; std::memcpy(&h.head, head, 8); std::memcpy(&h.patch, patch, 8); *orig = block; vexHooks[vexCount++] = h; return true; }
+bool frameHookSet(std::uintptr_t at, bool on) { for (unsigned i = 0; i < vexCount; ++i) if (vexHooks[i].at == at) return vexWrite(at, on ? vexHooks[i].patch : vexHooks[i].head);
+  return (on ? MH_EnableHook(reinterpret_cast<void*>(at)) : MH_DisableHook(reinterpret_cast<void*>(at))) == MH_OK; }
+// all or nothing: some of them alone would give a move in two different frames
+void frameHooks(std::uintptr_t image, const HookSpec* h, unsigned n, const char* tag) {
+  unsigned good = 0, enabled = 0, vex = 0; for (unsigned i = 0; i < n; ++i) { const auto& x = h[i]; const auto at = image + x.rva; unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(at, &fb, nullptr);
+    bool ok = fe && fb == image && fe->BeginAddress == x.rva && msm2::readMemory(at, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, x.sha); int mh = -1;
+    if (ok && ws::vex::known(code)) { ok = vexCreate(at, x.to, x.orig); vex += ok; } else if (ok) { mh = MH_CreateHook(reinterpret_cast<void*>(at), x.to, x.orig); ok = mh == MH_OK; }
+    good += ok; if (!ok) msm2::writeLog("%s event=hook_bad rva=0x%llx mh=%d sha256=%s", tag, (unsigned long long)x.rva, mh, hash[0] ? hash : "none"); }
+  if (good == n) for (unsigned i = 0; i < n; ++i) enabled += frameHookSet(image + h[i].rva, true);
+  if (good == n && enabled != n) for (unsigned i = 0; i < n; ++i) frameHookSet(image + h[i].rva, false);
+  msm2::writeLog("%s event=hook checked=%u enabled=%u of=%u vex=%u", tag, good, enabled, n, vex); }
 void swingInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= 0x1450440 + 64) return;
-  blendImage = image; const struct { std::uintptr_t rva; const char* sha; void* to; void** orig; } h[9] = {
+  blendImage = image; const HookSpec h[9] = {
     {0x132A970, "1ed4305dddbdc3641e5a569ab7e261102793828dac0f68ea5fb037835f1b377c", reinterpret_cast<void*>(&swVisualDetour), reinterpret_cast<void**>(&swVisualOrig)}, {0x13315D0, "2f001decd9c0af7b38fce0f56c8ded64726e0ed26c3f107a9e729d39cfae0992", reinterpret_cast<void*>(&swLocalDetour), reinterpret_cast<void**>(&swLocalOrig)},
     {0x133BA90, "8b539e6c8f2b1fe07133abc316373960cce320fa2e185a6d4ed9b7cc3d543349", reinterpret_cast<void*>(&swMatDetour), reinterpret_cast<void**>(&swMatOrig)}, {0x133D620, "8df37b8599a37c00bddb460ff1dd6ed5803526474076e0ec75b145548e18925d", reinterpret_cast<void*>(&swTickDetour), reinterpret_cast<void**>(&swTickOrig)},
     {0x133C870, "06c7c57579caf018b3fda359dd70eb420e2909e6b0207cbe4755dd45a7eebf32", reinterpret_cast<void*>(&swSendDetour), reinterpret_cast<void**>(&swSendOrig)}, {0x13369B0, "ad56f5bad29305d33fad5a32086258de195a5111caec96923dfea63ffa606629", reinterpret_cast<void*>(&swStepDetour), reinterpret_cast<void**>(&swStepOrig)},
     {0x13364B0, "1d9418f010abf20681e013b1e297c36b930f224994daf43e4ce92f6116cb9f4b", reinterpret_cast<void*>(&swFaceDetour), reinterpret_cast<void**>(&swFaceOrig)}, {0x1450440, "cf210dacbc56a1e5cd29b9da9b6bc0fd02079220af8749b9b10975dd3ed7bdde", reinterpret_cast<void*>(&swStickDetour), reinterpret_cast<void**>(&swStickOrig)},
     {0x1332EF0, "b93a237b9b3afbcb0b231b7fd10dc517ccfc5df7f4afcea63797d1121e5453cf", reinterpret_cast<void*>(&swExitDetour), reinterpret_cast<void**>(&swExitOrig)}};
-  unsigned good = 0; for (const auto& x : h) { unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + x.rva, &fb, nullptr);
-    const bool ok = fe && fb == image && fe->BeginAddress == x.rva && msm2::readMemory(image + x.rva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, x.sha) && MH_CreateHook(reinterpret_cast<void*>(image + x.rva), x.to, x.orig) == MH_OK;
-    good += ok; if (!ok) msm2::writeLog("WS_FACE_SWING event=hook_bad rva=0x%llx sha256=%s", (unsigned long long)x.rva, hash[0] ? hash : "none"); }
-  // all or nothing: half of them would give a swing in two different frames
-  unsigned enabled = 0; if (good == 9) for (const auto& x : h) enabled += MH_EnableHook(reinterpret_cast<void*>(image + x.rva)) == MH_OK;
-  if (good == 9 && enabled != 9) for (const auto& x : h) MH_DisableHook(reinterpret_cast<void*>(image + x.rva));
-  msm2::writeLog("WS_FACE_SWING event=hook checked=%u enabled=%u of=9", good, enabled);
+  frameHooks(image, h, 9, "WS_FACE_SWING");
 }
+// M21iq (owner, part E: stable web wings under a face's gravity). Static (2026-12-12): HeroStateWingsuitGlideLocal (start 0x14394A0, tick 0x1441FC0, inputs 0x14430B0, exit 0x143A2F0)
+// steers with the stick's own x/y (no camera), keeps two velocities (+0x518, +0x530) with the world's up, and gives one displacement and one facing to 0x11A1BD0. Between ticks
+// the state's velocities stay real, so every way out of the glide hands over a real velocity; for a tick they are turned into the face's frame and back.
+struct WingRun { std::atomic<bool> on{false}; std::atomic<std::uintptr_t> state{0}; std::atomic<bool> ticking{false}; ws::swing::Frame f; float n[3]{}, p0[3]{}, hero[3]{}, from[3]{}; unsigned ticks{}, cuts{}; double logT{}; } wingRun;
+std::atomic<unsigned> wingLogs{0}; constexpr std::uintptr_t kWingVec[4] = {0x518, 0x530, 0x53C, 0x548};
+SwEnterFn wiStartOrig{}, wiExitOrig{}; SwTickFn wiTickOrig{}, wiInputOrig{}; using WiSendFn = std::uintptr_t (*)(std::uintptr_t, float*, float*, std::uintptr_t); WiSendFn wiSendOrig{};
+bool wingMine(std::uintptr_t st) { return st && wingRun.on.load(std::memory_order_acquire) && st == wingRun.state.load(std::memory_order_relaxed); }
+void wingEnd(const char* why) { auto& w = wingRun; if (!w.on.exchange(false)) return; w.state.store(0); float h[3]{}; swingHero(h);
+  if (wingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_WINGS event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2])); }
+void wingTurn(std::uintptr_t st, bool toGame) { for (const auto o : kWingVec) { float v[3]; if (!msm2::readMemory(st + o, v, 12)) continue; if (toGame) ws::swing::game(wingRun.f, v, v); else ws::swing::real(wingRun.f, v, v); swingPut(st + o, v, 12); } }
+std::uintptr_t wiStartDetour(std::uintptr_t st, std::uintptr_t params) {
+  const auto r = wiStartOrig(st, params); auto& w = wingRun; wingEnd("new_glide"); const auto tr = gfTransform.load(std::memory_order_relaxed); float v[3], fw[3], h[3];
+  if (!ws::settings::faceWings.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f || !tr || !swingHero(h) || !msm2::readMemory(st + 0x530, v, 12) || !msm2::readMemory(tr + 0x20, fw, 12)) return r;
+  for (int i = 0; i < 3; ++i) { w.n[i] = gfN0[i].load(); w.p0[i] = gfP0[i].load(); }
+  const float vn = ws::swing::dot(v, w.n); const float vp[3] = {v[0] - vn * w.n[0], v[1] - vn * w.n[1], v[2] - vn * w.n[2]}; const bool fast = ws::swing::dot(vp, vp) > 4.f;
+  const float side[3] = {1.f, 0.f, 0.f}; const float* level = std::hypot(v[0], v[2]) > 1.f ? v : std::hypot(fw[0], fw[2]) > 0.3f ? fw : side; if (!ws::swing::make(w.n, fast ? vp : fw, level, w.f)) return r;
+  std::memcpy(w.hero, h, 12); std::memcpy(w.from, h, 12); w.ticks = w.cuts = 0; w.logT = 0; w.state.store(st); w.on.store(true, std::memory_order_release);
+  if (wingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_WINGS event=start state=0x%llx hero=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f way=%s", (unsigned long long)st, h[0], h[1], h[2], w.n[0], w.n[1], w.n[2], v[0], v[1], v[2], fast ? "velocity" : "facing");
+  return r; }
+std::uintptr_t wiTickDetour(std::uintptr_t st, float dt) {
+  if (!wingMine(st)) return wiTickOrig(st, dt);
+  auto& w = wingRun; float h[3]; if (killed.load() || !gfOn.load(std::memory_order_relaxed) || !swingHero(h)) { wingEnd("no_hold"); return wiTickOrig(st, dt); }
+  std::memcpy(w.hero, h, 12); ++w.ticks; wingTurn(st, true); w.ticking.store(true); const auto r = wiTickOrig(st, dt); w.ticking.store(false); wingTurn(st, false); return r; }
+std::uintptr_t wiInputDetour(std::uintptr_t st, float dt) { const auto r = wiInputOrig(st, dt);
+  if (wingRun.ticking.load() && wingMine(st)) { auto& w = wingRun; float m[16], d[3]; if (msm2::readMemory(st + 0x784, m, sizeof m)) { ws::swing::gameMatrix(w.f, w.hero, m, m); swingPut(st + 0x784, m, sizeof m); } if (msm2::readMemory(st + 0x7C4, d, 12)) { ws::swing::game(w.f, d, d); swingPut(st + 0x7C4, d, 12); } }
+  return r; }
+std::uintptr_t wiSendDetour(std::uintptr_t st, float* step, float* way, std::uintptr_t x) {
+  if (!step || !way || !wingRun.ticking.load() || !wingMine(st) || reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage != 0x1443DBB) return wiSendOrig(st, step, way, x);
+  auto& w = wingRun; float o[3], f[3]; ws::swing::real(w.f, step, o); ws::swing::real(w.f, way, f); const float dist = (w.hero[0] - w.p0[0]) * w.n[0] + (w.hero[1] - w.p0[1]) * w.n[1] + (w.hero[2] - w.p0[2]) * w.n[2];
+  const bool cut = std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, 0.05f, o); w.cuts += cut;
+  const double now = qpcSec(qpcNow()); if (now - w.logT > 0.1 && wingLogs.fetch_add(1) < 300) { w.logT = now; float v[3]{}, sx[2]{}; msm2::readMemory(st + 0x530, v, 12); msm2::readMemory(st + 0x7DC, sx, 8);
+    msm2::writeLog("WS_FACE_WINGS event=sample t=%u hero=%.2f,%.2f,%.2f dist=%.2f game_step=%.3f,%.3f,%.3f step=%.3f,%.3f,%.3f facing=%.2f,%.2f,%.2f v_game=%.2f,%.2f,%.2f stick=%.2f,%.2f cut=%u", w.ticks, w.hero[0], w.hero[1], w.hero[2], dist, step[0], step[1], step[2], o[0], o[1], o[2], f[0], f[1], f[2], v[0], v[1], v[2], sx[0], sx[1], unsigned(cut)); }
+  return wiSendOrig(st, o, f, x); }
+std::uintptr_t wiExitDetour(std::uintptr_t st, std::uintptr_t x) { if (wingMine(st)) wingEnd("exit"); return wiExitOrig(st, x); }
+void wingInstall(std::uintptr_t image, std::size_t imageSize) {
+  if (!image || imageSize <= 0x14430B0 + 64) return;
+  blendImage = image; const HookSpec h[5] = {
+    {0x14394A0, "5b513562095d78eabf34621cdc1f8ae389cd3e31f031ce2ab56da189dc141cb9", reinterpret_cast<void*>(&wiStartDetour), reinterpret_cast<void**>(&wiStartOrig)}, {0x1441FC0, "6be88e32da42b760f6b276d00360bf95e1236f5372554d21378f7f6412785f0f", reinterpret_cast<void*>(&wiTickDetour), reinterpret_cast<void**>(&wiTickOrig)},
+    {0x14430B0, "60a50b5388b42508875aad19d7156446e28ebebd4cebaaed8c7846cef8d603af", reinterpret_cast<void*>(&wiInputDetour), reinterpret_cast<void**>(&wiInputOrig)}, {0x11A1BD0, "501d1a2fe35b6e0ac946ada0cdab845fac296bc0e05de4b0de5a8dea6283bc09", reinterpret_cast<void*>(&wiSendDetour), reinterpret_cast<void**>(&wiSendOrig)},
+    {0x143A2F0, "cd5fe585f1324e19128c9f87a81298f1cbf8a19c88812b2cad83065650c8662a", reinterpret_cast<void*>(&wiExitDetour), reinterpret_cast<void**>(&wiExitOrig)}};
+  frameHooks(image, h, 5, "WS_FACE_WINGS"); }
 void blendInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kBlendRva + 64) return;
   blendImage = image; auto* t = reinterpret_cast<void*>(image + kBlendRva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + kBlendRva, &fb, nullptr);
@@ -6763,7 +6825,7 @@ void configure(bool verified, std::uintptr_t image, std::size_t imageSize) {
   sp2Install(image, imageSize);  // M10z-r15 hero SetPosition
   jlInstall(image, imageSize);   // M21af-r6 jump state slot 28 (log only)
   mountProbeInstall(image, imageSize);   // M21if (log only)
-  blendInstall(image, imageSize); followInstall(image, imageSize); swingInstall(image, imageSize);   // M21ij
+  blendInstall(image, imageSize); followInstall(image, imageSize); swingInstall(image, imageSize); wingInstall(image, imageSize);   // M21ij
   if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&ws_camref_thunk), &ws_camref_original) != MH_OK) return;
   installed = MH_EnableHook(reinterpret_cast<void*>(target)) == MH_OK;
   if (installed.load()) {ws_wallsprint_update_listener.store(&onWallSprintUpdate, std::memory_order_release);

@@ -85,7 +85,7 @@ void loadPlayerSettings(const std::wstring& path,const char* why){
  ws::settings::cameraStepSmooth.store(f(L"CAMERA_STEP_SMOOTH",1.f,0.f,1.f));
  ws::settings::cameraStepHoldSec.store(f(L"CAMERA_STEP_HOLD_MS",600.f,100.f,3000.f)/1000.f);
  ws::settings::faceZipSpeed.store(f(L"FACE_ZIP_SPEED",18.f,5.f,40.f));
- ws::settings::faceParkour.store(f(L"FACE_PARKOUR",1.f,0.f,1.f)>=0.5f);ws::settings::faceSwing.store(f(L"FACE_SWING",1.f,0.f,1.f)>=0.5f);
+ ws::settings::faceParkour.store(f(L"FACE_PARKOUR",1.f,0.f,1.f)>=0.5f);ws::settings::faceSwing.store(f(L"FACE_SWING",1.f,0.f,1.f)>=0.5f);ws::settings::faceWings.store(f(L"FACE_WINGS",1.f,0.f,1.f)>=0.5f);
  ws::settings::cameraClear.store(f(L"CAMERA_CLEAR_VIEW",1.f,0.f,1.f)>=0.5f);
  ws::settings::cameraKeepFollow.store(f(L"CAMERA_KEEP_FOLLOW",1.f,0.f,1.f)>=0.5f);
  ws::settings::surfaceRays.store(f(L"SURFACE_RAYS",1.f,0.f,1.f)>=0.5f);

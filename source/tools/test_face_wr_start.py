@@ -1033,7 +1033,7 @@ subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=addre
 subprocess.run([str(root/'build/follow_limit_tests')],check=True)
 print('M21io PASS')
 # M21ip: the game's web swing under a face's gravity
-assert 'swingInstall(image, imageSize);' in code and 'if (good == 9 && enabled != 9) for (const auto& x : h) MH_DisableHook(' in code and '== 0x1335DBE' in code and 'ws::swing::keepOff(w.n, dist, 0.05f, o)' in code and "swingEnd(\"exit\"); }" in code
+assert 'swingInstall(image, imageSize);' in code and 'if (good == n && enabled != n) for (unsigned i = 0; i < n; ++i) frameHookSet(' in code and '== 0x1335DBE' in code and 'ws::swing::keepOff(w.n, dist, 0.05f, o)' in code and "swingEnd(\"exit\"); }" in code
 unit=root/'build/swing_frame_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/swing_frame.hpp"\nusing namespace ws::swing;\n'+r"""static bool eq(const float* a,float x,float y,float z){return std::fabs(a[0]-x)<1e-4f&&std::fabs(a[1]-y)<1e-4f&&std::fabs(a[2]-z)<1e-4f;}
 int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way[0]=0; assert(make(n,way,lv,f)); float o[3],u[3]={0,1,0}; real(f,u,o); assert(eq(o,0,0,1)); float w[3]={-1,0,0}; real(f,w,o); assert(eq(o,0,1,0)); game(f,o,o); assert(eq(o,-1,0,0));
@@ -1045,3 +1045,18 @@ int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way
 subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(root/'include'),str(unit),'-o',str(root/'build/swing_frame_tests')],check=True)
 subprocess.run([str(root/'build/swing_frame_tests')],check=True)
 print('M21ip PASS')
+unit=root/'build/vex_hook_tests.cpp'
+unit.write_text(r"""#include <cassert>
+#include "msm2/vex_hook.hpp"
+int main() {
+  const unsigned char a[8] = {0x48, 0x8B, 0xC4, 0xC5, 0xFA, 0x11, 0x48, 0x10}, b[8] = {0x48, 0x8B, 0xC4, 0xC5, 0xFA, 0x11, 0x50, 0x18}, c[8] = {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x58, 0x20, 0x55}, d[8] = {0x48, 0x8B, 0xC4, 0xC5, 0xFA, 0x11, 0x05, 0x10};
+  assert(ws::vex::known(a) && ws::vex::known(b) && !ws::vex::known(c) && !ws::vex::known(d));
+  unsigned char o[48], p[8]; const std::uint64_t t = 0x7FF612340620ull, k = t - 0x620 - 0x10000, to = 0x7FFA00001234ull;
+  assert(ws::vex::build(a, t, k, to, o, p)); std::int32_t r; std::memcpy(&r, p + 1, 4); assert(p[0] == 0xE9 && t + 5 + r == k + 24 && p[5] == 0x90 && p[7] == 0x90);
+  std::uint64_t q; std::memcpy(&q, o + 14, 8); assert(q == t + 8 && !std::memcmp(o, a, 8)); std::memcpy(&q, o + 30, 8); assert(q == to && o[24] == 0xFF && o[25] == 0x25);
+  assert(!ws::vex::build(a, t, t - 0x90000000ull, to, o, p) && !ws::vex::build(a, t + 4, k, to, o, p) && !ws::vex::build(c, t, k, to, o, p));
+}""")
+subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(root/'include'),str(unit),'-o',str(root/'build/vex_hook_tests')],check=True)
+subprocess.run([str(root/'build/vex_hook_tests')],check=True)
+assert 'wingInstall(image, imageSize);' in code and 'ws::settings::faceWings.load(std::memory_order_relaxed) ? 3 : 0' in code and '!= 0x1443DBB) return wiSendOrig(st, step, way, x);' in code and 'wingTurn(st, true); w.ticking.store(true);' in code and 'w.ticking.store(false); wingTurn(st, false); return r; }' in code
+print('M21iq PASS')
