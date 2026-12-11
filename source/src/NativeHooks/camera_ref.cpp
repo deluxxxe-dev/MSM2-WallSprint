@@ -1608,7 +1608,11 @@ void geTurnFrame() noexcept {
 // the game's fall and the plane clamp moved him -0.13..+0.23 m to and fro per frame, then the settle pulled him in within
 // 4 frames. After a side pivot with the ground 0.03-0.7 m away the hero and the hold plane now glide onto it together in
 // 0.2 s (eased); motion in the face plane is unchanged and the M21bd settle takes the rest.
-constexpr double kGgSec = 0.2;
+// M21gp-r2 (run 20261211-155241 06:54:13.755-14.95, VERIFIED-RUNTIME): an LB sprint wrap with no measured overshoot ended
+// 0.868 m off the new wall; the 0.7 m limit left the hero there, he ran on in the air for 1 s, the fall request became a
+// false corner and WS was cancelled. The glide now takes up to 1.5 m (the wall-seen limit), 0.2 s up to 0.35 m, then
+// longer with the distance (0.5 s at most). probeFace measures from the capsule (0.86 m above the feet): limit 2.4 m.
+double ggSec = 0.2;
 void carryStart(const float* p);
 // M21gv (run 20261211-152700 06:28:46.3-06:30:38.4, VERIFIED-RUNTIME): after a wrap the M21bg walk measurement read the wall's
 // relief (+-0.1-0.17 m over 1 m) as tilts of -5.9, 4.0, 8.8 and -4.7 deg; half of one was applied and stayed (n 0.996,0,-0.092
@@ -1623,7 +1627,7 @@ bool probeFace(float* n, float* side) {
     if (c < 5) continue;
     const float d[3] = {lc[0] - b[0], lc[1] - b[1], lc[2] - b[2]}, h = (d[0] * m[0] + d[1] * m[1] + d[2] * m[2]) / l;
     const float r = std::hypot(d[0] - h * m[0] / l, d[1] - h * m[1] / l, d[2] - h * m[2] / l);
-    if (!std::isfinite(h + r) || std::fabs(h) > 1.5f) return false;
+    if (!std::isfinite(h + r) || std::fabs(h) > 2.4f) return false;
     for (int i = 0; i < 3; ++i) n[i] = m[i] / l;
     if (side) *side = r;
     return true; }
@@ -1632,8 +1636,8 @@ bool probeFace(float* n, float* side) {
 std::atomic<bool> geRefProbe{false};   // M21gv: the published normal is the probe's (exact), not a walk estimate
 std::atomic<std::int64_t> ggQpc{0}; float ggA[3]{}, ggN[3]{}, ggH{}; unsigned ggCalls{};
 void glideStart(const float* p, const float* n, float h) {
-  for (int i = 0; i < 3; ++i) { ggA[i] = p[i]; ggN[i] = n[i]; } ggH = h; ggCalls = 0; ggQpc.store(qpcNow(), std::memory_order_release);
-  msm2::writeLog("WS_FACE_EDGE_WRAP event=glide_start h=%.3f ms=200 p=%.3f,%.3f,%.3f", h, p[0], p[1], p[2]);
+  for (int i = 0; i < 3; ++i) { ggA[i] = p[i]; ggN[i] = n[i]; } ggH = h; ggCalls = 0; ggSec = std::fmin(0.5, 0.2 * std::fmax(1.0, double(h) / 0.35)); ggQpc.store(qpcNow(), std::memory_order_release);
+  msm2::writeLog("WS_FACE_EDGE_WRAP event=glide_start h=%.3f ms=%.0f p=%.3f,%.3f,%.3f", h, ggSec * 1000.0, p[0], p[1], p[2]);
 }
 // M12_WALK_MODEL_BEGIN: bounded circular fit; no camera data or game memory.
 constexpr double kFacePi = 3.14159265358979323846;
@@ -3334,7 +3338,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // started inside that fall (5.2 m world drop in the 328 ms blend). Same rule as M21bd: no wall seen within 1 s of a
         // face transfer -> cancel like B.
         const std::uint64_t tms = geTransferMs.load(), nowMs = GetTickCount64();
-        if (tms && nowMs - tms < 1000 && nowMs - geSettleStartMs.load() < 150 && geSettleUntilMs.load() && gpUntil.load() == 0 && gfl == 2 && gh > 0.03f && gh < 0.7f && std::fabs(n0i[1]) < 0.3f) {   // M21gp
+        if (tms && nowMs - tms < 1000 && nowMs - geSettleStartMs.load() < 150 && geSettleUntilMs.load() && gpUntil.load() == 0 && gfl == 2 && gh > 0.03f && gh < 1.5f && std::fabs(n0i[1]) < 0.3f) {   // M21gp
           // M21gp-r1 (run 20261211-150317 06:04:58.33): the glide started at the game's desired position, 0.05 m inside the pivot's
           // last one (one 0.056 m step). It starts at the hero's current position now; the target plane is unchanged.
           const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
@@ -4283,7 +4287,7 @@ void carryStep(float* b) noexcept {
 }
 void glideClamp(float* b) noexcept {   // M21gp
   const auto q0 = ggQpc.load(std::memory_order_acquire); if (!q0) return;
-  const double t = qpcSec(qpcNow() - q0) / kGgSec; const float x = t > 1.0 ? 1.f : t < 0.0 ? 0.f : float(t), in = ggH * x * x * (3.f - 2.f * x);
+  const double t = qpcSec(qpcNow() - q0) / ggSec; const float x = t > 1.0 ? 1.f : t < 0.0 ? 0.f : float(t), in = ggH * x * x * (3.f - 2.f * x);
   const float same = gfN0[0].load() * ggN[0] + gfN0[1].load() * ggN[1] + gfN0[2].load() * ggN[2];
   if (!gfOn.load() || gfFaceAirNow.load() || !(same > 0.99f)) { ggQpc.store(0); msm2::writeLog("WS_FACE_EDGE_WRAP event=glide_end reason=hold_changed calls=%u", ggCalls); return; }
   float a[3]; for (int i = 0; i < 3; ++i) { a[i] = ggA[i] - in * ggN[i]; }

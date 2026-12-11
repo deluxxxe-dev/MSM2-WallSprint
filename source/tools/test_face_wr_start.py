@@ -869,7 +869,7 @@ assert 'std::sqrt(2.f * kCamWrapAccel * deg)' in code and 'float rate = kCamUpDe
 print('M21gn PASS')
 assert 'geTurnFrame();   // M21go' in code and 'qpcSec(qpcNow() - geTurnGameQpc.load()) > 0.05' in code and 'if (qpcSec(now - geTurnGameQpc.load(std::memory_order_relaxed)) < 0.006) return;' in code
 print('M21go PASS')
-assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'gh > 0.03f && gh < 0.7f && std::fabs(n0i[1]) < 0.3f) {' in code and 'glideStart(gs, n0i, gh + (' in code
+assert 'gfStep(A,Bn);postPivotClamp(Bn);glideClamp(Bn);carryStep(Bn);restoreGroundClamp(Bn);camGroundPointAfter(Bn);camFollowClamp(Bn);' in code and 'gh > 0.03f && gh < 1.5f && std::fabs(n0i[1]) < 0.3f) {' in code and 'glideStart(gs, n0i, gh + (' in code
 print('M21gp PASS')
 aj=code[code.index('bool faceAutoJumpRefuse('):code.index('reason=auto_jump_no_press n=%u')]
 assert 'if (gfl == 2 && std::isfinite(gh) && gh >= 1.5f)' in aj and 'ledgeWrap(wrRequestImage + 0xB44E0B0)' in aj and aj.index('if (press && ms - press <= 300) return false;')<aj.index('ledgeWrap(')

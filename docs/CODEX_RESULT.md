@@ -1,3 +1,18 @@
+# M21gp-r2 - glide onto the wall up to 1.5 m; runtime results of M21gu-M21gz
+
+- Runs 20261211-154927 / -155241 / -155535 (VERIFIED-RUNTIME, DLL of commit 09bdbee), corner at x -103.6 z 279.4, view matrix sampled from outside:
+  - M21gy PASS (2 walk, 2 sprint wraps measured): follow point distance max 0.10-0.14 m (was 0.80); hero on the screen -8.6..2.2 deg with at most
+    0.9-1.4 deg per frame (was a 13 deg swing that reversed at 2 deg per frame).
+  - M21gv PASS so far: no `MOTION_LEVEL` / wrong `RELEVEL` in 9 wraps; the hold normals stayed 1,0,0 and 0,0,1.
+  - M21gx PASS: walk past the corner without LB, face fall, `no_ground_cancel t=3.00 plane_d=-76.2`, normal landing on the street.
+  - 1 of 5 sprint wraps failed (06:54:13): no measured overshoot, pivot end 0.868 m off the wall, over the 0.7 m glide limit; the hero ran on in the
+    air for 1 s, a false corner followed and WS was cancelled.
+- M21gp-r2: the glide takes up to 1.5 m (the wall-seen limit), 0.2 s up to 0.35 m, then longer (0.5 s at most). `probeFace` limit 2.4 m (measured from
+  the capsule, 0.86 m above the feet; it read 1.556 m here).
+- Not seen yet at runtime: M21gr, M21gu (`restore_ground`), M21gw (`wall_under_feet`), M21gz (`plane_to_ground`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime: not run yet.
+
 # M21gu - M21gz - wall normal from the game's probe, camera follow in a wrap, no push-off, end of endless falls
 
 - Run 20261211-152700 (VERIFIED-RUNTIME, DLL with M21gr-M21gt), 06:28:33 walk wrap, 06:28:44 LB sprint wrap:
@@ -17,7 +32,7 @@
 - M21gz: a hero grounded at the hold start is the truth, the plane is moved to him (`plane_to_ground`).
 - M21gu (PINNED_FALL `stuck_cancel`, run 20261211-112837): a still hero who lost the ground glides back to his last grounded place (`restore_ground`).
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
-- Runtime: not run yet.
+- Runtime: see M21gp-r2 above.
 
 # M21gr / M21gs / M21gt - no jump in a wrap, run speed kept round the corner, walk-off waits at a far-side corner
 
