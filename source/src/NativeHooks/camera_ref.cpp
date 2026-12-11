@@ -27,6 +27,7 @@
 #include "msm2/cam_step.hpp"
 #include "msm2/camera_clear.hpp"
 #include "msm2/wrap_join.hpp"
+#include "msm2/face_vault.hpp"
 #include "msm2/surface_rays.hpp"
 #include "msm2/ws_settings.hpp"
 #include "msm2/drive_command.hpp"
@@ -4578,6 +4579,8 @@ void camGroundPointAfter(const float* hp) noexcept {
 // (b) While the hero walks on a face, two rays look ahead at 0.35 m and 1.3 m above the face: what stands in the way and how high it is (log only for now).
 ws::rays::Queries rayQ; std::atomic<bool> raysOn{false};
 struct RayObstacle { std::uint64_t ms{}; float dist{}, n[3]{}, p[3]{}; bool low{}, high{}; }; RayObstacle rayObs; std::atomic<unsigned> rayLogs{0}, rayFirst{0};
+// M21ik: the last obstacle the hero can climb on the face he runs on (written on the hero thread in rayFrame, read in the game's parkour request)
+struct VaultSeen { std::mutex mu; ws::vault::Step s; float foot[3]{}, speed{}; std::uint64_t ms{}; } vaultSeen; std::atomic<unsigned> vaultLogs{0};
 // M21ie (run 20261211-233734 14:41:39.7, VERIFIED-RUNTIME): the hero stood 0.9 m deep between two 45 deg walls after a wrap, the camera 4 m to the side: a wall in
 // the line, and the game pulled the camera from 4.2 m to 0.7 m in four frames (43 deg on the screen). The line from the camera to the hero's coming place is now
 // checked: at every turn onto a new face for the end of that turn, else every 150 ms for the place 0.35 s ahead. A blocked line turns the view (pitch first, yaw only
@@ -4659,12 +4662,13 @@ void rayFrame(const float* p) {
   mountProbe(p, ms);   // M21if
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) { rayObs.low = rayObs.high = false; return; }
+  static bool vaultNew = false;
   for (int k = 0; k < 2; ++k) { if (!obs[k].pending) continue;
     const int r = rayQ.collect(obs[k], h, &count, raw); if (r == -1) continue;
     const bool hit = r == 1; bool& flag = k ? rayObs.high : rayObs.low; const bool was = flag; flag = hit;
     if (r >= 0 && rayFirst.fetch_add(1) < 6) { float f[16]; std::memcpy(f, raw, 64);
       msm2::writeLog("WS_RAYS event=raw result=%d count=%u f0=%.3f n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f age_ms=%llu", r, count, f[0], f[3], f[4], f[5], f[6], f[7], f[8], obs[k].from[0], obs[k].from[1], obs[k].from[2], obs[k].to[0], obs[k].to[1], obs[k].to[2], (unsigned long long)(ms - obs[k].sentMs)); }
-    if (hit && !k) { rayObs.ms = ms; rayObs.dist = h.distance; std::memcpy(rayObs.n, h.n, 12); std::memcpy(rayObs.p, h.p, 12); }
+    if (hit && !k) { rayObs.ms = ms; rayObs.dist = h.distance; std::memcpy(rayObs.n, h.n, 12); std::memcpy(rayObs.p, h.p, 12); vaultNew = true; }
     if (hit != was && !k && rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=obstacle low=%d high=%d dist=%.2f n=%.3f,%.3f,%.3f face=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f id=0x%x", int(hit), int(rayObs.high), hit ? h.distance : -1.f, h.n[0], h.n[1], h.n[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), h.p[0], h.p[1], h.p[2], h.id); }
   float n[3]{gfN0[0].load(), gfN0[1].load(), gfN0[2].load()}; const float vn = vel[0] * n[0] + vel[1] * n[1] + vel[2] * n[2]; float v[3]; for (int i = 0; i < 3; ++i) v[i] = vel[i] - vn * n[i]; const float sp = std::hypot(v[0], v[1], v[2]);
   // M21ig: from beyond the edge, 0.25 m behind the face's plane, back against the walk: free air there means an edge, and the first hit is the wall behind it.
@@ -4673,6 +4677,19 @@ void rayFrame(const float* p) {
       std::memcpy(rayEdge.n, h.n, 12); std::memcpy(rayEdge.p, h.p, 12); rayEdge.ms.store(ms, std::memory_order_release); } }
   if (!edge.pending && sp > 1.f && sp < 20.f && wgiLbDown.load() && !gePivot.on.load() && ms >= edgeNext) { const float reach = std::fmin(1.8f, std::fmax(0.8f, 0.25f * sp)); float a[3], b[3], off = 0.f; for (int i = 0; i < 3; ++i) off += (p[i] - gfP0[i].load()) * n[i];
     if (std::fabs(off) < 0.8f) { for (int i = 0; i < 3; ++i) { edgeN[i] = n[i]; edgeV[i] = v[i] / sp; a[i] = p[i] - (off + 0.25f) * n[i] + reach * edgeV[i]; b[i] = a[i] - (reach + 0.5f) * edgeV[i]; } rayQ.submit(edge, a, b, 12); edgeNext = ms + 50; } }
+  // M21ik: two rays down, 0.3 m and 2 m behind the obstacle's front: its height, and how deep it is behind it
+  static ws::rays::Ray vTop, vFar; static float vHit[3]{}, vDir[3]{}, vN[3]{}, vDrop = 10.f; static bool vTopHit = false, vDone = true; static ws::rays::Hit vTopH;
+  if (vTop.pending) { const int r = rayQ.collect(vTop, h); if (r != -1) { vTopHit = r == 1; vTopH = h; } }
+  if (vFar.pending) { const int r = rayQ.collect(vFar, h); if (r != -1) { vDrop = 10.f; if (r == 1) { vDrop = 0.f; for (int i = 0; i < 3; ++i) vDrop += (p[i] - h.p[i]) * n[i]; } } }
+  if (!vTop.pending && !vFar.pending) {
+    if (!vDone) { vDone = true; ws::vault::Step st; if (vTopHit && ws::vault::top(vHit, vDir, vN, p, vTopH.p, vTopH.n, st)) { st.drop = vDrop; std::lock_guard<std::mutex> lk(vaultSeen.mu); const bool fresh = ms - vaultSeen.ms > 500;
+        vaultSeen.s = st; vaultSeen.ms = ms; if (fresh && vaultLogs.fetch_add(1) < 200) msm2::writeLog("WS_FACE_VAULT event=seen height=%.2f ahead=%.2f drop=%.2f speed=%.2f edge=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", st.height, ws::vault::ahead(st, p), st.drop, sp, st.edge[0], st.edge[1], st.edge[2], st.dir[0], st.dir[1], st.dir[2], st.n[0], st.n[1], st.n[2]); } }
+    if (vaultNew && sp > 3.f && sp < 20.f && !wgiLbDown.load() && nativeMoveNow.load(std::memory_order_relaxed) == 0 && ws::settings::faceParkour.load(std::memory_order_relaxed)) { const float w[3] = {v[0] / sp, v[1] / sp, v[2] / sp};
+      if (ws::vault::front(rayObs.n, n, w, vDir)) { float a[3], b[3], c[3], d[3], f = 0; for (int i = 0; i < 3; ++i) { vHit[i] = rayObs.p[i]; vN[i] = n[i]; f += (vHit[i] - p[i]) * n[i]; }
+        for (int i = 0; i < 3; ++i) { const float base = vHit[i] - f * n[i]; a[i] = base + 0.3f * vDir[i] + ws::vault::kTopLift * n[i]; b[i] = base + 0.3f * vDir[i] - 0.1f * n[i]; c[i] = base + 2.f * vDir[i] + ws::vault::kTopLift * n[i]; d[i] = base + 2.f * vDir[i] - 8.f * n[i]; }
+        if (rayQ.submit(vTop, a, b, 13)) { vTopHit = false; vDrop = 10.f; vDone = false; rayQ.submit(vFar, c, d, 14); } } }
+    vaultNew = false; }
+  { std::lock_guard<std::mutex> lk(vaultSeen.mu); std::memcpy(vaultSeen.foot, p, 12); vaultSeen.speed = sp; }
   if (sp > 1.f && sp < 20.f) { for (int i = 0; i < 3; ++i) obsDir[i] = v[i] / sp;
     for (int k = 0; k < 2; ++k) if (!obs[k].pending) { const float lift = k ? 1.3f : 0.35f, reach = 0.6f + std::fmin(0.4f * sp, 3.5f); float a[3], b[3]; for (int i = 0; i < 3; ++i) { a[i] = p[i] + lift * n[i] + 0.45f * obsDir[i]; b[i] = a[i] + reach * obsDir[i]; } rayQ.submit(obs[k], a, b, k); } }
 }
@@ -4827,8 +4844,60 @@ std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::ui
       q[0] - hp[0], q[1] - hp[1], q[2] - hp[2], n[0], n[1], n[2], hp[0], hp[1], hp[2], sp, unsigned(a & 0xFF), unsigned(b & 0xFF), unsigned(c & 0xFF), t[0x44], t[0x45], t[0x46]); }
   return r;
 }
+// M21ik (owner 2026-12-12: parkour on a face as on the ground). Static (2026-12-12): the game's targets and heights use the world's up, so a run on a face never gets one.
+// The whole SprintMount motion goes through one ledge frame, 0x121F000(state, out 4x4) = look(ledge point, way in, up (0,1,0)); the ledge point and normal are in [state+0x100]
+// (+4, +0x10), filled in 0x121A590 at the start from an actor handle (an empty handle leaves them). The animation is chosen in 0x131BC30(state, in, out): in +4 distance,
+// +8 height, +0x10 depth of the ground behind. So the obstacle found with rays is given to the game's own request (slot 96) as a target with no actor, in front of the hero
+// and as high as the step, and the frame functions below answer with the real place and the face's up. The sprint button check is the game's own.
+struct FaceVault { std::atomic<std::uintptr_t> state{0}; std::atomic<std::uint64_t> ms{0}; ws::vault::Step s; float hero[3]{}, dirW[3]{}, ahead{}, rise{}; } faceVault;
+thread_local bool vaultArm = false; std::uintptr_t vaultImage{};
+constexpr std::uintptr_t kLedgeFillRva = 0x121A590, kLedgeFrameRva = 0x121F000, kMountPickRva = 0x131BC30, kLookRva = 0x3124360, kMountPickFrameRet = 0x131AAC4;
+constexpr char kLedgeFillSha[] = "a871ef04b355022b3e56a4dc07c55c9d20d53babea7f5b1f3e55e94f8870a576", kLedgeFrameSha[] = "109a68498c9a5cebd15d70b1e5823a031dc3769a30a457b928e3649cd495df5e",
+  kMountPickSha[] = "7888ca9ceb8cc41883a1639e70dee16cf6a0d76df23eccfe73b069d1c1eb9cd4", kLookSha[] = "eefc42b642efdd55f6a39307e3ec9407c14a00a5139b85f046bd9bcd1666bb7e";
+using LedgeFillFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t); using LedgeFrameFn = std::uintptr_t (*)(std::uintptr_t, float*); using MountPickFn = std::uintptr_t (*)(std::uintptr_t, float*, unsigned*);
+using LookFn = float* (*)(float*, const float*, const float*, const float*);
+LedgeFillFn ledgeFillOrig{}; LedgeFrameFn ledgeFrameOrig{}; MountPickFn mountPickOrig{}; LookFn vaultLook{};
+bool vaultIs(std::uintptr_t state) { return state && state == faceVault.state.load(std::memory_order_acquire) && GetTickCount64() - faceVault.ms.load(std::memory_order_relaxed) < 4000; }
+struct VaultFill { std::uintptr_t data; const float* p; float n[3]; }; void vaultFillCb(void* c) { auto& f = *static_cast<VaultFill*>(c); auto* d = reinterpret_cast<volatile float*>(f.data); for (int i = 0; i < 3; ++i) { d[1 + i] = f.p[i]; d[4 + i] = f.n[i]; } }
+std::uintptr_t ledgeFillDetour(std::uintptr_t state, std::uintptr_t params) {
+  const auto r = ledgeFillOrig(state, params);
+  if (vaultArm && state) { std::uintptr_t data = 0; if (msm2::readMemory(state + 0x100, &data, 8) && data) { VaultFill f{data, faceVault.s.edge, {-faceVault.s.dir[0], -faceVault.s.dir[1], -faceVault.s.dir[2]}}; ws_guarded_call(vaultFillCb, &f); }
+    faceVault.ms.store(GetTickCount64(), std::memory_order_relaxed); faceVault.state.store(state, std::memory_order_release); }
+  else if (state && state == faceVault.state.load(std::memory_order_relaxed)) faceVault.state.store(0);   // the same object starts an ordinary one
+  return r;
+}
+std::uintptr_t ledgeFrameDetour(std::uintptr_t state, float* out) {
+  const std::uintptr_t ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - vaultImage;
+  if (out && vaultLook && vaultIs(state)) { float p[3]; const auto& v = faceVault;
+    if (ret == kMountPickFrameRet) { const float up[3] = {0.f, 1.f, 0.f}; for (int i = 0; i < 3; ++i) p[i] = v.hero[i] + v.ahead * v.dirW[i] + v.rise * up[i]; vaultLook(out, p, v.dirW, up); }   // the choice measures along the world's axes
+    else { for (int i = 0; i < 3; ++i) p[i] = v.s.edge[i] + 0.15f * v.s.dir[i]; vaultLook(out, p, v.s.dir, v.s.n); }
+    return reinterpret_cast<std::uintptr_t>(out); }
+  return ledgeFrameOrig(state, out);
+}
+std::uintptr_t mountPickDetour(std::uintptr_t state, float* in, unsigned* out) {
+  const bool mine = vaultIs(state); if (mine && in) in[4] = faceVault.s.drop;
+  const auto r = mountPickOrig(state, in, out); static std::atomic<unsigned> logs{0};
+  if (in && out && logs.fetch_add(1) < 120) msm2::writeLog("WS_FACE_VAULT event=pick face=%u from=0x%08x dist=%.2f height=%.2f phase=%.2f drop=%.2f next=%.2f,%.2f,%.2f out=0x%08x,0x%08x,0x%08x,0x%08x,%.2f", unsigned(mine), reinterpret_cast<unsigned*>(in)[0], in[1], in[2], in[3], in[4], in[5], in[6], in[7], out[0], out[1], out[2], out[3], reinterpret_cast<float*>(out)[4]);
+  return r;
+}
+struct VaultCall { std::uintptr_t mgr, target, ret; }; void vaultCallCb(void* c) { auto& k = *static_cast<VaultCall*>(c); k.ret = mountReqOrig(k.mgr, k.target, 0, 0, 0); }
+bool vaultRequest(std::uintptr_t mgr) {
+  if (!vaultLook || !ledgeFrameOrig || !ledgeFillOrig || !mountPickOrig || !mountReqOrig || killed.load() || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || wgiLbDown.load() || geTransfer.load() || gePivot.on.load() || nativeMoveNow.load() || !ws::settings::faceParkour.load()) return false;
+  const auto ms = GetTickCount64(); static std::uint64_t tryMs = 0; ws::vault::Step s; float foot[3], sp;
+  { std::lock_guard<std::mutex> lk(vaultSeen.mu); if (ms - vaultSeen.ms > 250) return false; s = vaultSeen.s; std::memcpy(foot, vaultSeen.foot, 12); sp = vaultSeen.speed; }
+  const float ah = ws::vault::ahead(s, foot), up = ws::vault::rise(s, foot); if (!ws::vault::due(ah, sp) || up < 0.3f || ms - tryMs < 50) return false; tryMs = ms;
+  auto& v = faceVault; v.state.store(0); v.s = s; v.ahead = ah; v.rise = up; ws::vault::level(s.dir, v.dirW); if (!msm2::readMemory(mgr + 0x710, v.hero, 12)) return false;
+  alignas(16) unsigned char t[0x50]{}; float tn[3] = {-v.dirW[0], 0.f, -v.dirW[2]}, tp[3]; for (int i = 0; i < 3; ++i) tp[i] = v.hero[i] + ah * v.dirW[i] + (i == 1 ? up : 0.f);
+  std::memcpy(t + 4, tn, 12); std::memcpy(t + 0x10, tp, 12); const unsigned none = 0xFFFFFFFFu; std::memcpy(t + 0x38, &none, 4);
+  VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArm = true; const bool ok = ws_guarded_call(vaultCallCb, &c); vaultArm = false; const bool got = ok && (c.ret & 0xFF);
+  if (!got) v.state.store(0);
+  if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
+  if (!ok) killed.store(true);
+  return got;
+}
 std::uintptr_t mountBestDetour(std::uintptr_t mgr, std::uintptr_t a, std::uintptr_t dir, float angle, std::uintptr_t b, std::uintptr_t c) {
-  mountMgr.store(mgr, std::memory_order_relaxed); mountBestCalls.fetch_add(1, std::memory_order_relaxed); return mountBestOrig(mgr, a, dir, angle, b, c); }
+  mountMgr.store(mgr, std::memory_order_relaxed); mountBestCalls.fetch_add(1, std::memory_order_relaxed); const auto r = mountBestOrig(mgr, a, dir, angle, b, c);
+  return (r & 0xFF) ? r : (vaultRequest(mgr) ? (r | 1) : r); }
 // hero thread, every 400 ms while the stick is held in the run state: the targets the game has right now
 void mountProbe(const float* p, std::uint64_t ms) {
   static std::uint64_t next = 0; static unsigned logs = 0, lastCalls = 0; if (ms < next || logs >= 500 || gfMoveMag() < 0.25f || gHeroClassStateRva.load() != 0xB4519A0) return; next = ms + 400;
@@ -4840,7 +4909,9 @@ void mountProbe(const float* p, std::uint64_t ms) {
 }
 void mountProbeInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kMountReqRva + 64) return;
-  const struct { std::uintptr_t rva; const char* sha; void* to; void** orig; } h[2] = {{kMountReqRva, kMountReqSha, reinterpret_cast<void*>(&mountReqDetour), reinterpret_cast<void**>(&mountReqOrig)}, {kMountBestRva, kMountBestSha, reinterpret_cast<void*>(&mountBestDetour), reinterpret_cast<void**>(&mountBestOrig)}};
+  const struct { std::uintptr_t rva; const char* sha; void* to; void** orig; } h[5] = {{kMountReqRva, kMountReqSha, reinterpret_cast<void*>(&mountReqDetour), reinterpret_cast<void**>(&mountReqOrig)}, {kMountBestRva, kMountBestSha, reinterpret_cast<void*>(&mountBestDetour), reinterpret_cast<void**>(&mountBestOrig)},
+    {kLedgeFillRva, kLedgeFillSha, reinterpret_cast<void*>(&ledgeFillDetour), reinterpret_cast<void**>(&ledgeFillOrig)}, {kLedgeFrameRva, kLedgeFrameSha, reinterpret_cast<void*>(&ledgeFrameDetour), reinterpret_cast<void**>(&ledgeFrameOrig)}, {kMountPickRva, kMountPickSha, reinterpret_cast<void*>(&mountPickDetour), reinterpret_cast<void**>(&mountPickOrig)}};
+  vaultImage = image; { unsigned char code[64]{}; char hash[65]{}; if (msm2::readMemory(image + kLookRva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, kLookSha)) vaultLook = reinterpret_cast<LookFn>(image + kLookRva); }
   for (const auto& x : h) { auto* t = reinterpret_cast<void*>(image + x.rva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + x.rva, &fb, nullptr);
     bool ok = fe && fb == image && fe->BeginAddress == x.rva && msm2::readMemory(image + x.rva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, x.sha);
     if (ok) ok = MH_CreateHook(t, x.to, x.orig) == MH_OK && MH_EnableHook(t) == MH_OK;
