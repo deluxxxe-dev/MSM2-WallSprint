@@ -3358,10 +3358,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           // last one (one 0.056 m step). It starts at the hero's current position now; the target plane is unchanged.
           const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
           glideStart(gs, n0i, gh + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); }
-        else if (tms && nowMs - tms < 1000 && !(geSettleStartMs.load() && nowMs - geSettleStartMs.load() < 1000) && !gePivot.on.load() && gpUntil.load() == 0 && !ggQpc.load() && std::fabs(n0i[1]) < 0.3f && ((gfl == 2 && gh > 0.05f && gh < 1.0f) || (gfl != 2 && std::fabs(gh) < 0.15f))) {   // M21hc
+        else if (tms && nowMs - tms < 1000 && geSettleStartMs.load() < tms && !gePivot.on.load() && gpUntil.load() == 0 && (!ggQpc.load() || ggN[0] * n0i[0] + ggN[1] * n0i[1] + ggN[2] * n0i[2] < 0.99f) && std::fabs(n0i[1]) < 0.3f && ((gfl == 2 && gh > 0.05f && gh < 1.0f) || (gfl != 2 && std::fabs(gh) < 0.15f))) {   // M21hc
           // M21hc-r1 (run 20261211-170237 08:04:07.894-08.06, VERIFIED-RUNTIME): after an inner corner the hero was on the wall
           // (h -0.032, flag 0) but not pinned for 0.16 s; he came off by 0.17 m and the landing pulled him back (0.30 m in one
           // frame). The glide also runs with a wall already at his feet and keeps him on it until the landing.
+          // M21hc-r2 (run 20261211-171755 08:19:42.95, VERIFIED-RUNTIME): right after a pivot (0.36 s) the next face change got no
+          // glide: the pivot's own settle time and its still running glide blocked it. Only a pivot of this transfer counts.
           const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
           glideStart(gs, n0i, gh + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); ggCamQpc.store(ggQpc.load());
           static std::atomic<unsigned> hcLogs{0}; if (hcLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=repin_glide ground_h=%.3f plane_d=%.3f lead=%.3f flag=%u", gh, di, lead, unsigned(gfl)); }

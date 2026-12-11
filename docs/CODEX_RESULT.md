@@ -1,3 +1,18 @@
+# M21hc-r2 - the glide also right after a pivot; runtime results of M21hd, M21hc-r1
+
+- Run 20261211-171755 (VERIFIED-RUNTIME, DLL of commit 860f404), upper part of the corner building, outer - inner - outer corner:
+  - M21hd PASS: LB sprint back over all three corners without loss (08:19:42.34, 42.70 `decision=inner_corner old_plane_d=-1.643`, 44.16); carry added 0.44 m.
+    Before: through the wall, WS cancelled.
+  - M21hc-r1 PASS: walk, inner corner 1.51 deg per frame (was 2.34), hero step 0.13 m (was 0.30).
+  - Sprint, inner corner: hero step 0.32 m in one frame; no glide ran there, the pivot 0.36 s before blocked it (its settle time and its running glide).
+  - Same place: the camera distance went 4.0 -> 1.0 m within two frames (14.9 deg on the screen). The wall is 1-2 m behind the hero there; that this is
+    the game's own camera collision is a HYPOTHESIS. Open.
+- Run 20261211-172201, 08:26:01.4: walk over the top of the low wall (x -89.8, up 1,0,0) without LB, landed on the opposite building (14.5 m). The leaning top
+  (up 0.972,-0.236,0 at z 267-270) was not reached, M21hb stays open.
+- M21hc-r2: only a pivot of the same transfer blocks the glide after a face change; a glide of the former face is replaced.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime of M21hc-r2: not run yet.
+
 # M21hd, M21hc-r1 - the carried run stops at a wall, inner corners at once, no lift-off after an inner corner
 
 - Run 20261211-170237 (VERIFIED-RUNTIME, DLL of commit d8f5ac6 = M21hc), upper part (y 44) of the corner building with an inner corner between two outer ones:
