@@ -24,6 +24,7 @@
 #include "NativeHooks/camera_ref.hpp"
 #include "msm2/hook_capture.hpp"
 #include "msm2/actor_writer.hpp"
+#include "msm2/cam_step.hpp"
 #include "msm2/ws_settings.hpp"
 #include "msm2/drive_command.hpp"
 extern "C" { void ws_camset_thunk(); void* ws_camset_original{}; std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rdx, std::uintptr_t r8, std::uintptr_t r9) noexcept; }
@@ -322,7 +323,7 @@ constexpr float kCamUpDegPerSec = 150.f; constexpr std::uint64_t kExitBlendMs = 
 // M21gn (owner video 2026-12-11 14-19-21): at a wrap the camera went from rest to the full 150 deg/s in one frame and stopped
 // in one frame (image motion 1 -> 18 px/frame and 18 -> 0.2). During the wrap/entry camera turn the rate now ramps up and
 // down (1200 deg/s^2, at most 240 deg/s): 90 deg still takes about 0.6 s.
-constexpr float kCamWrapDegPerSec = 240.f, kCamWrapAccel = 1200.f; float camUpRate{};
+constexpr float kCamWrapAccel = 1200.f; float camUpRate{}; ws::CamStep camStep;   // turn speed: ws::settings::cameraTurnDegPerSec (240)
 float camUp[3]{}; bool camUpValid{}; double camUpLastT{}; std::atomic<bool> camUpSettled{true}, camUpTurning{false};
 void exitBlend(std::uintptr_t r8) noexcept {
   if (!setYawLock.load(std::memory_order_relaxed) || killed.load() || r8 < 0x10000 || r8 > UINTPTR_MAX - 16) return;
@@ -331,15 +332,23 @@ void exitBlend(std::uintptr_t r8) noexcept {
   float tl = std::sqrt(tgt[0] * tgt[0] + tgt[1] * tgt[1] + tgt[2] * tgt[2]); if (!(tl > 0.5f && tl < 1.5f)) return; for (float& c : tgt) c /= tl;
   if (exitBlendStart.load(std::memory_order_relaxed)) { tgt[0] = 0; tgt[1] = 1; tgt[2] = 0; } // WS over: head for world up
   LARGE_INTEGER q{}, f{}; QueryPerformanceCounter(&q); QueryPerformanceFrequency(&f); double t = double(q.QuadPart) / double(f.QuadPart), dt = camUpLastT > 0 ? t - camUpLastT : 0.; camUpLastT = t;
-  if (!camUpValid || dt > 0.5) { camUp[0] = 0; camUp[1] = 1; camUp[2] = 0; camUpValid = true; } // engage starts from world up
+  if (!camUpValid || dt > 0.5) { camUp[0] = 0; camUp[1] = 1; camUp[2] = 0; camUpValid = true; camStep.reset(camUp); } // engage starts from world up
+  // M21hv: see cam_step.hpp. Only for turns of the WS face itself (wrap / entry / re-pin window), never on the way out of WS.
+  const bool wrapWin = GetTickCount64() < camWrapTurnUntilMs.load(std::memory_order_relaxed); const float raw[3]{tgt[0], tgt[1], tgt[2]};
+  const ws::CamStep::Event stepEv = camStep.update(tgt, t, float(dt), wrapWin && !exitBlendStart.load(std::memory_order_relaxed), ws::settings::cameraStepSmooth.load(std::memory_order_relaxed), ws::settings::cameraStepHoldSec.load(std::memory_order_relaxed));
+  if (camStep.lean || stepEv != ws::CamStep::None) { const std::uint64_t until = GetTickCount64() + 1500; if (camWrapTurnUntilMs.load() < until) camWrapTurnUntilMs.store(until); }
+  static std::atomic<unsigned> stepLogs{0};
+  if (stepEv != ws::CamStep::None && stepLogs.fetch_add(1) < 120) msm2::writeLog("WS_CAMERA_STEP event=%s up=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f base=%.3f,%.3f,%.3f lean_ms=%.0f",
+    stepEv == ws::CamStep::Lean ? "lean" : stepEv == ws::CamStep::Return ? "return" : "commit", raw[0], raw[1], raw[2], camUp[0], camUp[1], camUp[2], camStep.base[0], camStep.base[1], camStep.base[2], (t - camStep.start) * 1000.0);
   float d = std::fmax(-1.f, std::fmin(1.f, camUp[0] * tgt[0] + camUp[1] * tgt[1] + camUp[2] * tgt[2])), ang = std::acos(d);
   float rate = kCamUpDegPerSec;
-  if (GetTickCount64() < camWrapTurnUntilMs.load(std::memory_order_relaxed)) {
-    const float deg = ang * 57.29578f; rate = std::fmin(std::fmin(camUpRate + kCamWrapAccel * float(std::fmin(dt, 0.1)), kCamWrapDegPerSec), std::sqrt(2.f * kCamWrapAccel * deg)); }
+  if (wrapWin) {
+    const float deg = ang * 57.29578f, acc = camStep.lean ? 0.6f * kCamWrapAccel : kCamWrapAccel;   // M21hv: a softer start while it only leans
+    rate = std::fmin(std::fmin(camUpRate + acc * float(std::fmin(dt, 0.1)), ws::settings::cameraTurnDegPerSec.load(std::memory_order_relaxed)), std::sqrt(2.f * acc * deg)); }
   camUpRate = rate;
   float mx = float(rate * 3.14159265f / 180.f * std::fmin(dt, 0.1));
-  camUpTurning.store(ang > mx + 0.01f, std::memory_order_relaxed);
-  if (ang <= mx || ang < 1e-4f) { std::memcpy(camUp, tgt, sizeof camUp); camUpRate = 0.f; }
+  camUpTurning.store(ang > mx + 0.01f || camStep.lean, std::memory_order_relaxed);
+  if (ang <= mx || ang < 1e-4f) { std::memcpy(camUp, tgt, sizeof camUp); camUpRate = wrapWin && dt > 1e-4 ? ang * 57.29578f / float(dt) : 0.f; }
   else { float k = mx / ang; float v[3]; for (int i = 0; i < 3; ++i) v[i] = camUp[i] + (tgt[i] - camUp[i]) * k; // small-step approach
     float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (!(l > 1e-3f)) return; for (int i = 0; i < 3; ++i) camUp[i] = v[i] / l; }
   camUpSettled.store(camUp[1] > 0.9998f, std::memory_order_relaxed);
@@ -988,9 +997,25 @@ DWORD WINAPI llMouseThread(void*) {
     MsgWaitForMultipleObjects(0, nullptr, FALSE, 100, QS_ALLINPUT); }
   UnhookWindowsHookEx(h); llRmbDown.store(false); return 0;
 }
+// M21hx (owner 2026-12-11): the WS switch. N presses of a rarely used button within the window ask for the other state; the worker
+// tick (wsSwitchTick) carries it out. Presses outside the window start a new count, so single presses never switch.
+struct SwitchCount { bool down{}; unsigned n{}; std::uint64_t first{};
+  bool press(bool now, std::uint64_t ms, unsigned need, std::uint64_t window) {
+    const bool edge = now && !down; down = now; if (!edge) return false;
+    if (n && ms - first > window) n = 0;
+    if (!n) first = ms;
+    if (++n < need) return false;
+    n = 0; return true; } };
+std::atomic<bool> switchWant{true}; std::atomic<unsigned> switchSrc{0}; std::atomic_flag switchPadBusy = ATOMIC_FLAG_INIT;
+void switchInput(SwitchCount& c, bool down, unsigned src) {
+  if (c.press(down, GetTickCount64(), ws::settings::switchPresses.load(std::memory_order_relaxed), ws::settings::switchWindowMs.load(std::memory_order_relaxed))) {
+    switchSrc.store(src); switchWant.store(!switchWant.load()); } }
+DWORD WINAPI switchBeep(void* on) { if (on) { Beep(660, 90); Beep(990, 120); } else { Beep(990, 90); Beep(560, 160); } return 0; }
 DWORD WINAPI kbThread(void*) {
   if (HANDLE t = CreateThread(nullptr, 0, llMouseThread, nullptr, 0, nullptr)) CloseHandle(t);
   for (;;) { Sleep(8); if (killed.load()) { wgiLx.store(0); wgiLy.store(0); return 0; }
+    { static SwitchCount kc; const int vk = ws::settings::switchKey.load(std::memory_order_relaxed); DWORD pid = 0; if (HWND w = GetForegroundWindow()) GetWindowThreadProcessId(w, &pid);
+      switchInput(kc, vk > 0 && vk < 256 && pid == GetCurrentProcessId() && (GetAsyncKeyState(vk) & 0x8000) != 0, 1); }
     { static bool prevSpace = false; bool sp = false;
       if (ws::drive::wsKeyboardStick.load(std::memory_order_relaxed)) { HWND w = GetForegroundWindow(); DWORD pid = 0; if (w) GetWindowThreadProcessId(w, &pid);
         sp = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0; }
@@ -1070,6 +1095,8 @@ HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
         else neutralSince = 0; }
       else neutralSince = 0; }
     wgiRt.store(r->rt, std::memory_order_relaxed);
+    if (!switchPadBusy.test_and_set(std::memory_order_acquire)) { static SwitchCount pc; const unsigned mask = ws::settings::switchPadMask.load(std::memory_order_relaxed);
+      switchInput(pc, mask && (r->buttons & mask) == mask, 2); switchPadBusy.clear(std::memory_order_release); }
     { bool b = (r->buttons & 0x8u) != 0; static std::atomic<bool> prevB{false}; bool was = prevB.exchange(b); if (b && !was) { wgiBPresses.fetch_add(1); wgiBDownMs.store(GetTickCount64()); }
       if (!b && was && GetTickCount64() - wgiBDownMs.load() < kBTapMs) wgiBTaps.fetch_add(1);
       wgiBDown.store(b); bool lb = (r->buttons & 0x400u) != 0; wgiLbDown.store(lb || kbLbDown.load());
@@ -3177,7 +3204,7 @@ void faceZipImpulse(const float* n0,std::int64_t now){
         // the landing ended the air; like the ground web zip it also lifts (0.8 m along the face normal) in the face-jump air.
         if(impulse&&gfL.faceAir&&!gfL.walkoff.active){float vn=0,lift=std::sqrt(2.f*kGfG*0.8f);for(int i=0;i<3;++i)vn+=gfL.vg[i]*n0[i];
           if(vn<lift)for(int i=0;i<3;++i)gfL.vg[i]+=(lift-vn)*n0[i];}
-        if(impulse){for(int i=0;i<3;++i){gfL.dash[i]=z[i]*18.f;gfZipDir[i].store(z[i]);}
+        if(impulse){for(int i=0;i<3;++i){gfL.dash[i]=z[i]*ws::settings::faceZipSpeed.load(std::memory_order_relaxed);gfZipDir[i].store(z[i]);}
           if(airFacingRun.load())gfL.airFacing.target(z,n0);else airFacingBegin(z,n0);}
         faceFacingLog("zip");
         faceInputLog("WS_FACE_ZIP",n0,impulse ? gfL.dash : z,source,qpcSec(now),fallback);
@@ -6339,8 +6366,27 @@ void m21CamTarget(const msm2::Snapshot& hero, std::uint64_t now) {
 }
 // M21ck: the M21bm one-shot hardware write watch on the camera follow point was removed; it found the writer RVA
 // 0x106620E (M21bn) and set debug registers in every game thread.
+// M21hx: OFF: no new WS at once; a face hold first ends like B (gravity and camera turn back as usual), then the parts that start
+// WS are closed. ON: they get their configured values back.
+void wsSwitchTick(std::uint64_t now) {
+  static bool applied = true, leaving = false, keepGravity = false, keepEntry = false, keepCharge = false; static std::uint64_t since = 0;
+  const bool want = switchWant.load(); if (want == applied && !leaving) return;
+  if (!want && !leaving) { leaving = true; since = now; ws::drive::wsOn.store(false); const bool hold = gbHoldA.load() || gfOn.load() || gbState >= 2;
+    if (hold) wgiBTaps.fetch_add(1);
+    msm2::writeLog("WS_SWITCH event=off source=%s hold=%d state=%d", switchSrc.load() == 2 ? "pad" : "key", int(hold), gbState);
+    if (ws::settings::switchSound.load()) { if (HANDLE t = CreateThread(nullptr, 0, switchBeep, nullptr, 0, nullptr)) CloseHandle(t); } return; }
+  if (leaving) {
+    if (want) { leaving = false; ws::drive::wsOn.store(true); msm2::writeLog("WS_SWITCH event=on reason=before_off_done"); return; }
+    if ((gbHoldA.load() || gfOn.load() || gbState >= 2) && now - since < 2000) return;
+    leaving = false; applied = false; keepGravity = ws::drive::wsGravityTest.exchange(false); keepEntry = ws::drive::wsGroundEntry.exchange(false); keepCharge = ws::drive::wsChargeJump.exchange(false);
+    msm2::writeLog("WS_SWITCH event=off_done after_ms=%llu state=%d", (unsigned long long)(now - since), gbState); return; }
+  applied = true; ws::drive::wsGravityTest.store(keepGravity); ws::drive::wsGroundEntry.store(keepEntry); ws::drive::wsChargeJump.store(keepCharge); ws::drive::wsOn.store(true);
+  msm2::writeLog("WS_SWITCH event=on source=%s", switchSrc.load() == 2 ? "pad" : "key");
+  if (ws::settings::switchSound.load()) { if (HANDLE t = CreateThread(nullptr, 0, switchBeep, reinterpret_cast<void*>(1), 0, nullptr)) CloseHandle(t); }
+}
 void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool available, float sx, float sy, bool stick) noexcept {
   auto now = GetTickCount64();
+  wsSwitchTick(now);
   if (engagedManager.load()) {
     auto since = now - lastWsMs.load(); auto start = exitBlendStart.load();
     if (gbHoldA.load()) since = 0;   // M10o: keep the WS camera while the wall gravity is held

@@ -865,7 +865,7 @@ float o[3];geTurnDir(n,n,.5f,o);assert(std::fabs(o[0]-1.f)<1e-5f);}
 subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',str(unit),'-o',str(root/'build/ge_turn_tests')],check=True)
 subprocess.run([str(root/'build/ge_turn_tests')],check=True)
 print('M21gm PASS')
-assert 'std::sqrt(2.f * kCamWrapAccel * deg)' in code and 'float rate = kCamUpDegPerSec;' in code
+assert 'std::sqrt(2.f * acc * deg)' in code and 'float rate = kCamUpDegPerSec;' in code and 'camStep.lean ? 0.6f * kCamWrapAccel : kCamWrapAccel' in code  # M21hv
 print('M21gn PASS')
 assert 'geTurnFrame();   // M21go' in code and 'qpcSec(qpcNow() - geTurnGameQpc.load()) > 0.05' in code and 'if (qpcSec(now - geTurnGameQpc.load(std::memory_order_relaxed)) < 0.006) return;' in code
 print('M21go PASS')
@@ -936,3 +936,12 @@ assert 'event=top_opposed_side' in code and 'if (sb < 0 && par >= 3 && tdl > 0.2
 print('M21ht PASS')
 assert 'event=level_face_walk' in code and 'event=pivot_start source=level_face' in code and 'std::fabs(n0[1])>0.95f' in code
 print('M21hu PASS')
+assert 'void wsSwitchTick(' in code and 'wsSwitchTick(now);' in code and 'switchInput(pc, mask' in code and 'switchInput(kc, vk' in code
+assert 'ws::drive::wsOn.load()&&state.entered){hardClose("ws_switched_off")' in (root/'src/NativeHooks/native_source_override.cpp').read_text() and 'if(!ws::drive::wsOn.load(std::memory_order_relaxed)){driveLastOutValid=false;return;}' in (root/'src/msm2/actor_writer.cpp').read_text()
+sc=code.split('struct SwitchCount {',1)[1].split('} };',1)[0]
+unit=root/'build/switch_count_tests.cpp'
+unit.write_text('#include <cassert>\n#include <cstdint>\nstruct SwitchCount {'+sc+'} };\n'+r'''int main(){SwitchCount c;auto tap=[&](std::uint64_t t){bool r=c.press(true,t,3,1000);assert(!c.press(true,t+20,3,1000));c.press(false,t+60,3,1000);return r;};
+assert(!tap(0)&&!tap(200)&&tap(400));assert(!tap(5000)&&!tap(5900)&&!tap(6100)&&!tap(6300)&&tap(6500));assert(!tap(9000)&&!tap(20000)&&!tap(31000));}''')
+subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',str(unit),'-o',str(root/'build/switch_count_tests')],check=True)
+subprocess.run([str(root/'build/switch_count_tests')],check=True)
+print('M21hx PASS')

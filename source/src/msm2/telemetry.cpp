@@ -69,6 +69,42 @@ bool buildIdentity(){
 bool foreground(){DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);return pid==GetCurrentProcessId();}
 bool pressed(int key,bool& wasDown){bool down=foreground()&&(GetAsyncKeyState(key)&0x8000);bool edge=down&&!wasDown;wasDown=down;return edge;}
 struct Settings {bool orientation{},audit=true,surface{};unsigned interval=100;msm2::hooks::Options hooks;msm2::request_presence::Config presence;ws::planar::Config planar;msm2::trace::Config trace;msm2::input::Config input;msm2::native_source::Config source;};
+// M21hw (owner 2026-11-06 / 2026-12-11): the player settings of WallSprint.ini, read at the start and again after the file changed.
+// PRESET=name in [WallSprintSettings] puts the keys of [Preset.name] over [WallSprintSettings]; players can add their own sections.
+void loadPlayerSettings(const std::wstring& path,const char* why){
+ wchar_t preset[64]{};GetPrivateProfileStringW(L"WallSprintSettings",L"PRESET",L"",preset,64,path.c_str());
+ const std::wstring section=std::wstring(L"Preset.")+preset;
+ auto f=[&](const wchar_t* key,float def,float low,float high){
+  wchar_t t[64]{};if(preset[0])GetPrivateProfileStringW(section.c_str(),key,L"",t,64,path.c_str());
+  if(!t[0])GetPrivateProfileStringW(L"WallSprintSettings",key,L"",t,64,path.c_str());
+  wchar_t* e=nullptr;float v=std::wcstof(t,&e);return std::clamp((t[0]&&e&&*e==0&&std::isfinite(v))?v:def,low,high);};
+ ws::settings::turnRateDegPerSec.store(f(L"TURN_RATE_DEG_PER_SEC",400.f,30.f,2000.f));
+ ws::settings::mouseManualMs.store(unsigned(f(L"MOUSE_MANUAL_MS",150.f,0.f,2000.f)));
+ ws::settings::stickManualThreshold.store(f(L"STICK_MANUAL_THRESHOLD",0.2f,0.05f,0.9f));
+ ws::settings::cameraTurnDegPerSec.store(f(L"CAMERA_TURN_DEG_PER_SEC",240.f,60.f,720.f));
+ ws::settings::cameraStepSmooth.store(f(L"CAMERA_STEP_SMOOTH",1.f,0.f,1.f));
+ ws::settings::cameraStepHoldSec.store(f(L"CAMERA_STEP_HOLD_MS",600.f,100.f,3000.f)/1000.f);
+ ws::settings::faceZipSpeed.store(f(L"FACE_ZIP_SPEED",18.f,5.f,40.f));
+ const float centre=f(L"CAMERA_AUTOCENTER",GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_CAMERA_AUTOCENTER",0,path.c_str())==1?1.f:0.f,0.f,1.f);
+ ws::drive::cameraAutoCenter.store(centre>=0.5f);
+ {wchar_t t[64]{};auto text=[&](const wchar_t* key,const wchar_t* def){t[0]=0;if(preset[0])GetPrivateProfileStringW(section.c_str(),key,L"",t,64,path.c_str());if(!t[0])GetPrivateProfileStringW(L"WallSprintSettings",key,def,t,64,path.c_str());};
+  static const struct{const wchar_t* name;unsigned bit;} pads[]={{L"NONE",0},{L"MENU",1},{L"VIEW",2},{L"DPAD_UP",0x40},{L"DPAD_DOWN",0x80},{L"DPAD_LEFT",0x100},{L"DPAD_RIGHT",0x200},{L"L3",0x1000},{L"R3",0x2000}};
+  text(L"WS_SWITCH_PAD_BUTTON",L"DPAD_UP");for(const auto& b:pads)if(!_wcsicmp(t,b.name))ws::settings::switchPadMask.store(b.bit);
+  text(L"WS_SWITCH_KEY",L"F7");int vk=-1;if(!_wcsicmp(t,L"NONE"))vk=0;else if((t[0]==L'F'||t[0]==L'f')&&t[1]){const long n=std::wcstol(t+1,nullptr,10);if(n>=1&&n<=24)vk=VK_F1+int(n)-1;}else if(t[0]&&!t[1]){const wchar_t c=t[0]>=L'a'&&t[0]<=L'z'?wchar_t(t[0]-32):t[0];if((c>=L'A'&&c<=L'Z')||(c>=L'0'&&c<=L'9'))vk=int(c);}
+  if(vk>=0)ws::settings::switchKey.store(vk);}
+ ws::settings::switchPresses.store(unsigned(f(L"WS_SWITCH_PRESSES",3.f,2.f,6.f)));ws::settings::switchWindowMs.store(unsigned(f(L"WS_SWITCH_WINDOW_MS",1000.f,300.f,3000.f)));ws::settings::switchSound.store(f(L"WS_SWITCH_SOUND",1.f,0.f,1.f)>=0.5f);
+ msm2::writeLog("WS_SWITCH event=config pad_mask=0x%x key=0x%x presses=%u window_ms=%u sound=%u",ws::settings::switchPadMask.load(),unsigned(ws::settings::switchKey.load()),ws::settings::switchPresses.load(),ws::settings::switchWindowMs.load(),unsigned(ws::settings::switchSound.load()));
+ msm2::writeLog("WS_SETTINGS event=%s preset=%ls turn_rate_deg_s=%.0f mouse_manual_ms=%u stick_manual_threshold=%.2f camera_turn_deg_s=%.0f camera_step_smooth=%.2f camera_step_hold_s=%.2f face_zip_speed=%.1f camera_autocenter=%u",why,preset[0]?preset:L"none",
+  ws::settings::turnRateDegPerSec.load(),ws::settings::mouseManualMs.load(),ws::settings::stickManualThreshold.load(),ws::settings::cameraTurnDegPerSec.load(),ws::settings::cameraStepSmooth.load(),ws::settings::cameraStepHoldSec.load(),ws::settings::faceZipSpeed.load(),unsigned(ws::drive::cameraAutoCenter.load()));
+}
+std::wstring settingsPath(){wchar_t modulePath[32768]{};DWORD length=GetModuleFileNameW(instance,modulePath,32768);return directory(length?std::wstring(modulePath,length):executablePath())+L"\\WallSprint.ini";}
+// Worker thread, once per second: a newer write time of the file reads the player settings again.
+void watchPlayerSettings(){
+ static ULONGLONG next=0;static FILETIME seen{};const ULONGLONG now=GetTickCount64();if(now<next)return;next=now+1000;
+ static const std::wstring path=settingsPath();WIN32_FILE_ATTRIBUTE_DATA data{};if(!GetFileAttributesExW(path.c_str(),GetFileExInfoStandard,&data))return;
+ const bool first=!seen.dwLowDateTime&&!seen.dwHighDateTime,changed=CompareFileTime(&seen,&data.ftLastWriteTime)!=0;seen=data.ftLastWriteTime;
+ if(changed&&!first)loadPlayerSettings(path,"file_changed");
+}
 Settings settings(){
  wchar_t modulePath[32768]{};DWORD length=GetModuleFileNameW(instance,modulePath,32768);
  std::wstring path=directory(length?std::wstring(modulePath,length):executablePath())+L"\\WallSprint.ini";
@@ -78,13 +114,7 @@ Settings settings(){
  result.source.enabled=GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_ENABLE",0,path.c_str())==1;
  result.source.sourceOverride=GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_NATIVE_SOURCE_OVERRIDE",0,path.c_str())==1;
  msm2::writeLog("WALL_MOTION_CONFIG ini_path=%ls requested_override=%u selection=restart_required",path.c_str(),unsigned(result.source.sourceOverride));
- {auto f=[&](const wchar_t* key,float def){wchar_t t[64]{};GetPrivateProfileStringW(L"WallSprintSettings",key,L"",t,64,path.c_str());wchar_t* e=nullptr;float v=std::wcstof(t,&e);return (t[0]&&e&&*e==0&&std::isfinite(v))?v:def;};
-  ws::settings::turnRateDegPerSec.store(std::clamp(f(L"TURN_RATE_DEG_PER_SEC",400.f),30.f,2000.f));
-  ws::settings::mouseManualMs.store(unsigned(std::clamp(f(L"MOUSE_MANUAL_MS",150.f),0.f,2000.f)));
-  ws::settings::stickManualThreshold.store(std::clamp(f(L"STICK_MANUAL_THRESHOLD",0.2f),0.05f,0.9f));
-  msm2::writeLog("WS_SETTINGS turn_rate_deg_s=%.0f mouse_manual_ms=%u stick_manual_threshold=%.2f camera_autocenter=%u source=WallSprint.ini[WallSprintSettings]",ws::settings::turnRateDegPerSec.load(),ws::settings::mouseManualMs.load(),ws::settings::stickManualThreshold.load(),unsigned(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_CAMERA_AUTOCENTER",0,path.c_str())==1));}
- ws::drive::cameraAutoCenter.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_CAMERA_AUTOCENTER",0,path.c_str())==1);
- msm2::writeLog("WS_CAMERA_AUTOCENTER enabled=%u key=WALLSPRINT_CAMERA_AUTOCENTER default=0",unsigned(ws::drive::cameraAutoCenter.load()));
+ loadPlayerSettings(path,"start");
  ws::drive::jumpConfigWrite.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_JUMP_CONFIG_WRITE",0,path.c_str())==1);
  msm2::writeLog("WS_JUMP_CONFIG_WRITE enabled=%u key=WALLSPRINT_JUMP_CONFIG_WRITE default=0",unsigned(ws::drive::jumpConfigWrite.load()));
  ws::drive::jumpHoldbackTest.store(GetPrivateProfileIntW(L"WallSprint",L"WALLSPRINT_JUMP_HOLDBACK_TEST",0,path.c_str())==1);
@@ -198,6 +228,7 @@ void run(){
  msm2::Snapshot recent{};ws::diag::Motion recentMotion{};bool recentAvailable=false;
  // Frequent key polling; game memory reads remain interval-bound or explicit snapshots.
  while(WaitForSingleObject(stopEvent,10)==WAIT_TIMEOUT){
+  watchPlayerSettings();
   msm2::request_presence::tick();
   if(pressed(VK_F8,f8)){msm2::request_presence::closeCapture("F8_kill_switch");msm2::request_presence::stop("F8_kill_switch");msm2::native_source::kill("F8_kill_switch","shutdown");msm2::reset_trace::kill();msm2::trace::kill();msm2::input::kill();msm2::writer::kill("kill_switch_F8");msm2::camera_ref::kill();msm2::writeLog("F8 ORIENTATION_TRACE_STOP=1 ALL_WRITES_DISABLED=1 REQUEST_PRESENCE_CAPTURE_CLOSED=1 latched_until_restart=1");}
   if(pressed(VK_F11,f11))msm2::request_presence::armNextGround();

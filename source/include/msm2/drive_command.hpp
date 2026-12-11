@@ -5,6 +5,8 @@
 // (actor_writer) and read by the orientation worker (native_source_override) so the facing follows the
 // commanded travel instead of a lagging displacement estimate. C++17 inline variables: one object program-wide.
 namespace ws::drive {
+// M21hx (owner 2026-12-11): the player's WS switch. false = vanilla: no WS start, no stick drive, no gravity hold, no entry or wrap.
+inline std::atomic<bool> wsOn{true};
 inline std::atomic<float> dir[3]{};
 inline std::atomic<std::uint64_t> ms{0};
 inline std::atomic<std::uintptr_t> owner{0};

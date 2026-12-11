@@ -314,3 +314,9 @@ The roadmap is a reminder of the intended end-state, not permission to skip the 
 - Design note: today the camera values come from a config file baked into the Overstrike stage at Update-WS time. They cannot change while the game runs. A live ModSettings preset needs one of two routes: (a) the native side writes the loaded config values in memory (needs the loaded-asset location), or (b) the native side applies the offsets/speed itself. Native-side values (turn rate 400 deg/s, camera follow 90 deg/s / 10 deg / 1 s) are already single constants and are easy to expose.
 - Speed: steering MoveSpeedFast is NOT the travel speed (M6i). The real speed control is still UNKNOWN.
 - Camera auto-centering during WS: default OFF (owner), INI WALLSPRINT_CAMERA_AUTOCENTER now, ModSettings toggle later.
+
+## Owner requirements 2026-12-11 (night)
+- Step camera (M21hv, solution left to Claude): two surface changes in a short time turned the camera twice, hard to watch. The hero keeps turning with every surface;
+  the camera only leans on a short one and follows fully after 0.6 s on it (`include/msm2/cam_step.hpp`, settings CAMERA_STEP_SMOOTH / CAMERA_STEP_HOLD_MS / CAMERA_TURN_DEG_PER_SEC).
+- WS on/off switch: default ON. OFF = plain vanilla behaviour, no WS of any kind until it is switched on again. Trigger: a rarely used button pressed several times in a short time, so
+  it cannot fire by accident. An active face hold ends like B when it is switched off.

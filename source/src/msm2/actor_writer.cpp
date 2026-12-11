@@ -344,6 +344,7 @@ void cameraFollow(const float* n,const float* d){
  followWrites.fetch_add(1,std::memory_order_relaxed);
 }
 void driveHeading(std::uintptr_t owner){
+ if(!ws::drive::wsOn.load(std::memory_order_relaxed)){driveLastOutValid=false;return;}   // M21hx
  if(!kM3dStickDrive||owner>UINTPTR_MAX-0x3a4)return;
  if(owner!=driveOwner){driveOwner=owner;driveLateralSign=0;driveOwnerWrites=0;driveLatched=false;}
  {auto now=GetTickCount64();if(now-driveLastCallMs>500)driveOwnerWrites=0;driveLastCallMs=now;}

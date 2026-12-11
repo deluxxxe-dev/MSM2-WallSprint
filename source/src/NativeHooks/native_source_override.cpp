@@ -533,7 +533,8 @@ void tick(const ws::observed::VerifiedWallContext& ctx,const char* reason,bool a
  }
  epoch=state.permissionEpoch;
  state.published=now;state.elapsed=float(ctx.elapsed);
- if(!state.transition.active&&ctx.elapsed>=config.delay&&normalOk){
+ if(!ws::drive::wsOn.load()&&state.entered){hardClose("ws_switched_off");return;}   // M21hx
+ if(!state.transition.active&&ctx.elapsed>=config.delay&&normalOk&&ws::drive::wsOn.load()){
   Matrix baseline{};std::memcpy(baseline.v,s.prefix,48);baseline.v[12]=s.position[0];baseline.v[13]=s.position[1];baseline.v[14]=s.position[2];baseline.v[15]=1;
   if(!state.transition.enter(baseline,n,double(now))){end("invalid_entry_normal_or_forward",now);stateLock.clear(std::memory_order_release);return;}
   state.entryBasis=baseline;state.lastObserveUpdate=token.updates;state.entered=true;state.ownership=Ownership::Active;state.exitReason="active";isActive=true;
