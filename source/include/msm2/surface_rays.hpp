@@ -8,7 +8,7 @@ extern "C" bool ws_guarded_call(void (*callback)(void*), void* context);
 // M21hy (owner 2026-12-11, part E): ray queries through the game's own asynchronous collision query system (analysis/COLLISION_QUERY_20261211.md,
 // VERIFIED-STATIC). submit() queues a ray, collect() reads the closest hit some frames later. Build-gated by the opening bytes of every function used.
 namespace ws::rays {
-constexpr std::uintptr_t kManagerRva = 0xA15F5D0, kSubmitRva = 0x2C04A70, kRequestRva = 0x2BD2260, kReleaseRva = 0x2BDAF10, kReadyRva = 0x2BF2E40, kResultRva = 0x2BF2D90;
+constexpr std::uintptr_t kManagerRva = 0xA15F5D0, kSubmitRva = 0x2C04A70, kRequestRva = 0x2BD2260, kReleaseRva = 0x2BDAF10, kReadyRva = 0x2BF2E40, kResultRva = 0x2BF2D90, kSlotsRva = 0xC0B21A0;
 constexpr unsigned kFilter = 0xD;   // collision filter preset of the game's plain obstruction rays
 struct Hit { float distance{}, n[3]{}, p[3]{}; std::uint32_t id{}; };
 struct Ray { std::uint32_t handle{0xFFFF}; float from[3]{}, to[3]{}; int tag{}; std::uint64_t sentMs{}; bool pending{}; };
@@ -23,7 +23,7 @@ inline bool closest(const unsigned char* hits, unsigned count, const float* from
   return any;
 }
 class Queries {
-  std::uintptr_t image{}; bool ok{}; unsigned faults{};
+  std::uintptr_t image{}; bool ok{}; unsigned faults{}, missLogs{};
   using Submit = std::uint32_t* (*)(void*, std::uint32_t*, const void*, const float*, const float*, unsigned char, unsigned char, const char*);
   using Request = void* (*)(void*, unsigned); using Release = void (*)(void*); using Ready = bool (*)(const std::uint32_t*); using Result = const void* (*)(const std::uint32_t*);
   struct SubmitCall { Queries* q; Ray* r; bool done; };
@@ -50,11 +50,16 @@ public:
     SubmitCall s{this, &r, false}; if (!ws_guarded_call(submitCb, &s)) return fault("submit");
     r.pending = s.done && (r.handle & 0xFFFF) != 0xFFFF; r.sentMs = GetTickCount64(); return r.pending;
   }
-  // -1 = not ready, 0 = no hit, 1 = hit. A ray that is not ready after 250 ms is dropped (-2).
+  // -1 = not ready, 0 = no hit, 1 = hit, -2 = error.
+  // M21hz-r2 (run 20261211-225031 13:57:09.616, 14:11:08.158, VERIFIED-RUNTIME): of three rays sent together one had its hit after 15 ms and the others were never
+  // "ready": a ray that hits nothing gets no result. A ray without a result after 45 ms is a miss. Slot {u16 generation, u8 state} is logged for the first misses.
   int collect(Ray& r, Hit& h, unsigned* count = nullptr, unsigned char* raw = nullptr) {
     if (!ok || !r.pending) return -2;
     ResultCall c{this, &r, nullptr}; if (!ws_guarded_call(resultCb, &c)) { r.pending = false; fault("result"); return -2; }
-    if (!c.set) { if (GetTickCount64() - r.sentMs > 250) { r.pending = false; return -2; } return -1; }
+    if (!c.set) { if (GetTickCount64() - r.sentMs < 45) return -1;
+      r.pending = false; struct { std::uint16_t gen; std::uint8_t state, pad; } slot{};
+      if (missLogs < 12 && msm2::readMemory(image + kSlotsRva + 8 + 16u * (r.handle & 0xFFFF), &slot, 4)) { ++missLogs; msm2::writeLog("WS_RAYS event=miss handle_gen=%u slot_gen=%u slot_state=%u age_ms=%llu", r.handle >> 16, unsigned(slot.gen), unsigned(slot.state), (unsigned long long)(GetTickCount64() - r.sentMs)); }
+      return 0; }
     struct { std::uintptr_t hits; std::uint16_t cap, n; } set{}; unsigned char b[64 * 16]; r.pending = false;
     if (!msm2::readMemory(reinterpret_cast<std::uintptr_t>(c.set), &set, 12)) return -2;
     const unsigned n = set.n > 16 ? 16 : set.n; if (count) *count = set.n;

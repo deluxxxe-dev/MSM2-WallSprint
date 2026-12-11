@@ -2316,7 +2316,7 @@ struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},d
 // pivot runs, every hero SetPosition keeps only the game's motion along the edge line and puts the hero at the old
 // standoff above the edge, along the blended up: the hero turns round the edge like on the ground.
 std::atomic<bool> gcyWallAhead{false}; std::atomic<float> gcyDir[3]{};   // M21hd: the carried run meets a wall / its direction
-struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}, so0{}, back{}, lift{}, v{}, f[3]{}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
+struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, to[3]{}, so{}, so0{}, back{}, lift{}, v{}, f[3]{}; std::atomic<float> soAdd{0}, addT0{0}; std::atomic<std::int64_t> qpc0{0}; std::atomic<unsigned> edits{0}; } gePivot;
 struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0}; } geGroundWalk; std::atomic<unsigned> geGroundWrapLogs{0};
 // M21er-r1: time of the last game change WR 0xB467FD0 -> climb over the top 0xB4507C0.
 std::atomic<std::uint64_t> gWrTopVaultMs{0};
@@ -4542,7 +4542,17 @@ void rayFrame(const float* p) {
   prevT = t; std::memcpy(prev, p, 12);
   ws::rays::Hit h; unsigned count = 0; unsigned char raw[64]{};
   const unsigned rs = geReqSeq.load();
+  // M21ib (run 20261211-225031 14:15:14.13-.60, VERIFIED-RUNTIME): the wrap off the underside ended on the guessed plane, 0.79 m outside the real wall: the hero then fell
+  // onto it and the landing moved him 0.19 m in one frame. A ray at the pivot's end point now finds the wall and the rest of the swing leads onto it.
+  static ws::rays::Ray pivRay; static float pivT[3]{}, pivTo[3]{};
+  if (pivRay.pending) { const int r = rayQ.collect(pivRay, h); if (r != -1) { const bool on = gePivot.on.load(); float d = 0.f, c = 0.f;
+      if (r == 1) for (int i = 0; i < 3; ++i) { d += (h.p[i] - pivT[i]) * pivTo[i]; c += h.n[i] * pivTo[i]; }
+      const float add = d + 0.02f - gePivot.so; const bool use = r == 1 && on && c > 0.8f && std::fabs(add) > 0.03f && add > -1.6f && add < 0.6f;
+      if (use) { const std::int64_t q0 = gePivot.qpc0.load(); gePivot.addT0.store(q0 ? std::fmin(0.95f, std::fmax(0.f, geTurnT(q0))) : 0.f); gePivot.soAdd.store(add, std::memory_order_release); }
+      if (rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=pivot_wall hit=%d wall_off=%.3f cos=%.3f n=%.3f,%.3f,%.3f add=%.3f used=%u pivot_on=%u t=%.2f", r, d, c, h.n[0], h.n[1], h.n[2], add, unsigned(use), unsigned(on), gePivot.addT0.load()); } }
   if (rs != seq) { seq = rs; camFaceAhead.store(0); aheadMs = 0;
+    if (gePivot.on.load()) { gePivot.soAdd.store(0.f); float a = 0.f, f[3], b[3]; for (int i = 0; i < 3; ++i) a += (p[i] - gePivot.k[i]) * gePivot.e[i];
+      for (int i = 0; i < 3; ++i) { pivTo[i] = gePivot.to[i]; pivT[i] = gePivot.k[i] + a * gePivot.e[i] - std::fmax(0.35f, gePivot.lift) * gePivot.from[i]; f[i] = pivT[i] + pivTo[i]; b[i] = pivT[i] - 1.6f * pivTo[i]; } rayQ.submit(pivRay, f, b, 9); }
     float n[3], q[3], o[3]; for (int i = 0; i < 3; ++i) { n[i] = geN[i].load(); q[i] = geP[i].load(); o[i] = face[i]; }
     // M21hz-r1 (run 20261211-225031 13:56-57, VERIFIED-RUNTIME): walking along the crease of two 40 deg faces gave no look-ahead, because the way was taken square to the
     // crease. The way is now the hero's own velocity, turned by the rotation from the old face to the new one.
@@ -4552,7 +4562,7 @@ void rayFrame(const float* p) {
     if (!ok && rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=face_ahead result=skipped cos=%.3f speed=%.2f point_away=%.2f n=%.3f,%.3f,%.3f", c, wl, away, n[0], n[1], n[2]);
     if (ok) {
       const float off = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] + (p[2] - q[2]) * n[2]; static const float dist[3] = {2.2f, 3.5f, 5.f};
-      for (int k = 0; k < 3; ++k) { float a[3], b[3]; for (int i = 0; i < 3; ++i) { const float base = p[i] - off * n[i] + w[i] / wl * dist[k]; a[i] = base + 1.0f * n[i]; b[i] = base - 1.2f * n[i]; } got[k] = rayQ.submit(ahead[k], a, b, k) ? -1 : -2; }
+      for (int k = 0; k < 3; ++k) { float a[3], b[3]; for (int i = 0; i < 3; ++i) { const float base = p[i] - off * n[i] + w[i] / wl * dist[k]; a[i] = base + 1.0f * n[i]; b[i] = base - 1.8f * n[i]; } got[k] = rayQ.submit(ahead[k], a, b, k) ? -1 : -2; }
       std::memcpy(an, n, sizeof an); aheadMs = ms; } }
   if (aheadMs) { bool wait = false;
     for (int k = 0; k < 3; ++k) if (got[k] == -1) { const int r = rayQ.collect(ahead[k], h, &count, raw); if (r == -1) { wait = true; continue; }
@@ -4582,7 +4592,8 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
       geTurnDir(gePivot.from,gePivot.to,sm,up);   // M21gm
       float ul=std::hypot(up[0],up[1],up[2]);
       if(ul>1e-3f){float a=(B[0]-gePivot.k[0])*gePivot.e[0]+(B[1]-gePivot.k[1])*gePivot.e[1]+(B[2]-gePivot.k[2])*gePivot.e[2];
-        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;Bn[3]=1.f;for(int i=0;i<3;++i)Bn[i]+=gePivot.v*float(kGeTurnSec)*((t-2.f*t*t+t*t*t)*gePivot.to[i]+kCarryStart*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i]);gePivot.edits.fetch_add(1,std::memory_order_relaxed);camGroundPoint(Bn,1.f-sm);wrapTraceSample(tr,Bn,1);
+        float rayAdd=0.f;if(const float ra=gePivot.soAdd.load(std::memory_order_acquire)){const float a0=gePivot.addT0.load(),x=std::fmin(1.f,std::fmax(0.f,(t-a0)/std::fmax(0.05f,1.f-a0)));rayAdd=ra*x*x*(3.f-2.f*x);}   // M21ib
+        float Bn[4];for(int i=0;i<3;++i)Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm+rayAdd)*up[i]/ul;Bn[3]=1.f;for(int i=0;i<3;++i)Bn[i]+=gePivot.v*float(kGeTurnSec)*((t-2.f*t*t+t*t*t)*gePivot.to[i]+kCarryStart*(t*t*t-0.5f*t*t*t*t)*gePivot.f[i]);gePivot.edits.fetch_add(1,std::memory_order_relaxed);camGroundPoint(Bn,1.f-sm);wrapTraceSample(tr,Bn,1);
         return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
   bool force=tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&gfOn.load(std::memory_order_relaxed)&&ws::drive::wsGravitySetPos.load(std::memory_order_relaxed)&&!killed.load();
   bool diagnostic=tr&&pos&&stateDiagOn.load()&&tr==stateHeroTransform.load()&&!killed.load();
@@ -5958,7 +5969,7 @@ void gfSummary(const char* why) {
   gfFrames.store(0); gfWrites.store(0); gfReadFails.store(0); gfClamps.store(0); gfDyGameSum.store(0);
 }
 void gbEnd(const char* why, std::uint64_t now, bool writeVanilla = true) {
-  if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end reason=%s edits=%u", why, gePivot.edits.load());
+  gePivot.soAdd.store(0.f); if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end reason=%s edits=%u", why, gePivot.edits.load());
   geSettleUntilMs.store(0);
   gfSummary(why); geTurnQpc.store(0); sbBlendQpc.store(0); gfContact.store(false);
   sgSubActive.store(false); sgAirPhase.store(false); gbAirCam.store(false); bool wasLocked = sgLocked.exchange(false);
@@ -6117,7 +6128,9 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gbEnd("wrap_world_up", now, true);
       } else if (t >= 1.f) {
         bool gePivotEndedNow = false;
-        if (gePivot.on.exchange(false)) { gePivotEndedNow = gePivot.lift > 0.f; msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu camera_turn_calls=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart), (unsigned long long)camWrapTurnCalls.load());
+        if (gePivot.on.exchange(false)) { gePivotEndedNow = gePivot.lift > 0.f; const float ra = gePivot.soAdd.exchange(0.f);   // M21ib: the hold plane moves with the corrected end point
+          for (int i = 0; i < 3; ++i) gbPlane[i] += ra * gbN[i];
+          msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end edits=%u blend_ms=%llu camera_turn_calls=%llu", gePivot.edits.load(), (unsigned long long)(now - gbBlendStart), (unsigned long long)camWrapTurnCalls.load());
           geSettleRefusals.store(0); geSettleShift.store(0.f); geSettleStartMs.store(GetTickCount64()); geSettleUntilMs.store(GetTickCount64() + 20000); }
         // M21ft-r2 (run 20261211-020118 17:07:02.308-03.1, VERIFIED-RUNTIME): after the walk-off pivot off the cornice underside
         // the game's ground along the new gravity was 1.00 m away (flag 2): the real front face lies further in than the pivot

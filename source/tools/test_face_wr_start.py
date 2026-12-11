@@ -347,7 +347,7 @@ print('M21ao PASS')
 assert 'struct GePivot { std::atomic<bool> on{false};' in code
 assert 'if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {' in code
 assert 'if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){' in code
-assert 'Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm)*up[i]/ul;' in code
+assert 'Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm+rayAdd)*up[i]/ul;' in code
 assert 'if (gePivot.on.load()) { gbPlaneStandoff = 0.f; gePivot.qpc0.store(qpcNow()); }' in code
 assert code.count('gePivot.on.exchange(false)')==2
 assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_PIVOT')==1
@@ -949,3 +949,5 @@ assert 'rayFrame(rp);' in code and 'rayQ.configure(image);' in code and 'camFace
 print('M21hz PASS')
 assert 'const int nmKind=' in code and 'else if(nmRelease&&walkoffEvent==0' in code and 'if (gfL.pinned && nmKind) {' in code
 print('M21ia PASS')
+assert 'gePivot.so*sm+rayAdd)*up[i]/ul' in code and 'gbPlane[i] += ra * gbN[i];' in code
+print('M21ib PASS')
