@@ -5172,6 +5172,25 @@ void wingInstall(std::uintptr_t image, std::size_t imageSize) {
     {0x1444F60, "c518b3f09a797db86c017dd32d64f12d1dc72c54e14e83c624a918f16a193525", reinterpret_cast<void*>(&wiInputDetour), reinterpret_cast<void**>(&wiInputOrig)}, {0x11A1BD0, "501d1a2fe35b6e0ac946ada0cdab845fac296bc0e05de4b0de5a8dea6283bc09", reinterpret_cast<void*>(&wiSendDetour), reinterpret_cast<void**>(&wiSendOrig)},
     {0x143A2F0, "cd5fe585f1324e19128c9f87a81298f1cbf8a19c88812b2cad83065650c8662a", reinterpret_cast<void*>(&wiExitDetour), reinterpret_cast<void**>(&wiExitOrig)}};
   frameHooks(image, h, 5, "WS_FACE_WINGS"); }
+// M21ir (log only). Static (2026-12-12): the swing start check 0x111BF60(transition manager, request) needs |ground height| ([[tm+0x658]+0xF8]+0x440) >= 0.5 m (up to 8 m)
+// and an attach point from 0xF49540 (the swing point hunter at [tm+0x658]+0x280). Runtime (log 20261212-034816): on a wall no swing starts with Shift held in a face jump, on the street it does.
+// This shows which of the two fails while the face hold is on.
+using SwCheckFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t); using SwHuntFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
+SwCheckFn swCheckOrig{}; SwHuntFn swHuntOrig{}; thread_local int swHuntSeen = -1; std::atomic<unsigned> swCheckLogs{0}; double swCheckLogT{};
+std::uintptr_t swHuntDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e) { const auto r = swHuntOrig(a, b, c, d, e); swHuntSeen = int(r & 0xFF); return r; }
+std::uintptr_t swCheckDetour(std::uintptr_t tm, std::uintptr_t req) {
+  swHuntSeen = -1; const auto r = swCheckOrig(tm, req);
+  if (gfOn.load(std::memory_order_relaxed) && tm && swCheckLogs.load() < 300) { const double now = qpcSec(qpcNow());
+    if (now - swCheckLogT > 0.1 || (r & 0xFF)) { swCheckLogT = now; std::uintptr_t a = 0, x = 0; float g = -1.f; std::uint8_t f32 = 0xFF; if (msm2::readMemory(tm + 0x658, &a, 8) && a && msm2::readMemory(a + 0xF8, &x, 8) && x) msm2::readMemory(x + 0x440, &g, 4);
+      if (req) { msm2::readMemory(req + 0x32, &f32, 1); }
+      swCheckLogs.fetch_add(1);
+      msm2::writeLog("WS_FACE_SWING event=check ret=%u hunt=%d ground_h=%.2f req=%u req32=%u state=0x%llx face_air=%u n=%.2f,%.2f,%.2f", unsigned(r & 0xFF), swHuntSeen, g, unsigned(req != 0), unsigned(f32), (unsigned long long)gHeroClassStateRva.load(), unsigned(gfFaceAirNow.load()), gfN0[0].load(), gfN0[1].load(), gfN0[2].load()); } }
+  return r; }
+void swCheckInstall(std::uintptr_t image, std::size_t imageSize) {
+  if (!image || imageSize <= 0x111BF60 + 64) return;
+  const HookSpec h[2] = {{0x111BF60, "d0b1e6f4168ad76649ab10342dbb6e8bd3bb8b1b154436134ec8966c4cf15d97", reinterpret_cast<void*>(&swCheckDetour), reinterpret_cast<void**>(&swCheckOrig)},
+    {0xF49540, "29214071656e09694698928456855f8d0cba9caad4a93a36de0b9b1026161ba4", reinterpret_cast<void*>(&swHuntDetour), reinterpret_cast<void**>(&swHuntOrig)}};
+  frameHooks(image, h, 2, "WS_FACE_SWING_CHECK"); }
 void blendInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kBlendRva + 64) return;
   blendImage = image; auto* t = reinterpret_cast<void*>(image + kBlendRva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + kBlendRva, &fb, nullptr);
@@ -6826,7 +6845,7 @@ void configure(bool verified, std::uintptr_t image, std::size_t imageSize) {
   sp2Install(image, imageSize);  // M10z-r15 hero SetPosition
   jlInstall(image, imageSize);   // M21af-r6 jump state slot 28 (log only)
   mountProbeInstall(image, imageSize);   // M21if (log only)
-  blendInstall(image, imageSize); followInstall(image, imageSize); swingInstall(image, imageSize); wingInstall(image, imageSize);   // M21ij
+  blendInstall(image, imageSize); followInstall(image, imageSize); swingInstall(image, imageSize); wingInstall(image, imageSize); swCheckInstall(image, imageSize);   // M21ij
   if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&ws_camref_thunk), &ws_camref_original) != MH_OK) return;
   installed = MH_EnableHook(reinterpret_cast<void*>(target)) == MH_OK;
   if (installed.load()) {ws_wallsprint_update_listener.store(&onWallSprintUpdate, std::memory_order_release);
