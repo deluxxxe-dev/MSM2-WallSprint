@@ -2264,6 +2264,8 @@ std::atomic<float> geDsN[3]{},geDsP[3]{};std::atomic<std::uint64_t> geDsMs{0},ge
 // M21at/M21au/M21av post-wrap settle state (see wrapSettleRefuse and the M21av plane step in gfStep).
 // M21be: last hero position the game reported grounded (gravity block flag 0) during a pinned face hold.
 std::atomic<float> geGroundedP[3]{}; std::atomic<double> geGroundedT{0.0}; std::atomic<float> geGroundedN[3]{};
+// M21he: time with the game's ground under the hero since the last face transfer (sum, at most 50 ms per call).
+std::atomic<float> geFaceGroundSec{0.f};
 // M21gu (run 20261211-112837 02:35:10.07-13.31, VERIFIED-RUNTIME): standing still on the cornice slope (n 0,-0.342,0.940), no LB,
 // the game's idle change moved the hero 1.1 m up and off the slope's end; with no ground (9999999, flag 2) the pinned fall
 // hung for 3 s and WS was cancelled like B. A pinned hero that stands still in the fall for 0.3 s with no ground now
@@ -2925,7 +2927,11 @@ void fallWrapKick(){
     // (n 0,-0.391,0.920, 23 deg) the game went into its fall with no ground (ground_h 9999999, flag 2); the hero stayed in
     // that fall 3.4 s until this stuck-fall cancel. Within 3 s of a shallow transfer such a fall goes back to the face the
     // hero came from at once (M21en way back, within 1 m of it).
-    if(fallNow&&gfl==2&&(!std::isfinite(gh)||gh>0.75f)){const std::uintptr_t htr=gfTransform.load();float hp[3]{};
+    // M21he (run 20261211-173810 08:42:32.261, VERIFIED-RUNTIME): after 1.0 s on the new face the hero walked off its real edge; the
+    // way back took him to the former slope, which is not there (transfer_no_wall, WS lost). The earlier uses that this path is
+    // for came 0.56-0.67 s after the transfer (<= 0.45 s of ground). With >= 0.6 s of ground the face is real: the walk-off
+    // detector starts the face fall.
+    if(fallNow&&gfl==2&&(!std::isfinite(gh)||gh>0.75f)&&geFaceGroundSec.load()<0.6f){const std::uintptr_t htr=gfTransform.load();float hp[3]{};
       if(htr&&msm2::readMemory(htr+0x30,hp,12)&&std::isfinite(hp[0]+hp[1]+hp[2])&&faceWayBack(hp,ms,3000)){stillSince=0;static std::atomic<unsigned> wbLogs{0};
         if(wbLogs.fetch_add(1)<20)msm2::writeLog("WS_FACE_FALL event=no_ground_way_back n=%.3f,%.3f,%.3f since_transfer_ms=%llu ground_h=%.3f",geFromN[0].load(),geFromN[1].load(),geFromN[2].load(),(unsigned long long)(ms-geTransferMs.load()),gh);}}
     { static std::uint64_t lostSince=0, rgWin=0; static unsigned rgTries=0; static std::atomic<unsigned> rgLogs{0}; const auto htr=gfTransform.load(); float hp[3]{};
@@ -3629,6 +3635,8 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && gbAddr>0x5F4) {   // M21be grounded tracker
     std::uint8_t gf=0xFF; msm2::readMemory(gbAddr-0x5F4+0x45C,&gf,1);
     if(gf==0 && std::isfinite(current[0]+current[1]+current[2])) { for(int i=0;i<3;++i) geGroundedP[i].store(current[i]); geGroundedT.store(qpcSec(now)); for(int i=0;i<3;++i) geGroundedN[i].store(n0[i]); }
+    { static std::uint64_t trSeen=0; static double last=0.0; const std::uint64_t tr=geTransferMs.load(); const double t=qpcSec(now), d=t-last; last=t;
+      if(tr!=trSeen){trSeen=tr;geFaceGroundSec.store(0.f);} else if(gf==0&&d>0.0)geFaceGroundSec.store(geFaceGroundSec.load()+float(d<0.05?d:0.05)); }
     // M21bg (log 20261208-151502 06:18:24-32): the ground-wrap normal is the walk direction at the roof edge (HYPOTHESIS that
     // the wall is square to it) and the face pivot turns that guess; here it was ~16 deg off the real wall. Walking 8.7 m on,
     // the game kept the grounded hero on the real wall (x const) and the followed plane drifted 2.4 m away from him: REAPPROACH

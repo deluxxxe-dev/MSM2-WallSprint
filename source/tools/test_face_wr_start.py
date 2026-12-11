@@ -902,3 +902,5 @@ assert 'event=repin_glide' in code and 'ggCamQpc.store(ggQpc.load())' in code an
 print('M21hc PASS')
 assert 'why = "wall_ahead"' in code and 'why = "pushed_back"' in code and 'decision=inner_corner' in code and 'wf < -0.7f' in code
 print('M21hd PASS')
+assert 'geFaceGroundSec.load()<0.6f){const' in code and 'if(tr!=trSeen){trSeen=tr;geFaceGroundSec.store(0.f);}' in code
+print('M21he PASS')

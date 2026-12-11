@@ -1,3 +1,15 @@
+# M21he - no way back from a face the hero really walked on
+
+- Run 20261211-173810 08:42:32.261 and run 20261211-174655 08:50:12.410 (VERIFIED-RUNTIME): low wall top at x -89.4, y 11.5. The hero went over the 34 deg
+  slope (n 0.832,-0.554,0) onto the cap (n 1,0,0), stood or walked there 1.0 / 2.2 s, then walked off its real edge without LB. `no_ground_way_back` sent him
+  to the slope behind him: `transfer_no_wall`, WS lost.
+- In a third crossing (08:43:30.8) the pinned fall came more than 3 s after a transfer: the walk-off detector released it 0.2 s later, face fall, landing. That is the
+  wanted behaviour.
+- Earlier uses of this path came 0.56-0.67 s after the transfer. Now: with >= 0.6 s of ground on the new face (sum, `geFaceGroundSec`) the way back is skipped.
+- Not covered: the case of run 20261210-150745 (2.97 s) is now skipped by this rule too, not only by the 2.5 m distance.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime of M21he: not run yet.
+
 # M21hc-r2 - the glide also right after a pivot; runtime results of M21hd, M21hc-r1
 
 - Run 20261211-171755 (VERIFIED-RUNTIME, DLL of commit 860f404), upper part of the corner building, outer - inner - outer corner:
@@ -11,7 +23,9 @@
   (up 0.972,-0.236,0 at z 267-270) was not reached, M21hb stays open.
 - M21hc-r2: only a pivot of the same transfer blocks the glide after a face change; a glide of the former face is replaced.
 - Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
-- Runtime of M21hc-r2: not run yet.
+- Runtime of M21hc-r2 (run 20261211-173810, VERIFIED-RUNTIME), same three corners: walk max 1.27 / 1.56 / 1.38 deg per frame; LB sprint input back 1.09 / 1.65 /
+  0.99 deg per frame, inner corner hero step 0.225 m (was 0.32). The camera distance jump (14.9 deg) did not come back in this one pass; its cause is still open.
+- Standing still on that wall for 3 s: hero position constant to 1 mm, camera within 0.7 mm.
 
 # M21hd, M21hc-r1 - the carried run stops at a wall, inner corners at once, no lift-off after an inner corner
 
