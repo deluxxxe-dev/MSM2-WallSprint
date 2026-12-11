@@ -4860,7 +4860,7 @@ std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::ui
 // (+4, +0x10), filled in 0x121A590 at the start from an actor handle (an empty handle leaves them). The animation is chosen in 0x131BC30(state, in, out): in +4 distance,
 // +8 height, +0x10 depth of the ground behind. So the obstacle found with rays is given to the game's own request (slot 96) as a target with no actor, in front of the hero
 // and as high as the step, and the frame functions below answer with the real place and the face's up. The sprint button check is the game's own.
-struct FaceVault { std::atomic<std::uintptr_t> state{0}; std::atomic<std::uint64_t> ms{0}; ws::vault::Step s; float hero[3]{}, dirW[3]{}, ahead{}, rise{}; } faceVault;
+struct FaceVault { std::atomic<std::uintptr_t> state{0}, ctrl{0}; std::atomic<std::uint64_t> ms{0}; ws::vault::Step s; float hero[3]{}, dirW[3]{}, ahead{}, rise{}; } faceVault;
 std::atomic<std::uint64_t> vaultArmMs{0}; std::uintptr_t vaultImage{};
 constexpr std::uintptr_t kLedgeFillRva = 0x121A590, kLedgeFrameRva = 0x121F000, kMountPickRva = 0x131BC30, kLookRva = 0x3124360, kMountPickFrameRet = 0x131AAC4;
 constexpr char kLedgeFillSha[] = "a871ef04b355022b3e56a4dc07c55c9d20d53babea7f5b1f3e55e94f8870a576", kLedgeFrameSha[] = "109a68498c9a5cebd15d70b1e5823a031dc3769a30a457b928e3649cd495df5e",
@@ -4878,6 +4878,7 @@ std::uintptr_t ledgeFillDetour(std::uintptr_t state, std::uintptr_t params) {
     if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=start wait_ms=%llu state=0x%llx handle=0x%llx edge=%.3f,%.3f,%.3f", (unsigned long long)(nowMs - armed), (unsigned long long)state, (unsigned long long)handle, faceVault.s.edge[0], faceVault.s.edge[1], faceVault.s.edge[2]);
     if (msm2::readMemory(state + 0x100, &data, 8) && data) { VaultFill f{data, faceVault.s.edge, {-faceVault.s.dir[0], -faceVault.s.dir[1], -faceVault.s.dir[2]}}; ws_guarded_call(vaultFillCb, &f); }
     { float foot[3]; { std::lock_guard<std::mutex> lk(vaultSeen.mu); std::memcpy(foot, vaultSeen.foot, 12); } faceVault.ahead = std::fmax(0.3f, ws::vault::ahead(faceVault.s, foot)); if (const auto mgr = mountMgr.load()) msm2::readMemory(mgr + 0x710, faceVault.hero, 12); }   // he ran on while the change waited
+    { std::uintptr_t owner = 0, ctrl = 0; if (!msm2::readMemory(state + 0xF0, &owner, 8) || !owner || !msm2::readMemory(owner + 0xF8, &ctrl, 8)) ctrl = 0; faceVault.ctrl.store(ctrl, std::memory_order_relaxed); }
     faceVault.ms.store(GetTickCount64(), std::memory_order_relaxed); faceVault.state.store(state, std::memory_order_release); }
   else if (state && state == faceVault.state.load(std::memory_order_relaxed)) faceVault.state.store(0);   // the same object starts an ordinary one
   return r;
@@ -4889,6 +4890,19 @@ std::uintptr_t ledgeFrameDetour(std::uintptr_t state, float* out) {
     else { for (int i = 0; i < 3; ++i) p[i] = v.s.edge[i] + 0.15f * v.s.dir[i]; vaultLook(out, p, v.s.dir, v.s.n); }
     return reinterpret_cast<std::uintptr_t>(out); }
   return ledgeFrameOrig(state, out);
+}
+// M21im (run 20261212-021924 17:23:53, VERIFIED-RUNTIME): during the climb up a wall the hero turned 90 degrees to the side and then ran along the rim. Static: the ledge states
+// (0x121FB70, 0x121FF90, 0x12201D0, 0x1220520, 0x1220810) send their facing through 0x351DC70(motion, displacement, facing, flag, flag), and 0x121FB70 flattens it onto the
+// world's level plane; for a climb along the world's up nothing but noise is left. Their facing is the way in, so during a climb on a face it is the way in along the face.
+constexpr std::uintptr_t kMotionSetRva = 0x351DC70; constexpr char kMotionSetSha[] = "9944ad6a139299a0f173b1caca76e535b96d6bc03c298f02be43d07c48d22baa";
+using MotionSetFn = void (*)(std::uintptr_t, const float*, const float*, unsigned char, unsigned char); MotionSetFn motionSetOrig{};
+void motionSetDetour(std::uintptr_t ctrl, const float* disp, const float* facing, unsigned char a, unsigned char b) {
+  const std::uintptr_t ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - vaultImage;
+  if (facing && ctrl && ret > 0x121F000 && ret < 0x1221000 && ctrl == faceVault.ctrl.load(std::memory_order_relaxed) && vaultIs(faceVault.state.load(std::memory_order_acquire))) {
+    const float f[3] = {faceVault.s.dir[0], faceVault.s.dir[1], faceVault.s.dir[2]}; static std::atomic<unsigned> logs{0}; static std::uint64_t seen = 0; const auto ms = faceVault.ms.load(std::memory_order_relaxed);
+    if (seen != ms && logs.fetch_add(1) < 200) { seen = ms; msm2::writeLog("WS_FACE_VAULT event=facing game=%.3f,%.3f,%.3f used=%.3f,%.3f,%.3f ret=0x%llx", facing[0], facing[1], facing[2], f[0], f[1], f[2], (unsigned long long)ret); }
+    return motionSetOrig(ctrl, disp, f, a, b); }
+  motionSetOrig(ctrl, disp, facing, a, b);
 }
 std::uintptr_t mountPickDetour(std::uintptr_t state, float* in, unsigned* out) {
   const bool mine = vaultIs(state); if (mine && in) in[4] = faceVault.s.drop;
@@ -4925,8 +4939,9 @@ void mountProbe(const float* p, std::uint64_t ms) {
 }
 void mountProbeInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kMountReqRva + 64) return;
-  const struct { std::uintptr_t rva; const char* sha; void* to; void** orig; } h[5] = {{kMountReqRva, kMountReqSha, reinterpret_cast<void*>(&mountReqDetour), reinterpret_cast<void**>(&mountReqOrig)}, {kMountBestRva, kMountBestSha, reinterpret_cast<void*>(&mountBestDetour), reinterpret_cast<void**>(&mountBestOrig)},
-    {kLedgeFillRva, kLedgeFillSha, reinterpret_cast<void*>(&ledgeFillDetour), reinterpret_cast<void**>(&ledgeFillOrig)}, {kLedgeFrameRva, kLedgeFrameSha, reinterpret_cast<void*>(&ledgeFrameDetour), reinterpret_cast<void**>(&ledgeFrameOrig)}, {kMountPickRva, kMountPickSha, reinterpret_cast<void*>(&mountPickDetour), reinterpret_cast<void**>(&mountPickOrig)}};
+  const struct { std::uintptr_t rva; const char* sha; void* to; void** orig; } h[6] = {{kMountReqRva, kMountReqSha, reinterpret_cast<void*>(&mountReqDetour), reinterpret_cast<void**>(&mountReqOrig)}, {kMountBestRva, kMountBestSha, reinterpret_cast<void*>(&mountBestDetour), reinterpret_cast<void**>(&mountBestOrig)},
+    {kLedgeFillRva, kLedgeFillSha, reinterpret_cast<void*>(&ledgeFillDetour), reinterpret_cast<void**>(&ledgeFillOrig)}, {kLedgeFrameRva, kLedgeFrameSha, reinterpret_cast<void*>(&ledgeFrameDetour), reinterpret_cast<void**>(&ledgeFrameOrig)}, {kMountPickRva, kMountPickSha, reinterpret_cast<void*>(&mountPickDetour), reinterpret_cast<void**>(&mountPickOrig)},
+    {kMotionSetRva, kMotionSetSha, reinterpret_cast<void*>(&motionSetDetour), reinterpret_cast<void**>(&motionSetOrig)}};
   vaultImage = image; { unsigned char code[64]{}; char hash[65]{}; if (msm2::readMemory(image + kLookRva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, kLookSha)) vaultLook = reinterpret_cast<LookFn>(image + kLookRva); }
   for (const auto& x : h) { auto* t = reinterpret_cast<void*>(image + x.rva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + x.rva, &fb, nullptr);
     bool ok = fe && fb == image && fe->BeginAddress == x.rva && msm2::readMemory(image + x.rva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, x.sha);

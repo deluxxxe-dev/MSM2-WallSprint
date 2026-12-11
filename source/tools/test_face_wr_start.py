@@ -1016,3 +1016,6 @@ print('M21ik PASS')
 # M21il: a level underside is reached by the glide over the measured distance, never by the added fall
 assert 'n0i[1] < -0.9f && gfl == 1' in code and 'glideStart(gs, n0i, di + (std::isfinite(lead)' in code and code.index('event=underside_glide') < code.index('event=walk_pin')
 print('M21il PASS')
+# M21im: the ledge states' facing is the way in along the face, only for the hero and only while such a climb runs
+assert 'ret > 0x121F000 && ret < 0x1221000 && ctrl == faceVault.ctrl.load(std::memory_order_relaxed) && vaultIs(' in code and 'return motionSetOrig(ctrl, disp, f, a, b); }' in code and 'motionSetOrig(ctrl, disp, facing, a, b);' in code
+print('M21im PASS')
