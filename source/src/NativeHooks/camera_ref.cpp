@@ -5182,14 +5182,22 @@ void wingInstall(std::uintptr_t image, std::size_t imageSize) {
 using SwCheckFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t); using SwHuntFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
 SwCheckFn swCheckOrig{}; SwHuntFn swHuntOrig{}; thread_local int swHuntSeen = -1; std::atomic<unsigned> swCheckLogs{0}; double swCheckLogT{};
 std::uintptr_t swHuntDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e) { const auto r = swHuntOrig(a, b, c, d, e); swHuntSeen = int(r & 0xFF); return r; }
+// M21is (log 20261212-043947, VERIFIED-RUNTIME): in a jump off a face TM+0x7C0 had bit 31 set (0x90000008, then 0x80000000 in the fall), the check left at once
+// and never asked for a swing point; the ground height was fine. Old logs show the same bits now and then without the hold too, so they are not the mod's.
+// While the face hold is on and the hero is in a jump or a fall, bit 31 is cleared for this one call and put back after it.
+bool swGateAir(std::uintptr_t c) { return c == 0xB44F0A0 || c == 0xB44F4C0 || c == 0xB44E0B0; }   // Jump, Jump (edge), Fall
 std::uintptr_t swCheckDetour(std::uintptr_t tm, std::uintptr_t req) {
-  swHuntSeen = -1; const auto r = swCheckOrig(tm, req);
+  swHuntSeen = -1; std::uint32_t gate = 0; bool opened = false;
+  if (tm && ws::settings::faceSwing.load(std::memory_order_relaxed) && gfOn.load(std::memory_order_relaxed) && !killed.load() && swGateAir(gHeroClassStateRva.load()) && msm2::readMemory(tm + 0x7C0, &gate, 4) && (gate & 0x80000000u)) {
+    const std::uint32_t g = gate & 0x7FFFFFFFu; opened = swingPut(tm + 0x7C0, &g, 4); }
+  const auto r = swCheckOrig(tm, req);
+  if (opened) { std::uint32_t now = 0; if (msm2::readMemory(tm + 0x7C0, &now, 4) && now == (gate & 0x7FFFFFFFu)) swingPut(tm + 0x7C0, &gate, 4); }
   if (gfOn.load(std::memory_order_relaxed) && tm && swCheckLogs.load() < 300) { const double now = qpcSec(qpcNow());
     if (now - swCheckLogT > 0.1 || (r & 0xFF)) { swCheckLogT = now; std::uintptr_t a = 0, x = 0; float g = -1.f; std::uint8_t f32 = 0xFF; if (msm2::readMemory(tm + 0x658, &a, 8) && a && msm2::readMemory(a + 0xF8, &x, 8) && x) msm2::readMemory(x + 0x440, &g, 4);
       if (req) { msm2::readMemory(req + 0x32, &f32, 1); }
       swCheckLogs.fetch_add(1);
       std::int32_t g7c0 = 0, g68 = 0; std::uint8_t g803 = 0; std::uintptr_t b = 0; msm2::readMemory(tm + 0x7C0, &g7c0, 4); msm2::readMemory(tm + 0x803, &g803, 1); if (a && msm2::readMemory(a + 0x128, &b, 8) && b) msm2::readMemory(b + 0x68, &g68, 4);
-      msm2::writeLog("WS_FACE_SWING event=check ret=%u hunt=%d ground_h=%.2f gate_7c0=%d gate_68=%d gate_803=%u req=%u req32=%u state=0x%llx face_air=%u n=%.2f,%.2f,%.2f", unsigned(r & 0xFF), swHuntSeen, g, g7c0, g68, unsigned(g803 & 1), unsigned(req != 0), unsigned(f32), (unsigned long long)gHeroClassStateRva.load(), unsigned(gfFaceAirNow.load()), gfN0[0].load(), gfN0[1].load(), gfN0[2].load()); } }
+      msm2::writeLog("WS_FACE_SWING event=check ret=%u hunt=%d ground_h=%.2f opened=%u gate_7c0=%d gate_68=%d gate_803=%u req=%u req32=%u state=0x%llx face_air=%u n=%.2f,%.2f,%.2f", unsigned(r & 0xFF), swHuntSeen, g, unsigned(opened), g7c0, g68, unsigned(g803 & 1), unsigned(req != 0), unsigned(f32), (unsigned long long)gHeroClassStateRva.load(), unsigned(gfFaceAirNow.load()), gfN0[0].load(), gfN0[1].load(), gfN0[2].load()); } }
   return r; }
 void swCheckInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= 0x111BF60 + 64) return;
