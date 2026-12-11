@@ -1033,7 +1033,7 @@ subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=addre
 subprocess.run([str(root/'build/follow_limit_tests')],check=True)
 print('M21io PASS')
 # M21ip: the game's web swing under a face's gravity
-assert 'swingInstall(image, imageSize);' in code and 'if (good == n && enabled != n) for (unsigned i = 0; i < n; ++i) frameHookSet(' in code and '== 0x1335DBE' in code and 'ws::swing::keepOff(w.n, dist, 0.05f, o)' in code and "swingEnd(\"exit\"); }" in code
+assert 'swingInstall(image, imageSize);' in code and 'if (good == n && enabled != n) for (unsigned i = 0; i < n; ++i) frameHookSet(' in code and '== 0x1335DBE' in code and 'ws::swing::keepOff(w.n, dist, kSwClear, o)' in code and "swingEnd(\"exit\"); }" in code
 unit=root/'build/swing_frame_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/swing_frame.hpp"\nusing namespace ws::swing;\n'+r"""static bool eq(const float* a,float x,float y,float z){return std::fabs(a[0]-x)<1e-4f&&std::fabs(a[1]-y)<1e-4f&&std::fabs(a[2]-z)<1e-4f;}
 int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way[0]=0; assert(make(n,way,lv,f)); float o[3],u[3]={0,1,0}; real(f,u,o); assert(eq(o,0,0,1)); float w[3]={-1,0,0}; real(f,w,o); assert(eq(o,0,1,0)); game(f,o,o); assert(eq(o,-1,0,0));
@@ -1086,3 +1086,7 @@ for D in (0.3, 1.7, 5.0, 12.0):
 assert ahead(0.3) == 0.0 and 6.0 < ahead(1.7) < 7.0 and 18.0 < ahead(12.0) < 19.0 and ahead(30.0) == 20.0
 assert 'inline float swFakeAhead(float D)' in code and 'const float ahead = swFakeAhead(D);' in code
 print('M21iz PASS')
+assert 'constexpr float kSwClear = 1.2f;' in code and 'ws::swing::keepOff(w.n, dist, kSwClear, o)' in code
+print('M21ja PASS')
+assert 'ws::swing::keepOff(w.n, dist, 0.f, o); w.cuts += cut; w.cut = cut;' in code
+print('M21jb PASS')

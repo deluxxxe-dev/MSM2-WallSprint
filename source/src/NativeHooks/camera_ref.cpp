@@ -5108,9 +5108,12 @@ std::uintptr_t swTickDetour(std::uintptr_t st, float dt) {
 std::uintptr_t swSendDetour(std::uintptr_t st, float dt) { const auto r = swSendOrig(st, dt);
   if (swingMine(st)) { auto& w = swingRun; float v[3], q[3]; if (msm2::readMemory(st + 0x598, w.keepV, 12) && msm2::readMemory(st + 0x5BC, w.keepR, 12)) { ws::swing::real(w.f, w.keepV, v); ws::swing::real(w.f, w.keepR, q); w.sent = true; swingPut(st + 0x598, v, 12); swingPut(st + 0x5BC, q, 12); } }
   return r; }
+// M21ja (log 20261212-073526, VERIFIED-RUNTIME): with the M21iz anchor the hero still reached the wall 0.45 s into the swing (the game's swing falls
+// faster than a fixed rope at first) and the swing ended in a landing. During a face swing the hero is kept 1.2 m off the face (was 0.05 m).
+constexpr float kSwClear = 1.2f;
 std::uintptr_t swStepDetour(std::uintptr_t st, float* out, float dt, std::uintptr_t x) { const auto r = swStepOrig(st, out, dt, x); if (!out || !swingMine(st)) return r;
   auto& w = swingRun; float o[3]; ws::swing::real(w.f, out, o); const float dist = (w.hero[0] - w.p0[0]) * w.n[0] + (w.hero[1] - w.p0[1]) * w.n[1] + (w.hero[2] - w.p0[2]) * w.n[2];
-  const bool cut = std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, 0.05f, o); float vy = 0; msm2::readMemory(st + 0x59C, &vy, 4);
+  const bool cut = std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, kSwClear, o); float vy = 0; msm2::readMemory(st + 0x59C, &vy, 4);
   if (cut) { ++w.cuts; if (vy < 0.f) { const float z = 0.f; swingPut(st + 0x59C, &z, 4); } }
   const double now = qpcSec(qpcNow()); if (now - w.logT > 0.1 && swingLogs.fetch_add(1) < 300) { w.logT = now; float v[3]{}, A[3]{}, a[3]{}; msm2::readMemory(st + 0x598, v, 12); if (msm2::readMemory(st + 0x4F8, a, 12)) ws::swing::toWorld(w.m, a, A);
     msm2::writeLog("WS_FACE_SWING event=sample t=%u dt=%.4f hero=%.2f,%.2f,%.2f dist=%.2f game_step=%.3f,%.3f,%.3f step=%.3f,%.3f,%.3f v_game=%.2f,%.2f,%.2f attach=%.2f,%.2f,%.2f cut=%u", w.ticks, dt, w.hero[0], w.hero[1], w.hero[2], dist, out[0], out[1], out[2], o[0], o[1], o[2], v[0], v[1], v[2], A[0], A[1], A[2], unsigned(cut)); }
@@ -5196,7 +5199,9 @@ std::uintptr_t wiInputDetour(std::uintptr_t st, float dt) {
 std::uintptr_t wiSendDetour(std::uintptr_t st, float* step, float* way, std::uintptr_t x) {
   if (!step || !way || !wingRun.ticking.load() || !wingMine(st) || reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage != 0x1443DBB) return wiSendOrig(st, step, way, x);
   auto& w = wingRun; float o[3], f[3]; ws::swing::real(w.f, step, o); ws::swing::real(w.f, way, f); const float dist = (w.hero[0] - w.p0[0]) * w.n[0] + (w.hero[1] - w.p0[1]) * w.n[1] + (w.hero[2] - w.p0[2]) * w.n[2];
-  const bool cut = std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, 0.05f, o); w.cuts += cut; w.cut = cut; w.pressed = cut ? w.pressed + 1 : 0;
+  // M21jb (logs 20261212-050530 / -073526, VERIFIED-RUNTIME): a glide that hit the wall at 12.6 m/s landed; one that the 0.05 m gap held off slid along
+  // the wall for 2 s and never landed. The glide may now reach the face (gap 0), still not go past it.
+  const bool cut = std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, 0.f, o); w.cuts += cut; w.cut = cut; w.pressed = cut ? w.pressed + 1 : 0;
   const double now = qpcSec(qpcNow()); if (now - w.logT > 0.1 && wingLogs.fetch_add(1) < 300) { w.logT = now; float v[3]{}, sx[2]{}; msm2::readMemory(st + 0x530, v, 12); msm2::readMemory(st + 0x7DC, sx, 8);
     msm2::writeLog("WS_FACE_WINGS event=sample t=%u hero=%.2f,%.2f,%.2f dist=%.2f game_step=%.3f,%.3f,%.3f step=%.3f,%.3f,%.3f facing=%.2f,%.2f,%.2f v_game=%.2f,%.2f,%.2f stick=%.2f,%.2f cut=%u", w.ticks, w.hero[0], w.hero[1], w.hero[2], dist, step[0], step[1], step[2], o[0], o[1], o[2], f[0], f[1], f[2], v[0], v[1], v[2], sx[0], sx[1], unsigned(cut)); }
   return wiSendOrig(st, o, f, x); }
