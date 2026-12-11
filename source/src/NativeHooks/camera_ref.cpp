@@ -4535,7 +4535,7 @@ void camGroundPointAfter(const float* hp) noexcept {
 ws::rays::Queries rayQ; std::atomic<bool> raysOn{false};
 struct RayObstacle { std::uint64_t ms{}; float dist{}, n[3]{}, p[3]{}; bool low{}, high{}; }; RayObstacle rayObs; std::atomic<unsigned> rayLogs{0}, rayFirst{0};
 void rayFrame(const float* p) {
-  static std::int64_t last = 0; static ws::rays::Ray ahead[3], obs[2]; static unsigned seq = 0; static int got[3]{}; static std::uint64_t aheadMs = 0; static float an[3]{}, obsDir[3]{}, prev[3]{}; static double prevT = 0; static float vel[3]{};
+  static std::int64_t last = 0; static ws::rays::Ray ahead[3], obs[2]; static unsigned seq = 0; static int got[3]{}; static std::uint64_t aheadMs = 0; static float an[3]{}, obsDir[3]{}, prev[3]{}, face[3]{0, 1, 0}; static double prevT = 0; static float vel[3]{};
   if (!raysOn.load(std::memory_order_relaxed) || !rayQ.enabled() || !std::isfinite(p[0] + p[1] + p[2])) return;
   const std::int64_t now = qpcNow(); if (last && qpcSec(now - last) < 0.008) return; last = now; const std::uint64_t ms = GetTickCount64();
   const double t = qpcSec(now), dts = t - prevT; if (dts > 0.001 && dts < 0.1) { for (int i = 0; i < 3; ++i) vel[i] += 0.3f * ((p[i] - prev[i]) / float(dts) - vel[i]); } else if (dts >= 0.1) { for (float& c : vel) c = 0; }
@@ -4543,12 +4543,16 @@ void rayFrame(const float* p) {
   ws::rays::Hit h; unsigned count = 0; unsigned char raw[64]{};
   const unsigned rs = geReqSeq.load();
   if (rs != seq) { seq = rs; camFaceAhead.store(0); aheadMs = 0;
-    float n[3], q[3], o[3]; for (int i = 0; i < 3; ++i) { n[i] = geN[i].load(); q[i] = geP[i].load(); o[i] = gfOn.load() ? gfN0[i].load() : (i == 1 ? 1.f : 0.f); }
-    const float c = n[0] * o[0] + n[1] * o[1] + n[2] * o[2], vn = vel[0] * n[0] + vel[1] * n[1] + vel[2] * n[2]; float along[3]; for (int i = 0; i < 3; ++i) along[i] = o[i] - c * n[i];
-    const float al = std::hypot(along[0], along[1], along[2]);   // the old up in the new face: on a wall ahead the way goes along it, round an edge against it
-    if (ws::rays::unit(n) && al > 0.2f && std::fabs(vn) > 0.3f && std::hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 4.f) {
-      const float way = vn < 0 ? 1.f : -1.f, off = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] + (p[2] - q[2]) * n[2]; static const float dist[3] = {2.2f, 3.5f, 5.f};
-      for (int k = 0; k < 3; ++k) { float a[3], b[3]; for (int i = 0; i < 3; ++i) { const float base = p[i] - off * n[i] + way * along[i] / al * dist[k]; a[i] = base + 1.0f * n[i]; b[i] = base - 1.2f * n[i]; } got[k] = rayQ.submit(ahead[k], a, b, k) ? -1 : -2; }
+    float n[3], q[3], o[3]; for (int i = 0; i < 3; ++i) { n[i] = geN[i].load(); q[i] = geP[i].load(); o[i] = face[i]; }
+    // M21hz-r1 (run 20261211-225031 13:56-57, VERIFIED-RUNTIME): walking along the crease of two 40 deg faces gave no look-ahead, because the way was taken square to the
+    // crease. The way is now the hero's own velocity, turned by the rotation from the old face to the new one.
+    const float c = n[0] * o[0] + n[1] * o[1] + n[2] * o[2], vo = vel[0] * o[0] + vel[1] * o[1] + vel[2] * o[2]; float w[3]; for (int i = 0; i < 3; ++i) w[i] = vel[i] - vo * o[i];
+    const float m = (w[0] * n[0] + w[1] * n[1] + w[2] * n[2]) / (c > -0.9f ? 1.f + c : 1.f); for (int i = 0; i < 3; ++i) w[i] -= m * (o[i] + n[i]);
+    const float wl = std::hypot(w[0], w[1], w[2]), away = std::hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const bool ok = ws::rays::unit(n) && c > -0.9f && c < 0.985f && wl > 1.f && away < 4.f;
+    if (!ok && rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=face_ahead result=skipped cos=%.3f speed=%.2f point_away=%.2f n=%.3f,%.3f,%.3f", c, wl, away, n[0], n[1], n[2]);
+    if (ok) {
+      const float off = (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1] + (p[2] - q[2]) * n[2]; static const float dist[3] = {2.2f, 3.5f, 5.f};
+      for (int k = 0; k < 3; ++k) { float a[3], b[3]; for (int i = 0; i < 3; ++i) { const float base = p[i] - off * n[i] + w[i] / wl * dist[k]; a[i] = base + 1.0f * n[i]; b[i] = base - 1.2f * n[i]; } got[k] = rayQ.submit(ahead[k], a, b, k) ? -1 : -2; }
       std::memcpy(an, n, sizeof an); aheadMs = ms; } }
   if (aheadMs) { bool wait = false;
     for (int k = 0; k < 3; ++k) if (got[k] == -1) { const int r = rayQ.collect(ahead[k], h, &count, raw); if (r == -1) { wait = true; continue; }
@@ -4556,6 +4560,7 @@ void rayFrame(const float* p) {
     if (!wait) { const int res = got[0] == -2 || got[1] == -2 ? 0 : got[0] == 1 && got[1] == 1 ? (got[2] == 1 ? 1 : 2) : 2; camFaceAhead.store(res);
       if (rayLogs.fetch_add(1) < 200) msm2::writeLog("WS_RAYS event=face_ahead result=%s found=%d,%d,%d n=%.3f,%.3f,%.3f took_ms=%llu", res == 1 ? "long" : res == 2 ? "short" : "unknown", got[0], got[1], got[2], an[0], an[1], an[2], (unsigned long long)(ms - aheadMs));
       aheadMs = 0; } }
+  if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) { rayObs.low = rayObs.high = false; return; }
   for (int k = 0; k < 2; ++k) { if (!obs[k].pending) continue;
     const int r = rayQ.collect(obs[k], h, &count, raw); if (r == -1) continue;
