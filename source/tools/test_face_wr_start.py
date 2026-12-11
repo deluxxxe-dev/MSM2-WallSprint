@@ -1075,3 +1075,5 @@ assert 'bool swingPrepLocal(std::uintptr_t params)' in code and 'way=after_motio
 print('M21iw PASS')
 assert 'frameHooks(image, j, 2, "WS_FACE_SWING_JUMP");' in code and 'event=swing_jump fn=%s' in code
 print('M21ix PASS')
+assert 'frameHooks(image, rl, 1, "WS_FACE_SWING_RELEASE");' in code and 'if (swingMine(st) && msm2::readMemory(st + 0x110, &tm, 8)' in code
+print('M21iy PASS')
