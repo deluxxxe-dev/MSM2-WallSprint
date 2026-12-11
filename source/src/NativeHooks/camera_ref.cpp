@@ -4409,7 +4409,13 @@ bool ledgeWrap(std::uintptr_t requested) {
   // in the probe is now a top edge.
   if (d[1] > 0.5f && d[1] <= 0.7f && hs > 0.2f && std::fabs(gfEdgeN[1].load()) < 0.3f && gbAddr > 0x5F4) { float pb[30]; bool side = true;
     const float no0[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
-    if (msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, pb, sizeof pb)) { side = false;
+    // M21gl (run 20261211-134917 05:00:06.942, new location, VERIFIED-RUNTIME): at a building's vertical corner (n 1,0,0,
+    // travel dir.y 0.599) the probe held only zeros (point 0,0,0, no normals): "no side group" was read as a top edge, the
+    // world-up try found no top, the way back no wall, and WS was cancelled. Only a probe with >= 3 unit normals counts.
+    int unitN = 0; bool pbOk = msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, pb, sizeof pb);
+    if (pbOk) for (int k = 0; k < 9; ++k) { const float* m = pb + 3 + 3 * k; const float ml = std::hypot(m[0], m[1], m[2]); if (ml > 0.98f && ml < 1.02f) ++unitN; }
+    if (pbOk && unitN < 3) { static std::atomic<unsigned> peLogs{0}; if (peLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_from_side_skipped reason=probe_empty unit_normals=%d dir=%.3f,%.3f,%.3f", unitN, d[0], d[1], d[2]); }
+    if (pbOk && unitN >= 3) { side = false;
       for (int k = 0; k < 9 && !side; ++k) { const float* m = pb + 3 + 3 * k; const float ml = std::hypot(m[0], m[1], m[2]);
         if (!(ml > 0.98f && ml < 1.02f) || std::fabs(m[1]) >= 0.3f) continue;
         if (m[0] * no0[0] + m[1] * no0[1] + m[2] * no0[2] > 0.966f || (m[0] * d[0] + m[2] * d[2]) / hs <= 0.3f) continue;

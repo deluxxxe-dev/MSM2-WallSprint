@@ -1,3 +1,19 @@
+# M21gl - an empty probe does not make a rising edge a top (new location, owner save 13:34)
+
+- New test location (owner save "Save 1 manual 1", 2026-12-11 13:34): a low roof at (-90.7, 12.6, 259.0) next to a taller building, across the street from a white stone building.
+- Run 20261211-134917 (VERIFIED-RUNTIME, DLL c48 with M21gk):
+  - 04:57:00-11: WS entry from the roof onto a wall n 1,0,0 (x -103.4).
+    - Shift+W ran up-right to its vertical side edge (z ~284.7) without LB: `armed source=carry lb=0`, `skipped reason=lb_not_held`.
+    - The hero fell along the face gravity (-x) for 7.5 s and about 205 m (y rose 16 -> 26.8 from the carried speed).
+    - He landed by contact on another building's wall at x -313.7 (`FACE_FALL event=land reason=contact`); WS went on, actor Up 1,0,0.
+    - No-LB vertical edge spec: PASS.
+  - 05:00:04-08: the same run with LB held.
+    - At that vertical corner (travel dir.y 0.599) M21gh gave `top_from_side`, but the top probe held only zeros (point 0,0,0, no normals).
+    - Then world up found no top (16.2 m), back_to_face, top_retry, no top again, back_to_face, `transfer_no_wall h=3.889 ... cancel_like_b`.
+    - M21gh had been tuned at the cornice, where the probe was always filled.
+- Change (one, M21gl): M21gh only counts a probe with >= 3 unit normals. Otherwise `top_from_side_skipped reason=probe_empty` is logged and the side edge path stays.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21gl PASS.
+
 # M21gi runtime retest - not triggered; new open items
 
 - Run 20261211-105621 02:04:51-05:12 (VERIFIED-RUNTIME, DLL with M21gk, cwall.sh):

@@ -850,3 +850,5 @@ assert 'event=down_face_push lb=0 up=%.3f,%.3f,%.3f game_push_u=%.4f action=face
 print('M21gj PASS')
 assert 'if ((nr == 0xB451430 || nr == 0xB44BC00) && br != nr && ws::drive::wsDodgeCancel' in code
 print('M21gk PASS')
+assert 'if (pbOk && unitN >= 3) { side = false;' in code and 'event=top_from_side_skipped reason=probe_empty' in code
+print('M21gl PASS')
