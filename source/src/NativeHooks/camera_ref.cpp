@@ -3525,6 +3525,14 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
           glideStart(gs, n0i, gh + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); ggCamQpc.store(ggQpc.load());
           static std::atomic<unsigned> hcLogs{0}; if (hcLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=repin_glide ground_h=%.3f plane_d=%.3f lead=%.3f flag=%u", gh, di, lead, unsigned(gfl)); }
+        // M21il (run 20261212-014155 16:50:29.065-.277, 1 kHz position samples, and 11 earlier logs, VERIFIED-RUNTIME): a walk onto a level underside starts the
+        // hold with the hero 0.23-0.41 m off the face, game height about -0.1, flag 1. The fall onto the face was added three times per frame on top of the game's
+        // own position, 0.13 m past the face, and the landing gave him back to the game 0.51 m away (5.1 deg on the screen). He glides to the face instead; the
+        // distance is the measured one to the face (the game's height still belongs to the turn).
+        else if (tms && nowMs - tms < 1000 && !gePivot.on.load() && gpUntil.load() == 0 && !ggQpc.load() && n0i[1] < -0.9f && gfl == 1 && std::isfinite(gh) && std::fabs(gh) < 0.25f && std::isfinite(di) && di > 0.05f && di < 0.6f) {
+          const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
+          glideStart(gs, n0i, di + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); ggCamQpc.store(ggQpc.load());
+          static std::atomic<unsigned> ilLogs{0}; if (ilLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=underside_glide ground_h=%.3f plane_d=%.3f lead=%.3f", gh, di, lead); }
         // M21ic (run 20261211-212624 12:53:32.391-.552, 1 kHz position samples, VERIFIED-RUNTIME): after a walk onto a sloped or level face the
         // new hold counted as "not landed" for 0.16 s. Its 0.05 m stand-off and its own position stores replaced the game's ground smoothing
         // (the drawn hero is moved by at most 0.5 m/s onto the real surface): 0.21 m off the face in one frame, 2.4 deg on the screen. A hero
@@ -4837,11 +4845,14 @@ using MountBestFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uint
 MountReqFn mountReqOrig{}; MountBestFn mountBestOrig{}; std::atomic<std::uintptr_t> mountMgr{0}; std::atomic<unsigned> mountLogs{0}, mountBestCalls{0};
 std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::uintptr_t a, std::uintptr_t b, std::uintptr_t c) {
   float hp[3]{}, sp = 0; unsigned char t[0x50]{}; const bool ok = msm2::readMemory(mgr + 0x710, hp, sizeof hp) && msm2::readMemory(target, t, sizeof t); msm2::readMemory(mgr + 0x7D4, &sp, 4);
-  const auto r = mountReqOrig(mgr, target, a, b, c); mountMgr.store(mgr, std::memory_order_relaxed);
+  // M21ik-r1 (run 20261212-014155 16:45:46.679, VERIFIED-RUNTIME): on a wall the game's own target (a flower pot, its top toward the world's up) started a climb 9 m
+  // along the wall. On a face that is not a floor only the obstacles measured along the face count (vaultRequest).
+  const bool off = ws::settings::faceParkour.load(std::memory_order_relaxed) && gfOn.load() && gfPinnedNow.load() && gfN0[1].load() < 0.7f;
+  const auto r = off ? std::uintptr_t(0) : mountReqOrig(mgr, target, a, b, c); mountMgr.store(mgr, std::memory_order_relaxed);
   static std::uint64_t last = 0; static unsigned lastR = 9; const auto now = GetTickCount64(); const unsigned res = unsigned(r & 0xFF);
   if (ok && (res != lastR || now - last > 150) && mountLogs.fetch_add(1) < 600) { last = now; lastR = res; float n[3], q[3]; std::memcpy(n, t + 4, 12); std::memcpy(q, t + 0x10, 12);
-    msm2::writeLog("WS_PARKOUR_PROBE event=request ret=%u hold=%u state=0x%llx d=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f hero=%.2f,%.2f,%.2f speed=%.2f args=%u,%u,%u flags=%02x,%02x,%02x read_only=1", res, unsigned(gfOn.load()), (unsigned long long)gHeroClassStateRva.load(),
-      q[0] - hp[0], q[1] - hp[1], q[2] - hp[2], n[0], n[1], n[2], hp[0], hp[1], hp[2], sp, unsigned(a & 0xFF), unsigned(b & 0xFF), unsigned(c & 0xFF), t[0x44], t[0x45], t[0x46]); }
+    msm2::writeLog("WS_PARKOUR_PROBE event=request ret=%u hold=%u state=0x%llx d=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f hero=%.2f,%.2f,%.2f speed=%.2f args=%u,%u,%u flags=%02x,%02x,%02x refused=%u", res, unsigned(gfOn.load()), (unsigned long long)gHeroClassStateRva.load(),
+      q[0] - hp[0], q[1] - hp[1], q[2] - hp[2], n[0], n[1], n[2], hp[0], hp[1], hp[2], sp, unsigned(a & 0xFF), unsigned(b & 0xFF), unsigned(c & 0xFF), t[0x44], t[0x45], t[0x46], unsigned(off)); }
   return r;
 }
 // M21ik (owner 2026-12-12: parkour on a face as on the ground). Static (2026-12-12): the game's targets and heights use the world's up, so a run on a face never gets one.
@@ -4850,7 +4861,7 @@ std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::ui
 // +8 height, +0x10 depth of the ground behind. So the obstacle found with rays is given to the game's own request (slot 96) as a target with no actor, in front of the hero
 // and as high as the step, and the frame functions below answer with the real place and the face's up. The sprint button check is the game's own.
 struct FaceVault { std::atomic<std::uintptr_t> state{0}; std::atomic<std::uint64_t> ms{0}; ws::vault::Step s; float hero[3]{}, dirW[3]{}, ahead{}, rise{}; } faceVault;
-thread_local bool vaultArm = false; std::uintptr_t vaultImage{};
+std::atomic<std::uint64_t> vaultArmMs{0}; std::uintptr_t vaultImage{};
 constexpr std::uintptr_t kLedgeFillRva = 0x121A590, kLedgeFrameRva = 0x121F000, kMountPickRva = 0x131BC30, kLookRva = 0x3124360, kMountPickFrameRet = 0x131AAC4;
 constexpr char kLedgeFillSha[] = "a871ef04b355022b3e56a4dc07c55c9d20d53babea7f5b1f3e55e94f8870a576", kLedgeFrameSha[] = "109a68498c9a5cebd15d70b1e5823a031dc3769a30a457b928e3649cd495df5e",
   kMountPickSha[] = "7888ca9ceb8cc41883a1639e70dee16cf6a0d76df23eccfe73b069d1c1eb9cd4", kLookSha[] = "eefc42b642efdd55f6a39307e3ec9407c14a00a5139b85f046bd9bcd1666bb7e";
@@ -4861,7 +4872,12 @@ bool vaultIs(std::uintptr_t state) { return state && state == faceVault.state.lo
 struct VaultFill { std::uintptr_t data; const float* p; float n[3]; }; void vaultFillCb(void* c) { auto& f = *static_cast<VaultFill*>(c); auto* d = reinterpret_cast<volatile float*>(f.data); for (int i = 0; i < 3; ++i) { d[1 + i] = f.p[i]; d[4 + i] = f.n[i]; } }
 std::uintptr_t ledgeFillDetour(std::uintptr_t state, std::uintptr_t params) {
   const auto r = ledgeFillOrig(state, params);
-  if (vaultArm && state) { std::uintptr_t data = 0; if (msm2::readMemory(state + 0x100, &data, 8) && data) { VaultFill f{data, faceVault.s.edge, {-faceVault.s.dir[0], -faceVault.s.dir[1], -faceVault.s.dir[2]}}; ws_guarded_call(vaultFillCb, &f); }
+  // M21ik-r1 (run 20261212-014155 16:45:30.176-.220, VERIFIED-RUNTIME): the request only queues the change; the state starts up to some frames later, outside the request.
+  const std::uint64_t armed = vaultArmMs.load(std::memory_order_acquire), nowMs = GetTickCount64();
+  if (armed && state && nowMs - armed < 400) { vaultArmMs.store(0); std::uintptr_t data = 0, handle = 0; if (params) msm2::readMemory(params + 0x23, &handle, 8);
+    if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=start wait_ms=%llu state=0x%llx handle=0x%llx edge=%.3f,%.3f,%.3f", (unsigned long long)(nowMs - armed), (unsigned long long)state, (unsigned long long)handle, faceVault.s.edge[0], faceVault.s.edge[1], faceVault.s.edge[2]);
+    if (msm2::readMemory(state + 0x100, &data, 8) && data) { VaultFill f{data, faceVault.s.edge, {-faceVault.s.dir[0], -faceVault.s.dir[1], -faceVault.s.dir[2]}}; ws_guarded_call(vaultFillCb, &f); }
+    { float foot[3]; { std::lock_guard<std::mutex> lk(vaultSeen.mu); std::memcpy(foot, vaultSeen.foot, 12); } faceVault.ahead = std::fmax(0.3f, ws::vault::ahead(faceVault.s, foot)); if (const auto mgr = mountMgr.load()) msm2::readMemory(mgr + 0x710, faceVault.hero, 12); }   // he ran on while the change waited
     faceVault.ms.store(GetTickCount64(), std::memory_order_relaxed); faceVault.state.store(state, std::memory_order_release); }
   else if (state && state == faceVault.state.load(std::memory_order_relaxed)) faceVault.state.store(0);   // the same object starts an ordinary one
   return r;
@@ -4885,12 +4901,12 @@ bool vaultRequest(std::uintptr_t mgr) {
   if (!vaultLook || !ledgeFrameOrig || !ledgeFillOrig || !mountPickOrig || !mountReqOrig || killed.load() || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || wgiLbDown.load() || geTransfer.load() || gePivot.on.load() || nativeMoveNow.load() || !ws::settings::faceParkour.load()) return false;
   const auto ms = GetTickCount64(); static std::uint64_t tryMs = 0; ws::vault::Step s; float foot[3], sp;
   { std::lock_guard<std::mutex> lk(vaultSeen.mu); if (ms - vaultSeen.ms > 250) return false; s = vaultSeen.s; std::memcpy(foot, vaultSeen.foot, 12); sp = vaultSeen.speed; }
-  const float ah = ws::vault::ahead(s, foot), up = ws::vault::rise(s, foot); if (!ws::vault::due(ah, sp) || up < 0.3f || ms - tryMs < 50) return false; tryMs = ms;
+  const float ah = ws::vault::ahead(s, foot), up = ws::vault::rise(s, foot); if (!ws::vault::due(ah, sp) || up < 0.3f || ms - tryMs < 50 || vaultArmMs.load() + 400 > ms) return false; tryMs = ms;
   auto& v = faceVault; v.state.store(0); v.s = s; v.ahead = ah; v.rise = up; ws::vault::level(s.dir, v.dirW); if (!msm2::readMemory(mgr + 0x710, v.hero, 12)) return false;
   alignas(16) unsigned char t[0x50]{}; float tn[3] = {-v.dirW[0], 0.f, -v.dirW[2]}, tp[3]; for (int i = 0; i < 3; ++i) tp[i] = v.hero[i] + ah * v.dirW[i] + (i == 1 ? up : 0.f);
   std::memcpy(t + 4, tn, 12); std::memcpy(t + 0x10, tp, 12); const unsigned none = 0xFFFFFFFFu; std::memcpy(t + 0x38, &none, 4);
-  VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArm = true; const bool ok = ws_guarded_call(vaultCallCb, &c); vaultArm = false; const bool got = ok && (c.ret & 0xFF);
-  if (!got) v.state.store(0);
+  VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c); const bool got = ok && (c.ret & 0xFF);
+  if (!got) { v.state.store(0); vaultArmMs.store(0); }
   if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
   if (!ok) killed.store(true);
   return got;

@@ -975,7 +975,7 @@ subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=addre
 subprocess.run([str(root/'build/camera_clear_tests')],check=True)
 print('M21ie PASS')
 # M21if (log only): the game's parkour targets and requests
-assert 'mountProbeInstall(image, imageSize);' in code and 'mountProbe(p, ms);' in code and 'const auto r = mountReqOrig(mgr, target, a, b, c);' in code
+assert 'mountProbeInstall(image, imageSize);' in code and 'mountProbe(p, ms);' in code and 'const auto r = off ? std::uintptr_t(0) : mountReqOrig(mgr, target, a, b, c);' in code
 print('M21if PASS')
 # M21ig: the pivot anchor ends with the next face request; the wall behind the edge is known before the wrap
 assert 'const bool next = gpSeq.load() != geReqSeq.load();' in code and code.count('back = knownD;') == 2 and 'event=edge_known' in code and 'h.distance + kSkip' in code
@@ -1002,7 +1002,7 @@ print('M21ii PASS')
 assert 'blendInstall(image, imageSize);' in code and 'return blendOrig(comp, out, target, force);' in code and 'ms - onMs.load(std::memory_order_relaxed) < 400' in code
 print('M21ij PASS')
 # M21ik: the game's own parkour over an obstacle on a face
-assert 'vaultRequest(mgr) ? (r | 1) : r' in code and 'vaultArm = true; const bool ok = ws_guarded_call(vaultCallCb, &c); vaultArm = false;' in code and 'if (ret == kMountPickFrameRet)' in code
+assert 'vaultRequest(mgr) ? (r | 1) : r' in code and 'vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c);' in code and 'nowMs - armed < 400) { vaultArmMs.store(0);' in code and 'if (ret == kMountPickFrameRet)' in code
 unit=root/'build/face_vault_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/face_vault.hpp"\n'+r"""using namespace ws::vault;
 int main(){ float n[3]={0,0,1},hn[3]={0,-1,0},way[3]={0.1f,0.99f,0},dir[3]; assert(front(hn,n,way,dir)&&dir[1]>0.99f);
@@ -1013,3 +1013,6 @@ assert(due(2.1f,9.5f)&&!due(2.3f,9.5f)&&!due(0.3f,9.5f)&&due(1.1f,3)&&!due(1.4f,
 subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(root/'include'),str(unit),'-o',str(root/'build/face_vault_tests')],check=True)
 subprocess.run([str(root/'build/face_vault_tests')],check=True)
 print('M21ik PASS')
+# M21il: a level underside is reached by the glide over the measured distance, never by the added fall
+assert 'n0i[1] < -0.9f && gfl == 1' in code and 'glideStart(gs, n0i, di + (std::isfinite(lead)' in code and code.index('event=underside_glide') < code.index('event=walk_pin')
+print('M21il PASS')
