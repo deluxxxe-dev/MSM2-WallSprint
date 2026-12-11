@@ -1067,3 +1067,5 @@ assert 'const std::uint32_t g = gate & 0x7FFFFFFFu; opened = swingPut(tm + 0x7C0
 print('M21is PASS')
 assert 'WS_FACE_SWING event=hunt caller=' in code and 'msm2::readMemory(a + 0xFBCC, rec, sizeof rec);' in code
 print('M21it PASS')
+assert 'constexpr float kSwFakeUp = 20.f, kSwFakeAhead = 12.f, kSwFakeLift = 7.5f;' in code and 'r = (r & ~std::uintptr_t(0xFF)) | 1;' in code
+print('M21iu PASS')

@@ -5185,21 +5185,33 @@ SwCheckFn swCheckOrig{}; SwHuntFn swHuntOrig{}; thread_local int swHuntSeen = -1
 // VERIFIED-STATIC: 0xF49540(hunter, point, alt point, vec, int) only reads the cached best candidate (+0xFBCC..+0xFC2F, valid flag +0xFC2C);
 // it has three callers (0x111BFED the start check, 0x1141291, 0x1141711). Log-only: caller, result, outputs and the cached record, so a ground
 // swing shows what a real candidate looks like. At most 240 lines; with result 1 at most every 0.25 s per caller.
+bool swGateAir(std::uintptr_t c) { return c == 0xB44F0A0 || c == 0xB44F4C0 || c == 0xB44E0B0; }   // Jump, Jump (edge), Fall
+// M21iu (log 20261212-053440, VERIFIED-RUNTIME, a swing check on a roof): the query gives point = base point +0xFBF4 plus (0, +0xFC24, 0) (7.6 m),
+// alt = the base point, vec = the anchor's surface normal (0,0,1), int 0. On a face a point found with the world's up means nothing: the swing frame (M21ip)
+// turns the attach point's height into the face's normal and its level part into the travel direction. So during a jump or fall off a wall (or a swing)
+// the query answers with a point 20 m up and 12 m to the side in world terms, which the swing turns into 20 m out from the face and 12 m ahead.
+constexpr float kSwFakeUp = 20.f, kSwFakeAhead = 12.f, kSwFakeLift = 7.5f;
+bool swFake(float* pt, float* al, float* ve) { const auto tr = gfTransform.load(std::memory_order_relaxed); float h[3], v[3]{}, fw[3]{};
+  if (!swingHero(h)) return false;
+  msm2::readMemory(tr + 0x20, fw, 12); float u[3] = {fw[0], 0.f, fw[2]}; if (!ws::swing::unit(u)) { u[0] = 1.f; u[2] = 0.f; } (void)v;
+  for (int i = 0; i < 3; ++i) { pt[i] = h[i] + u[i] * kSwFakeAhead; ve[i] = -u[i]; } pt[1] = h[1] + kSwFakeUp; std::memcpy(al, pt, 12); al[1] -= kSwFakeLift; return true; }
 std::atomic<std::uintptr_t> swImage{0}; std::atomic<unsigned> swHuntLogs{0}; double swHuntLogT[3]{};
 std::uintptr_t swHuntDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e) {
-  const auto r = swHuntOrig(a, b, c, d, e); swHuntSeen = int(r & 0xFF);
+  auto r = swHuntOrig(a, b, c, d, e); bool fake = false; const auto cls = gHeroClassStateRva.load();
+  if (b && c && d && e && ws::settings::faceSwing.load(std::memory_order_relaxed) && gfOn.load(std::memory_order_relaxed) && !killed.load() && gfN0[1].load() <= 0.7f && (swGateAir(cls) || cls == 0xB454950)) {
+    float pt[3], al[3], ve[3]; const std::int32_t zero = 0; if (swFake(pt, al, ve) && swingPut(b, pt, 12) && swingPut(c, al, 12) && swingPut(d, ve, 12) && swingPut(e, &zero, 4)) { fake = true; r = (r & ~std::uintptr_t(0xFF)) | 1; } }
+  swHuntSeen = int(r & 0xFF);
   const auto ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)); const auto img = swImage.load(); const std::uintptr_t cr = img && ret > img ? ret - img : 0;
   const int k = cr == 0x111BFF2 ? 0 : cr == 0x1141296 ? 1 : 2; const double now = qpcSec(qpcNow());
   if (!killed.load(std::memory_order_relaxed) && swHuntLogs.load() < 240 && (k > 0 || (r & 0xFF)) && now - swHuntLogT[k] > 0.25) { swHuntLogT[k] = now; swHuntLogs.fetch_add(1);
     float pt[3]{}, al[3]{}, ve[3]{}; std::int32_t iv = 0; std::uint32_t rec[25]{}; msm2::readMemory(b, pt, 12); msm2::readMemory(c, al, 12); msm2::readMemory(d, ve, 12); msm2::readMemory(e, &iv, 4); msm2::readMemory(a + 0xFBCC, rec, sizeof rec);
     char hx[25 * 9 + 1]{}; for (int i = 0; i < 25; ++i) std::snprintf(hx + i * 9, 10, "%08x ", rec[i]);
-    msm2::writeLog("WS_FACE_SWING event=hunt caller=0x%llx ret=%u point=%.2f,%.2f,%.2f alt=%.2f,%.2f,%.2f vec=%.2f,%.2f,%.2f int=%d face=%u state=0x%llx rec=%s",
-      (unsigned long long)cr, unsigned(r & 0xFF), pt[0], pt[1], pt[2], al[0], al[1], al[2], ve[0], ve[1], ve[2], iv, unsigned(gfOn.load()), (unsigned long long)gHeroClassStateRva.load(), hx); }
+    msm2::writeLog("WS_FACE_SWING event=hunt caller=0x%llx ret=%u fake=%u point=%.2f,%.2f,%.2f alt=%.2f,%.2f,%.2f vec=%.2f,%.2f,%.2f int=%d face=%u state=0x%llx rec=%s",
+      (unsigned long long)cr, unsigned(r & 0xFF), unsigned(fake), pt[0], pt[1], pt[2], al[0], al[1], al[2], ve[0], ve[1], ve[2], iv, unsigned(gfOn.load()), (unsigned long long)gHeroClassStateRva.load(), hx); }
   return r; }
 // M21is (log 20261212-043947, VERIFIED-RUNTIME): in a jump off a face TM+0x7C0 had bit 31 set (0x90000008, then 0x80000000 in the fall), the check left at once
 // and never asked for a swing point; the ground height was fine. Old logs show the same bits now and then without the hold too, so they are not the mod's.
 // While the face hold is on and the hero is in a jump or a fall, bit 31 is cleared for this one call and put back after it.
-bool swGateAir(std::uintptr_t c) { return c == 0xB44F0A0 || c == 0xB44F4C0 || c == 0xB44E0B0; }   // Jump, Jump (edge), Fall
 std::uintptr_t swCheckDetour(std::uintptr_t tm, std::uintptr_t req) {
   swHuntSeen = -1; std::uint32_t gate = 0; bool opened = false;
   if (tm && ws::settings::faceSwing.load(std::memory_order_relaxed) && gfOn.load(std::memory_order_relaxed) && !killed.load() && swGateAir(gHeroClassStateRva.load()) && msm2::readMemory(tm + 0x7C0, &gate, 4) && (gate & 0x80000000u)) {
