@@ -4388,6 +4388,21 @@ bool ledgeWrap(std::uintptr_t requested) {
   // `downward` rule skipped the wrap, the fall played 0.45 s and the wrap came at the next request. With LB held and a
   // horizontal share >= 0.4 the side edge is taken (horizontal part of the travel); M21cn still checks the wall after it.
   const float hs = std::hypot(d[0], d[2]);
+  // M21gh (run 20261211-090303 00:09:17.798-19.242, VERIFIED-RUNTIME): at the cornice wall top (n -0.707,0,0.707) the travel
+  // had dir.y 0.689 (top rule: > 0.7), so the side square guess -0.707,0,-0.707 was taken although the probe held no side
+  // face; the hero fell 2 m in the blend, a landing re-pin found no wall (h 3.569) and WS was cancelled (street fall). On a
+  // vertical face, travel rising > 0.5 with no side group (>= 3, horizontal, > 15 deg from the old face, along the travel)
+  // in the probe is now a top edge.
+  if (d[1] > 0.5f && d[1] <= 0.7f && hs > 0.2f && std::fabs(gfEdgeN[1].load()) < 0.3f && gbAddr > 0x5F4) { float pb[30]; bool side = true;
+    const float no0[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
+    if (msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, pb, sizeof pb)) { side = false;
+      for (int k = 0; k < 9 && !side; ++k) { const float* m = pb + 3 + 3 * k; const float ml = std::hypot(m[0], m[1], m[2]);
+        if (!(ml > 0.98f && ml < 1.02f) || std::fabs(m[1]) >= 0.3f) continue;
+        if (m[0] * no0[0] + m[1] * no0[1] + m[2] * no0[2] > 0.966f || (m[0] * d[0] + m[2] * d[2]) / hs <= 0.3f) continue;
+        int c = 0; for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) ++c; }
+        if (c >= 3) side = true; } }
+    if (!side) { static std::atomic<unsigned> tfLogs{0}; if (tfLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_from_side dir=%.3f,%.3f,%.3f", d[0], d[1], d[2]);
+      d[0] = 0.f; d[1] = 1.f; d[2] = 0.f; } }
   if (d[1] < -0.7f && wgiLbDown.load() && hs >= 0.4f && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> ddLogs{0};
     for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
     if (ddLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_side dir=%.3f,%.3f,%.3f horizontal=%.3f", d[0], d[1], d[2], hs);
@@ -5446,7 +5461,10 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       // M21ge (run 20261211-081334 23:19:15.9-16.4, VERIFIED-RUNTIME): after a side guess -> no wall -> top_retry the hero was
       // already falling (vy -11) and the ground read 4.707 m at the end of the up blend: kept as a top, street fall. A falling
       // hero (vy < -2) with ground > 1.5 m is no top either (the billboard top read 1.66 m while rising).
-      const bool wuFar = std::isfinite(wuGh) && (wuGh > 5.f || (wuGh > 1.5f && vOk && vy < -2.f));
+      // M21ge-r1 (run 20261211-090303 00:02:41.792, VERIFIED-RUNTIME): the real billboard top read 1.547 m with the hero
+      // falling onto it at the blend end and was taken as no top (set-back onto the building wall, climb to y 39). The
+      // falling limit is now 3 m (cornice case 4.707 m).
+      const bool wuFar = std::isfinite(wuGh) && (wuGh > 5.f || (wuGh > 3.f && vOk && vy < -2.f));
       const bool wuNoTop = wuEnd && wuFl == 2 && wuFar && std::fabs(wuBackN[1]) < 0.99f && std::hypot(wuBackN[0], wuBackN[1], wuBackN[2]) > 0.9f;
       // M21ga (run 20261211-064552 21:52:16-21, VERIFIED-RUNTIME): above the cornice wall top (y 14.3) there is no top but the
       // billboard chamfer face, parallel and 1.47 m behind (top_probe 9x -0.707,0,0.707), which LB+W climbs to y 25. With
@@ -5457,7 +5475,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         for (int i = 0; i < 3; ++i) { geP[i].store(geSetBackP[i].load()); geN[i].store(wuBackN[i]); }
         geSetBackMs.store(0); gfNoTakeoff.store(true);
         geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);
-        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=set_back_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], geSetBackP[0].load(), geSetBackP[1].load(), geSetBackP[2].load());
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=set_back_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f vy=%.2f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], geSetBackP[0].load(), geSetBackP[1].load(), geSetBackP[2].load(), vOk ? vy : 99.f);
         gbState = 2;
       } else if (wuNoTop) {
         for (int i = 0; i < 3; ++i) { geNoTopP[i].store(gfEdgeP[i].load()); geP[i].store(gfEdgeP[i].load()); geN[i].store(wuBackN[i]); }
@@ -5467,7 +5485,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         // no-top transfer starts with no carried speed (as after a lifted pivot, M21ft-r3).
         gfNoTakeoff.store(true);
         geWrapHold.store(true); geLedgeWrapMs.store(GetTickCount64()); geTransfer.store(true); geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1);
-        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load());
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_no_top ground_h=%.3f flag=%u action=back_to_face n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f vy=%.2f", wuGh, unsigned(wuFl), wuBackN[0], wuBackN[1], wuBackN[2], gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load(), vOk ? vy : 99.f);
         gbState = 2;
       } else if (wuEnd) {
         geWrapHold.store(false); geVetoUntilMs.store(0); geLedgeWrapMs.store(0);

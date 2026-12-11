@@ -834,9 +834,13 @@ assert 'geSetBackMs.store(0); gfNoTakeoff.store(true);' in code and code.count('
 print('M21gc PASS')
 assert 'geSetBackMs.store(0); return true; }' in code
 print('M21gd PASS')
-assert 'const bool wuFar = std::isfinite(wuGh) && (wuGh > 5.f || (wuGh > 1.5f && vOk && vy < -2.f));' in code
+assert 'const bool wuFar = std::isfinite(wuGh) && (wuGh > 5.f || (wuGh > 3.f && vOk && vy < -2.f));' in code
 print('M21ge PASS')
 assert 'else if (faceWayBack(p, nowMs, 1500)) {' in code and 'action=way_back n=%.3f,%.3f,%.3f' in code
 print('M21gf PASS')
 assert 'event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f' in code and 'if(keepRel)for(int i=0;i<3;++i)keepP[i]=gfWrap.p[i];' in code
 print('M21gg PASS')
+assert code.count('vy=%.2f", wuGh, unsigned(wuFl), wuBackN[0]') == 2
+print('M21ge-r1 PASS')
+assert 'event=top_from_side dir=%.3f,%.3f,%.3f' in code and 'if (d[1] > 0.5f && d[1] <= 0.7f && hs > 0.2f && std::fabs(gfEdgeN[1].load()) < 0.3f' in code
+print('M21gh PASS')

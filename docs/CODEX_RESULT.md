@@ -1,3 +1,14 @@
+# M21gh - a rising edge with no side face in the probe is a top (M21gg runtime PASS, M21ge-r1)
+
+- Run 20261211-090303 (VERIFIED-RUNTIME, DLL with M21gf/M21gg):
+  - bb.sh, M21gg: underside -> front `pivot_start source=walkoff k=...,120.298` then `pivot_ground_plane ground_h=1.431` (front face found), then the climb to the billboard top. PASS.
+  - bb.sh, M21ge regression at 00:02:41.792: the real billboard top read `ground_h=1.547` with the hero falling at the blend end and was taken as no top (set-back onto the building wall 3 m behind, climb to y 39.4).
+    - M21ge-r1: the falling no-top limit is now 3 m (cornice case 4.707 m); both `world_up_no_top` lines log vy.
+  - cwall.sh, 00:09:17.798-19.242: at the cornice wall top the travel had dir.y 0.689 (< 0.7), so the side square guess -0.707,0,-0.707 was taken with no side face in the probe.
+    - The hero fell 2 m in the blend; a landing re-pin onto -0.838,0,0.546 found no wall (h 3.569), then cancel like B and a street fall.
+    - M21gh: on a vertical face, travel rising > 0.5 with no side group in the probe is a top edge (`top_from_side`), so the world-up / set-back / way-back path runs.
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py M21ge-r1 / M21gh PASS.
+
 # M21gg - a quick LB walk-off re-arm keeps the first release point
 
 - Run 20261211-084008 23:45:05-09 (VERIFIED-RUNTIME, DLL with M21ge, bb.sh): underside -> front face with LB.
