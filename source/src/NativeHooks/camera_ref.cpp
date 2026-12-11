@@ -1613,6 +1613,12 @@ void geTurnFrame() noexcept {
 // false corner and WS was cancelled. The glide now takes up to 1.5 m (the wall-seen limit), 0.2 s up to 0.35 m, then
 // longer with the distance (0.5 s at most). probeFace measures from the capsule (0.86 m above the feet): limit 2.4 m.
 double ggSec = 0.2;
+// M21hc (run 20261211-163345 07:50:35.06-35.50, camera sampled outside the game, VERIFIED-RUNTIME): a 35 deg walk re-pin onto a
+// billboard ended with the game's ground 0.481 m further in (flag 2) while the hold plane stayed at the re-pin point: the
+// game's fall and the plane worked against each other, the hero sank and came back twice by 0.15-0.2 m (2.9 deg per frame
+// on the screen). The M21gp glide now also runs after a face transfer without a pivot; the follow point's offset from the
+// hero fades out with it.
+std::atomic<std::int64_t> ggCamQpc{0};
 void carryStart(const float* p);
 // M21gv (run 20261211-152700 06:28:46.3-06:30:38.4, VERIFIED-RUNTIME): after a wrap the M21bg walk measurement read the wall's
 // relief (+-0.1-0.17 m over 1 m) as tilts of -5.9, 4.0, 8.8 and -4.7 deg; half of one was applied and stayed (n 0.996,0,-0.092
@@ -3351,6 +3357,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
           // last one (one 0.056 m step). It starts at the hero's current position now; the target plane is unchanged.
           const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
           glideStart(gs, n0i, gh + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); }
+        else if (tms && nowMs - tms < 1000 && !(geSettleStartMs.load() && nowMs - geSettleStartMs.load() < 1000) && !gePivot.on.load() && gpUntil.load() == 0 && !ggQpc.load() && gfl == 2 && gh > 0.05f && gh < 1.0f && std::fabs(n0i[1]) < 0.3f) {   // M21hc
+          const float* gs = mvA ? mvA : p; const float lead = (gs[0] - p[0]) * n0i[0] + (gs[1] - p[1]) * n0i[1] + (gs[2] - p[2]) * n0i[2];
+          glideStart(gs, n0i, gh + (std::isfinite(lead) && std::fabs(lead) < 0.3f ? lead : 0.f)); ggCamQpc.store(ggQpc.load());
+          static std::atomic<unsigned> hcLogs{0}; if (hcLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=repin_glide ground_h=%.3f plane_d=%.3f lead=%.3f", gh, di, lead); }
         // M21ef (runs 20261209-232120 14:23:35.4 h 1.736 and 233447 14:37:01.579 h 1.515, VERIFIED-RUNTIME): an underside
         // wrap starts while the hero is still falling (vy -5.8), so the underside is 1.5-1.8 m away at the check; after the
         // way back the hero had risen to it (y 8.85 under the panel). For an underside target the limit is 3 m.
@@ -4312,15 +4322,19 @@ void glideClamp(float* b) noexcept {   // M21gp
 // point (X+0x6A0). In a wrap that point stays on the old wall while the up turns, so the follow point left the hero by up
 // to 0.8 m (all of it along his up) and he went 10 deg over the screen and back within 0.35 s. During the pivot, and up to
 // 0.6 s after it while the game still has him in the air, the point goes with the hero; its start offset fades out.
-void camGroundPoint(const float* hp, float fade) noexcept {
+void camGroundPoint(const float* hp, float fade, std::int64_t key = 0) noexcept {
   static std::int64_t seen = 0; static float off[3]{}; if (gbAddr <= 0x5F4 || !std::isfinite(hp[0] + hp[1] + hp[2])) return;
-  const std::uintptr_t a = gbAddr - 0x5F4 + 0x6A0; float v[3]; const auto q0 = gePivot.qpc0.load();
+  const std::uintptr_t a = gbAddr - 0x5F4 + 0x6A0; float v[3]; const std::int64_t q0 = key ? key : gePivot.qpc0.load();
   if (!msm2::readMemory(a, v, 12) || !std::isfinite(v[0] + v[1] + v[2]) || std::hypot(v[0] - hp[0], v[1] - hp[1], v[2] - hp[2]) > 8.f) return;
   if (q0 != seen) { seen = q0; for (int i = 0; i < 3; ++i) off[i] = v[i] - hp[i];
     static std::atomic<unsigned> gyLogs{0}; if (gyLogs.fetch_add(1) < 40) msm2::writeLog("WS_CAM_GROUND_POINT event=start off=%.3f,%.3f,%.3f", off[0], off[1], off[2]); }
   for (int i = 0; i < 3; ++i) { FloatStore fs{a + 4u * unsigned(i), hp[i] + off[i] * fade}; if (!ws_guarded_call(floatStoreCb, &fs)) return; }
 }
 void camGroundPointAfter(const float* hp) noexcept {
+  if (const auto cq = ggCamQpc.load(std::memory_order_relaxed)) {   // M21hc
+    const double ct = qpcSec(qpcNow() - cq) / ggSec; std::uint8_t cf = 0xFF;
+    if (!gfOn.load() || gfFaceAirNow.load() || gePivot.on.load() || gbAddr <= 0x5F4 || ct > 1.5 || !msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &cf, 1) || cf != 2) ggCamQpc.store(0);
+    else { const float x = ct > 1.0 ? 1.f : ct < 0.0 ? 0.f : float(ct); camGroundPoint(hp, 1.f - x * x * (3.f - 2.f * x), cq); return; } }
   const std::uint64_t ss = geSettleStartMs.load(), ms = GetTickCount64(); if (!ss || ms < ss || ms - ss > 600 || !gfOn.load() || gfFaceAirNow.load() || gbAddr <= 0x5F4) return;
   std::uint8_t fl = 0xFF; if (msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &fl, 1) && fl == 2) camGroundPoint(hp, 0.f);
 }

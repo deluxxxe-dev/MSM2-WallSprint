@@ -1,3 +1,18 @@
+# M21hc - glide after a face change without a pivot; runtime results of M21gw, M21gp-r2
+
+- Run 20261211-163345 (VERIFIED-RUNTIME, DLL of commit 7480a1c = M21hb), old area, cornice and left chamfer:
+  - M21gw PASS: 07:49:52.763 `ledge_skipped reason=wall_under_feet ground_h=1.468`; before (run 20261211-105621) a world-up try started here.
+  - M21gp-r2 PASS: same moment `glide_start h=1.468 ms=500`, `glide_end reason=done`.
+  - M21gx PASS again (07:35:09, 07:39:48). Face fall onto the opposite building with up 0.940,0,-0.342: landed (`contact`, 19.3 m).
+  - No `stuck_cancel` on the cornice slope in 4 s of standing and the walk on. Top edge of the billboard to the roof: 1.13 deg per frame at most.
+  - New finding: 35 deg walk re-pin onto the billboard (07:50:35.06): the game's ground was 0.481 m further in, the hero sank and came back twice
+    (0.15-0.2 m, 2.9 deg per frame on the screen); the follow point stayed up to 0.6 m off.
+- M21hc: the M21gp glide also runs after a face transfer without a pivot (ground 0.05-1.0 m further in, flag 2, |n.y| < 0.3), and the follow point's offset
+  fades out with it (`WS_GROUND_ENTRY event=repin_glide`).
+- Not seen yet at runtime: M21gr, M21gu (`restore_ground`), M21gz-r1, M21ha, M21hb (`down_face_contact`).
+- Checks: syntax check (-Werror) OK; tools/test_face_wr_start.py PASS.
+- Runtime of M21hc: not run yet.
+
 # M21gz-r1, M21ha, M21hb - set-back wall, automatic traversal at a corner, face fall through buildings
 
 - Run 20261211-160822 (VERIFIED-RUNTIME, DLL of commit 3688095 = M21gp-r2), corner x -103.6 z 279.4:

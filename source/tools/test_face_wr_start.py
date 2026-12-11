@@ -898,3 +898,5 @@ assert 'reason=lb_auto_traversal max_ms=400' in code and 'return ms - since.load
 print('M21ha PASS')
 assert 'surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f)' in code and 'if(up[1]< -0.2f&&surfacePush>0.02f)' in code and 'event=far_cancel' in code
 print('M21hb PASS')
+assert 'event=repin_glide' in code and 'ggCamQpc.store(ggQpc.load())' in code and 'camGroundPoint(hp, 1.f - x * x * (3.f - 2.f * x), cq); return; }' in code
+print('M21hc PASS')
