@@ -3685,7 +3685,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // (carry) did not leave the plane by 0.08 m; 0.42 s later a second release re-armed the wrap from the hero's new point,
     // 2 m past the real edge (pivot k z 122.30, front face z 119.27): no wall (h 3.425), cancel like B, street fall. A
     // re-arm within 1 s with LB, not yet requested, keeps the first release point (the edge is there).
-    float keepP[3]; const bool keepRel=gfWrap.armed&&!gfWrap.requested&&wgiLbDown.load()&&qpcSec(now)-gfWrap.t<1.0&&std::isfinite(gfWrap.p[0]+gfWrap.p[1]+gfWrap.p[2]);
+    float keepP[3]{}; const bool keepRel=gfWrap.armed&&!gfWrap.requested&&wgiLbDown.load()&&qpcSec(now)-gfWrap.t<1.0&&std::isfinite(gfWrap.p[0]+gfWrap.p[1]+gfWrap.p[2]);
     if(keepRel)for(int i=0;i<3;++i)keepP[i]=gfWrap.p[i];
     gfWrap={};gfWrap.armed=true;gfWrap.t=qpcSec(now);gfWrap.delay=gfL.walkoff.detector.delay;for(int i=0;i<3;++i)gfWrap.p[i]=(mvA ? mvA : p)[i];
     if(keepRel){ static unsigned keepLogs=0; if(keepLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f",keepP[0],keepP[1],keepP[2],gfWrap.p[0],gfWrap.p[1],gfWrap.p[2]);
