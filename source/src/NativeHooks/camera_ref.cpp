@@ -3116,6 +3116,16 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
 // M21hs (same run 12:08:13.58-.66; that the push comes from the underside is a HYPOTHESIS): walking there, steps of 0.13-0.51 m world-down were undone
 // and the hero went through the underside (y 8.85 -> 10.0): no wall, WS cancelled. On a face that points down, in the game's walk
 // with its ground near (flag 0/1, |h| < 0.6 m), a step below 0.6 m is kept. Other faces are unchanged.
+// M21ia (owner 2026-12-11, part E; names from RTTI, analysis/HERO_STATES_20261211.md): the game's own parkour and swing run on a face too
+// (SprintMount 13x, Swing 16x in 100 logs), but the face hold worked against them: drop undo, walk-off detector, face-air arc, follow plane.
+// While such a state runs the hero position is the game's alone; the gravity stays the face's. Afterwards the plane is taken from the hero's place.
+// 1 = parkour over an obstacle, 2 = web swing.
+int nativeMoveKind(std::uintptr_t c) {
+  switch (c) {
+    case 0xB453400: case 0xB4536F0: case 0xB441AF0: case 0xB4420F0: case 0xB450DC0: case 0xB454C50: return ws::settings::faceParkour.load(std::memory_order_relaxed) ? 1 : 0;  // SprintMount, SprintMountToVault, LedgeVault, LedgeJump, ParkourPivot, VaultDismount
+    case 0xB454950: case 0xB45D1B0: return ws::settings::faceSwing.load(std::memory_order_relaxed) ? 2 : 0;   // Swing, SwingCorner
+    default: return 0; } }
+struct NativeMove { int kind{}; double start{}, logT{}, t{}; float from[3]{}, last[3]{}, vel[3]{}; } nativeMove; std::atomic<int> nativeMoveNow{0}; std::atomic<unsigned> nativeMoveLogs{0};
 float faceGuardY(const float* from, const float* to) {
   static std::atomic<unsigned> hrLogs{0}, hsLogs{0};
   const float current=from[1], raw=to[1], ny=gfN0[1].load();
@@ -3648,8 +3658,27 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       const bool sf=wgiLbDown.load()&&gfL.pinned&&geSideFarMs.load()&&ngMs-geSideFarMs.load()<1500&&std::hypot(sp[0]-geSideFarP[0].load(),sp[1]-geSideFarP[1].load(),sp[2]-geSideFarP[2].load())<2.f;
       if(sf&&!sfWas&&sfwLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=walkoff_wait reason=top_side_far");
       sfWas=sf;if(sf)nearGroundWait=true; } }
+  // M21ia
+  const int nmKind=(gfL.pinned||gfL.walkoff.active)&&!sbBlendQpc.load() ? nativeMoveKind(gHeroClassStateRva.load()) : 0; bool nmLand=false, nmRelease=false;
+  { const float* np=mvA ? mvA : p; const double nt=qpcSec(now); NativeMove& nm=nativeMove;
+    if(nmKind&&nm.kind!=nmKind){ nm={};nm.kind=nmKind;nm.start=nm.t=nt;std::memcpy(nm.from,np,12);std::memcpy(nm.last,np,12);nmLand=gfL.walkoff.active;
+      if(gfL.faceAir){airFacingEnd("native_move");gfL.faceAir=false;gfL.faceJumpT=-1.f;for(int i=0;i<3;++i)gfL.vg[i]=gfL.dash[i]=0;}
+      gfL.landHold=false;gfL.landCarryOn=false;gfL.stop.active=false;
+      if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=start kind=%s state=0x%llx walkoff=%u p=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",nmKind==1 ? "parkour":"swing",(unsigned long long)gHeroClassStateRva.load(),unsigned(gfL.walkoff.active),np[0],np[1],np[2],n0[0],n0[1],n0[2]); }
+    if(nm.kind){ const double dts=nt-nm.t; if(dts>0.004&&dts<0.1){for(int i=0;i<3;++i)nm.vel[i]+=0.4f*((np[i]-nm.last[i])/float(dts)-nm.vel[i]);} if(dts>0.004){nm.t=nt;std::memcpy(nm.last,np,12);} }
+    if(nmKind){ nearGroundWait=true;gfL.fallIgnoreUntil=std::max(gfL.fallIgnoreUntil,nt+(nmKind==1 ? 0.25 : 0.0));gfL.fallGuard.resetMotion();gfL.pinPresses=wgiPresses.load(std::memory_order_relaxed);
+      if(nt-nm.logT>0.1&&nativeMoveLogs.fetch_add(1)<200){nm.logT=nt;msm2::writeLog("WS_FACE_NATIVE_MOVE event=sample t=%.2f p=%.3f,%.3f,%.3f v=%.2f,%.2f,%.2f v_n=%.2f",nt-nm.start,np[0],np[1],np[2],nm.vel[0],nm.vel[1],nm.vel[2],nm.vel[0]*n0[0]+nm.vel[1]*n0[1]+nm.vel[2]*n0[2]);} }
+    else if(nm.kind){ std::uint8_t nf=0xFF;float ng=-1.f;if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&nf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&ng,4);}
+      if(gfL.pinned)for(int i=0;i<3;++i){p0[i]=np[i];gfP0[i].store(p0[i]);}
+      nmRelease=gfL.pinned&&nm.kind==2&&nf==2;   // out of a swing the hero flies on with the swing's speed and falls toward the face
+      if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=end kind=%s state=0x%llx t=%.2f moved=%.2f flag=%u ground_h=%.3f v=%.2f,%.2f,%.2f release=%u",nm.kind==1 ? "parkour":"swing",(unsigned long long)gHeroClassStateRva.load(),nt-nm.start,std::hypot(np[0]-nm.from[0],np[1]-nm.from[1],np[2]-nm.from[2]),unsigned(nf),ng,nm.vel[0],nm.vel[1],nm.vel[2],unsigned(nmRelease));
+      nm.kind=0; }
+    nativeMoveNow.store(nmKind,std::memory_order_relaxed); }
   int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
+  if(nmLand){gfL.walkoff.active=false;gfL.walkoff.historyReset();walkoffEvent=2;}
+  else if(nmRelease&&walkoffEvent==0&&!gfL.walkoff.active){const float sp=std::hypot(nativeMove.vel[0],nativeMove.vel[1],nativeMove.vel[2]),k=sp>30.f ? 30.f/sp : 1.f;
+    gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=std::isfinite(sp) ? nativeMove.vel[i]*k : 0.f;walkoffEvent=1;}
   if(walkoffEvent==1){
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
     // M21gg (run 20261211-084008 23:45:07.359-08.373, VERIFIED-RUNTIME): on the cornice underside the first LB release
@@ -3727,7 +3756,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   }
   // M13: the resting game's own local wall replaces the old distant plane gradually.
   const float* current=mvA ? mvA : p;
-  float follow=gfL.follow.step(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load(),gfL.walkFrame.normalValid,gfL.walkFrame.normalStep,facePlaneDistance(current,p0,n0));
+  float follow=gfL.follow.step(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && !nmKind,gfL.walkFrame.normalValid,gfL.walkFrame.normalStep,facePlaneDistance(current,p0,n0));
   if(follow!=0.f) {
     float nn=n0[0]*n0[0]+n0[1]*n0[1]+n0[2]*n0[2];
     if(nn>0.8f && std::isfinite(nn)) {
@@ -4082,7 +4111,8 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       faceJumpTrace("landing",q,n0,qpcSec(now),true); gfLogPlane("FACE_JUMP_LANDED"); msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP_LANDED t=%.2f", gfL.faceAirT); }
     if (gfL.faceAirT > 6.f) { airFacingEnd("air_timeout"); gfFaceLandingTime.store(qpcSec(now));faceJumpTrace("timeout",q,n0,qpcSec(now),true); gfL.faceAir = false; for (float& c : gfL.vg) c = 0.f; msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP_TIMEOUT"); }
   } else
-  if (gfL.pinned && !sbBlendQpc.load(std::memory_order_relaxed)) {
+  if (gfL.pinned && nmKind) { q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; gfL.vy = 0.f; for (float& c : gfL.vg) c = 0.f; }   // M21ia
+  else if (gfL.pinned && !sbBlendQpc.load(std::memory_order_relaxed)) {
     q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
     // M13: ordinary downward walking has no speed budget; only a detected fall is undone.
     q[1]=faceGuardY(gfL.pLast,p);

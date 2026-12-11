@@ -947,3 +947,5 @@ subprocess.run([str(root/'build/switch_count_tests')],check=True)
 print('M21hx PASS')
 assert 'rayFrame(rp);' in code and 'rayQ.configure(image);' in code and 'camFaceAhead.store(res);' in code
 print('M21hz PASS')
+assert 'const int nmKind=' in code and 'else if(nmRelease&&walkoffEvent==0' in code and 'if (gfL.pinned && nmKind) {' in code
+print('M21ia PASS')
