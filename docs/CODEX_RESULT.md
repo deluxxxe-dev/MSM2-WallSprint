@@ -1,3 +1,13 @@
+## 2026-12-12 M21is-M21iz: web swing on a wall
+
+- M21is (`469951e`): the swing start check 0x111BF60 left at once because bit 31 of TM+0x7C0 was set in a jump off a wall (0x90000000; the bit is also seen without the mod). It is cleared for that one call during a jump or fall with the face hold on. Result (log 20261212-050530): the point search is now asked (VERIFIED-RUNTIME).
+- M21it (`7158bd5`): log of the point search 0xF49540. On a roof it gave point = base point +0xFBF4 plus (0, +0xFC24, 0), alt = base point, vec = surface normal, int 0 (VERIFIED-RUNTIME, one sample).
+- M21iu (`c63efed`): on a wall the point search answers with a made-up point (in world terms "up" and "ahead"); the swing frame (M21ip) turns it into "out from the face" and "ahead along the travel". The swing starts on a wall (VERIFIED-RUNTIME, logs 20261212-055920, -061749).
+- M21iv (`a64d75d`) / M21iw (`d3a6b2d`): the motion side of the swing starts 3 ms before the visible side, with the attach point in world terms and no matrix yet (VERIFIED-RUNTIME). The motion start now builds the face frame; the visible start uses it. Result: the motion runs in the face frame (event=start, samples).
+- M21ix (`f9f50c7`) / M21iy (`dafb9e3`): the swing still ended after 14 ticks. Log: SwingJump came from the swing's own release check 0x13323E0 (caller 0x1332C3E). VERIFIED-STATIC: at 0x13325B4 it forces a release when bit 31 of TM+0x7C0 is set. The bit is cleared for that call during a face swing. Result (log 20261212-070917): the swing lasts until Shift is let go (3.8 s, 11.8 m), then the hero lands on the wall (VERIFIED-RUNTIME, one run).
+- M21iz (`fd9d58d`): in that run the arc dipped into the wall after 0.4 s and the hero slid on the face for 3 s. The made-up anchor is now 25 m out, and its distance ahead is limited so that the arc's lowest point stays 0.6 m off the face (unit tested; in-game check pending).
+- Web wings (same session, log 20261212-050530): one glide started 1.8 m off the wall landed on it after 0.4 s (first landing on a face, one run). Afterwards fall and landing swapped 5 times in 1.3 s (the known pose swap item).
+
 ## 2026-12-12 morning: M21ii ... M21iq
 
 Numbers are degrees per drawn frame on the screen, taken from outside the game at about 1 kHz (VERIFIED-RUNTIME unless noted).
