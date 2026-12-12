@@ -18,6 +18,16 @@ inline bool takeFlightVelocity(const float* flight, float* request) {
   for (int i = 0; i < 3; ++i) request[i] = flight[i];
   return true;
 }
+// M21jz (20261213-082518 23:30:49.839 UTC, VERIFIED-RUNTIME): the
+// prepared velocity was 6.56 m/s, yet start showed -0.00,-0.00,0.00
+// and carried=0. HYPOTHESIS: the initializer left a rounding residual.
+// Only tolerate it in the result, never in the original request.
+inline bool canSeedRestart(const float* initialized, const float* flight) {
+  const float residual2 = dot(initialized, initialized);
+  const float speed2 = dot(flight, flight);
+  return speed2 > 0.f && speed2 <= 900.f &&
+         (residual2 == 0.f || (residual2 < 0.01f * 0.01f && speed2 >= 0.1f * 0.1f));
+}
 inline void cross(const float* a, const float* b, float* o) { const float r[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; for (int i = 0; i < 3; ++i) o[i] = r[i]; }
 inline bool unit(float* v) { const float l = std::sqrt(dot(v, v)); if (!(l > 1e-4f) || !std::isfinite(l)) return false; for (int i = 0; i < 3; ++i) v[i] /= l; return true; }
 struct Frame { float r[3][3]{}; bool on{false}; };

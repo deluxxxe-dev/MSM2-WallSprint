@@ -1064,6 +1064,12 @@ int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way
  assert(!takeFlightVelocity(u,request)&&eq(request,0,5.756f,-2));
  float empty[3]={},invalid[3]={NAN,0,0},tooFast[3]={0,31,0};
  assert(!takeFlightVelocity(invalid,empty)&&!takeFlightVelocity(tooFast,empty)&&eq(empty,0,0,0));
+ float noise[3]={-0.004f,-0.004f,0.004f},limit[3]={0.01f,0,0},tiny[3]={0.02f,0,0};
+ assert(canSeedRestart(empty,flight) && canSeedRestart(noise,flight));
+ assert(!takeFlightVelocity(flight,noise) && !canSeedRestart(limit,flight));
+ assert(!canSeedRestart(flight,flight) && !canSeedRestart(noise,tiny));
+ assert(!canSeedRestart(noise,tooFast) && !canSeedRestart(invalid,flight));
+ assert(!canSeedRestart(empty,invalid) && !canSeedRestart(noise,empty));
  float h[3]={5,10,2},a[3]={-15,40,2},b[3]; realPoint(f,h,a,b); assert(eq(b,5,30,32)); gamePoint(f,h,b,b); assert(eq(b,-15,40,2));
  float m[16]={0,0,1,0, 0,1,0,0, -1,0,0,0, 100,3,7,1},l[3],g[16],q[3]; realPoint(f,h,a,b); toLocal(m,b,l); toWorld(m,l,q); assert(eq(q,b[0],b[1],b[2])); gameMatrix(f,h,m,g); toWorld(g,l,q); assert(eq(q,-15,40,2)); float iv[9]; inverseRows(g,iv); float d[3]={q[0]-g[12],q[1]-g[13],q[2]-g[14]}; for(int r=0;r<3;++r) assert(std::fabs(d[0]*iv[r]+d[1]*iv[3+r]+d[2]*iv[6+r]-l[r])<1e-3f);
  float s[3]={0.1f,0.2f,-0.3f}; assert(keepOff(n,0.1f,0.0f,s)&&std::fabs(s[2]+0.1f)<1e-5f&&s[1]==0.2f); float s2[3]={0,0,-0.1f}; assert(!keepOff(n,3,0,s2)); float s3[3]={0,0,-0.1f}; assert(keepOff(n,-1,0,s3)&&std::fabs(s3[2]-0.05f)<1e-5f);
@@ -1177,3 +1183,6 @@ assert 'landing && !landMaj && bestC >= 5 && bestC <= 7 && !wgiLbDown.load()' in
 assert 'const int support = cornerSupport(b,lc,up,hm);' in code
 assert 'if (c >= 0.985f && !corner)' in code and 'corner_support' in code
 print('M21jy PASS')
+assert 'ws::swing::dot(v, v) == 0.f && ws::swing::canSeedRestart(now, g)' in code
+assert 'WS_FACE_SWING event=restart_speed' in code
+print('M21jz PASS')

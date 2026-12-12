@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21jy; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21jz; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,6 +22,8 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
+- Owner requirement (2026-12-13): every WS action including swing, wings, zip and parkour should move and behave as on ordinary ground in the local frame. Compare direction, steering, carried speed, transitions and landing control with matching inputs. A successful state transition alone is insufficient.
+- M21jz: verify restart_speed when the game returns a small residual. M21jy -082518 prepared 6.56 m/s but started near zero. Also check direction on slow restarts (about 75 degrees of facing change with forward held, -080458).
 - M21jy: check corner_support after a mixed landing near (-288.6,75.1,143.1). M21jx saw seven steep side hits, two near-aligned hits and a hang cancel. Check for stable idle and no steep wrap without LB.
 - M21jx: normal big wall landing passed in 20261213-080458. Retest side_slide on the original steep contact route. Downward chains drifted toward opposite sides from different walls.
 - M21jw big wall retest passed twice in 20261213-043414 and -044444. Swing 2 reached 21.90 and 21.85 m/s at tick 100 and moved 43.79 and 43.50 m. Check the initial 6.5 m anchor shift and downward drift. A separate steep contact without LB led to repeated Fall/JumpLandIdle and hang_cancel_like_b at 19:42:50.612 UTC.

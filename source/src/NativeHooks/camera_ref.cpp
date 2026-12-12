@@ -5246,12 +5246,20 @@ std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
   float now[3]{};
   const bool haveVelocity = msm2::readMemory(st + 0x598, now, sizeof now);
   float seed[3]{};
-  std::memcpy(seed, now, sizeof seed);
+  // M21jz: keep the request gate exact, allow sub-centimetre/s initializer noise.
+  const float initialSpeed = std::sqrt(ws::swing::dot(now,now));
   bool carried = false;
   if (haveVelocity && prepare && swingMine(st) && gfOn.load() && gfWalkoffActive.load() &&
-      ws::swing::dot(v, v) == 0.f && ws::swing::takeFlightVelocity(g, seed)) {
+      ws::swing::dot(v, v) == 0.f && ws::swing::canSeedRestart(now, g) &&
+      ws::swing::takeFlightVelocity(g, seed)) {
     carried = swingPut(st + 0x598, seed, sizeof seed);
     if (carried) msm2::readMemory(st + 0x598, now, sizeof now);
+  }
+  if (haveVelocity && prepare && gfWalkoffActive.load()) {
+    static std::atomic<unsigned> restartLogs{0};
+    if (restartLogs.fetch_add(1) < 80)
+      msm2::writeLog("WS_FACE_SWING event=restart_speed initial=%.9g prepared=%.5f actual=%.5f carried=%u",
+                     initialSpeed, std::sqrt(ws::swing::dot(g,g)), std::sqrt(ws::swing::dot(now,now)), unsigned(carried));
   }
   if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=start state=0x%llx have_m=%u v_in=%.2f,%.2f,%.2f v_game=%.2f,%.2f,%.2f carried=%u", (unsigned long long)st, unsigned(w.haveM), v[0], v[1], v[2], now[0], now[1], now[2], unsigned(carried));
   return r;

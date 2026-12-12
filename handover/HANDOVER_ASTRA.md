@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jx (`473b39a`), log 20261213-080458. Big wall chain and landing passed. A different downward route hit a mixed corner and cancelled. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
+- Latest test: M21jy (`bd86f6b`), log 20261213-082518. The second swing started near zero despite 6.56 m/s prepared. It accelerated and landed. The mixed corner did not recur. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
 
 ---
 
@@ -176,6 +176,10 @@ The big wall second swing sustained speed after correcting a repeated frame rota
 ### M21jx runtime follow-up (2026-12-13)
 
 From (-270,99.66,85.98), n=(0.985,0,-0.174), face down and use the same chain input. In 20261213-080458 this led to the corner at (-288.6,75.1,143.1). Watch for M21jy corner_support and stable idle there. The side_slide route in -043414 went in the opposite z direction and remains open.
+
+### M21jy runtime follow-up (2026-12-13)
+
+Big wall swing 2 at 23:30:49.839 UTC was a zero-speed restart with no early landing. M21jz checks the initializer residual. The owner explicitly includes zip in movement parity. Compare all actions to the same input on ordinary ground, expressed in the local frame.
 
 ## 10. Open items (do not lose any)
 
