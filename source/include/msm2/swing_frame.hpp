@@ -40,6 +40,11 @@ inline void gameMatrix(const Frame& f, const float* h, const float* m, float* o)
 inline void inverseRows(const float* m, float* o) { for (int c = 0; c < 3; ++c) for (int r = 0; r < 3; ++r) o[3 * c + r] = m[4 * r + c]; }   // the 3x3 part, for an orthonormal m
 inline void toWorld(const float* m, const float* l, float* o) { for (int i = 0; i < 3; ++i) o[i] = l[0] * m[i] + l[1] * m[4 + i] + l[2] * m[8 + i] + m[12 + i]; }
 inline void toLocal(const float* m, const float* w, float* o) { const float d[3] = {w[0] - m[12], w[1] - m[13], w[2] - m[14]}; for (int r = 0; r < 3; ++r) o[r] = dot(d, m + 4 * r); }
+// M21ju: the starting face can end during a glide. A valid live height
+// replaces the old plane distance, including the game's no-ground sentinel.
+inline float glideDistance(float cached, float live) {
+  return std::isfinite(live) && live >= 0.f ? live : cached;
+}
 // the hero stays at least `clear` above the face: cuts the part of the step that goes deeper. dist = his height over the face before the step. true = the step was cut
 inline bool keepOff(const float* n, float dist, float clear, float* step) { const float s = dot(step, n); const float want = std::fmax(s, std::fmin(0.05f, clear - dist)); if (!(want > s + 1e-6f)) return false; for (int i = 0; i < 3; ++i) step[i] += (want - s) * n[i]; return true; }
 // the stick's direction on the world's level plane, from a camera whose up is the world's up (right = up x forward)

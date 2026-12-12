@@ -1038,6 +1038,12 @@ unit=root/'build/swing_frame_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/swing_frame.hpp"\nusing namespace ws::swing;\n'+r"""static bool eq(const float* a,float x,float y,float z){return std::fabs(a[0]-x)<1e-4f&&std::fabs(a[1]-y)<1e-4f&&std::fabs(a[2]-z)<1e-4f;}
 int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way[0]=0; assert(make(n,way,lv,f)); float o[3],u[3]={0,1,0}; real(f,u,o); assert(eq(o,0,0,1)); float w[3]={-1,0,0}; real(f,w,o); assert(eq(o,0,1,0)); game(f,o,o); assert(eq(o,-1,0,0));
  float request[3]={},flight[3]={0,5.756f,-2};
+ assert(glideDistance(-3.94f,9999999.f)>=60.f);
+ assert(glideDistance(-3.94f,1.5f)==1.5f && glideDistance(7.f,0.f)==0.f);
+ assert(glideDistance(2.f,-1.f)==2.f && glideDistance(2.f,NAN)==2.f && glideDistance(2.f,INFINITY)==2.f);
+ float approach[3]={0,1,-0.08f};
+ assert(!keepOff(n,glideDistance(-3.94f,1.5f),0.f,approach) && eq(approach,0,1,-0.08f));
+ assert(keepOff(n,glideDistance(7.f,0.03f),0.f,approach) && eq(approach,0,1,-0.03f));
  assert(restartWindow(true,false,false,0.99f) && !restartWindow(true,false,true,1.f));
  assert(restartWindow(false,true,true,0.145f) && !restartWindow(false,true,true,0.35f));
  assert(!restartWindow(false,true,false,0.145f) && !restartWindow(false,false,true,0.145f));
@@ -1145,3 +1151,5 @@ assert 'nmKind == 2 ? "swing_takeover" : "wings_takeover"' in takeover
 assert 'airFacingEnd(reason)' in takeover and 'gfL.walkoff.active = false;' in takeover
 assert 'gfL.vg[' not in takeover and 'walkoffEvent=2' not in takeover
 print('M21jt PASS')
+assert 'const float dist = ws::swing::glideDistance(cached, live);' in code
+print('M21ju PASS')

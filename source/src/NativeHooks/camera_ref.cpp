@@ -5288,7 +5288,13 @@ std::uintptr_t wiInputDetour(std::uintptr_t st, float dt) {
   return wiInputOrig(st, dt); }
 std::uintptr_t wiSendDetour(std::uintptr_t st, float* step, float* way, std::uintptr_t x) {
   if (!step || !way || !wingRun.ticking.load() || !wingMine(st) || reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage != 0x1443DBB) return wiSendOrig(st, step, way, x);
-  auto& w = wingRun; float o[3], f[3]; ws::swing::real(w.f, step, o); ws::swing::real(w.f, way, f); const float dist = (w.hero[0] - w.p0[0]) * w.n[0] + (w.hero[1] - w.p0[1]) * w.n[1] + (w.hero[2] - w.p0[2]) * w.n[2];
+  auto& w = wingRun; float o[3], f[3]; ws::swing::real(w.f, step, o); ws::swing::real(w.f, way, f);
+  // M21ju (log 20261213-033428 18:43:34.760 UTC, VERIFIED-RUNTIME):
+  // X+0x440 was 9999999 but the stale plane pushed the hero back 3.94 m.
+  const float cached = (w.hero[0] - w.p0[0]) * w.n[0] + (w.hero[1] - w.p0[1]) * w.n[1] + (w.hero[2] - w.p0[2]) * w.n[2];
+  float live = -1.f;
+  if (gbAddr > 0x5F4 && !msm2::readMemory(gbAddr - 0x5F4 + 0x440, &live, sizeof live)) live = -1.f;
+  const float dist = ws::swing::glideDistance(cached, live);
   // M21jb (logs 20261212-050530 / -073526, VERIFIED-RUNTIME): a glide that hit the wall at 12.6 m/s landed; one that the 0.05 m gap held off slid along
   // the wall for 2 s and never landed. The glide may now reach the face (gap 0), still not go past it.
   const bool cut = std::isfinite(dist) && dist < 60.f && ws::swing::keepOff(w.n, dist, 0.f, o); w.cuts += cut; w.cut = cut; w.pressed = cut ? w.pressed + 1 : 0;

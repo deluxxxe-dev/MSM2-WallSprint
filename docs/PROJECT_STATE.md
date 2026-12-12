@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21jt; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21ju; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -27,6 +27,7 @@ E. Later features, movement first:
 - Web swing: M21jn restored chaining and M21jp restored entry speed. M21jq (log 20261213-023456) kept the wall plane through five takeovers, with six swings and final contact. Open: short swings, sideways drift, late stall seen in M21jp, release cause (path check vs input, 0x133BCA0 mh=8), and synthetic anchors 25 m out.
 - M21js: five swings and contact on the same big wall, second start 10.50 m/s. Downward chain drifted over 100 m in z. Only Fall restart at +0.940 s, outside the new window.
 - Web wings: both directions reached Land and locomotion in M21jq. M21js reproduced Fall/Land swaps and a stuck landing after a zero-tick glide from an edge leap. M21jt targets the false landing at glide entry.
+- M21jt: wings_takeover verified on reopening mid-fall. A normal glide still ended in contact_abort and Fall/Land swaps. M21ju targets a 3.94 m push toward a missing wall during a separate glide. Retest over empty space and near a wall.
 - Parkour: climb works (M21ik-M21io). Edge leap reached another wall in M21jq. A downward swing on that wall went through Land into ParkourPivot while still in flight and froze until the M21em watchdog cancelled WS. Ledge catches, other vaults and wall-run-like moves need tests.
 - Then combat, settings menu, distribution.
 
