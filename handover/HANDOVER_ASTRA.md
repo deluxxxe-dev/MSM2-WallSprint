@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jp (`fab6b8c`), second swing started with speed but stalled later. See the newest CODEX_RESULT entry for M21jq.
+- Latest test: M21jq (`a217369`), installed and tested. See the top of CODEX_RESULT for log 20261213-023456 and the downward swing into a stuck ParkourPivot.
 
 ---
 
@@ -165,12 +165,16 @@ Update-WS completed (exit 0, M21jm PASS) from a3510e9, including d9b64d6. Overst
 
 Log 20261213-014639: three swings then face contact. Swing 2 began at zero speed 12 ms before the native move logged game_fall_ended. The native move takeover also emits this reason. M21jo tests passing the flight velocity into the next swing.
 
+### M21jq runtime follow-up (2026-12-13)
+
+The big wall chain reached six swings. Five swing_takeover events preserved the plane and speed, then contact on the same wall. An edge leap reached another wall. Wings landed there in both directions. A separate downward swing entered ParkourPivot during flight and the watchdog cancelled the hold.
+
 ## 10. Open items (do not lose any)
 
 The complete list is `docs/PROJECT_STATE.md` OPEN ITEMS (A: changed, in-game check pending; B: changed, situation not seen again; C: known problems without a fix; D: needs the owner; E: features). In short:
-- E swing: late stall and the plane shift during takeover; swing release cause (path check vs `sil`); anchors are made up (no real geometry, the web goes to a point in the air).
+- E swing: short swings, lateral drift, late stall, downward swing into ParkourPivot, swing release cause (path check vs `sil`), synthetic anchors.
 - E wings: fall/land pose flapping after a landing.
-- E parkour: moves other than the climb over an obstacle (edge jump, ledge catch, wall-run-like moves) not checked on faces.
+- E parkour: climb and one edge leap seen. Check ledge catches, other vaults and wall-run-like moves.
 - C: post corner push-outs and single camera frames up to 4-5 degrees; height jumps over an underside rim; inner top corner camera jerks; fall/land pose swaps in transfers; web zip late pose, facing and camera lag; shallow air entry; ground-to-flush-wall wrap; polish (sprint turning, feet off the wall).
 - A: camera changes M21ig/ih/ij and others listed there need an in-game check.
 - D (owner): real pad (LB, on/off button) and Parsec check, key map, Wisdoms PR merge, save slots 4 and 6 made by tests, zip past a side edge without LB.

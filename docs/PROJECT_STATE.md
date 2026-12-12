@@ -21,10 +21,9 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
-- Swing update: M21jn restored chaining. M21jp restored second-swing entry speed in log 20261213-021917, but the swing stalled later. Check M21jq plane continuity on takeover, short swings and late loss of speed.
-- Parkour on faces: the climb over an obstacle works on a wall (M21ik-M21io); other parkour moves not checked.
-- Web swing on a face: starts, stays off the wall (M21jg) and chains while Shift is held (M21jh-M21jj); runtime-checked. Open: a swing started with no speed (after a swing jump) dangles and reels in for up to 4 s and moves 0.6-3.6 m (cause found in M21jl: the walk-off quiet landing pinned the hero in the air after the swing jump; M21jm removed that quiet landing in two big-wall attempts; both fell toward the face and reached pinned Land, but neither began a second swing); swings end through the game's release check (0x133BCA0 cannot be hooked with MinHook, mh=8); anchors are made up (25 m out), not real geometry.
-- Web wings on a face: glide works and lands on the wall (M21jb, two runs). Fall/land pose flapping after a landing still open.
+- Web swing: M21jn restored chaining and M21jp restored entry speed. M21jq (log 20261213-023456) kept the wall plane through five takeovers, with six swings and final contact. Open: short swings, sideways drift, late stall seen in M21jp, release cause (path check vs input, 0x133BCA0 mh=8), and synthetic anchors 25 m out.
+- Web wings: both directions reached Land and locomotion in M21jq. Earlier Fall/Land swaps after a glide remain open.
+- Parkour: climb works (M21ik-M21io). Edge leap reached another wall in M21jq. A downward swing on that wall went through Land into ParkourPivot while still in flight and froze until the M21em watchdog cancelled WS. Ledge catches, other vaults and wall-run-like moves need tests.
 - Then combat, settings menu, distribution.
 
 # CURRENT POSITION (read this first) — 2026-12-10 (M21ew-r2, commit c6940bd and later docs)
