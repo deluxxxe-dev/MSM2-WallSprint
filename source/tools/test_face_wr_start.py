@@ -1104,3 +1104,5 @@ assert 'msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4) && std::isfinite(gh) &&
 print('M21jh PASS')
 assert code.count('facePlaneNow(h, ') == 3 and 'void facePlaneNow(const float* h, float* n, float* p0)' in code
 print('M21ji PASS')
+assert 'if(nmKind>=2&&gbAddr>0x5F4){ float gh=-1.f;' in code and 'p0[i]=np[i]-gh*n0[i];gfP0[i].store(p0[i]);' in code
+print('M21jj PASS')

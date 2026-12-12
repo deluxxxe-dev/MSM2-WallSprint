@@ -3722,6 +3722,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       gfL.landHold=false;gfL.landCarryOn=false;gfL.stop.active=false;
       if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=start kind=%s state=0x%llx walkoff=%u p=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",nativeMoveName(nmKind),(unsigned long long)gHeroClassStateRva.load(),unsigned(gfL.walkoff.active),np[0],np[1],np[2],n0[0],n0[1],n0[2]); }
     if(nm.kind){ const double dts=nt-nm.t; if(dts>0.004&&dts<0.1){for(int i=0;i<3;++i)nm.vel[i]+=0.4f*((np[i]-nm.last[i])/float(dts)-nm.vel[i]);} if(dts>0.004){nm.t=nt;std::memcpy(nm.last,np,12);} }
+    // M21jj (log 20261212-092919 00:32:43.46-47.50, VERIFIED-RUNTIME): a swing that began in the pinned hold, with its plane moved out to the hero at the end
+    // of the swing before, hung for 4 s: the hold kept him on or above that plane every frame and stepped the plane out after him, so the game's swing
+    // could not fall (game v.y about -0.3 m/s; 7 m/s in a swing from a jump). During a swing or glide the hold's plane is kept on the real face, at the
+    // game's ground height below the hero.
+    if(nmKind>=2&&gbAddr>0x5F4){ float gh=-1.f; const float nn=n0[0]*n0[0]+n0[1]*n0[1]+n0[2]*n0[2];
+      if(msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4)&&std::isfinite(gh)&&gh>=0.f&&gh<60.f&&nn>0.8f&&nn<1.2f)for(int i=0;i<3;++i){p0[i]=np[i]-gh*n0[i];gfP0[i].store(p0[i]);} }
     if(nmKind){ nearGroundWait=true;gfL.fallIgnoreUntil=std::max(gfL.fallIgnoreUntil,nt+(nmKind==1 ? 0.25 : 0.0));gfL.fallGuard.resetMotion();gfL.pinPresses=wgiPresses.load(std::memory_order_relaxed);
       if(nt-nm.logT>0.1&&nativeMoveLogs.fetch_add(1)<200){nm.logT=nt;msm2::writeLog("WS_FACE_NATIVE_MOVE event=sample t=%.2f p=%.3f,%.3f,%.3f v=%.2f,%.2f,%.2f v_n=%.2f",nt-nm.start,np[0],np[1],np[2],nm.vel[0],nm.vel[1],nm.vel[2],nm.vel[0]*n0[0]+nm.vel[1]*n0[1]+nm.vel[2]*n0[2]);} }
     else if(nm.kind){ std::uint8_t nf=0xFF;float ng=-1.f;if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&nf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&ng,4);}
