@@ -2036,8 +2036,33 @@ struct FaceWalkoff {
 
 // M17_CONTACT_BEGIN: bounded release probe and last pre-step rollback point.
 struct FaceContactProbe {
+  // M21jx (log 20261213-043414 19:42:45.272-50.612 UTC, VERIFIED-RUNTIME):
+  // after a long fall, three contacts against n=(0,0,-1) with up=(.986,0,-.166)
+  // led to Fall/JumpLandIdle swaps. HYPOTHESIS: a side push read as support.
+  // Keep the face gravity and slide only on a confirmed near-vertical side.
+  float side[3]{},sidePush{};
+  bool sideHit(const float* up,const float* hit,const float* actual,const float* desired){
+    const float c=up[0]*hit[0]+up[1]*hit[1]+up[2]*hit[2];
+    if(!clean || !(std::fabs(up[1])<0.15f && std::fabs(hit[1])<0.05f && c>0.f && c<0.5f))return false;
+    const float dx=desired[0]-actual[0],dz=desired[2]-actual[2];
+    const float push=dx*hit[0]+dz*hit[2];
+    if(!(push>0.01f && push<0.6f && push>=0.95f*std::hypot(dx,dz)))return false;
+    for(int i=0;i<3;++i)side[i]=hit[i];
+    sidePush=std::min(push,0.10f);
+    return true;
+  }
+  void slide(const float* from,float* to,float* velocity){
+    if(!(sidePush>0.f))return;
+    float into=0.f,step=0.f;
+    for(int i=0;i<3;++i){into+=velocity[i]*side[i];step+=(to[i]-from[i])*side[i];}
+    for(int i=0;i<3;++i){
+      velocity[i]-=std::min(0.f,into)*side[i];
+      to[i]+=std::max(0.f,sidePush-step)*side[i];
+    }
+    sidePush=0.f;
+  }
   bool clean{};double start{},lastObserved{};float used{},plane[3]{},normal[3]{},before[3]{};
-  void begin(double now,const float* p,const float* n,const float* position){clean=false;start=now;lastObserved=0;used=0;for(int i=0;i<3;++i){plane[i]=p[i];normal[i]=n[i];before[i]=position[i];}}
+  void begin(double now,const float* p,const float* n,const float* position){clean=false;sidePush=0.f;start=now;lastObserved=0;used=0;for(int i=0;i<3;++i){plane[i]=p[i];normal[i]=n[i];before[i]=position[i];}}
   int contact(float along,float distance)const{return std::isfinite(along)&&along>0.01f&&(clean||distance<0.f) ? (clean ? 2:1) : 0;}
   void observe(double now){if(std::isfinite(now)&&now>=start)lastObserved=now;}
   bool advance(double now){if(!clean&&now>=start&&now-start>=0.20&&lastObserved>=start+0.20&&now-lastObserved<=0.1){clean=true;return true;}return false;}
@@ -3337,6 +3362,18 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
     if(!wgiLbDown.load()&&gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f){
       if(carryLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=contact_carried t=%.3f v_plane=%.3f plane_d=%.4f game_push_u=%.4f",gfL.walkoff.elapsed,planar,distance,along);
       return false; } }
+  if(contact==2 && !wgiLbDown.load() && !geTransfer.load() && !gePivot.on.load()){
+    float hit[3]{};
+    if(probeFace(hit,nullptr) && gfL.probe.sideHit(up,hit,actual,desired)){
+      static std::atomic<unsigned> sideLogs{0};
+      static std::int64_t lastSide{};
+      if(qpcSec(now-lastSide)>0.1 && sideLogs.fetch_add(1)<40){
+        lastSide=now;
+        msm2::writeLog("WS_FACE_FALL event=side_slide t=%.3f n=%.3f,%.3f,%.3f push=%.4f plane_d=%.3f",gfL.walkoff.elapsed,hit[0],hit[1],hit[2],gfL.probe.sidePush,distance);
+      }
+      return false;
+    }
+  }
   // M21fk (run 20261210-213340 12:35:33.672-40.140, VERIFIED-RUNTIME): a zip landed 1.4 m past the lamp wall's side edge
   // low on the wall (x -159.7, y 5.8); each face fall release was pushed back within 0.1 m (contact_abort at 33.791,
   // 35.278, 37.092, 38.725, 40.123) and the hero hovered there 6.5 s until the M21dd hang cancel dropped it to the street.
@@ -4054,7 +4091,9 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         }
       }
     }
-    faceZipImpulse(n0,now);releasedAirStep(q,mvA ? mvA : p,gfL.vg,gfL.dash,dt);gfL.probe.limit(mvA ? mvA : p,q,u);
+    faceZipImpulse(n0,now);releasedAirStep(q,mvA ? mvA : p,gfL.vg,gfL.dash,dt);
+    gfL.probe.slide(mvA ? mvA : p,q,gfL.vg);
+    gfL.probe.limit(mvA ? mvA : p,q,u);
   }
   if (!gfL.pinned && !gfL.walkoff.active) { float k = std::exp(-dt / 0.4f); for (int i = 0; i < 3; ++i) { q[i] += gfL.dash[i] * dt; gfL.dash[i] *= k; } }
   else if (gfL.pinned && !gfL.faceAir) for (float& c : gfL.dash) c = 0.f;

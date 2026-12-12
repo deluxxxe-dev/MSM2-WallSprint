@@ -150,7 +150,7 @@ Then read the newest log: `grep -a "WS_FACE_SWING event=\(prep\|begin\|end\|rele
 - Web swing on a wall: starts (gate bit 31 of TM+0x7C0 cleared for the start and release checks), runs in a frame turned to the face with a made-up anchor 25 m out from the hero, stays off the wall (M21jg), about 6.5 m per swing, then SwingJump; chains while Shift is held (M21jh-M21jj).
 - Web wings on a wall: glide and land on the wall (M21jb).
 
-## 9. Where the work stopped (swing chaining)
+## 9. Swing chaining and landing history
 
 - M21jl (`ec81dcd`, installed, tested, log `MSM2-WS-v0.1c48-20261212-103005.log`): log-only. At both swing releases `+0x719` was 0 and `+0x4F4` about 1500, so the release came from the swing path check 0x133BCA0 (result 1/2) or the input flag `sil` (transition manager 0x113AF20/0x113AF10), not from the other two flags. Swing 1: 70 ticks, speed rose to 9-10 m/s, rope shortened 25.9 -> 23.6 m.
 - Cause of the hanging second swing (VERIFIED-RUNTIME, same log 01:35:54.409-.611): after the swing jump the hero flew 8.25 m/s up the face 3.3 m off it; 0.2 s later the hold's walk-off "quiet landing" (`WS_FACE_FALL event=land reason=game_fall_ended`) fired because there was no world-down speed, pinned him in the air and zeroed his speed. Swing 2 then started at rest; while it ran, something outside the swing step moved him ~0.03 m per tick back along the wall (`extra` in the tick lines, HYPOTHESIS: the pinned hold), the game's swing speed collapsed at tick ~22-44 and the swing dangled for 4 s.
@@ -168,6 +168,10 @@ Log 20261213-014639: three swings then face contact. Swing 2 began at zero speed
 ### M21jq runtime follow-up (2026-12-13)
 
 The big wall chain reached six swings. Five swing_takeover events preserved the plane and speed, then contact on the same wall. An edge leap reached another wall. Wings landed there in both directions. A separate downward swing entered ParkourPivot during flight and the watchdog cancelled the hold.
+
+### M21jw runtime follow-up (2026-12-13)
+
+The big wall second swing sustained speed after correcting a repeated frame rotation. In logs 20261213-043414 and -044444 it moved 43.79 and 43.50 m. To approach the steep side contact in -043414, do the upward chain from y=19, wait for idle around (-273,103,96), then try two downward chains. M21jx tests a side slide on that route.
 
 ## 10. Open items (do not lose any)
 

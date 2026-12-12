@@ -1169,3 +1169,7 @@ print('M21jv PASS')
 assert 'ws::swing::refreshMatrix(w.m, current, w.haveM && w.haveTurned ? w.turned : nullptr)' in code
 assert code.count('w.haveM = w.haveTurned = w.sent = false; w.reused = 0;') == 2
 print('M21jw PASS')
+assert 'contact==2 && !wgiLbDown.load() && !geTransfer.load() && !gePivot.on.load()' in code
+assert 'probeFace(hit,nullptr) && gfL.probe.sideHit(up,hit,actual,desired)' in code
+assert 'gfL.probe.slide(mvA ? mvA : p,q,gfL.vg);' in code
+print('M21jx PASS')

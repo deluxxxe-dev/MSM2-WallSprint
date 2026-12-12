@@ -1,3 +1,8 @@
+## 2026-12-13 M21jx: distinguish a side push from landing support
+
+- VERIFIED-RUNTIME (M21jw log 20261213-043414, 19:42:45.272-50.612 UTC): after the downward chain the face normal was (0.986,0,-0.166). Contact at a projected push of 0.0472 m led to a steep re-pin refusal for (0,0,-1). Two further contacts had the same refusal, then hang_cancel_like_b. No LB input.
+- HYPOTHESIS: a wall almost parallel to the fall path pushed the hero sideways. The component of that push along face up could trigger the landing probe. In a clean fall without LB or an active transfer, slide for one step only when a near-vertical probe confirms a steep wall and the horizontal correction points along its normal. Preserve tangent motion and the existing face gravity. Check side_slide, ordinary landings, repeated swaps and any later cancellation.
+
 ## 2026-12-13 M21jw repeat after restarting the game
 
 - VERIFIED-RUNTIME (`6b04b6d`, log 20261213-044444). Same test save and section 6 big wall input from y=20.42. Both swings logged matrix_reused at tick 1. First swing 24.62 m in 205 ticks. SwingJump at 19:52:05.672 UTC, second start at .897 (+0.225 s, carried=1, 6.48 m/s). The fall ended as swing_takeover at t=0.212. No game_fall_ended in this log.

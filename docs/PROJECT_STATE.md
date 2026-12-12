@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21jw; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21jx; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,6 +22,7 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
+- M21jx: check side_slide on the downward steep contact route and normal landing on the big wall route. No automatic steep wrap without LB.
 - M21jw big wall retest passed twice in 20261213-043414 and -044444. Swing 2 reached 21.90 and 21.85 m/s at tick 100 and moved 43.79 and 43.50 m. Check the initial 6.5 m anchor shift and downward drift. A separate steep contact without LB led to repeated Fall/JumpLandIdle and hang_cancel_like_b at 19:42:50.612 UTC.
 - M21js: check entry speed after swing -> 0xB455050 -> Fall -> swing. M21jr lost 3.75 m/s of planar velocity on this route. A separate near-edge restart stalled for 402 ticks.
 - M21jr verified in 20261213-035439 at 19:03:44 UTC. Downward ParkourPivot deferred until the window expired, then a 20 degree re-pin and continued motion without the freeze. No second swing. Inspect the mixed contact at the corner and game_fall_ended at t=0.371.

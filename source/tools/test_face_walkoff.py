@@ -59,6 +59,25 @@ int main(){
  FaceWalkoff fly;fly.active=true;fly.flight=true;for(int i=0;i<150;++i)assert(fly.step(false,true,0,zero,0.016f,up,0)==0&&fly.active); // M21jm: a swing release flies on
  for(int i=0;i<60&&fly.active;++i){fly.step(false,true,0,zero,0.016f,up,0);}
  assert(!fly.active&&!fly.flight); // ... and lands quietly only after 3 s
+ // M21jx: the side contact at 19:42:45 after the M21jw downward chain.
+ FaceContactProbe wall;
+ float tilt[3]={0.986182f,0,-0.165664f},side[3]={0,0,-1},hit[3]={0,-1.14f,-0.285f};
+ float next[3]={-0.296f,0,0.05f},speed[3]={-29.58f,0,4.97f};
+ wall.begin(1,origin,tilt,origin);
+ assert(!wall.sideHit(tilt,side,origin,hit));
+ wall.observe(1.21);assert(wall.advance(1.21));
+ assert(!wall.sideHit(tilt,tilt,origin,hit));
+ float direct[3]={0.3f,0,-0.04f},bad[3]={NAN,0,-0.1f},away[3]={0,0,0.1f};
+ assert(!wall.sideHit(tilt,side,origin,direct) && !wall.sideHit(tilt,side,origin,bad));
+ assert(!wall.sideHit(tilt,side,origin,away));
+ assert(wall.sideHit(tilt,side,origin,hit));
+ wall.slide(origin,next,speed);
+ assert(next[0]==-0.296f && next[1]==0.f && std::fabs(next[2]+0.10f)<1e-5f);
+ assert(speed[0]==-29.58f && speed[2]==0.f && wall.sidePush==0.f);
+ next[2]=0.05f;wall.slide(origin,next,speed);assert(next[2]==0.05f);
+ assert(wall.sideHit(tilt,side,origin,hit));
+ wall.begin(2,origin,tilt,origin);assert(wall.sidePush==0.f);
+ puts("M21jx PASS: side contact, tangent travel, ordinary contact and reset");
  puts("PASS: M17 probe0.20s/0.10m budget preserves planar travel, +u contact rollback class and deep quiet-landing refusal");
  puts("PASS: M17 noisy0.1s windows detect within0.2s, steady6m/s/gaps refuse, continued world fall never repins");
  puts("PASS: M16 face fall ignores game displacement, carries pre-fall walking velocity, caps30m/s and contact probe retains original-plane rollback");
