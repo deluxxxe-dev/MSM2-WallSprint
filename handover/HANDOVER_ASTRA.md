@@ -71,8 +71,8 @@ Paths come from each script's own folder; the game folder from `MSM2_GAME` (Git-
 | `goto2.py LOGDIR x,z [x,z ...] tol=M` | closed-loop walk on the street using the log's `position=`; prints `reached N`; stops when the log goes quiet. Delete any old output file before a run. |
 | `face.py LOGDIR deg` | turn the hero's facing to a heading (atan2(z,x) in degrees) on the ground |
 | `faceon.py LOGDIR x y z` | on a face: turn the hero's forward to a direction within the face plane (reads the hero transform from the game process) |
-| `cap.sh2 dsfn.py RVA [END]` (WSL) | disassemble one function of the exe (capstone in `/workspace/toolchains/analysis-python`), with float constants and strings shown |
-| `cap.sh2 sha64.py RVA ...` (WSL) | SHA-256 of the first 64 bytes at an RVA, for a HookSpec |
+| `cap.sh dsfn.py RVA [END]` (WSL) | disassemble one function of the exe (capstone in `/workspace/toolchains/analysis-python`), with float constants and strings shown |
+| `cap.sh sha64.py RVA ...` (WSL) | SHA-256 of the first 64 bytes at an RVA, for a HookSpec |
 
 Keyboard facts (VERIFIED-RUNTIME): sprint = Shift; vanilla wall run needs Shift held toward the wall; swing = Shift held in the air (sprint, tap Space, keep Shift; the swing starts about 0.65 s later); Space held in the air = web zip; F in the air = web wings; LB on the pad = right mouse button; ALT = dodge. Hold keys at least 0.2 s (short synthetic taps are dropped). Mouse: 100 mickeys turn the facing by about 11 degrees.
 
@@ -119,7 +119,7 @@ Everything else that is open (camera, corners, zip, parkour moves other than the
 
 ## 8. Static analysis
 
-- The installed `Spider-Man2.exe` (image base 0x140000000) is plain code on disk. `cap.sh2 dsfn.py` (above) or VS `dumpbin /disasm /range:` both work. RTTI names and `.pdata` give class names and function bounds.
+- The installed `Spider-Man2.exe` (image base 0x140000000) is plain code on disk. `cap.sh dsfn.py` (above) or VS `dumpbin /disasm /range:` both work. RTTI names and `.pdata` give class names and function bounds.
 - New hooks: `HookSpec {rva, sha256 of 64 bytes, detour, &orig}` through `frameHooks(image, specs, n, tag)`. Pass-through detours use 8 `uintptr_t` parameters (`SjFn`) so stack arguments survive. Functions that start with a VEX instruction or are otherwise not decodable by MinHook's HDE are refused (`mh=8`).
 - Swing internals found so far (offsets on the swing motion state): +0x110 transition manager, +0x160 visible matrix, +0x490 object matrix, +0x4D0 inverse rows, +0x4F8 attach (local), +0x544 minimum swing time, +0x598 velocity, +0x5BC rope direction; hunter query 0xF49540 reads the cached best point at hunter+0xFBCC..+0xFC2F. Wings landing check 0x1439CB0 reads a height at X+0x6E0 (>= 4 m before it looks further). Details and more in the Wisdoms guide, section 6b.
 
