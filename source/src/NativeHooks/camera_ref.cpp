@@ -5064,7 +5064,11 @@ void followInstall(std::uintptr_t image, std::size_t imageSize) {
 // and the motion uses the world's up everywhere. The attach point is turned once about the hero into the face's frame, so the web is drawn there. The motion goes on in the
 // world's up: before a tick the object's matrix, the hero, the camera and the stick are turned into that frame about the hero's place, and what the tick gives out
 // (displacement 0x13369B0, facing 0x13364B0, velocity and rope direction sent to the animation) is turned back. On release the velocity is real again.
-struct SwingRun { std::atomic<bool> on{false}; std::atomic<std::uintptr_t> state{0}, visual{0}; ws::swing::Frame f; std::uint64_t ms{}; float n[3]{}, p0[3]{}, hero[3]{}, m[16]{}, from[3]{}, aIn[3]{}, aOut[3]{}, tOut[3]{}, aWorld[3]{}; bool haveM{}, sent{}; unsigned ticks{}, cuts{}; double logT{}; float keepV[3]{}, keepR[3]{}; } swingRun;
+struct SwingRun {
+  float turned[16]{};
+  bool haveTurned{};
+  unsigned reused{};
+  std::atomic<bool> on{false}; std::atomic<std::uintptr_t> state{0}, visual{0}; ws::swing::Frame f; std::uint64_t ms{}; float n[3]{}, p0[3]{}, hero[3]{}, m[16]{}, from[3]{}, aIn[3]{}, aOut[3]{}, tOut[3]{}, aWorld[3]{}; bool haveM{}, sent{}; unsigned ticks{}, cuts{}; double logT{}; float keepV[3]{}, keepR[3]{}; } swingRun;
 std::atomic<unsigned> swingLogs{0};
 struct SwingWrite { std::uintptr_t a; const void* v; std::size_t n; }; void swingWriteCb(void* c) { const auto& w = *static_cast<SwingWrite*>(c); std::memcpy(reinterpret_cast<void*>(w.a), w.v, w.n); }
 bool swingPut(std::uintptr_t a, const void* v, std::size_t n) { SwingWrite w{a, v, n}; return ws_guarded_call(swingWriteCb, &w); }
@@ -5072,8 +5076,17 @@ bool swingHero(float* p) { const auto tr = gfTransform.load(std::memory_order_re
 bool swingMine(std::uintptr_t st) { return st && swingRun.on.load(std::memory_order_acquire) && st == swingRun.state.load(std::memory_order_relaxed) && !killed.load(std::memory_order_relaxed); }
 void swingEnd(const char* why) { auto& w = swingRun; if (!w.on.exchange(false)) return; w.state.store(0);
   float h[3]{}; swingHero(h); if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2])); }
-// the object's matrix, turned about the hero's place now; the game rebuilds it from the object before each tick
-void swingTurn(std::uintptr_t st, const float* hero) { auto& w = swingRun; if (!w.haveM) return; float g[16], iv[9]; ws::swing::gameMatrix(w.f, hero, w.m, g); ws::swing::inverseRows(g, iv); swingPut(st + 0x490, g, sizeof g); swingPut(st + 0x4D0, iv, sizeof iv); }
+// Turn the last world matrix about the hero. Remember the exact output of a
+// successful write so the next refresh can recognize an unchanged matrix.
+void swingTurn(std::uintptr_t st, const float* hero) {
+  auto& w = swingRun;
+  if (!w.haveM) return;
+  float iv[9];
+  ws::swing::gameMatrix(w.f, hero, w.m, w.turned);
+  ws::swing::inverseRows(w.turned, iv);
+  w.haveTurned = swingPut(st + 0x490, w.turned, sizeof w.turned);
+  if (w.haveTurned) swingPut(st + 0x4D0, iv, sizeof iv);
+}
 // M21iw (log 20261212-061749, VERIFIED-RUNTIME): the motion side starts 3 ms before the visible side; it gets the attach point in world terms (params+0x2C
 // was the M21iu point) and its matrix (+0x490) is not built yet. So the motion start builds the frame when it comes first; the visible start then only puts
 // its attach point through that frame.
@@ -5105,7 +5118,7 @@ bool swingPrepLocal(std::uintptr_t params, float* entryVelocity) {
   std::memcpy(entryVelocity, v, sizeof v);
   ws::swing::Frame f; if (!swingFrameFor(h, a, v, n, f)) return false;
   swingEnd("new_swing"); w.f = f; std::memcpy(w.n, n, 12); std::memcpy(w.p0, p0, 12); std::memcpy(w.aIn, a, 12); ws::swing::realPoint(f, h, a, w.aOut); ws::swing::realPoint(f, h, t, w.tOut); std::memcpy(w.aWorld, w.aOut, 12);
-  std::memcpy(w.from, h, 12); std::memcpy(w.hero, h, 12); w.haveM = w.sent = false; w.ticks = w.cuts = 0; w.logT = 0; w.ms = GetTickCount64(); w.visual.store(0); w.state.store(0); w.on.store(true, std::memory_order_release);
+  std::memcpy(w.from, h, 12); std::memcpy(w.hero, h, 12); w.haveM = w.haveTurned = w.sent = false; w.reused = 0; w.ticks = w.cuts = 0; w.logT = 0; w.ms = GetTickCount64(); w.visual.store(0); w.state.store(0); w.on.store(true, std::memory_order_release);
   if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=prep hero=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f a=%.2f,%.2f,%.2f attach=%.2f,%.2f,%.2f", h[0], h[1], h[2], n[0], n[1], n[2], v[0], v[1], v[2], a[0], a[1], a[2], w.aOut[0], w.aOut[1], w.aOut[2]);
   return true; }
 void swingBegin(std::uintptr_t st, std::uintptr_t params) {
@@ -5127,7 +5140,7 @@ void swingBegin(std::uintptr_t st, std::uintptr_t params) {
   const float vn = ws::swing::dot(v, w.n); const float vp[3] = {v[0] - vn * w.n[0], v[1] - vn * w.n[1], v[2] - vn * w.n[2]}; const bool fast = ws::swing::dot(vp, vp) > 4.f;
   const float* level = std::hypot(d[0], d[2]) > 1.f ? d : std::hypot(v[0], v[2]) > 1.f ? v : fw; if (!ws::swing::make(w.n, fast ? vp : fw, level, w.f)) return;
   ws::swing::realPoint(w.f, h, A, A); std::memcpy(w.aWorld, A, 12); ws::swing::realPoint(w.f, h, T, T); float al[3], tl[3]; ws::swing::toLocal(m, A, al); ws::swing::toLocal(m, T, tl);
-  std::memcpy(w.aIn, a, 12); std::memcpy(w.aOut, al, 12); std::memcpy(w.tOut, tl, 12); std::memcpy(w.from, h, 12); std::memcpy(w.hero, h, 12); w.haveM = w.sent = false; w.ticks = w.cuts = 0; w.logT = 0; w.ms = GetTickCount64();
+  std::memcpy(w.aIn, a, 12); std::memcpy(w.aOut, al, 12); std::memcpy(w.tOut, tl, 12); std::memcpy(w.from, h, 12); std::memcpy(w.hero, h, 12); w.haveM = w.haveTurned = w.sent = false; w.reused = 0; w.ticks = w.cuts = 0; w.logT = 0; w.ms = GetTickCount64();
   if (!swingPut(st + 0x1AC, al, 12) || !swingPut(st + 0x1B8, al, 12) || !swingPut(st + 0x1C4, tl, 12)) return;
   w.visual.store(st); w.state.store(0); w.on.store(true, std::memory_order_release);
   if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=begin state=0x%llx params=0x%llx hero=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f rope=%.2f,%.2f,%.2f attach=%.2f,%.2f,%.2f way=%s", (unsigned long long)st, (unsigned long long)params, h[0], h[1], h[2], w.n[0], w.n[1], w.n[2], v[0], v[1], v[2], d[0], d[1], d[2], A[0], A[1], A[2], fast ? "velocity" : "facing");
@@ -5171,7 +5184,23 @@ std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
   if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=start state=0x%llx have_m=%u v_in=%.2f,%.2f,%.2f v_game=%.2f,%.2f,%.2f carried=%u", (unsigned long long)st, unsigned(w.haveM), v[0], v[1], v[2], now[0], now[1], now[2], unsigned(carried));
   return r;
 }
-std::uintptr_t swMatDetour(std::uintptr_t st) { const auto r = swMatOrig(st); if (swingMine(st)) { auto& w = swingRun; w.haveM = msm2::readMemory(st + 0x490, w.m, sizeof w.m); swingTurn(st, w.hero); } return r; }
+std::uintptr_t swMatDetour(std::uintptr_t st) {
+  const auto r = swMatOrig(st);
+  if (swingMine(st)) {
+    // M21jw (log 20261213-041746 19:23:51.464-.505 UTC, VERIFIED-RUNTIME):
+    // stable local attach, but world attach jumped tens of metres during
+    // the second swing. Check for a previous rotation left in place.
+    auto& w = swingRun;
+    float current[16];
+    if (!msm2::readMemory(st + 0x490, current, sizeof current)) return r;
+    const bool fresh = ws::swing::refreshMatrix(w.m, current, w.haveM && w.haveTurned ? w.turned : nullptr);
+    if (!fresh && w.reused++ == 0 && swingLogs.fetch_add(1) < 300)
+      msm2::writeLog("WS_FACE_SWING event=matrix_reused t=%u", w.ticks);
+    w.haveM = true;
+    swingTurn(st, w.hero);
+  }
+  return r;
+}
 // M21jl (log 20261212-100251, VERIFIED-RUNTIME): swing 2 (started at rest after a swing jump) reached 2-4 m/s in the game's frame for 0.6 s, then the
 // game's speed fell to 0.3 m/s within 3 ticks (tick ~46) and stayed there for 3.3 s. Log only: every 4th tick for the whole swing, the distance to the
 // real anchor (does the rope get shorter), the speed, and the two fields the release check reads (+0x4F4, byte +0x719).

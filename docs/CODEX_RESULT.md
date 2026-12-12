@@ -1,3 +1,9 @@
+## 2026-12-13 M21jw: avoid turning the same swing matrix twice
+
+- M21jv (`1a28988`, VERIFIED-RUNTIME, log 20261213-041746). Full Update-WS passed and Install mods refreshed the DLL (2.7 s). The section 6 big wall chain started from y=16.71. At 19:23:51.261 UTC swing 2 began 0.221 s after SwingJump with carried=1, 8.45 m/s, followed by swing_takeover. No game_fall_ended. The final fall made contact after 0.686 s and the hero stayed pinned on the same wall for over 90 s. No idle release reproduced, so the stale carry change is covered by the native test only. Sampled positions still varied along the normal.
+- Swing 2 moved only 5.95 m over 322 ticks. It peaked at 10.10 m/s, fell to 0.71 at tick 100 and was at 0.41 by tick 320. The world attach went from (-189.31,46.37,103.82) on tick 1 to (-203.88,37.87,128.41) at 16 and (-197.56,49.63,106.05) at 24. The raw local position stayed at (-195.37,46.37,106.17) over those last two ticks.
+- M21jw (HYPOTHESIS): the native matrix refresh may leave the last turned matrix intact. If the 16 floats read back exactly match our last successful write, keep the world matrix rather than compounding the turn. Accept new transforms, including translation changes. Look for matrix_reused and check world attach stability, displacement, drift and landing.
+
 ## 2026-12-13 M21jv: expire old walking velocity at idle release
 
 - VERIFIED-RUNTIME (M21ju log 20261213-035439, 19:06:52.706 UTC): a release after landing armed the wrap with source=carry, lb=0, speed=5.41, walk_age_s=6.65. The later fall began with v_plane=5.414. The walk age is a separate direction cache, not a timestamp for each carried sample.

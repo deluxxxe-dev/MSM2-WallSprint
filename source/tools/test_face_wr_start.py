@@ -1038,6 +1038,17 @@ unit=root/'build/swing_frame_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/swing_frame.hpp"\nusing namespace ws::swing;\n'+r"""static bool eq(const float* a,float x,float y,float z){return std::fabs(a[0]-x)<1e-4f&&std::fabs(a[1]-y)<1e-4f&&std::fabs(a[2]-z)<1e-4f;}
 int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way[0]=0; assert(make(n,way,lv,f)); float o[3],u[3]={0,1,0}; real(f,u,o); assert(eq(o,0,0,1)); float w[3]={-1,0,0}; real(f,w,o); assert(eq(o,0,1,0)); game(f,o,o); assert(eq(o,-1,0,0));
  float request[3]={},flight[3]={0,5.756f,-2};
+ float base[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, -200,50,100,1};
+ float world[16]{},turned[16]{},pivot[3]={-210,35,101};
+ assert(refreshMatrix(world,base,nullptr));
+ for(int t=0;t<322;++t){
+   pivot[1]+=0.01f;
+   gameMatrix(f,pivot,world,turned);
+   assert(!refreshMatrix(world,turned,turned));
+   assert(std::memcmp(world,base,sizeof base)==0);
+ }
+ float changed[16]; std::memcpy(changed,turned,sizeof changed); changed[12]+=0.25f;
+ assert(refreshMatrix(world,changed,turned) && std::memcmp(world,changed,sizeof changed)==0);
  assert(glideDistance(-3.94f,9999999.f)>=60.f);
  assert(glideDistance(-3.94f,1.5f)==1.5f && glideDistance(7.f,0.f)==0.f);
  assert(glideDistance(2.f,-1.f)==2.f && glideDistance(2.f,NAN)==2.f && glideDistance(2.f,INFINITY)==2.f);
@@ -1155,3 +1166,6 @@ assert 'const float dist = ws::swing::glideDistance(cached, live);' in code
 print('M21ju PASS')
 assert 'stick<=0.5f && now-velocityTimes[k]>0.5' in code
 print('M21jv PASS')
+assert 'ws::swing::refreshMatrix(w.m, current, w.haveM && w.haveTurned ? w.turned : nullptr)' in code
+assert code.count('w.haveM = w.haveTurned = w.sent = false; w.reused = 0;') == 2
+print('M21jw PASS')

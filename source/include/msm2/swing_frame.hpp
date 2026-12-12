@@ -2,6 +2,7 @@
 // real vector = R * game vector. Pure math, unit tested.
 #pragma once
 #include <cmath>
+#include <cstring>
 namespace ws::swing {
 inline float dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 // M21js: Fall can briefly replace SwingJump on a chained swing. Only accept
@@ -37,6 +38,12 @@ inline void realPoint(const Frame& f, const float* h, const float* p, float* o) 
 inline void gamePoint(const Frame& f, const float* h, const float* p, float* o) { float d[3] = {p[0] - h[0], p[1] - h[1], p[2] - h[2]}; game(f, d, d); for (int i = 0; i < 3; ++i) o[i] = h[i] + d[i]; }
 // rows 0-2 = axes, row 3 = place (row vectors: world = local * m); turned about h into the game's frame
 inline void gameMatrix(const Frame& f, const float* h, const float* m, float* o) { for (int i = 0; i < 16; ++i) o[i] = m[i]; for (int k = 0; k < 3; ++k) game(f, m + 4 * k, o + 4 * k); gamePoint(f, h, m + 12, o + 12); }
+// M21jw: do not use our own turned matrix as a new world-space source.
+inline bool refreshMatrix(float* world, const float* current, const float* lastTurned) {
+  if (lastTurned && std::memcmp(current, lastTurned, 16 * sizeof(float)) == 0) return false;
+  std::memcpy(world, current, 16 * sizeof(float));
+  return true;
+}
 inline void inverseRows(const float* m, float* o) { for (int c = 0; c < 3; ++c) for (int r = 0; r < 3; ++r) o[3 * c + r] = m[4 * r + c]; }   // the 3x3 part, for an orthonormal m
 inline void toWorld(const float* m, const float* l, float* o) { for (int i = 0; i < 3; ++i) o[i] = l[0] * m[i] + l[1] * m[4 + i] + l[2] * m[8 + i] + m[12 + i]; }
 inline void toLocal(const float* m, const float* w, float* o) { const float d[3] = {w[0] - m[12], w[1] - m[13], w[2] - m[14]}; for (int r = 0; r < 3; ++r) o[r] = dot(d, m + 4 * r); }
