@@ -1106,3 +1106,5 @@ assert code.count('facePlaneNow(h, ') == 3 and 'void facePlaneNow(const float* h
 print('M21ji PASS')
 assert 'if(nmKind>=2&&gbAddr>0x5F4){ float gh=-1.f;' in code and 'p0[i]=np[i]-gh*n0[i];gfP0[i].store(p0[i]);' in code
 print('M21jj PASS')
+assert '{0x133BCA0, "0c30adaadd61f1305537c2976af24844d7ecc3fdb2ee00370dadf0cf57fa158f"' in code and 'WS_FACE_SWING event=path ret=%u' in code
+print('M21jk PASS')

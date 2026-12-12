@@ -5330,6 +5330,16 @@ std::uintptr_t srDetour(std::uintptr_t st, std::uintptr_t b, std::uintptr_t c, s
   if (opened) { std::uint32_t now = 0; if (msm2::readMemory(tm + 0x7C0, &now, 4) && now == (gate & 0x7FFFFFFFu)) swingPut(tm + 0x7C0, &gate, 4);
     if (srLogs.fetch_add(1) < 3) msm2::writeLog("WS_FACE_SWING event=release_gate opened=1 gate=0x%08x ticks=%u", gate, swingRun.ticks); }
   return r; }
+// M21jk (log 20261212-094600, VERIFIED-RUNTIME + STATIC): face swings end through the release check after 40-85 ticks, with bit 31 already cleared.
+// VERIFIED-STATIC: the check releases after the minimum time (+0x544) when one of three flags is set: the result of the swing path check 0x133BCA0
+// (1 or 2), or [+0x4F4] < 0.1 after 0x146A850(+0x140). Log only: the path check's result during a face swing, with +0x4F4 and byte +0x719.
+SjFn spOrig{}; std::atomic<unsigned> spLogs{0}; double spLogT = 0;
+std::uintptr_t spDetour(std::uintptr_t st, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t i) {
+  const auto r = spOrig(st, b, c, d, e, f, g, i);
+  if (swingMine(st) && spLogs.load() < 200) { const double now = qpcSec(qpcNow()); const unsigned v = unsigned(r & 0xFFFFFFFFu);
+    if (v != 0 || now - spLogT > 0.1) { spLogT = now; spLogs.fetch_add(1); float f4 = -1.f; std::uint8_t b719 = 0xFF; msm2::readMemory(st + 0x4F4, &f4, 4); msm2::readMemory(st + 0x719, &b719, 1);
+      msm2::writeLog("WS_FACE_SWING event=path ret=%u ticks=%u f4f4=%.3f b719=%u dist=%.2f", v, swingRun.ticks, f4, unsigned(b719), swingDist()); } }
+  return r; }
 void swCheckInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= 0x111BF60 + 64) return;
   const HookSpec h[2] = {{0x111BF60, "d0b1e6f4168ad76649ab10342dbb6e8bd3bb8b1b154436134ec8966c4cf15d97", reinterpret_cast<void*>(&swCheckDetour), reinterpret_cast<void**>(&swCheckOrig)},
@@ -5339,7 +5349,9 @@ void swCheckInstall(std::uintptr_t image, std::size_t imageSize) {
     {0x1140D30, "f5d7a918ce3f528d386a279b60a47fca19d3f7afc7b3c0e7a381c662302d6f30", reinterpret_cast<void*>(&sjDetour1), reinterpret_cast<void**>(&sjOrig[1])}};
   frameHooks(image, j, 2, "WS_FACE_SWING_JUMP");
   const HookSpec rl[1] = {{0x13323E0, "12bd3017d12697c38f352ac37dff0254d303eeb14ec7d85c945201a8c3153c71", reinterpret_cast<void*>(&srDetour), reinterpret_cast<void**>(&srOrig)}};
-  frameHooks(image, rl, 1, "WS_FACE_SWING_RELEASE"); }
+  frameHooks(image, rl, 1, "WS_FACE_SWING_RELEASE");
+  const HookSpec sp[1] = {{0x133BCA0, "0c30adaadd61f1305537c2976af24844d7ecc3fdb2ee00370dadf0cf57fa158f", reinterpret_cast<void*>(&spDetour), reinterpret_cast<void**>(&spOrig)}};
+  frameHooks(image, sp, 1, "WS_FACE_SWING_PATH"); }
 void blendInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kBlendRva + 64) return;
   blendImage = image; auto* t = reinterpret_cast<void*>(image + kBlendRva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + kBlendRva, &fb, nullptr);

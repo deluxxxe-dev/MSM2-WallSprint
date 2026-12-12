@@ -5,7 +5,11 @@
 - M21je (`dd76330`): no made-up swing point less than 1 m off the face.
 - M21jb (`c02e78f`): a glide may reach the face (gap 0). A glide kept 0.05 m off slid along the wall for 2 s; with gap 0 it landed after 0.4 s (two runs, logs 20261212-075626, -081242). M21jc: the glide's landing check reads X+0x6E0, which counted the height above the wall (1.77 -> 0.10 m) (VERIFIED-STATIC + RUNTIME).
 - M21jf (`81cfe72`): per-tick swing trace. Result (log 20261212-083426): each tick the hero moved along -n by an amount growing 0.02 m a tick (0.30 m in the last one), outside the swing's step. It began with `WS_GRAVITY_FORCE_REAPPROACH d=2.119` 0.2 s into the swing: the hold's REAPPROACH unpinned the hero and its own fall pulled him into the face (VERIFIED-RUNTIME). An M21jf clamp on 0x13364B0 was dropped before testing: that hook is the facing output.
-- M21jg: REAPPROACH waits while a native move (climb, swing, wings) runs. In-game check pending.
+- M21jg (`e96e308`): REAPPROACH waits while a native move (climb, swing, wings) runs. Result (log 20261212-085534): no extra move into the face (extra_n 0), the hero stayed 1.6-3.4 m off the wall for the whole swing (cuts 0), 76 ticks, 5.5 m up the wall, then SwingJump, fall and landing on the wall. Wings still land (0.65 s).
+- M21jh (`a6de93f`): the made-up swing point uses the game's ground height (X+0x440 along the turned gravity) instead of the hold's plane, which is moved out to the hero at the end of a swing. Result (log 20261212-091133): swings chain while Shift is held (4 swings in 6 s).
+- M21ji (`f5d9524`): swing and glide planes also come from the game's ground height. Result (log 20261212-092919): chained swings no longer clamped (cuts 0), but swing 2 hung for 4 s.
+- M21jj (`e91764f`): during a swing or glide the hold's plane is kept on the real face (game ground height below the hero). Swing 2 had begun in the pinned hold, which kept the hero on its moved plane and stepped the plane out after him. Result (log 20261212-094600): swing 2 falls in the game frame again but moves little (0.6 m) and ends after 40 ticks.
+- M21jk: both swings end through the game's release check (0x13323E0 -> SwingJump, reason 255). Log-only hook on the swing path check 0x133BCA0, one of the release flags (VERIFIED-STATIC). In-game check pending.
 
 ## 2026-12-12 M21is-M21iz: web swing on a wall
 

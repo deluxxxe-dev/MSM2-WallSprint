@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-12, M21iz)
+# OPEN ITEMS (complete list, 2026-12-12, M21jk)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,7 +22,7 @@ D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merg
 
 E. Later features, movement first:
 - Parkour on faces: the climb over an obstacle works on a wall (M21ik-M21io); other parkour moves not checked.
-- Web swing on a face: starts and runs in the face's frame (M21is-M21iy). It was pulled into the face by the hold's REAPPROACH and fall (found M21jf); M21jg built, in-game check pending. Anchors are made up (25 m out), not real geometry; swing speed and chaining not tuned yet.
+- Web swing on a face: starts, stays off the wall (M21jg) and chains while Shift is held (M21jh-M21jj); runtime-checked. Open: chained swings are short (0.6-3 m) and end through the game's release check (M21jk log pending); anchors are made up (25 m out), not real geometry.
 - Web wings on a face: glide works and lands on the wall (M21jb, two runs). Fall/land pose flapping after a landing still open.
 - Then combat, settings menu, distribution.
 
