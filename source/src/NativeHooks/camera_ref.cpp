@@ -1988,7 +1988,7 @@ struct FaceLocomotionDown {
   }
 };
 struct FaceWalkoff {
-  FaceFallWindow detector{};bool active{},havePrevious{};unsigned rises{},quiet{},frames{},logs{},next{},count{};
+  FaceFallWindow detector{};bool active{},havePrevious{},flight{};unsigned rises{},quiet{},frames{},logs{},next{},count{};
   float previousSpeed{},elapsed{},carry[3]{},velocities[64][3]{};double velocityTimes[64]{};
   void historyReset(){havePrevious=false;rises=quiet=0;detector.reset();}
   int step(bool eligible,bool valid,float stick,const float* delta,float dt,const float* up,float originalDistance=0.f,double now=-1) {
@@ -2002,14 +2002,17 @@ struct FaceWalkoff {
       // came as the game's fall began (window speed 3.0); its world-down steps paused and three quiet frames ended the
       // walk-off at t 0.050 (`land reason=game_fall_ended`), and two more releases followed before the real fall at 19.889.
       // The quiet landing now needs at least 0.2 s of walk-off.
-      if(quiet>=3&&elapsed>=0.2f&&originalDistance > -0.3f){active=false;historyReset();return 2;}return 0;}
+      // M21jm (log 20261212-103005 01:35:54.409-.611, VERIFIED-RUNTIME): after a swing jump on a wall the hero flew 8.25 m/s up the face, 3.3 m off it;
+      // with no world-down speed the quiet landing fired at 0.2 s and pinned him in the air (speed 0), so the next swing started at rest and hung.
+      // A flight released from a swing or glide (flight) ends by touching the face (probe contact); the quiet landing waits 3 s for it.
+      if(quiet>=3&&elapsed>=(flight ? 3.f : 0.2f)&&originalDistance > -0.3f){active=false;flight=false;historyReset();return 2;}return 0;}
     if(!eligible||!valid){historyReset();return 0;}
     if(now<0)now=detector.clock+dt;
     if(detector.push(now,-delta[1],dt)){
       float prior[3]{};unsigned selected=0;double cutoff=std::fmin(now-0.2,detector.firstAbove-0.1);
       for(unsigned j=0;j<count&&selected<10;++j){unsigned k=(next+63-j)%64;if(velocityTimes[k]>cutoff)continue;for(int i=0;i<3;++i)prior[i]+=velocities[k][i];++selected;}
       for(int i=0;i<3;++i)carry[i]=selected ? prior[i]/selected : 0.f;
-      active=true;quiet=frames=0;elapsed=0;return 1;
+      active=true;flight=false;quiet=frames=0;elapsed=0;return 1;
     }
     // Cache only walking before the fall; never launch with the world's fall velocity.
     if(speed<=6.f&&stick>0.5f){float normal=0;for(int i=0;i<3;++i)normal+=delta[i]*up[i];float tangent[3];
@@ -3740,7 +3743,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   if(nmLand){gfL.walkoff.active=false;gfL.walkoff.historyReset();walkoffEvent=2;}
   else if(nmRelease&&walkoffEvent==0&&!gfL.walkoff.active){const float sp=std::hypot(nativeMove.vel[0],nativeMove.vel[1],nativeMove.vel[2]),k=sp>30.f ? 30.f/sp : 1.f;
-    gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=std::isfinite(sp) ? nativeMove.vel[i]*k : 0.f;walkoffEvent=1;}
+    gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=std::isfinite(sp) ? nativeMove.vel[i]*k : 0.f;walkoffEvent=1;}
   if(walkoffEvent==1){
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
     // M21gg (run 20261211-084008 23:45:07.359-08.373, VERIFIED-RUNTIME): on the cornice underside the first LB release

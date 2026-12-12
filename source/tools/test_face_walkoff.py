@@ -43,6 +43,9 @@ int main(){
  assert(early.step(false,true,0,zero,0.016f,up,0)==2);
  FaceWalkoff deep;deep.active=true;for(int i=0;i<12;++i)assert(deep.step(false,true,0,zero,0.016f,up,-1)==0&&deep.active);
  assert(deep.step(false,true,0,zero,0.016f,up,0)==2);
+ FaceWalkoff fly;fly.active=true;fly.flight=true;for(int i=0;i<150;++i)assert(fly.step(false,true,0,zero,0.016f,up,0)==0&&fly.active); // M21jm: a swing release flies on
+ for(int i=0;i<60&&fly.active;++i){fly.step(false,true,0,zero,0.016f,up,0);}
+ assert(!fly.active&&!fly.flight); // ... and lands quietly only after 3 s
  puts("PASS: M17 probe0.20s/0.10m budget preserves planar travel, +u contact rollback class and deep quiet-landing refusal");
  puts("PASS: M17 noisy0.1s windows detect within0.2s, steady6m/s/gaps refuse, continued world fall never repins");
  puts("PASS: M16 face fall ignores game displacement, carries pre-fall walking velocity, caps30m/s and contact probe retains original-plane rollback");

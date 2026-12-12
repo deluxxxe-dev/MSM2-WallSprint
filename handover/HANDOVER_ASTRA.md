@@ -42,6 +42,7 @@ All helper scripts are in `handover/kit/` (section 5). Set once per shell:
 export MSM2_GAME="/c/.../<game folder>"          # Git-Bash path of the folder with Spider-Man2.exe
 K="$MSM2_GAME/Mods Library/Mods-Developing/MSM2-WS/_source/handover/kit"
 LOGS="$MSM2_GAME/Mods Library/Mods-Developing/MSM2-WS/logs"
+KW="$(cygpath -m "$K")"   # Windows Python needs C:/... paths: Git Bash mangles /c/... paths that contain the apostrophe
 ```
 
 1. Edit the source. Quick check (about 80 s, mingw compile of the four main files with `-Werror` plus the source asserts):
@@ -80,11 +81,11 @@ Big wall route (the face used for all swing and wings tests, n = (0.93, 0, -0.36
 
 ```bash
 cd "$LOGS"; bash "$K/start4.sh"; bash "$K/near4.sh" here
-rm -f "$K/walk.out"; python -u "$K/goto2.py" "$(cygpath -m "$LOGS")" -175,130 -190,130 -204,130 tol=2   # wait for "reached 2"
-python "$K/face.py" "$(cygpath -m "$LOGS")" -90;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:1600' 'up:W' 'up:SHIFT' 'wait:700'
-python "$K/face.py" "$(cygpath -m "$LOGS")" 180;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:3400' 'up:W' 'up:SHIFT' 'wait:700'
+rm -f "$K/walk.out"; python -u "$KW/goto2.py" "$(cygpath -m "$LOGS")" -175,130 -190,130 -204,130 tol=2   # wait for "reached 2"
+python "$KW/face.py" "$(cygpath -m "$LOGS")" -90;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:1600' 'up:W' 'up:SHIFT' 'wait:700'
+python "$KW/face.py" "$(cygpath -m "$LOGS")" 180;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:3400' 'up:W' 'up:SHIFT' 'wait:700'
 # now on the wall at y ~17-19 with hold=1
-python "$K/faceon.py" "$(cygpath -m "$LOGS")" 0 1 0      # face up the wall
+python "$KW/faceon.py" "$(cygpath -m "$LOGS")" 0 1 0      # face up the wall
 # swing (chained while Shift is held):
 bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:900' 'down:SPACE' 'wait:150' 'up:SPACE' 'wait:6000' 'up:W' 'up:SHIFT' 'wait:2500'
 # web wings:

@@ -718,7 +718,7 @@ assert '&& std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] 
 print('M21en-r1 PASS')
 assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:cok ? -1.f:1.f;' in code
 print('M21eo PASS')
-assert 'if(quiet>=3&&elapsed>=0.2f&&originalDistance > -0.3f){active=false;historyReset();return 2;}return 0;}' in code
+assert 'if(quiet>=3&&elapsed>=(flight ? 3.f : 0.2f)&&originalDistance > -0.3f){active=false;flight=false;historyReset();return 2;}return 0;}' in code
 print('M21ep PASS')
 assert 'if (allow && requested == wrRequestImage + 0xB4635E0 && geArmedNow.load()) {' in code and 'WS_GROUND_ENTRY event=crawl_refused' in code and 'if (refused < 30)' in code
 print('M21eq PASS')
@@ -779,7 +779,7 @@ assert 'WS_FACE_PLANE_STEP event=flag1_cap' in code and 'const bool f1Cap = sf =
 print('M21fh PASS')
 assert 'WS_FACE_JUMP_LAND event=no_wall ground_h=%.3f flag=2' in code and 'M21fi (run 20261210-205208' in code
 print('M21fi PASS')
-assert 'if(quiet>=3&&elapsed>=0.2f&&originalDistance > -0.3f)' in code
+assert 'if(quiet>=3&&elapsed>=(flight ? 3.f : 0.2f)&&originalDistance > -0.3f)' in code
 print('M21fj PASS')
 assert 'WS_FACE_FALL event=contact_abort_repeat count=3 window_s=5 action=cancel_like_b' in code
 print('M21fk PASS')
@@ -1111,3 +1111,5 @@ print('M21jk PASS')
 assert 'WS_FACE_SWING event=track t=%u dist=%.2f rope=%.2f' in code and 'std::memcpy(w.aWorld, A, 12);' in code and 'std::memcpy(w.aWorld, w.aOut, 12);' in code
 assert 'if (img && ra - img == 0x1332C3E) swRelSeen = true;' in code and 'WS_FACE_SWING event=release_flags ticks=%u' in code
 print('M21jl PASS')
+assert 'gfL.walkoff.active=true;gfL.walkoff.flight=true;' in code and 'active=true;flight=false;quiet=frames=0;elapsed=0;return 1;' in code
+print('M21jm PASS')

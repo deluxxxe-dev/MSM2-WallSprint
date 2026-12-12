@@ -4,4 +4,4 @@ K="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; KW="$(cygpath -m "$K" 2>/dev/
 SC=$K; S=$K; LD="$(cygpath -m "$MSM2_GAME")/Mods Library/Mods-Developing/MSM2-WS/logs"
 [ "$1" = here ] || bash "$SC/start4.sh" | tail -1
 L=$(ls -t MSM2-WS*.log | head -1); bash "$S/kb.sh" 'down:ALT' 'wait:120' 'up:ALT' 'wait:3500' >/dev/null
-timeout 60 python -u "$SC/goto2.py" "$LD" -147,126 -160,124 -164,121 tol=2 2>&1 | tail -1; grep -o 'position=([^)]*)' "$L" | tail -1
+timeout 60 python -u "$KW/goto2.py" "$LD" -147,126 -160,124 -164,121 tol=2 2>&1 | tail -1; grep -o 'position=([^)]*)' "$L" | tail -1
