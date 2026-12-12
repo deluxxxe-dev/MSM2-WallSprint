@@ -1108,3 +1108,6 @@ assert 'if(nmKind>=2&&gbAddr>0x5F4){ float gh=-1.f;' in code and 'p0[i]=np[i]-gh
 print('M21jj PASS')
 assert '{0x133BCA0, "0c30adaadd61f1305537c2976af24844d7ecc3fdb2ee00370dadf0cf57fa158f"' in code and 'WS_FACE_SWING event=path ret=%u' in code
 print('M21jk PASS')
+assert 'WS_FACE_SWING event=track t=%u dist=%.2f rope=%.2f' in code and 'std::memcpy(w.aWorld, A, 12);' in code and 'std::memcpy(w.aWorld, w.aOut, 12);' in code
+assert 'if (img && ra - img == 0x1332C3E) swRelSeen = true;' in code and 'WS_FACE_SWING event=release_flags ticks=%u' in code
+print('M21jl PASS')
