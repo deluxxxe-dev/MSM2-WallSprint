@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jn (`ea65942`), three swings then contact on the wall. See the newest CODEX_RESULT entry for M21jo.
+- Latest test: M21jo (`afe3178`), five swings then contact on a different wall. The second swing still started at rest. See the newest CODEX_RESULT entry for M21jp.
 
 ---
 

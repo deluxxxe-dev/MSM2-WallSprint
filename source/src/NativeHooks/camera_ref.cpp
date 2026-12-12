@@ -5122,7 +5122,20 @@ std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
   w.state.store(st);
   swingPut(params + 0x2C, w.aOut, 12); swingPut(params + 0x38, w.tOut, 12); swingPut(params + 0x6C, g, 12);
   const auto r = swLocalOrig(st, params); swingPut(params + 0x2C, a, 12); swingPut(params + 0x38, t, 12); swingPut(params + 0x6C, v, 12);
-  float now[3]{}; msm2::readMemory(st + 0x598, now, 12); if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=start state=0x%llx have_m=%u v_in=%.2f,%.2f,%.2f v_game=%.2f,%.2f,%.2f", (unsigned long long)st, unsigned(w.haveM), v[0], v[1], v[2], now[0], now[1], now[2]);
+  // M21jp (log 20261213-020403 17:09:06.714 UTC, VERIFIED-RUNTIME): the prepared
+  // velocity was (-5.65,5.17,3.76), but the motion initializer returned zero.
+  // Seed the already turned velocity once, only for a carried, zero-input restart.
+  float now[3]{};
+  const bool haveVelocity = msm2::readMemory(st + 0x598, now, sizeof now);
+  float seed[3]{};
+  std::memcpy(seed, now, sizeof seed);
+  bool carried = false;
+  if (haveVelocity && prepare && swingMine(st) && gfOn.load() && gfWalkoffActive.load() &&
+      ws::swing::dot(v, v) == 0.f && ws::swing::takeFlightVelocity(g, seed)) {
+    carried = swingPut(st + 0x598, seed, sizeof seed);
+    if (carried) msm2::readMemory(st + 0x598, now, sizeof now);
+  }
+  if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=start state=0x%llx have_m=%u v_in=%.2f,%.2f,%.2f v_game=%.2f,%.2f,%.2f carried=%u", (unsigned long long)st, unsigned(w.haveM), v[0], v[1], v[2], now[0], now[1], now[2], unsigned(carried));
   return r;
 }
 std::uintptr_t swMatDetour(std::uintptr_t st) { const auto r = swMatOrig(st); if (swingMine(st)) { auto& w = swingRun; w.haveM = msm2::readMemory(st + 0x490, w.m, sizeof w.m); swingTurn(st, w.hero); } return r; }

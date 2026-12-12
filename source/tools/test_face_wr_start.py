@@ -1123,3 +1123,6 @@ assert '(c == 0xB45D6B0 && gfWalkoffActive.load(std::memory_order_relaxed))' in 
 print('M21jn PASS')
 assert 'ws::swing::takeFlightVelocity(gfL.vg, v)' in code and 'prepare ? entryVelocity : v' in code
 print('M21jo PASS')
+assert 'haveVelocity && prepare && swingMine(st)' in code and 'ws::swing::takeFlightVelocity(g, seed)' in code
+assert 'carried = swingPut(st + 0x598, seed, sizeof seed)' in code
+print('M21jp PASS')

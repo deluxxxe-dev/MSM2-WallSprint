@@ -1,3 +1,8 @@
+## 2026-12-13 M21jp: initialize the chained swing's motion
+
+- M21jo (`afe3178`, VERIFIED-RUNTIME, log 20261213-020403): five swings, ending in a 2.656 s face fall to contact on a different wall. Swing 2 prepared (-5.65,5.17,3.76) m/s at 17:09:06.714 UTC. The initializer returned zero, speed was 0.99 m/s at tick 4, and displacement was 4.15 m. Swings 3 and 4 lasted just 18 and 19 ticks. Supplying the start parameter alone did not preserve speed.
+- M21jp (HYPOTHESIS): if the initial request and initialized velocity are both zero during a carried restart, apply the bounded, rotated flight velocity once in the existing swing velocity field. Inspect carried, readback speed, tick 4, later displacement, exit and face contact.
+
 ## 2026-12-13 M21jn and M21jo: carry speed into the next swing
 
 - M21jn (`ea65942`, VERIFIED-RUNTIME, log 20261213-014639): Update-WS passed and Overstrike installed v0.1c48. On the big wall, three swings ran for 79, 172 and 149 ticks. The first SwingJump at 16:53:17.523 UTC passed the next check at +0.229 s (opened=1, hunt=1, ret=1). Swing 2 started at zero speed despite 5.756 m/s of planar travel 36 ms earlier. At +0.241 s the native move took over the flight and logged game_fall_ended. This event followed the zero-speed start by 12 ms. The last release reached contact after 0.651 s.
