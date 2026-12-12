@@ -23,11 +23,12 @@ D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merg
 
 E. Later features, movement first:
 - M21js: check entry speed after swing -> 0xB455050 -> Fall -> swing. M21jr lost 3.75 m/s of planar velocity on this route. A separate near-edge restart stalled for 402 ticks.
-- M21jr: verify the short ParkourPivot deferral on the M21jq downward swing route. Two downward chains on another wall in 20261213-025431 did not trigger the pivot.
+- M21jr verified in 20261213-035439 at 19:03:44 UTC. Downward ParkourPivot deferred until the window expired, then a 20 degree re-pin and continued motion without the freeze. No second swing. Inspect the mixed contact at the corner and game_fall_ended at t=0.371.
 - Web swing: M21jn restored chaining and M21jp restored entry speed. M21jq (log 20261213-023456) kept the wall plane through five takeovers, with six swings and final contact. Open: short swings, sideways drift, late stall seen in M21jp, release cause (path check vs input, 0x133BCA0 mh=8), and synthetic anchors 25 m out.
 - M21js: five swings and contact on the same big wall, second start 10.50 m/s. Downward chain drifted over 100 m in z. Only Fall restart at +0.940 s, outside the new window.
 - Web wings: both directions reached Land and locomotion in M21jq. M21js reproduced Fall/Land swaps and a stuck landing after a zero-tick glide from an edge leap. M21jt targets the false landing at glide entry.
-- M21jt: wings_takeover verified on reopening mid-fall. A normal glide still ended in contact_abort and Fall/Land swaps. M21ju targets a 3.94 m push toward a missing wall during a separate glide. Retest over empty space and near a wall.
+- M21jt: wings_takeover verified both on reopening mid-fall and directly from a swing. A normal glide still ended in contact_abort and Fall/Land swaps in 20261213-033428.
+- M21ju verified in 20261213-035439: no cuts in four sampled no-ground frames, one cut at 0.21 m followed by Land. New issue: from pinned idle at (-386.76,61.42,115.00), mixed wall and roof probes, then a release without input and no_ground_cancel. Inspect the loss of support after landing.
 - Parkour: climb works (M21ik-M21io). Edge leap reached another wall in M21jq. A downward swing on that wall went through Land into ParkourPivot while still in flight and froze until the M21em watchdog cancelled WS. Ledge catches, other vaults and wall-run-like moves need tests.
 - Then combat, settings menu, distribution.
 
