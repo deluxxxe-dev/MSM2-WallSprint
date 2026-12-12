@@ -5258,7 +5258,11 @@ int swFakeState = 0;   // 1 = made up, 2 = refused (too close to the face)
 bool swFake(float* pt, float* al, float* ve) { const auto tr = gfTransform.load(std::memory_order_relaxed); float h[3], v[3]{}, fw[3]{};
   if (!swingHero(h)) return false;
   msm2::readMemory(tr + 0x20, fw, 12); float u[3] = {fw[0], 0.f, fw[2]}; if (!ws::swing::unit(u)) { u[0] = 1.f; u[2] = 0.f; } (void)v;
-  float D = 0.f; for (int i = 0; i < 3; ++i) D += (h[i] - gfP0[i].load()) * gfN0[i].load(); if (!(D >= kSwMinHeight)) { swFakeState = 2; return false; } const float ahead = swFakeAhead(D); swFakeState = 1;
+  float D = 0.f; for (int i = 0; i < 3; ++i) D += (h[i] - gfP0[i].load()) * gfN0[i].load();
+  // M21jh (log 20261212-085534 23:58:40.6-42.3, VERIFIED-RUNTIME): after a face swing the hold moves its plane out to the hero, so D read ~0 while the
+  // game's ground height (along the turned gravity) was 3.47 m, and every new swing was refused. The game's height is used when it has one.
+  { float gh = -1.f; if (gbAddr > 0x5F4 && msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4) && std::isfinite(gh) && gh >= 0.f && gh < 60.f) D = gh; }
+  if (!(D >= kSwMinHeight)) { swFakeState = 2; return false; } const float ahead = swFakeAhead(D); swFakeState = 1;
   for (int i = 0; i < 3; ++i) { pt[i] = h[i] + u[i] * ahead; ve[i] = -u[i]; } pt[1] = h[1] + kSwFakeUp; std::memcpy(al, pt, 12); al[1] -= kSwFakeLift; return true; }
 std::atomic<std::uintptr_t> swImage{0}; std::atomic<unsigned> swHuntLogs{0}; double swHuntLogT[3]{};
 std::uintptr_t swHuntDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e) {

@@ -1100,3 +1100,5 @@ assert 'float swLastHero[3]{}, swLastStep[3]{}; bool swHaveLast = false;' in cod
 print('M21jf PASS')
 assert 'gfL.reapproach.step(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && nmKind == 0, restD, dt, qpcSec(now))' in code
 print('M21jg PASS')
+assert 'msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4) && std::isfinite(gh) && gh >= 0.f && gh < 60.f) D = gh; }' in code
+print('M21jh PASS')
