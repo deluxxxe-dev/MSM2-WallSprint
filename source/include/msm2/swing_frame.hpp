@@ -4,6 +4,13 @@
 #include <cmath>
 namespace ws::swing {
 inline float dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+// M21jo: a zero swing request can still have a moving face flight behind it.
+inline bool takeFlightVelocity(const float* flight, float* request) {
+  const float speed2 = dot(flight, flight);
+  if (!(dot(request, request) == 0.f && speed2 > 0.f && speed2 <= 30.f * 30.f)) return false;
+  for (int i = 0; i < 3; ++i) request[i] = flight[i];
+  return true;
+}
 inline void cross(const float* a, const float* b, float* o) { const float r[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; for (int i = 0; i < 3; ++i) o[i] = r[i]; }
 inline bool unit(float* v) { const float l = std::sqrt(dot(v, v)); if (!(l > 1e-4f) || !std::isfinite(l)) return false; for (int i = 0; i < 3; ++i) v[i] /= l; return true; }
 struct Frame { float r[3][3]{}; bool on{false}; };

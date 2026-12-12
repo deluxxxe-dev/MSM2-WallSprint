@@ -1037,6 +1037,12 @@ assert 'swingInstall(image, imageSize);' in code and 'if (good == n && enabled !
 unit=root/'build/swing_frame_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/swing_frame.hpp"\nusing namespace ws::swing;\n'+r"""static bool eq(const float* a,float x,float y,float z){return std::fabs(a[0]-x)<1e-4f&&std::fabs(a[1]-y)<1e-4f&&std::fabs(a[2]-z)<1e-4f;}
 int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way[0]=0; assert(make(n,way,lv,f)); float o[3],u[3]={0,1,0}; real(f,u,o); assert(eq(o,0,0,1)); float w[3]={-1,0,0}; real(f,w,o); assert(eq(o,0,1,0)); game(f,o,o); assert(eq(o,-1,0,0));
+ float request[3]={},flight[3]={0,5.756f,-2};
+ assert(takeFlightVelocity(flight,request));
+ game(f,request,o); assert(eq(o,-5.756f,-2,0));
+ assert(!takeFlightVelocity(u,request)&&eq(request,0,5.756f,-2));
+ float empty[3]={},invalid[3]={NAN,0,0},tooFast[3]={0,31,0};
+ assert(!takeFlightVelocity(invalid,empty)&&!takeFlightVelocity(tooFast,empty)&&eq(empty,0,0,0));
  float h[3]={5,10,2},a[3]={-15,40,2},b[3]; realPoint(f,h,a,b); assert(eq(b,5,30,32)); gamePoint(f,h,b,b); assert(eq(b,-15,40,2));
  float m[16]={0,0,1,0, 0,1,0,0, -1,0,0,0, 100,3,7,1},l[3],g[16],q[3]; realPoint(f,h,a,b); toLocal(m,b,l); toWorld(m,l,q); assert(eq(q,b[0],b[1],b[2])); gameMatrix(f,h,m,g); toWorld(g,l,q); assert(eq(q,-15,40,2)); float iv[9]; inverseRows(g,iv); float d[3]={q[0]-g[12],q[1]-g[13],q[2]-g[14]}; for(int r=0;r<3;++r) assert(std::fabs(d[0]*iv[r]+d[1]*iv[3+r]+d[2]*iv[6+r]-l[r])<1e-3f);
  float s[3]={0.1f,0.2f,-0.3f}; assert(keepOff(n,0.1f,0.0f,s)&&std::fabs(s[2]+0.1f)<1e-5f&&s[1]==0.2f); float s2[3]={0,0,-0.1f}; assert(!keepOff(n,3,0,s2)); float s3[3]={0,0,-0.1f}; assert(keepOff(n,-1,0,s3)&&std::fabs(s3[2]-0.05f)<1e-5f);
@@ -1071,7 +1077,7 @@ assert 'r = (r & ~std::uintptr_t(0xFF)) | 1;' in code
 print('M21iu PASS')
 assert 'WS_FACE_SWING event=local_enter on=%u' in code
 print('M21iv PASS')
-assert 'bool swingPrepLocal(std::uintptr_t params)' in code and 'way=after_motion' in code and '!swingPrepLocal(params)) return swLocalOrig(st, params);' in code
+assert 'bool swingPrepLocal(std::uintptr_t params, float* entryVelocity)' in code and 'way=after_motion' in code and '!swingPrepLocal(params, entryVelocity)) return swLocalOrig(st, params);' in code
 print('M21iw PASS')
 assert 'frameHooks(image, j, 2, "WS_FACE_SWING_JUMP");' in code and 'event=swing_jump fn=%s' in code
 print('M21ix PASS')
@@ -1115,3 +1121,5 @@ assert 'gfL.walkoff.active=true;gfL.walkoff.flight=true;' in code and 'active=tr
 print('M21jm PASS')
 assert '(c == 0xB45D6B0 && gfWalkoffActive.load(std::memory_order_relaxed))' in code
 print('M21jn PASS')
+assert 'ws::swing::takeFlightVelocity(gfL.vg, v)' in code and 'prepare ? entryVelocity : v' in code
+print('M21jo PASS')

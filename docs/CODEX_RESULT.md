@@ -1,3 +1,8 @@
+## 2026-12-13 M21jn and M21jo: carry speed into the next swing
+
+- M21jn (`ea65942`, VERIFIED-RUNTIME, log 20261213-014639): Update-WS passed and Overstrike installed v0.1c48. On the big wall, three swings ran for 79, 172 and 149 ticks. The first SwingJump at 16:53:17.523 UTC passed the next check at +0.229 s (opened=1, hunt=1, ret=1). Swing 2 started at zero speed despite 5.756 m/s of planar travel 36 ms earlier. At +0.241 s the native move took over the flight and logged game_fall_ended. This event followed the zero-speed start by 12 ms. The last release reached contact after 0.651 s.
+- M21jo (HYPOTHESIS): use the released flight velocity for the frame and motion start when SwingJump requests exactly zero within the first second of active flight. Reject invalid or excessive speed. Test the second swing's game velocity, subsequent travel and face contact. If the request reaches preparation but the game still starts at rest, check the motion initializer.
+
 ## 2026-12-12 M21jm: chained-swing runtime check
 
 - M21jm (d9b64d6): Update-WS completed (exit 0, M21jm PASS) from a3510e9, including d9b64d6. Overstrike installed MSM2-WS-v0.1c48.script and the DLL was 3.6 s old at verification. Big wall keyboard test (log 20261212-115607, VERIFIED-RUNTIME, two attempts): the sustained swings lasted 82 and 73 ticks and entered SwingJump at 03:03:20.489 and 03:04:35.803 UTC. Neither produced game_fall_ended at about +0.2 s. Both entered face fall via world_down_window_acceleration, ended that fall at face_transfer and reached Land with hold=1 and face_state=pinned at +0.944 and +0.919 s. No post-SwingJump swing began while Shift was held, so entry speed remains unverified. The second attempt also logged several 0-1 tick starts before its sustained swing.

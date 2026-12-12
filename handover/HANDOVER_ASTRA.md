@@ -4,8 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Last code commit: `d9b64d6` (M21jm), pushed, **not built and not tested yet** (see section 9)
-- Installed in the game right now: the M21jl build (`ec81dcd`)
+- Latest test: M21jn (`ea65942`), three swings then contact on the wall. See the newest CODEX_RESULT entry for M21jo.
 
 ---
 
@@ -162,10 +161,14 @@ Then read the newest log: `grep -a "WS_FACE_SWING event=\(prep\|begin\|end\|rele
 
 Update-WS completed (exit 0, M21jm PASS) from a3510e9, including d9b64d6. Overstrike installed MSM2-WS-v0.1c48.script and the DLL was 3.6 s old at verification. Big wall keyboard test (log 20261212-115607, VERIFIED-RUNTIME, two attempts): the sustained swings lasted 82 and 73 ticks and entered SwingJump at 03:03:20.489 and 03:04:35.803 UTC. Neither produced game_fall_ended at about +0.2 s. Both entered face fall via world_down_window_acceleration, ended that fall at face_transfer and reached Land with hold=1 and face_state=pinned at +0.944 and +0.919 s. No post-SwingJump swing began while Shift was held, so entry speed remains unverified. The second attempt also logged several 0-1 tick starts before its sustained swing.
 
+### M21jn runtime follow-up (2026-12-13)
+
+Log 20261213-014639: three swings then face contact. Swing 2 began at zero speed 12 ms before the native move logged game_fall_ended. The native move takeover also emits this reason. M21jo tests passing the flight velocity into the next swing.
+
 ## 10. Open items (do not lose any)
 
 The complete list is `docs/PROJECT_STATE.md` OPEN ITEMS (A: changed, in-game check pending; B: changed, situation not seen again; C: known problems without a fix; D: needs the owner; E: features). In short:
-- E swing: second swing did not start in either M21jm runtime attempt; swing release cause (path check vs `sil`); anchors are made up (no real geometry, the web goes to a point in the air).
+- E swing: speed at the second start and the in-air pin during takeover; swing release cause (path check vs `sil`); anchors are made up (no real geometry, the web goes to a point in the air).
 - E wings: fall/land pose flapping after a landing.
 - E parkour: moves other than the climb over an obstacle (edge jump, ledge catch, wall-run-like moves) not checked on faces.
 - C: post corner push-outs and single camera frames up to 4-5 degrees; height jumps over an underside rim; inner top corner camera jerks; fall/land pose swaps in transfers; web zip late pose, facing and camera lag; shallow air entry; ground-to-flush-wall wrap; polish (sprint turning, feet off the wall).
