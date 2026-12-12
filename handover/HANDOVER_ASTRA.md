@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jr (`b82c074`), installed and tested. M21js targets a restart through Fall in log 20261213-025431. The M21jq ParkourPivot route remains open. See the top of CODEX_RESULT.
+- Latest test: M21js (`95922a6`), installed and tested. M21jt targets the false landing on entry to WingsuitGlide in log 20261213-031537. The M21jq ParkourPivot and M21jr brief Fall routes remain open. See the top of CODEX_RESULT.
 
 ---
 

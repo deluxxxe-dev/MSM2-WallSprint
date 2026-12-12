@@ -1130,8 +1130,8 @@ print('M21jo PASS')
 assert 'haveVelocity && prepare && swingMine(st)' in code and 'ws::swing::takeFlightVelocity(g, seed)' in code
 assert 'carried = swingPut(st + 0x598, seed, sizeof seed)' in code
 print('M21jp PASS')
-takeover = code.split('if (nmLand && nmKind == 2) {', 1)[1].split('else if(nmLand)', 1)[0]
-assert 'walkoffEnd("swing_takeover")' in takeover and 'walkoffEvent = 0;' in takeover
+takeover = code.split('if (nmLand && (nmKind == 2 || nmKind == 3)) {', 1)[1].split('else if(nmLand)', 1)[0]
+assert 'walkoffEnd(reason)' in takeover and 'walkoffEvent = 0;' in takeover
 assert 'gfL.pinned = true;' in takeover and 'gfP0[' not in takeover
 print('M21jq PASS')
 assert 'requested == wrRequestImage + 0xB450DC0 && gHeroClassStateRva.load() == 0xB44FD00' in sf
@@ -1141,3 +1141,7 @@ print('M21jr PASS')
 assert 'if (nmRelease) gfL.walkoff.fromSwing = nm.kind == 2;' in code
 assert 'ws::swing::restartWindow(state == 0xB45D6B0, state == 0xB44E0B0,' in code
 print('M21js PASS')
+assert 'nmKind == 2 ? "swing_takeover" : "wings_takeover"' in takeover
+assert 'airFacingEnd(reason)' in takeover and 'gfL.walkoff.active = false;' in takeover
+assert 'gfL.vg[' not in takeover and 'walkoffEvent=2' not in takeover
+print('M21jt PASS')

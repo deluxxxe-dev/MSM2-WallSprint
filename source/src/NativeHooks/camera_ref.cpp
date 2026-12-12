@@ -3747,12 +3747,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // swing 2 took over 4.09 m above the face. Treating that as a landing moved
   // the plane to the hero for one frame. Keep the measured plane and hand off
   // movement to the native swing. Its eventual release still requires pinned.
-  if (nmLand && nmKind == 2) {
+  // M21jt (log 20261213-031537 18:22:20.244 UTC, VERIFIED-RUNTIME):
+  // WingsuitGlide started during an edge fall. The landing path moved the
+  // plane to the airborne hero. Both air moves take over without landing.
+  if (nmLand && (nmKind == 2 || nmKind == 3)) {
+    const char* reason = nmKind == 2 ? "swing_takeover" : "wings_takeover";
     gfL.walkoff.active = false;
     gfL.walkoff.historyReset();
     walkoffEvent = 0;
-    airFacingEnd("swing_takeover");
-    walkoffEnd("swing_takeover");
+    airFacingEnd(reason);
+    walkoffEnd(reason);
     gfL.pinned = true;
     gfL.follow = {};
     gfL.walkFrame = {};
