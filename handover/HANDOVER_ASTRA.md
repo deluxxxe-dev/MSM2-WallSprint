@@ -169,7 +169,22 @@ The complete list is `docs/PROJECT_STATE.md` OPEN ITEMS (A: changed, in-game che
 - D (owner): real pad (LB, on/off button) and Parsec check, key map, Wisdoms PR merge, save slots 4 and 6 made by tests, zip past a side edge without LB.
 - Then combat, settings menu, distribution (Nexus).
 
-## 11. Known traps
+## 11. How to add work (conventions used so far)
+
+- **Step names**: every change is one step `M21<letters>` in order (last: M21jm; next: M21jn). A redo of a step is `-r1`, `-r2`. One hypothesis per step.
+- **Code comment**: put a comment right above the change with the step name, the log and time it is based on and the label, then what changes and why, e.g.
+  `// M21jm (log 20261212-103005 01:35:54.409-.611, VERIFIED-RUNTIME): <what was seen>. <what this step changes>.`
+  Leave older step comments in place; they are the history of why the code is as it is.
+- **Logs**: new diagnostics use the existing tags (`WS_FACE_SWING event=<name> key=value ...`), with a hard line cap (`std::atomic<unsigned>` counter, e.g. `< 300`) and a time throttle for per-frame data. Log-only steps change no behaviour.
+- **Hooks**: add a `HookSpec {rva, sha256 of the first 64 bytes (cap.sh sha64.py), detour, &orig}` and install it with `frameHooks(image, specs, n, "WS_<TAG>")`. Pass-through detours use the 8-argument `SjFn` signature so stack arguments survive. Never write game memory except through the existing guarded helpers (`swingPut`, `msm2::readMemory` for reads), and keep every write bounded and restored.
+- **Source assert**: append to `source/tools/test_face_wr_start.py` a line that checks the new code text and `print('M21xx PASS')`. If you change a line that an older assert quotes, update that assert. Pure logic gets a unit test in the matching `source/tools/test_*.py`.
+- **Docs after each step** (same commit or the next one):
+  - `docs/CODEX_RESULT.md`: one bullet per step in the newest section at the top: `- M21xx (`<commit>`): what changed. Result (log <name>): what was seen (VERIFIED-RUNTIME / not tested yet).` Start a new `## <date> <steps>: <topic>` section for a new topic.
+  - `docs/PROJECT_STATE.md` OPEN ITEMS: update the header (`complete list, <date>, M21xx`), move items between A-E, never delete one without a fix that was seen working.
+  - This file, sections 8-10, when the state changes. Reusable engine facts also go to the Wisdoms guide (section 2).
+- **Commits**: one step per commit, message `M21xx <what it does>` with the log result in the body, ending with the co-author line; push before running Update-WS.
+
+## 12. Known traps
 
 - Testing the wrong DLL: always check the DLL age after Install mods.
 - A reused output file (`walk.out`) makes a walk look finished: delete it before each run.
