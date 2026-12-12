@@ -1,3 +1,10 @@
+## 2026-12-13 M21js: carry through an intermediate Fall
+
+- M21jr (`b82c074`, VERIFIED-RUNTIME, log 20261213-025431). Update-WS passed and Install mods produced a DLL 2.5 s old at verification. The edge leap took a different route, ending on n=(1,0,0). Two downward chains there did not encounter ParkourPivot or reason=flight_carry. The M21jq pivot case is still unverified.
+- Near the edge, swing 2 at 18:03:46.586 UTC had 0.70 m/s from the initializer, so the zero-only guard left it alone. Contact at t=0.205 followed 3 ms later. Swing 2 moved 2.06 m in 402 ticks, then released and reached contact after 0.465 s. The stall persists.
+- Farther along that wall at 18:05:20.063 UTC swing 2 carried (0,-5.40,19.23) m/s and ended after nine ticks. At 18:05:20.206 the swing released into 0xB455050, then Fall at .329. Swing 3 started at .351 with zero velocity despite 3.75 m/s planar flight speed. This chain ended on the wall by contact at 18:05:25.908. Neither downward chain produced game_fall_ended.
+- M21js (HYPOTHESIS): allow a zero-request swing from Fall to use a released swing's velocity within 0.35 s. Preserve the SwingJump window and exclude ordinary falls and released glides from the new route. Inspect the preceding state, carried speed, short releases and final contact.
+
 ## 2026-12-13 M21jr: ParkourPivot during a released flight
 
 - M21jr (HYPOTHESIS, log 20261213-023456 at 17:43:30.562 UTC): while the existing 0.35 s carry window is active, defer the Land-to-ParkourPivot request for a released flight with planar speed above 2 m/s and LB up. Check for reason=flight_carry, followed by contact or continued travel. If the request recurs after the window, inspect contact and pivot motion before considering any broader change.

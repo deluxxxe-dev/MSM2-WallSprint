@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21jr; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21js; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -21,7 +21,8 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
-- M21jr: verify the short ParkourPivot deferral on the M21jq downward swing route.
+- M21js: check entry speed after swing -> 0xB455050 -> Fall -> swing. M21jr lost 3.75 m/s of planar velocity on this route. A separate near-edge restart stalled for 402 ticks.
+- M21jr: verify the short ParkourPivot deferral on the M21jq downward swing route. Two downward chains on another wall in 20261213-025431 did not trigger the pivot.
 - Web swing: M21jn restored chaining and M21jp restored entry speed. M21jq (log 20261213-023456) kept the wall plane through five takeovers, with six swings and final contact. Open: short swings, sideways drift, late stall seen in M21jp, release cause (path check vs input, 0x133BCA0 mh=8), and synthetic anchors 25 m out.
 - Web wings: both directions reached Land and locomotion in M21jq. Earlier Fall/Land swaps after a glide remain open.
 - Parkour: climb works (M21ik-M21io). Edge leap reached another wall in M21jq. A downward swing on that wall went through Land into ParkourPivot while still in flight and froze until the M21em watchdog cancelled WS. Ledge catches, other vaults and wall-run-like moves need tests.

@@ -1988,6 +1988,7 @@ struct FaceLocomotionDown {
   }
 };
 struct FaceWalkoff {
+  bool fromSwing{};
   FaceFallWindow detector{};bool active{},havePrevious{},flight{};unsigned rises{},quiet{},frames{},logs{},next{},count{};
   float previousSpeed{},elapsed{},carry[3]{},velocities[64][3]{};double velocityTimes[64]{};
   void historyReset(){havePrevious=false;rises=quiet=0;detector.reset();}
@@ -3737,6 +3738,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if(gfL.pinned)for(int i=0;i<3;++i){p0[i]=np[i];gfP0[i].store(p0[i]);}
       nmRelease=gfL.pinned&&nm.kind>=2&&nf==2;   // out of a swing the hero flies on with the swing's speed and falls toward the face
       if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=end kind=%s state=0x%llx t=%.2f moved=%.2f flag=%u ground_h=%.3f v=%.2f,%.2f,%.2f release=%u",nativeMoveName(nm.kind),(unsigned long long)gHeroClassStateRva.load(),nt-nm.start,std::hypot(np[0]-nm.from[0],np[1]-nm.from[1],np[2]-nm.from[2]),unsigned(nf),ng,nm.vel[0],nm.vel[1],nm.vel[2],unsigned(nmRelease));
+      if (nmRelease) gfL.walkoff.fromSwing = nm.kind == 2;
       nm.kind=0; }
     nativeMoveNow.store(nmKind,std::memory_order_relaxed); }
   int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
@@ -5080,8 +5082,12 @@ bool swingPrepLocal(std::uintptr_t params, float* entryVelocity) {
   auto& w = swingRun; if (!params || !ws::settings::faceSwing.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f) return false;
   float a[3], t[3], v[3], h[3], n[3], p0[3]; if (!msm2::readMemory(params + 0x2C, a, 12) || !msm2::readMemory(params + 0x38, t, 12) || !msm2::readMemory(params + 0x6C, v, 12) || !swingHero(h)) return false;
   facePlaneNow(h, n, p0);
+  // M21js (log 20261213-025431 18:05:20.206-.351 UTC, VERIFIED-RUNTIME):
+  // swing -> 0xB455050 -> Fall -> swing lost 3.75 m/s in the face plane.
+  const auto state = gHeroClassStateRva.load();
   if (gfWalkoffActive.load() && gfL.walkoff.active && gfL.walkoff.flight &&
-      gHeroClassStateRva.load() == 0xB45D6B0 && gfL.walkoff.elapsed < 1.f) {
+      ws::swing::restartWindow(state == 0xB45D6B0, state == 0xB44E0B0,
+                               gfL.walkoff.fromSwing, gfL.walkoff.elapsed)) {
     ws::swing::takeFlightVelocity(gfL.vg, v);
   }
   std::memcpy(entryVelocity, v, sizeof v);

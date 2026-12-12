@@ -1038,6 +1038,10 @@ unit=root/'build/swing_frame_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/swing_frame.hpp"\nusing namespace ws::swing;\n'+r"""static bool eq(const float* a,float x,float y,float z){return std::fabs(a[0]-x)<1e-4f&&std::fabs(a[1]-y)<1e-4f&&std::fabs(a[2]-z)<1e-4f;}
 int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way[0]=0; assert(make(n,way,lv,f)); float o[3],u[3]={0,1,0}; real(f,u,o); assert(eq(o,0,0,1)); float w[3]={-1,0,0}; real(f,w,o); assert(eq(o,0,1,0)); game(f,o,o); assert(eq(o,-1,0,0));
  float request[3]={},flight[3]={0,5.756f,-2};
+ assert(restartWindow(true,false,false,0.99f) && !restartWindow(true,false,true,1.f));
+ assert(restartWindow(false,true,true,0.145f) && !restartWindow(false,true,true,0.35f));
+ assert(!restartWindow(false,true,false,0.145f) && !restartWindow(false,false,true,0.145f));
+ assert(!restartWindow(false,true,true,NAN) && !restartWindow(false,true,true,-0.01f));
  assert(takeFlightVelocity(flight,request));
  game(f,request,o); assert(eq(o,-5.756f,-2,0));
  assert(!takeFlightVelocity(u,request)&&eq(request,0,5.756f,-2));
@@ -1134,3 +1138,6 @@ assert 'requested == wrRequestImage + 0xB450DC0 && gHeroClassStateRva.load() == 
 assert 'gfWalkoffActive.load() && gfL.walkoff.flight && gfFallTime.load() < 0.35f && gfFallPlanar.load() > 2.f' in sf
 assert 'reason=flight_carry' in sf
 print('M21jr PASS')
+assert 'if (nmRelease) gfL.walkoff.fromSwing = nm.kind == 2;' in code
+assert 'ws::swing::restartWindow(state == 0xB45D6B0, state == 0xB44E0B0,' in code
+print('M21js PASS')

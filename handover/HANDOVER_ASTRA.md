@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jq (`a217369`), installed and tested. M21jr targets the downward swing into a stuck ParkourPivot in log 20261213-023456. See the top of CODEX_RESULT.
+- Latest test: M21jr (`b82c074`), installed and tested. M21js targets a restart through Fall in log 20261213-025431. The M21jq ParkourPivot route remains open. See the top of CODEX_RESULT.
 
 ---
 

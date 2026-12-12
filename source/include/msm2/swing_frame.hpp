@@ -4,6 +4,12 @@
 #include <cmath>
 namespace ws::swing {
 inline float dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+// M21js: Fall can briefly replace SwingJump on a chained swing. Only accept
+// this extra route within the early carry window of a released swing.
+inline bool restartWindow(bool swingJump, bool fall, bool fromSwing, float elapsed) {
+  return elapsed >= 0.f && ((swingJump && elapsed < 1.f) ||
+                           (fall && fromSwing && elapsed < 0.35f));
+}
 // M21jo: a zero swing request can still have a moving face flight behind it.
 inline bool takeFlightVelocity(const float* flight, float* request) {
   const float speed2 = dot(flight, flight);
