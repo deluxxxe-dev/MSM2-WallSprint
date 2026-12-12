@@ -1130,3 +1130,7 @@ takeover = code.split('if (nmLand && nmKind == 2) {', 1)[1].split('else if(nmLan
 assert 'walkoffEnd("swing_takeover")' in takeover and 'walkoffEvent = 0;' in takeover
 assert 'gfL.pinned = true;' in takeover and 'gfP0[' not in takeover
 print('M21jq PASS')
+assert 'requested == wrRequestImage + 0xB450DC0 && gHeroClassStateRva.load() == 0xB44FD00' in sf
+assert 'gfWalkoffActive.load() && gfL.walkoff.flight && gfFallTime.load() < 0.35f && gfFallPlanar.load() > 2.f' in sf
+assert 'reason=flight_carry' in sf
+print('M21jr PASS')

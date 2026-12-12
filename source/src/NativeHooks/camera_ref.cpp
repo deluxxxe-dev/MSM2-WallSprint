@@ -6141,6 +6141,18 @@ bool faceAirActionRefuse(std::uintptr_t requested) {
 }
 bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "same_face");
+  // M21jr (log 20261213-023456 17:43:30.562-32.068 UTC, VERIFIED-RUNTIME):
+  // Land entered ParkourPivot while the face fall still carried 17 m/s. The
+  // pivot froze until the watchdog cancelled WS. Wait for the same 0.35 s
+  // carry window as contact_carried, or for face contact to end the flight.
+  if (allow && requested == wrRequestImage + 0xB450DC0 && gHeroClassStateRva.load() == 0xB44FD00 &&
+      !killed.load() && gfOn.load() && ws::settings::faceParkour.load() && !wgiLbDown.load() &&
+      gfWalkoffActive.load() && gfL.walkoff.flight && gfFallTime.load() < 0.35f && gfFallPlanar.load() > 2.f) {
+    static std::atomic<unsigned> pivotLogs{0};
+    if (pivotLogs.fetch_add(1) < 40)
+      msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb450dc0 reason=flight_carry t=%.3f v_plane=%.3f", gfFallTime.load(), gfFallPlanar.load());
+    return false;
+  }
   if (crawlEntryRefuse(requested)) return false;
   if (entryJumpRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }

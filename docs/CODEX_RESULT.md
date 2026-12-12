@@ -1,3 +1,7 @@
+## 2026-12-13 M21jr: ParkourPivot during a released flight
+
+- M21jr (HYPOTHESIS, log 20261213-023456 at 17:43:30.562 UTC): while the existing 0.35 s carry window is active, defer the Land-to-ParkourPivot request for a released flight with planar speed above 2 m/s and LB up. Check for reason=flight_carry, followed by contact or continued travel. If the request recurs after the window, inspect contact and pivot motion before considering any broader change.
+
 ## 2026-12-13 M21jq runtime: swing, wings and edge leap
 
 - M21jq (`a217369`, VERIFIED-RUNTIME, log 20261213-023456). Full Update-WS passed and Overstrike installed MSM2-WS-v0.1c48.script. The DLL was 2.4 s old at verification. At height 18.06 m on n=(0.932,0,-0.362) the section 6 input produced six swings. All five restarts carried velocity and ended the previous flight as swing_takeover. No game_fall_ended during this chain. Swing 2 began 0.214 s after SwingJump at 11.34 m/s, reached 12.03 m/s at tick 4 and moved 6.05 m in 57 ticks. The plane stayed on the wall at takeover. After the last release, contact at 17:40:41.567 UTC ended 0.484 s of face fall and the hero returned to pinned idle on the same wall. Swings 3-5 were short (22, 22 and 18 ticks), with lateral drift. One run does not establish that the late stall is fixed.
