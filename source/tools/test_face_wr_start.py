@@ -1126,3 +1126,7 @@ print('M21jo PASS')
 assert 'haveVelocity && prepare && swingMine(st)' in code and 'ws::swing::takeFlightVelocity(g, seed)' in code
 assert 'carried = swingPut(st + 0x598, seed, sizeof seed)' in code
 print('M21jp PASS')
+takeover = code.split('if (nmLand && nmKind == 2) {', 1)[1].split('else if(nmLand)', 1)[0]
+assert 'walkoffEnd("swing_takeover")' in takeover and 'walkoffEvent = 0;' in takeover
+assert 'gfL.pinned = true;' in takeover and 'gfP0[' not in takeover
+print('M21jq PASS')

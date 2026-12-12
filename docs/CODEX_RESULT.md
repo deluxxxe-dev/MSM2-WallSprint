@@ -1,3 +1,8 @@
+## 2026-12-13 M21jq: keep the face plane through swing takeover
+
+- M21jp (`fab6b8c`, VERIFIED-RUNTIME, log 20261213-021917): swing 2 began at 17:25:26.840 UTC with carried=1, v_game=(1.50,-6.44,3.86) m/s, 7.05 m/s at tick 4 and 8.75 at tick 20. It slowed to 0.47 m/s at tick 120 and moved 5.97 m over 330 ticks (4.264 s). No extra shift was visible in the sampled tick 15-45 records. Final release reached the same wall by contact after 0.706 s. Initial velocity is restored in this run. The later stall remains open.
+- M21jq: 13 ms after that second start, the native move took over a flight 4.09 m off the wall. The landing branch moved the reference plane out to the hero for one frame and logged game_fall_ended. End the flight as swing_takeover and preserve the measured plane. Check the event, plane continuity, speed, late stall and subsequent release to contact.
+
 ## 2026-12-13 M21jp: initialize the chained swing's motion
 
 - M21jo (`afe3178`, VERIFIED-RUNTIME, log 20261213-020403): five swings, ending in a 2.656 s face fall to contact on a different wall. Swing 2 prepared (-5.65,5.17,3.76) m/s at 17:09:06.714 UTC. The initializer returned zero, speed was 0.99 m/s at tick 4, and displacement was 4.15 m. Swings 3 and 4 lasted just 18 and 19 ticks. Supplying the start parameter alone did not preserve speed.

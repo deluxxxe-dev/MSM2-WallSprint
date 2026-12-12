@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jo (`afe3178`), five swings then contact on a different wall. The second swing still started at rest. See the newest CODEX_RESULT entry for M21jp.
+- Latest test: M21jp (`fab6b8c`), second swing started with speed but stalled later. See the newest CODEX_RESULT entry for M21jq.
 
 ---
 
@@ -168,7 +168,7 @@ Log 20261213-014639: three swings then face contact. Swing 2 began at zero speed
 ## 10. Open items (do not lose any)
 
 The complete list is `docs/PROJECT_STATE.md` OPEN ITEMS (A: changed, in-game check pending; B: changed, situation not seen again; C: known problems without a fix; D: needs the owner; E: features). In short:
-- E swing: speed at the second start and the in-air pin during takeover; swing release cause (path check vs `sil`); anchors are made up (no real geometry, the web goes to a point in the air).
+- E swing: late stall and the plane shift during takeover; swing release cause (path check vs `sil`); anchors are made up (no real geometry, the web goes to a point in the air).
 - E wings: fall/land pose flapping after a landing.
 - E parkour: moves other than the climb over an obstacle (edge jump, ledge catch, wall-run-like moves) not checked on faces.
 - C: post corner push-outs and single camera frames up to 4-5 degrees; height jumps over an underside rim; inner top corner camera jerks; fall/land pose swaps in transfers; web zip late pose, facing and camera lag; shallow air entry; ground-to-flush-wall wrap; polish (sprint turning, feet off the wall).

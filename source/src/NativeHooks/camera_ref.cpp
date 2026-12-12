@@ -3741,7 +3741,22 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     nativeMoveNow.store(nmKind,std::memory_order_relaxed); }
   int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
-  if(nmLand){gfL.walkoff.active=false;gfL.walkoff.historyReset();walkoffEvent=2;}
+  // M21jq (log 20261213-021917 17:25:26.840-.867 UTC, VERIFIED-RUNTIME):
+  // swing 2 took over 4.09 m above the face. Treating that as a landing moved
+  // the plane to the hero for one frame. Keep the measured plane and hand off
+  // movement to the native swing. Its eventual release still requires pinned.
+  if (nmLand && nmKind == 2) {
+    gfL.walkoff.active = false;
+    gfL.walkoff.historyReset();
+    walkoffEvent = 0;
+    airFacingEnd("swing_takeover");
+    walkoffEnd("swing_takeover");
+    gfL.pinned = true;
+    gfL.follow = {};
+    gfL.walkFrame = {};
+    gfL.reapproach = {};
+  }
+  else if(nmLand){gfL.walkoff.active=false;gfL.walkoff.historyReset();walkoffEvent=2;}
   else if(nmRelease&&walkoffEvent==0&&!gfL.walkoff.active){const float sp=std::hypot(nativeMove.vel[0],nativeMove.vel[1],nativeMove.vel[2]),k=sp>30.f ? 30.f/sp : 1.f;
     gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=std::isfinite(sp) ? nativeMove.vel[i]*k : 0.f;walkoffEvent=1;}
   if(walkoffEvent==1){
