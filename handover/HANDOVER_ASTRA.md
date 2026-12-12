@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jw (`6b04b6d`), installed and tested, log 20261213-043414. Swing 2 sustained speed and moved 43.79 m. A later downward chain reached steep contact and the landing loop. See the top of CODEX_RESULT and OPEN ITEMS for outstanding cases. Sections 9-10 below record the original handover.
+- Latest test: M21jw (`6b04b6d`), installed and tested, logs 20261213-043414 and -044444. Swing 2 sustained speed and moved 43.79 and 43.50 m. A separate downward chain reached steep contact and the landing loop. See the top of CODEX_RESULT and OPEN ITEMS for outstanding cases. Sections 9-10 below record the original handover.
 
 ---
 

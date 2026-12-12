@@ -1,3 +1,9 @@
+## 2026-12-13 M21jw repeat after restarting the game
+
+- VERIFIED-RUNTIME (`6b04b6d`, log 20261213-044444). Same test save and section 6 big wall input from y=20.42. Both swings logged matrix_reused at tick 1. First swing 24.62 m in 205 ticks. SwingJump at 19:52:05.672 UTC, second start at .897 (+0.225 s, carried=1, 6.48 m/s). The fall ended as swing_takeover at t=0.212. No game_fall_ended in this log.
+- Swing 2: 21.85 m/s at tick 100, 19.24 at tick 200, 43.50 m over 226 ticks. The first attach shifted 6.49 m, then all remaining 25 samples agreed to log precision. The late stall did not recur in either M21jw big wall run. The initial shift remains.
+- Final face fall reached contact after 3.388 s at 19:52:12.060 UTC. A face transfer followed, with pinned idle on glass at (-273.47,103.98,98.03) by 19:52:13.199. Position remained stable for over 50 s and the game window showed the hero standing on the glass. Keyboard runs do not establish controller feel or frame-by-frame visual smoothness.
+
 ## 2026-12-13 M21jw runtime: sustained swing and follow-up landings
 
 - M21jw (`6b04b6d`, VERIFIED-RUNTIME, log 20261213-043414). WSL quick check, walk-off test and Update-WS passed. Install mods refreshed the DLL (3.1 s). Section 6 on n=(0.932,0,-0.362) from y=19.17: two swings, both matrix_reused at tick 1. First displacement 25.04 m in 190 ticks. SwingJump at 19:41:02.975 UTC, swing 2 at 19:41:03.194 (+0.219 s, carried=1, 6.76 m/s), then swing_takeover at .206. No game_fall_ended in the chain.

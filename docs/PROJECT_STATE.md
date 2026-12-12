@@ -22,7 +22,7 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
-- M21jw verified in 20261213-043414: both swings reused the matrix, swing 2 held 21.90 m/s at tick 100 and moved 43.79 m. Check the initial 6.50 m anchor shift, repeat the stall test and inspect downward drift. A separate steep contact without LB led to repeated Fall/JumpLandIdle and hang_cancel_like_b at 19:42:50.612 UTC.
+- M21jw big wall retest passed twice in 20261213-043414 and -044444. Swing 2 reached 21.90 and 21.85 m/s at tick 100 and moved 43.79 and 43.50 m. Check the initial 6.5 m anchor shift and downward drift. A separate steep contact without LB led to repeated Fall/JumpLandIdle and hang_cancel_like_b at 19:42:50.612 UTC.
 - M21js: check entry speed after swing -> 0xB455050 -> Fall -> swing. M21jr lost 3.75 m/s of planar velocity on this route. A separate near-edge restart stalled for 402 ticks.
 - M21jr verified in 20261213-035439 at 19:03:44 UTC. Downward ParkourPivot deferred until the window expired, then a 20 degree re-pin and continued motion without the freeze. No second swing. Inspect the mixed contact at the corner and game_fall_ended at t=0.371.
 - Web swing: M21jn restored chaining and M21jp restored entry speed. M21jq (log 20261213-023456) kept the wall plane through five takeovers, with six swings and final contact. Open: short swings, sideways drift, late stall seen in M21jp, release cause (path check vs input, 0x133BCA0 mh=8), and synthetic anchors 25 m out.
