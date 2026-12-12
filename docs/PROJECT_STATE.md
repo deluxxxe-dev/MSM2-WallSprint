@@ -22,7 +22,7 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
-- M21jw: verify matrix_reused, world attach stability and sustained speed. In M21jv swing 2 began at 8.45 m/s but slowed to 0.71 m/s by tick 100. The local point stayed fixed as the computed world point jumped.
+- M21jw verified in 20261213-043414: both swings reused the matrix, swing 2 held 21.90 m/s at tick 100 and moved 43.79 m. Check the initial 6.50 m anchor shift, repeat the stall test and inspect downward drift. A separate steep contact without LB led to repeated Fall/JumpLandIdle and hang_cancel_like_b at 19:42:50.612 UTC.
 - M21js: check entry speed after swing -> 0xB455050 -> Fall -> swing. M21jr lost 3.75 m/s of planar velocity on this route. A separate near-edge restart stalled for 402 ticks.
 - M21jr verified in 20261213-035439 at 19:03:44 UTC. Downward ParkourPivot deferred until the window expired, then a 20 degree re-pin and continued motion without the freeze. No second swing. Inspect the mixed contact at the corner and game_fall_ended at t=0.371.
 - Web swing: M21jn restored chaining and M21jp restored entry speed. M21jq (log 20261213-023456) kept the wall plane through five takeovers, with six swings and final contact. Open: short swings, sideways drift, late stall seen in M21jp, release cause (path check vs input, 0x133BCA0 mh=8), and synthetic anchors 25 m out.
@@ -30,7 +30,7 @@ E. Later features, movement first:
 - Web wings: both directions reached Land and locomotion in M21jq. M21js reproduced Fall/Land swaps and a stuck landing after a zero-tick glide from an edge leap. M21jt targets the false landing at glide entry.
 - M21jt: wings_takeover verified both on reopening mid-fall and directly from a swing. A normal glide still ended in contact_abort and Fall/Land swaps in 20261213-033428.
 - M21ju verified in 20261213-035439: no cuts in four sampled no-ground frames, one cut at 0.21 m followed by Land. New issue: from pinned idle at (-386.76,61.42,115.00), mixed wall and roof probes, then a release without input and no_ground_cancel. Inspect the loss of support after landing.
-- M21jv: check planar speed on idle release and movement after releasing the stick at a ledge. The new sample age limit does not prevent support loss.
+- M21jv verified in 20261213-043414: zero planar speed on three idle releases with walk ages 4.88-6.71 s. Test fresh stick release at a ledge. The sample age limit does not prevent support loss.
 - Parkour: climb works (M21ik-M21io). Edge leap reached another wall in M21jq. A downward swing on that wall went through Land into ParkourPivot while still in flight and froze until the M21em watchdog cancelled WS. Ledge catches, other vaults and wall-run-like moves need tests.
 - Then combat, settings menu, distribution.
 
