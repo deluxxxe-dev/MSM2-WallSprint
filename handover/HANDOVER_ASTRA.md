@@ -1,134 +1,179 @@
 # WallSprint (MSM2-WS) handover to Astra6.3
 
-Written 2026-12-12 by Claude (Opus 5.5) at the end of the M21j* swing work. Branch `codex/v01c20-edi-value-provenance`, last code commit `a835fcd` (M21jk). This file is the entry point; everything it points to is in this repository.
+Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this point; this file is the complete entry point for an agent that starts with no context.
 
-## 1. Read first, in this order
+- Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
+- Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
+- Last code commit: `d9b64d6` (M21jm), pushed, **not built and not tested yet** (see section 9)
+- Installed in the game right now: the M21jl build (`ec81dcd`)
 
-1. `AGENTS.md` and `CLAUDE.md` (repo rules; they win over this file where they are stricter).
-2. `docs/PROJECT_STATE.md`, top section `OPEN ITEMS` (the complete list of open work, A-E).
-3. `docs/CODEX_RESULT.md`, newest sections first (every M21* step with commit, log name and result).
-4. `docs/FEATURE_ROADMAP.md` (owner requirements, including the 2026-12-11 night requirements), `docs/SETTINGS.md` (INI keys).
-5. `docs/DEVELOPMENT_MANUAL.md` and `docs/LOCAL_WORKSPACE.md` (workspace layout, Overstrike, git policy).
-6. MSM2-Wisdoms guide (separate private repo `deluxxxe-dev/MSM2-Wisdoms`, `docs/MOVEMENT_CAMERA_MODDING_GUIDE.md`; open PR https://github.com/deluxxxe-dev/MSM2-Wisdoms/pull/2, branch `claude/movement-camera-modding-guide`, merge is the owner's step).
+---
 
-### Task boundary (important)
+## 1. What WallSprint is
 
-`AGENTS.md` names `docs/CODEX_NEXT.md` as the task boundary, but that file still describes M20 (done 2026-11-26) and was not kept up to date during the later M21* work. Since then the owner has worked directly with Claude Code and given a standing order (2026-12-11/12): keep working through the open items without stopping, part E first (web swing, web wings and parkour on faces like on the ground), then the rest of `docs/PROJECT_STATE.md` OPEN ITEMS; stop only when all of part E is done. Bounded gameplay writes for these items are authorized (owner decisions 2026-11-04 in `AGENTS.md`). If you are unsure whether this order still holds, ask the owner once; do not fall back to M20.
+A native script mod for Marvel's Spider-Man 2 (PC, Steam app id 2651280). It lets Spider-Man stand, walk, sprint and jump on any face (walls, slopes, undersides) with gravity turned to the face's normal ("face hold"), wrap over edges (LB / right mouse button), and use the game's own moves on faces: parkour, web swing, web wings. Terms used everywhere: **WS** = this mod's Wall Sprint, **WR** = the vanilla Wall Run.
 
-## 2. What WallSprint is, in one paragraph
+The mod is a DLL (`WallSprint.dll`) plus `WallSprint.ini`, packed into a `.script` package that the mod manager **Overstrike** installs into the game's `scripts\` folder. It hooks game functions with MinHook (vendored) after checking a SHA-256 of each function's first 64 bytes (exact-build guard, fail-closed).
 
-A native script mod (DLL `scripts/WallSprint.dll`, packaged as `MSM2-WS-v0.1c48.script`, installed with the shared Overstrike) that lets Spider-Man stand, walk, sprint and jump on any face (walls, undersides) with gravity turned to the face normal ("face hold"), wrap over edges (LB), and use the game's own moves on faces. Almost all code is in `source/src/NativeHooks/camera_ref.cpp`; swing frame math is in `source/include/msm2/swing_frame.hpp`. `source/tools/test_face_wr_start.py` asserts exact code strings for every M21* change (when you change a line that an older assert names, update that assert).
+## 2. Owner rules (keep them)
 
-## 3. Owner rules (from the owner, keep them)
+- Talk to the owner in Japanese, short and plain. Everything in the repository (code, comments, log strings, docs, commit messages) is English.
+- The owner wants autonomous work: build, install, run the game and test yourself, then go to the next open item. Do not stop on your own; stop only when the owner says so, when only the owner can unblock, or when all of part E is done. Give a short progress line every 1-2 minutes during long waits.
+- Never drop or silently postpone an open item. Every report lists what is still open.
+- Label facts: VERIFIED-RUNTIME (seen in a log or on screen), VERIFIED-STATIC (read in the exe), HYPOTHESIS. One uncertain change at a time; one hypothesis -> one change -> one game run.
+- Owner must-haves (CLAUDE.md): (1) on a face the hero moves exactly like on the ground, no shaking or jerks; (2) the turned gravity stays in the air too (after a jump or step-off he falls along the face's gravity until a new WS or B).
+- Part E order: movement first (web swing and web wings under turned gravity, parkour on faces as on the ground), then combat, the settings menu, distribution. No one-off step hops.
+- LB wraps may turn any angle; after a wrap gravity is the new face normal and the camera is level. WS on/off: repeated press of a rarely used button (default ON). The step camera must not turn twice on a step.
+- Saves: you may create saves in empty slots; never overwrite or delete one. In the load list `R` deletes and `F` starts New Game+: send only `S` and `ENTER` there.
+- Esc (pause menu, load a checkpoint) may be used.
+- No force push, no history rewrite, no large deletions, never touch other mods (`Mods-Developing\MSM2-SF`, `MSM2-IDLE`, ordinary mods). Commit only derived facts from the exe (RVAs, offsets, constants, hashes), never function bodies. No raw logs in the repo.
+- No Steam sign-in or password entry by the agent. Never start Overstrike by any way other than Update-WS or with the game folder as working directory.
+- The owner plays through Parsec; SendInput tests may not match their input (RMB was missed once by GetAsyncKeyState).
+- Collect reusable engine findings in the Wisdoms guide (repo `deluxxxe-dev/MSM2-Wisdoms`, `docs/MOVEMENT_CAMERA_MODDING_GUIDE.md`, open PR https://github.com/deluxxxe-dev/MSM2-Wisdoms/pull/2 on branch `claude/movement-camera-modding-guide`; merging is the owner's step).
+- `AGENTS.md` names `docs/CODEX_NEXT.md` as the task boundary, but that file still describes M20 (done 2026-11-26). The current work comes from the owner's standing order above (part E first, then the OPEN ITEMS list). Do not fall back to M20.
 
-- Chat with the owner in Japanese, plain and short. Everything that goes into the repository (code, comments, log strings, docs, commits) is English.
-- Do not end the work on your own. After a fix, go on to the next open item. Stop only when the owner says so, when only the owner can unblock you, or when every open item (including part E) is done. During long waits give a short progress line every 1-2 minutes.
-- Never drop or silently postpone an open item; every report lists what is still open. The order may change, the list may not shrink without a fix.
-- Label facts: VERIFIED-RUNTIME (seen in a log or on screen), VERIFIED-STATIC (read in the exe), HYPOTHESIS. Change one uncertain thing at a time.
-- Part E order: movement first (web swing and web wings under turned gravity, parkour on faces as on the ground), then combat, the settings menu, distribution. Parkour on faces must work like on the ground before the final build; no one-off step hops.
-- With LB held a wrap may turn any angle; after it gravity is the new face normal and the camera is level.
-- WS on/off: a repeated press of a rarely used button toggles WS (default ON, OFF = vanilla). The step camera (two surface changes close together) must not turn twice; the solution is ours to choose.
-- Saves: you may create saves in empty slots; never overwrite or delete one (in the load list R deletes and F starts New Game+: send only S and ENTER there).
-- Esc may be used in the game (pause menu, load a checkpoint), through a key action with the game in front.
-- No force push, no history rewrite, no large deletions, never touch other mods (`Mods-Developing\MSM2-SF`, ordinary mods). Commit only derived facts from the exe (RVAs, offsets, constants, hashes), never function bodies.
-- The owner plays through Parsec: an input that works with SendInput may not work for them (the right mouse button was missed by GetAsyncKeyState once).
-- Collect reusable MSM2 findings in the Wisdoms guide at good stopping points (one PR branch, the owner merges).
+## 3. The owner's PC: every location
 
-## 4. The build / update / install loop
+Windows 11, PowerShell 5.1, Git for Windows (Git Bash), Python 3.10 (the `py` launcher and `python` on PATH), WSL2 with the distribution `Ubuntu-24.04`, Steam, Overstrike.
 
-All helper scripts are in `handover/kit/` (section 5). Set once per shell:
+| What | Where |
+|---|---|
+| Game root (`<game>`) | `C:\SteamLibrary\steamapps\common\Marvel's Spider-Man 2` (contains `Spider-Man2.exe`, image base 0x140000000) |
+| Installed mod files | `<game>\scripts\WallSprint.dll`, `<game>\scripts\WallSprint.ini` (player settings, re-read within 1 s of a save, see `docs/SETTINGS.md`), plus other mods' files there (`ArachnidFramework.dll`, `modsettings.dll`) |
+| Shared Overstrike | `<game>\Overstrike\Overstrike.exe`, working directory must be `<game>`. Its profiles are in `<game>\Overstrike\Profiles` |
+| Mods Library (all mods Overstrike sees) | `<game>\Mods Library\` (ordinary mods, `ModSettings.script`, ...). Do not change anything here except the WS workspace |
+| WS workspace | `<game>\Mods Library\Mods-Developing\MSM2-WS\` |
+| - active package | `MSM2-WS\MSM2-WS-v0.1c48.script` (exactly one active `.script` under `MSM2-WS`, only at its root) |
+| - updater | `MSM2-WS\Update-WS.cmd` (and `Migrate-WS.cmd`, one-time, not used now) |
+| - git clone | `MSM2-WS\_source\` (this repository; sparse checkout that hides archive files from Overstrike) |
+| - runtime logs | `MSM2-WS\logs\MSM2-WS-v0.1c48-YYYYMMDD-HHMMSS.log` (one per game start; time is local, line times are UTC) |
+| - old builds | `MSM2-WS\_archive\` (`*.script.disabled`, `*.zip.disabled`; no visible zip/rar/7z anywhere under MSM2-WS) |
+| - inputs | `MSM2-WS\_inputs\` (owner-supplied files) |
+| Other dev mods (do not touch) | `Mods-Developing\MSM2-SF`, `MSM2-IDLE`, `MSM2-WS-Assets` |
+| WSL toolchains | `/workspace/toolchains/windows` (mingw-w64 g++/gcc posix, clang 19), `/workspace/toolchains/analysis-python` (Python with capstone), `/workspace/toolchains/wine`, `wine-prefix` |
+| Test kit | `MSM2-WS\_source\handover\kit\` (section 6) |
+
+Main code: `source/src/NativeHooks/camera_ref.cpp` (almost everything: face hold, camera, swing, wings, parkour), `source/include/msm2/swing_frame.hpp` (swing frame math), `source/include/msm2/*.hpp` (other pure helpers, unit-tested), `source/src/msm2/telemetry.cpp` (INI keys, log setup). Source asserts for every change: `source/tools/test_face_wr_start.py` (prints `M21xx PASS`; when a change alters a line that an older assert names, update that assert). Docs: `docs/PROJECT_STATE.md` (OPEN ITEMS on top), `docs/CODEX_RESULT.md` (every step, newest first), `docs/FEATURE_ROADMAP.md`, `docs/SETTINGS.md`, `docs/DEVELOPMENT_MANUAL.md` (Japanese; workspace, git, backup), `docs/LOCAL_WORKSPACE.md`, `docs/LOGGING_CONVENTION.md`, `source/BUILD.md` (toolchain setup).
+
+## 4. Setting up a new machine (only if the toolchain is missing)
+
+On the owner's PC everything already exists. If you must rebuild it (from `source/BUILD.md`):
+
+1. Install WSL2 and `Ubuntu-24.04`; make `/workspace` writable by the WSL user.
+2. From a checkout of this branch in WSL, in `source/`: `WALLSPRINT_WITH_WINE=1 bash tools/setup_cloud.sh` then `bash tools/setup_analysis.sh`. This creates `/workspace/toolchains/{windows,analysis-python,wine,wine-prefix}` with pinned versions.
+3. On Windows: Git for Windows, Python 3 (`py`), Steam with the game, Overstrike in `<game>\Overstrike`.
+4. Create the workspace layout of section 3 by cloning the repository into `MSM2-WS\_source` with the branch above (the updater's `migrate`/`update` checks the layout and refuses anything unexpected; read `docs/LOCAL_WORKSPACE.md` first).
+5. Git push needs the owner's GitHub credentials (already stored on the owner's PC; the agent never enters passwords).
+
+## 5. The update / build / install loop (do it exactly like this)
+
+Use Git Bash. Set once per shell:
 
 ```bash
-export MSM2_GAME="/c/.../<game folder>"          # Git-Bash path of the folder with Spider-Man2.exe
-K="$MSM2_GAME/Mods Library/Mods-Developing/MSM2-WS/_source/handover/kit"
-LOGS="$MSM2_GAME/Mods Library/Mods-Developing/MSM2-WS/logs"
-KW="$(cygpath -m "$K")"   # Windows Python needs C:/... paths: Git Bash mangles /c/... paths that contain the apostrophe
+export MSM2_GAME="/c/SteamLibrary/steamapps/common/Marvel's Spider-Man 2"
+WS="$MSM2_GAME/Mods Library/Mods-Developing/MSM2-WS"
+K="$WS/_source/handover/kit";  KW="$(cygpath -m "$K")"      # Windows Python needs C:/... paths
+LOGS="$WS/logs";               LD="$(cygpath -m "$LOGS")"
+KL="/mnt/c/SteamLibrary/steamapps/common/Marvel's Spider-Man 2/Mods Library/Mods-Developing/MSM2-WS/_source/handover/kit"   # same folder seen from WSL
 ```
 
-1. Edit the source. Quick check (about 80 s, mingw compile of the four main files with `-Werror` plus the source asserts):
-   `MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 -- bash "/mnt/c/.../_source/handover/kit/chk.sh"` -> wants `COMPILE OK` and your new `M21xx PASS`.
-   GCC's `-Werror=misleading-indentation` fires on `if (x) a; b;` on one line: split such lines.
-2. Commit (end the message with your co-author line) and push to `origin codex/v01c20-edi-value-provenance`. Update-WS fast-forwards `_source` from GitHub, so an unpushed commit is not built. Untracked files in `_source` stop the update unless they are git-ignored.
-3. Close the game: `powershell -File "$(cygpath -w "$K/killgame.ps1")"` (also kills the PSPC_SDK helpers and crashpad, which otherwise make the next Steam launch hang at "launching").
-4. `rm -f "$K/update.log" "$K/keys.lock"`, then start `cmd.exe //c "$(cygpath -w "$K/runupdate.cmd")"` in the background and `bash "$K/watch.sh"` as a second background watcher. The build runs about 12 minutes in WSL (Ubuntu-24.04, toolchains under `/workspace/toolchains`). Make no source or doc edits in `_source` while it runs.
-5. Hang check: if `update.log` does not grow for more than about 4 minutes and `wsl -d Ubuntu-24.04 -- ps -eo pid,etime,pcpu,args --sort=-pcpu` shows `orientation_trace_smoke.exe` idle under wine, stop the build, `pkill -f orientation_trace_smoke; wineserver -k`, and run it again. Quiet stretches of 1-2 minutes are normal; `winedevice.exe c0000135` lines are noise.
-6. When `update.log` ends with `exit=0`, Overstrike is open. Run `mvos.ps1` (moves the Overstrike window to 0,0, 1000x1000 and brings it forward) and `fg.ps1` (prints the foreground window). Then click Install mods, which is at screen (465,554) with that window placement (computer use; the click is refused when the desktop shell or Parsec is in front: kill the game, run mvos/fg again, click again).
-7. Check that `$MSM2_GAME/scripts/WallSprint.dll` is less than about 90 s old. If not, the install did not happen.
-8. Never start Overstrike any other way than through Update-WS or with the game folder as working directory (a second instance with the wrong cwd once installed a stale v0.1c38).
-9. Start the game with `bash "$K/start4.sh"` from the logs folder (it kills old processes, launches via Steam, presses through the title menu with the keyboard and loads the test save; it prints `start position=(...)` when the hero is in the world, about 90 s). The test save is the 6th entry of the load list, near the old test wall; the hero starts at about (-151.8, 6.0, 136.8). Check the first time with a screenshot that it is the right save.
+1. **Edit** the source in `_source`.
+2. **Quick check** (about 80 s): `MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 -- bash "$KL/chk.sh"` -> must print `COMPILE OK` and your new `M21xx PASS`. It compiles the main files with mingw `-Werror` and runs the source asserts. GCC's `-Werror=misleading-indentation` fails on `if (x) a; b;` or `for(...) a; b;` on one line: split such lines. Unit tests that `chk.sh` does not run (for example `source/tools/test_face_walkoff.py`) run in WSL with `python3 tools/<name>.py` from `_source/source` (use a script file; inline `bash -c` quoting breaks on the apostrophe). Delete `_source/source/build/` afterwards (git-ignored test output).
+3. **Commit and push** to `origin codex/v01c20-edi-value-provenance`. Update-WS builds what is on GitHub (it fast-forwards `_source`), so an unpushed commit is not built. It refuses tracked changes in `_source` and untracked files that are not git-ignored.
+4. **Close the game**: `powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$K/killgame.ps1")"` (also kills the PSPC_SDK helpers and crashpad; leftovers make the next Steam launch hang at "launching"; if Steam still sticks, restart Steam).
+5. **Start the update** in the background and watch it:
+   ```bash
+   rm -f "$K/update.log" "$K/keys.lock"
+   cmd.exe //c "$(cygpath -w "$K/runupdate.cmd")"      # background; writes $K/update.log
+   bash "$K/watch.sh"                                    # background; ends on exit= or 180 s without growth
+   ```
+   `runupdate.cmd` calls `MSM2-WS\Update-WS.cmd` with `MSM2_WS_NO_PAUSE=1`. Update-WS: closes Overstrike, checks `_source`, `git pull --ff-only`, builds in WSL (`source/tools/windows/workspace-build.sh` -> `source/tools/build_windows.sh`), runs the test suites (native and under wine), packages, deploys exactly one `MSM2-WS-v0.1c48.script`, archives old ones, and opens the shared Overstrike. It takes 8-12 minutes. **Make no edits in `_source` while it runs.**
+6. **Hang check**: quiet stretches of 1-2 minutes are normal, and lines like `winedevice.exe c0000135` or `UNAVAILABLE: c50 ...` are noise. If `update.log` does not grow for more than ~4 minutes and `wsl -d Ubuntu-24.04 -- ps -eo pid,etime,pcpu,args --sort=-pcpu` shows `orientation_trace_smoke.exe` idle under wine, kill it (`pkill -f orientation_trace_smoke; wineserver -k`) and start the update again. An interrupted update can simply be rerun (its lock checks whether the holder process is alive).
+7. **Success** = `update.log` ends with `WS update complete: MSM2-WS-v0.1c48.script ...` and `exit=0`. Overstrike is then open.
+8. **Install**: `powershell ... -File "$(cygpath -w "$K/mvos.ps1")"` (moves Overstrike to 0,0, 1000x1000, brings it forward), `... "$K/fg.ps1"` (prints the foreground window; must be Overstrike). Then click **Install mods** at screen (465,554) (needs a GUI-control tool; the selection of mods is already saved in the profile: ordinary mods + SF + WS). If the click lands on another window (desktop shell, Parsec), run mvos/fg again and click again.
+9. **Verify the install**: `$MSM2_GAME/scripts/WallSprint.dll` must be less than ~90 s old (`echo $(( $(date +%s) - $(stat -c %Y "$MSM2_GAME/scripts/WallSprint.dll") ))`). Otherwise the install did not happen and any test would run the old DLL.
+10. **Start the game**: `cd "$LOGS"; bash "$K/start4.sh"` (launches `steam://rungameid/2651280`, presses through the title menu with keys, loads the 6th entry of the load list, prints `log=...` and `start position=(-151.8, 6.0, 136.8)` after ~90 s). The first time, check with a screenshot that the loaded save is the right one.
 
-## 5. Test kit (`handover/kit/`)
+Never run Overstrike from another place; a second instance with the wrong working directory once installed a stale v0.1c38. The desktop shortcuts `MSM2 - Overstrike` / `MSM2 - Play Modded` only launch; they do not update.
 
-Paths come from each script's own folder; the game folder from `MSM2_GAME` (Git-Bash form). The exe tools need `MSM2_EXE` (WSL path of `Spider-Man2.exe`). The repo path contains an apostrophe and spaces: always quote it, and never put it inside a single-quoted PowerShell/cmd string.
+## 6. Test kit (`handover/kit/`)
+
+Paths come from each script's own folder and from `MSM2_GAME`; the exe tools need `MSM2_EXE` (WSL path of `Spider-Man2.exe`). The repo path has an apostrophe and spaces: always quote it; pass Windows Python `C:/` paths (`$KW`, `$LD`); never put the path inside a single-quoted PowerShell/cmd string.
 
 | Script | Use |
 |---|---|
-| `chk.sh` (WSL) | compile check + source asserts, see 4.1 |
-| `runupdate.cmd`, `watch.sh` | Update-WS without the pause, log to `update.log`; watcher ends on `exit=` or 180 s without growth |
-| `killgame.ps1`, `mvos.ps1`, `fg.ps1` | close the game and helpers; place Overstrike; show the foreground window |
-| `start4.sh` | launch and load the test save (see 4.9) |
-| `near4.sh [here]` | from the start point to the street at the old test wall (about -165,121); `here` skips the launch |
-| `kb.sh 'down:W' 'wait:300' 'up:W' 'move:dx,dy,n' ...` | SendInput keys and mouse moves to the game. Keys: W A S D SPACE SHIFT CTRL ALT ESC ENTER TAB C Q E F R X Z V, RMB. It brings the game to the front first, checks before every key press that the game is in front and aborts (releasing held keys) if not. Only one key script may run at a time (`keys.lock` via `one.sh`). |
-| `goto2.py LOGDIR x,z [x,z ...] tol=M` | closed-loop walk on the street using the log's `position=`; prints `reached N`; stops when the log goes quiet. Delete any old output file before a run. |
-| `face.py LOGDIR deg` | turn the hero's facing to a heading (atan2(z,x) in degrees) on the ground |
-| `faceon.py LOGDIR x y z` | on a face: turn the hero's forward to a direction within the face plane (reads the hero transform from the game process) |
-| `cap.sh dsfn.py RVA [END]` (WSL) | disassemble one function of the exe (capstone in `/workspace/toolchains/analysis-python`), with float constants and strings shown |
+| `chk.sh` (WSL) | compile check + source asserts (5.2) |
+| `runupdate.cmd`, `watch.sh` | Update-WS without the pause, log to `update.log`; the watcher |
+| `killgame.ps1`, `mvos.ps1`, `fg.ps1`, `wins.ps1` | close the game and helpers; place Overstrike; show / find windows |
+| `start4.sh` | launch and load the test save (5.10) |
+| `near4.sh here` | from the start point to the street near the old test wall (about -165,121) |
+| `kb.sh 'down:W' 'wait:300' 'up:W' 'move:dx,dy,n' ...` | SendInput keys/mouse to the game (`kbseq.ps1`). Keys: W A S D SPACE SHIFT CTRL ALT ESC ENTER TAB C Q E F R X Z V, RMB. Brings the game forward, checks before every key that the game is in front, aborts (releasing held keys) if not. One key script at a time (`keys.lock` via `one.sh`). |
+| `goto2.py LOGDIR x,z [x,z ...] tol=M` | closed-loop street walk using the log's `position=`; prints `reached N`; delete `walk.out` first |
+| `face.py LOGDIR deg` | turn the hero to a heading (atan2(z,x) degrees) on the ground |
+| `faceon.py LOGDIR x y z` | on a face: turn the hero's forward to a direction in the face plane |
+| `cap.sh dsfn.py RVA [END]` (WSL) | disassemble one exe function (capstone), float constants and strings shown |
 | `cap.sh sha64.py RVA ...` (WSL) | SHA-256 of the first 64 bytes at an RVA, for a HookSpec |
 
-Keyboard facts (VERIFIED-RUNTIME): sprint = Shift; vanilla wall run needs Shift held toward the wall; swing = Shift held in the air (sprint, tap Space, keep Shift; the swing starts about 0.65 s later); Space held in the air = web zip; F in the air = web wings; LB on the pad = right mouse button; ALT = dodge. Hold keys at least 0.2 s (short synthetic taps are dropped). Mouse: 100 mickeys turn the facing by about 11 degrees.
+Example: `MSYS_NO_PATHCONV=1 wsl -d Ubuntu-24.04 -- env "MSM2_EXE=/mnt/c/SteamLibrary/steamapps/common/Marvel's Spider-Man 2/Spider-Man2.exe" bash "$KL/cap.sh" dsfn.py 13323E0`. Visual Studio's `dumpbin /disasm` also works on the exe.
 
-Big wall route (the face used for all swing and wings tests, n = (0.93, 0, -0.36)):
+Keyboard in the game (VERIFIED-RUNTIME): sprint = Shift; swing = Shift held in the air (sprint, tap Space, keep Shift; the swing starts ~0.65 s later); Space held in the air = web zip; F in the air = web wings; LB = right mouse button; ALT = dodge. Hold keys at least 0.2 s. 100 mouse units turn about 11 degrees.
+
+### Big wall test (all swing and wings tests; face n = (0.93, 0, -0.36))
 
 ```bash
 cd "$LOGS"; bash "$K/start4.sh"; bash "$K/near4.sh" here
-rm -f "$K/walk.out"; python -u "$KW/goto2.py" "$(cygpath -m "$LOGS")" -175,130 -190,130 -204,130 tol=2   # wait for "reached 2"
-python "$KW/face.py" "$(cygpath -m "$LOGS")" -90;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:1600' 'up:W' 'up:SHIFT' 'wait:700'
-python "$KW/face.py" "$(cygpath -m "$LOGS")" 180;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:3400' 'up:W' 'up:SHIFT' 'wait:700'
-# now on the wall at y ~17-19 with hold=1
-python "$KW/faceon.py" "$(cygpath -m "$LOGS")" 0 1 0      # face up the wall
-# swing (chained while Shift is held):
+rm -f "$K/walk.out"; timeout 90 python -u "$KW/goto2.py" "$LD" -175,130 -190,130 -204,130 tol=2   # repeat the last point if it stops early
+python "$KW/face.py" "$LD" -90;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:1600' 'up:W' 'up:SHIFT' 'wait:700'
+python "$KW/face.py" "$LD" 180;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:3400' 'up:W' 'up:SHIFT' 'wait:900'
+# now on the wall at y ~17-20 (log: WS_FACE_STATE_CHANGE ... hold=1 face_state=pinned)
+python "$KW/faceon.py" "$LD" 0 1 0          # face up the wall
+# chained swing (keeps swinging while Shift is held):
 bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:900' 'down:SPACE' 'wait:150' 'up:SPACE' 'wait:6000' 'up:W' 'up:SHIFT' 'wait:2500'
 # web wings:
 bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:900' 'down:SPACE' 'wait:150' 'up:SPACE' 'up:SHIFT' 'wait:350' 'down:F' 'wait:200' 'up:F' 'wait:3500' 'up:W' 'wait:1500'
 ```
 
-Other routes and corner tests: `docs/CODEX_RESULT.md` and the older entries in it (manual save 1 at (-90.7, 12.6, 259.0), the old test wall street spot (-170, 1, 119), the post/cornice faces).
+Then read the newest log: `grep -a "WS_FACE_SWING event=\(prep\|begin\|end\|release_flags\|track\)" <log>`.
 
-## 6. Logs
+## 7. Reading the logs
 
-Every game start writes `logs/MSM2-WS-v0.1c48-<date>-<time>.log`. Useful lines:
-
-- `WS_FACE_STATE_CHANGE from= to= hold= face_state=` hero state changes. States: Jump 0xB44F0A0, edge Jump 0xB44F4C0, Fall 0xB44E0B0, Land 0xB44FD00, Swing 0xB454950, SwingJump 0xB45D6B0, Wings 0xB4691D0, idle on a face 0xB4595E0.
-- `WS_FACE_SWING event=prep|start|begin|sample|tick|release|end|hunt|check|swing_jump|release_gate` swing on a face (`dist` = metres off the face, `cuts` = ticks held off the face, `extra_n` = move along n not made by the swing's step).
+- `WS_FACE_STATE_CHANGE from= to= hold= face_state=`: hero state changes. States: Jump 0xB44F0A0, edge Jump 0xB44F4C0, Fall 0xB44E0B0, Land 0xB44FD00, Swing 0xB454950, SwingJump 0xB45D6B0, Wings 0xB4691D0, idle on a face 0xB4595E0.
+- `WS_FACE_SWING event=prep|begin|start|end|sample|tick|track|release_flags|swing_jump|hunt|check`: swing on a face. `dist` = metres off the face, `rope` = distance to the real anchor, `cuts` = ticks held off the face, `extra_n` = movement along n not made by the swing step, `v_game` = the swing's velocity in its own (turned) frame.
 - `WS_FACE_WINGS event=start|sample|height|end`, `WS_FACE_NATIVE_MOVE event=start|sample|end kind=parkour|swing|wings`.
-- `WS_GRAVITY_FORCE_REAPPROACH`, `WS_FACE_PLANE_STEP`, `WS_FACE_FALL`, `WS_FACE_REPIN` the hold's own corrections.
-- `<TAG> event=hook_bad ... mh=N` a hook group refused (MinHook status N; 8 = unsupported function). Hook groups are all-or-nothing and check a SHA-256 of the first 64 bytes.
-- `position=(x,y,z)` and `transform=0x...` (hero transform: +0x10 up, +0x20 forward, +0x30 position).
+- `WS_FACE_FALL event=release|land reason=...`, `WS_GRAVITY_FORCE_REAPPROACH`, `WS_FACE_PLANE_STEP`, `WS_FACE_REPIN`: the hold's own corrections.
+- `<TAG> event=hook_bad ... mh=N`: a hook group refused (MinHook status; 8 = unsupported function). Hook groups are all-or-nothing.
+- `position=(x,y,z)`, `transform=0x...` (hero transform: +0x10 up, +0x20 forward, +0x30 position).
 
-## 7. Where the work stands (2026-12-12)
+## 8. What works now (VERIFIED-RUNTIME)
 
-Runtime-checked today:
-- Web swing on a wall starts (bit 31 of TM+0x7C0 cleared for the start check and the release check), runs in the face frame with a made-up anchor 25 m out from the wall, stays off the wall (M21jg: the hold's REAPPROACH no longer pulls the hero in during a native move), and chains while Shift is held (M21jh-M21jj: swing and glide planes from the game's ground height X+0x440).
-- Web wings on a wall glide and land on the wall (gap 0, M21jb; three runs).
+- Standing, walking, sprinting and jumping on walls, slopes and undersides; LB wraps over edges and corners; landing on faces (many M21* steps, see CODEX_RESULT).
+- Parkour on a face: the game's own climb over an obstacle (M21ik-M21io), facing up the wall during the climb, camera follows.
+- Web swing on a wall: starts (gate bit 31 of TM+0x7C0 cleared for the start and release checks), runs in a frame turned to the face with a made-up anchor 25 m out from the hero, stays off the wall (M21jg), about 6.5 m per swing, then SwingJump; chains while Shift is held (M21jh-M21jj).
+- Web wings on a wall: glide and land on the wall (M21jb).
 
-Open in the swing (next steps):
-- A swing that starts with no speed (right after a swing jump) dangles and reels in toward the anchor for up to 4 s and moves only 0.6-3.6 m. The game's own displacement then is a steady +0.01 m per tick toward the anchor. Cause inside the game's swing not found.
-- Swings end through the game's release check 0x13323E0 (-> SwingJump 0x111C6A0, reason 255) after the minimum time once a flag is set: the path check 0x133BCA0 result (1 or 2), or [state+0x4F4] < 0.1 after 0x146A850(state+0x140) (VERIFIED-STATIC). 0x133BCA0 cannot be hooked with MinHook (mh=8, M21jk). Read these values from inside the existing release hook (`srDetour`) instead.
-- Anchors are made up (no real geometry); the web is drawn to a point in the air.
+## 9. Where the work stopped (swing chaining)
 
-Everything else that is open (camera, corners, zip, parkour moves other than the climb over an obstacle, fall/land pose swaps, owner items D) is in `docs/PROJECT_STATE.md` OPEN ITEMS. Do not lose any of them.
+- M21jl (`ec81dcd`, installed, tested, log `MSM2-WS-v0.1c48-20261212-103005.log`): log-only. At both swing releases `+0x719` was 0 and `+0x4F4` about 1500, so the release came from the swing path check 0x133BCA0 (result 1/2) or the input flag `sil` (transition manager 0x113AF20/0x113AF10), not from the other two flags. Swing 1: 70 ticks, speed rose to 9-10 m/s, rope shortened 25.9 -> 23.6 m.
+- Cause of the hanging second swing (VERIFIED-RUNTIME, same log 01:35:54.409-.611): after the swing jump the hero flew 8.25 m/s up the face 3.3 m off it; 0.2 s later the hold's walk-off "quiet landing" (`WS_FACE_FALL event=land reason=game_fall_ended`) fired because there was no world-down speed, pinned him in the air and zeroed his speed. Swing 2 then started at rest; while it ran, something outside the swing step moved him ~0.03 m per tick back along the wall (`extra` in the tick lines, HYPOTHESIS: the pinned hold), the game's swing speed collapsed at tick ~22-44 and the swing dangled for 4 s.
+- **M21jm (`d9b64d6`, pushed, NOT built, NOT tested)**: a flight released from a swing or glide (`FaceWalkoff::flight`) no longer ends through the quiet landing for 3 s; it ends by touching the face (probe contact). Unit test `test_face_walkoff.py` and source asserts pass. **Next step**: run the update (section 5), the big wall chained swing test, and check that no `land reason=game_fall_ended` appears ~0.2 s after the swing jump, that swing 2 starts with speed, and that the hero still lands on the wall afterwards (or falls along the face gravity). If the hold's pin during swing 2 still pulls him back, look at what the pinned hold does during `nmKind == 2` (`gfStep`, around the `nativeMove` block in `camera_ref.cpp`).
+- Release flags (VERIFIED-STATIC, 0x13323E0): A = time in state (0x367DD60 = now - [st+0xE0]) > 0.25 and byte [st+0x719] != 0; B = 0x146A850(st+0x140) (true when [st+0x38C] > 0.05 or [st+0x1D8] > 0.1) and not A and [st+0x4F4] < 0.1; C = path check result; plus `sil` from [st+0x718] and the transition manager. 0x133BCA0 cannot be hooked with MinHook (mh=8, M21jk); that refused hook is still in the code and only logs `hook_bad`.
 
-## 8. Static analysis
+## 10. Open items (do not lose any)
 
-- The installed `Spider-Man2.exe` (image base 0x140000000) is plain code on disk. `cap.sh dsfn.py` (above) or VS `dumpbin /disasm /range:` both work. RTTI names and `.pdata` give class names and function bounds.
-- New hooks: `HookSpec {rva, sha256 of 64 bytes, detour, &orig}` through `frameHooks(image, specs, n, tag)`. Pass-through detours use 8 `uintptr_t` parameters (`SjFn`) so stack arguments survive. Functions that start with a VEX instruction or are otherwise not decodable by MinHook's HDE are refused (`mh=8`).
-- Swing internals found so far (offsets on the swing motion state): +0x110 transition manager, +0x160 visible matrix, +0x490 object matrix, +0x4D0 inverse rows, +0x4F8 attach (local), +0x544 minimum swing time, +0x598 velocity, +0x5BC rope direction; hunter query 0xF49540 reads the cached best point at hunter+0xFBCC..+0xFC2F. Wings landing check 0x1439CB0 reads a height at X+0x6E0 (>= 4 m before it looks further). Details and more in the Wisdoms guide, section 6b.
+The complete list is `docs/PROJECT_STATE.md` OPEN ITEMS (A: changed, in-game check pending; B: changed, situation not seen again; C: known problems without a fix; D: needs the owner; E: features). In short:
+- E swing: M21jm test; swing release cause (path check vs `sil`); anchors are made up (no real geometry, the web goes to a point in the air).
+- E wings: fall/land pose flapping after a landing.
+- E parkour: moves other than the climb over an obstacle (edge jump, ledge catch, wall-run-like moves) not checked on faces.
+- C: post corner push-outs and single camera frames up to 4-5 degrees; height jumps over an underside rim; inner top corner camera jerks; fall/land pose swaps in transfers; web zip late pose, facing and camera lag; shallow air entry; ground-to-flush-wall wrap; polish (sprint turning, feet off the wall).
+- A: camera changes M21ig/ih/ij and others listed there need an in-game check.
+- D (owner): real pad (LB, on/off button) and Parsec check, key map, Wisdoms PR merge, save slots 4 and 6 made by tests, zip past a side edge without LB.
+- Then combat, settings menu, distribution (Nexus).
 
-## 9. Known traps
+## 11. Known traps
 
-- A test result from the wrong DLL: always check the DLL timestamp after Install mods.
-- A stale `walk.out` (or any reused output file) makes a finished-looking walk: delete it before each run.
-- Keys sent while another window is in front go to that window (once into Windows search); the kit checks this, keep the check in any new sender.
-- A second key script running at the same time mixed keys into the title menu once and started a new game (autosave in slot 4). The lock file prevents this; do not bypass it.
-- Path with an apostrophe: inline `cmd /c "..."` and `wsl -- bash -c '...'` quoting breaks; use the wrapper scripts and pass paths as arguments.
-- `goto2.py` can stray (once to x = -83) or get stuck on a low face: restart with `start4.sh`, or load a checkpoint through Esc.
+- Testing the wrong DLL: always check the DLL age after Install mods.
+- A reused output file (`walk.out`) makes a walk look finished: delete it before each run.
+- Keys sent while another window is in front go to that window (once into Windows search). Two key scripts at once once mixed keys into the title menu and started a new game (autosave in slot 4). The kit's foreground check and lock prevent both; keep them in any new sender.
+- Paths with the apostrophe: Git Bash turns `/c/...'...` arguments for Windows programs into broken paths; use `cygpath -m` paths for Windows Python and `cygpath -w` for PowerShell `-File`; use script files instead of inline `bash -c '...'` / `cmd /c "..."`.
+- `goto2.py` can stray or stop early: repeat the last point, restart with `start4.sh`, or load a checkpoint through Esc.
+- MinHook refuses functions that start with a VEX instruction or that its decoder cannot copy (`mh=8`); hook a caller instead or read the values from an existing hook.
