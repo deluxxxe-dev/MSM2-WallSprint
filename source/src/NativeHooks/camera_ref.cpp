@@ -5265,7 +5265,13 @@ SwCheckFn swCheckOrig{}; SwHuntFn swHuntOrig{}; thread_local int swHuntSeen = -1
 // VERIFIED-STATIC: 0xF49540(hunter, point, alt point, vec, int) only reads the cached best candidate (+0xFBCC..+0xFC2F, valid flag +0xFC2C);
 // it has three callers (0x111BFED the start check, 0x1141291, 0x1141711). Log-only: caller, result, outputs and the cached record, so a ground
 // swing shows what a real candidate looks like. At most 240 lines; with result 1 at most every 0.25 s per caller.
-bool swGateAir(std::uintptr_t c) { return c == 0xB44F0A0 || c == 0xB44F4C0 || c == 0xB44E0B0; }   // Jump, Jump (edge), Fall
+// M21jn (log 20261212-115607 03:03:20.707-.810 and 03:04:36.024-.143, VERIFIED-RUNTIME):
+// SwingJump asked for a swing above the wall with bit 31 set, but did not reach the point search.
+// HYPOTHESIS: give SwingJump during a face release the same scoped start check and point search as Fall.
+bool swGateAir(std::uintptr_t c) {
+  return c == 0xB44F0A0 || c == 0xB44F4C0 || c == 0xB44E0B0
+      || (c == 0xB45D6B0 && gfWalkoffActive.load(std::memory_order_relaxed));
+}
 // M21iu (log 20261212-053440, VERIFIED-RUNTIME, a swing check on a roof): the query gives point = base point +0xFBF4 plus (0, +0xFC24, 0) (7.6 m),
 // alt = the base point, vec = the anchor's surface normal (0,0,1), int 0. On a face a point found with the world's up means nothing: the swing frame (M21ip)
 // turns the attach point's height into the face's normal and its level part into the travel direction. So during a jump or fall off a wall (or a swing)

@@ -1,6 +1,8 @@
 ## 2026-12-12 M21jm: chained-swing runtime check
 
 - M21jm (d9b64d6): Update-WS completed (exit 0, M21jm PASS) from a3510e9, including d9b64d6. Overstrike installed MSM2-WS-v0.1c48.script and the DLL was 3.6 s old at verification. Big wall keyboard test (log 20261212-115607, VERIFIED-RUNTIME, two attempts): the sustained swings lasted 82 and 73 ticks and entered SwingJump at 03:03:20.489 and 03:04:35.803 UTC. Neither produced game_fall_ended at about +0.2 s. Both entered face fall via world_down_window_acceleration, ended that fall at face_transfer and reached Land with hold=1 and face_state=pinned at +0.944 and +0.919 s. No post-SwingJump swing began while Shift was held, so entry speed remains unverified. The second attempt also logged several 0-1 tick starts before its sustained swing.
+- M21jn: in log 20261212-115607, both SwingJump intervals showed the swing check returning 0 before the point search, with bit 31 set and 2.43-4.08 m of ground height (VERIFIED-RUNTIME). Apply the existing scoped swing-start gate and point search in SwingJump while the face walk-off is active. HYPOTHESIS: the point search can run while the first swing still carries speed. At runtime, check opened=1 and hunt, then a second swing start with speed before landing. If the check opens but the start still fails, inspect the next failing gate. MinGW compilation and M21jn source assertions passed. Runtime check pending.
+
 
 ## 2026-12-12 M21ja-M21jg: swing and wings on a wall, second round
 

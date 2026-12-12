@@ -1113,3 +1113,5 @@ assert 'if (img && ra - img == 0x1332C3E) swRelSeen = true;' in code and 'WS_FAC
 print('M21jl PASS')
 assert 'gfL.walkoff.active=true;gfL.walkoff.flight=true;' in code and 'active=true;flight=false;quiet=frames=0;elapsed=0;return 1;' in code
 print('M21jm PASS')
+assert '(c == 0xB45D6B0 && gfWalkoffActive.load(std::memory_order_relaxed))' in code
+print('M21jn PASS')
