@@ -22,6 +22,19 @@ int main(){
  FaceFallWindow flat;for(int i=1;i<=100;++i)assert(!flat.push(10+i*0.016,6*0.016,0.016));
  FaceFallWindow gap;for(int i=1;i<=20;++i)gap.push(20+i*0.016,0,0.016);assert(!gap.push(21,1,0.016));assert(!gap.ready);
  assert(w.active&&std::fabs(w.carry[1]-5)<1e-5f);
+ // M21jv: preserve a walk-off just after releasing the stick, but never
+ // launch a stationary hero with the speed of an earlier walk.
+ for(int idleFrames : {2,415}){
+   FaceWalkoff idle;
+   for(int i=0;i<24;++i)assert(idle.step(true,true,1,move,0.016f,up)==0);
+   for(int i=0;i<idleFrames;++i)assert(idle.step(true,true,0,zero,0.016f,up)==0);
+   for(int i=1;i<=30&&!idle.active;++i){
+     float down[3]={0,-26.f*i*0.016f*0.016f,0};
+     idle.step(true,true,0,down,0.016f,up);
+   }
+   assert(idle.active && std::fabs(idle.carry[1]-(idleFrames==2 ? 5.f : 0.f))<1e-5f);
+ }
+ puts("M21jv PASS: recent walk-off, long idle, held obstacle");
  for(int i=0;i<20;++i){fall[1]=-(10.7f+i*0.4f)*0.016f;assert(w.step(false,true,0,fall,0.016f,up)==0&&w.active);}
  float p[3]{},v[3]={0,5,0},dash[3]{};
  for(int i=0;i<90;++i){float q[3];generalGravityStep(v,up,33,0.016f,false);releasedAirStep(q,p,v,dash,0.016f);

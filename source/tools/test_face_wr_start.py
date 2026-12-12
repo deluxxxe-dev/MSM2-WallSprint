@@ -1153,3 +1153,5 @@ assert 'gfL.vg[' not in takeover and 'walkoffEvent=2' not in takeover
 print('M21jt PASS')
 assert 'const float dist = ws::swing::glideDistance(cached, live);' in code
 print('M21ju PASS')
+assert 'stick<=0.5f && now-velocityTimes[k]>0.5' in code
+print('M21jv PASS')

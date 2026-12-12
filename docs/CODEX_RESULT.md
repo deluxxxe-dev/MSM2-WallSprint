@@ -1,3 +1,8 @@
+## 2026-12-13 M21jv: expire old walking velocity at idle release
+
+- VERIFIED-RUNTIME (M21ju log 20261213-035439, 19:06:52.706 UTC): a release after landing armed the wrap with source=carry, lb=0, speed=5.41, walk_age_s=6.65. The later fall began with v_plane=5.414. The walk age is a separate direction cache, not a timestamp for each carried sample.
+- The walk-off selector had an upper time cutoff but no lower bound on sample age. M21jv (HYPOTHESIS) discards walking samples older than 0.5 s when input magnitude is at most 0.5. Keep held-input obstacle behavior and explicit swing/glide release velocity. The native walk-off test checks 2 and 415 idle frames at 16 ms, plus the existing held-input case. This targets stale speed only. The loss of support still needs investigation.
+
 ## 2026-12-13 M21ju runtime: wing clearance and ParkourPivot retest
 
 - M21ju (`ba1164e`, VERIFIED-RUNTIME, log 20261213-035439). WSL quick check, full Update-WS and Install mods passed. DLL age 3.0 s. On the big wall n=(0.932,0,-0.362), gliding up from y=10.68 led to Land with ground_h=0 after 0.64 s. Continuing to y=36.88, turning toward (-5.1,14,-13.1) for a 2070 ms sprint, then walking 285 ms and using the section 6 upward wings input produced a 44.49 m glide over 199 ticks with no cuts. The reported height changed from about 6 m to over 41 m. A face transfer ended the glide, followed by Land and pinned idle at (-272.76,68.91,72.33).

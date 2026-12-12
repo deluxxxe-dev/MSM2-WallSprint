@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21ju; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21jv; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -29,6 +29,7 @@ E. Later features, movement first:
 - Web wings: both directions reached Land and locomotion in M21jq. M21js reproduced Fall/Land swaps and a stuck landing after a zero-tick glide from an edge leap. M21jt targets the false landing at glide entry.
 - M21jt: wings_takeover verified both on reopening mid-fall and directly from a swing. A normal glide still ended in contact_abort and Fall/Land swaps in 20261213-033428.
 - M21ju verified in 20261213-035439: no cuts in four sampled no-ground frames, one cut at 0.21 m followed by Land. New issue: from pinned idle at (-386.76,61.42,115.00), mixed wall and roof probes, then a release without input and no_ground_cancel. Inspect the loss of support after landing.
+- M21jv: check planar speed on idle release and movement after releasing the stick at a ledge. The new sample age limit does not prevent support loss.
 - Parkour: climb works (M21ik-M21io). Edge leap reached another wall in M21jq. A downward swing on that wall went through Land into ParkourPivot while still in flight and froze until the M21em watchdog cancelled WS. Ledge catches, other vaults and wall-run-like moves need tests.
 - Then combat, settings menu, distribution.
 

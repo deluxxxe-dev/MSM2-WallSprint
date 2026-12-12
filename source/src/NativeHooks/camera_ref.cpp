@@ -2011,7 +2011,15 @@ struct FaceWalkoff {
     if(now<0)now=detector.clock+dt;
     if(detector.push(now,-delta[1],dt)){
       float prior[3]{};unsigned selected=0;double cutoff=std::fmin(now-0.2,detector.firstAbove-0.1);
-      for(unsigned j=0;j<count&&selected<10;++j){unsigned k=(next+63-j)%64;if(velocityTimes[k]>cutoff)continue;for(int i=0;i<3;++i)prior[i]+=velocities[k][i];++selected;}
+      // M21jv (log 20261213-035439 19:06:52.706 UTC, VERIFIED-RUNTIME):
+      // a release from idle carried 5.41 m/s with walk_age_s=6.65. Keep the
+      // held-input obstacle case, but expire old walking samples at rest.
+      for(unsigned j=0;j<count&&selected<10;++j){
+        const unsigned k=(next+63-j)%64;
+        if(velocityTimes[k]>cutoff || (stick<=0.5f && now-velocityTimes[k]>0.5))continue;
+        for(int i=0;i<3;++i)prior[i]+=velocities[k][i];
+        ++selected;
+      }
       for(int i=0;i<3;++i)carry[i]=selected ? prior[i]/selected : 0.f;
       active=true;flight=false;quiet=frames=0;elapsed=0;return 1;
     }
