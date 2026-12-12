@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-12, M21jm; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-12, M21jm runtime check; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,7 +22,7 @@ D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merg
 
 E. Later features, movement first:
 - Parkour on faces: the climb over an obstacle works on a wall (M21ik-M21io); other parkour moves not checked.
-- Web swing on a face: starts, stays off the wall (M21jg) and chains while Shift is held (M21jh-M21jj); runtime-checked. Open: a swing started with no speed (after a swing jump) dangles and reels in for up to 4 s and moves 0.6-3.6 m (cause found in M21jl: the walk-off quiet landing pinned the hero in the air after the swing jump; fix M21jm pushed, not built or tested); swings end through the game's release check (0x133BCA0 cannot be hooked with MinHook, mh=8); anchors are made up (25 m out), not real geometry.
+- Web swing on a face: starts, stays off the wall (M21jg) and chains while Shift is held (M21jh-M21jj); runtime-checked. Open: a swing started with no speed (after a swing jump) dangles and reels in for up to 4 s and moves 0.6-3.6 m (cause found in M21jl: the walk-off quiet landing pinned the hero in the air after the swing jump; M21jm removed that quiet landing in two big-wall attempts; both fell toward the face and reached pinned Land, but neither began a second swing); swings end through the game's release check (0x133BCA0 cannot be hooked with MinHook, mh=8); anchors are made up (25 m out), not real geometry. Next: trace the post-SwingJump release and face transfer before landing, then verify second-swing entry speed when chaining resumes.
 - Web wings on a face: glide works and lands on the wall (M21jb, two runs). Fall/land pose flapping after a landing still open.
 - Then combat, settings menu, distribution.
 

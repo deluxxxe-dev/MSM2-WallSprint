@@ -158,10 +158,14 @@ Then read the newest log: `grep -a "WS_FACE_SWING event=\(prep\|begin\|end\|rele
 - **M21jm (`d9b64d6`, pushed, NOT built, NOT tested)**: a flight released from a swing or glide (`FaceWalkoff::flight`) no longer ends through the quiet landing for 3 s; it ends by touching the face (probe contact). Unit test `test_face_walkoff.py` and source asserts pass. **Next step**: run the update (section 5), the big wall chained swing test, and check that no `land reason=game_fall_ended` appears ~0.2 s after the swing jump, that swing 2 starts with speed, and that the hero still lands on the wall afterwards (or falls along the face gravity). If the hold's pin during swing 2 still pulls him back, look at what the pinned hold does during `nmKind == 2` (`gfStep`, around the `nativeMove` block in `camera_ref.cpp`).
 - Release flags (VERIFIED-STATIC, 0x13323E0): A = time in state (0x367DD60 = now - [st+0xE0]) > 0.25 and byte [st+0x719] != 0; B = 0x146A850(st+0x140) (true when [st+0x38C] > 0.05 or [st+0x1D8] > 0.1) and not A and [st+0x4F4] < 0.1; C = path check result; plus `sil` from [st+0x718] and the transition manager. 0x133BCA0 cannot be hooked with MinHook (mh=8, M21jk); that refused hook is still in the code and only logs `hook_bad`.
 
+### M21jm runtime follow-up (2026-12-12)
+
+Update-WS completed (exit 0, M21jm PASS) from a3510e9, including d9b64d6. Overstrike installed MSM2-WS-v0.1c48.script and the DLL was 3.6 s old at verification. Big wall keyboard test (log 20261212-115607, VERIFIED-RUNTIME, two attempts): the sustained swings lasted 82 and 73 ticks and entered SwingJump at 03:03:20.489 and 03:04:35.803 UTC. Neither produced game_fall_ended at about +0.2 s. Both entered face fall via world_down_window_acceleration, ended that fall at face_transfer and reached Land with hold=1 and face_state=pinned at +0.944 and +0.919 s. No post-SwingJump swing began while Shift was held, so entry speed remains unverified. The second attempt also logged several 0-1 tick starts before its sustained swing.
+
 ## 10. Open items (do not lose any)
 
 The complete list is `docs/PROJECT_STATE.md` OPEN ITEMS (A: changed, in-game check pending; B: changed, situation not seen again; C: known problems without a fix; D: needs the owner; E: features). In short:
-- E swing: M21jm test; swing release cause (path check vs `sil`); anchors are made up (no real geometry, the web goes to a point in the air).
+- E swing: second swing did not start in either M21jm runtime attempt; swing release cause (path check vs `sil`); anchors are made up (no real geometry, the web goes to a point in the air).
 - E wings: fall/land pose flapping after a landing.
 - E parkour: moves other than the climb over an obstacle (edge jump, ledge catch, wall-run-like moves) not checked on faces.
 - C: post corner push-outs and single camera frames up to 4-5 degrees; height jumps over an underside rim; inner top corner camera jerks; fall/land pose swaps in transfers; web zip late pose, facing and camera lag; shallow air entry; ground-to-flush-wall wrap; polish (sprint turning, feet off the wall).
