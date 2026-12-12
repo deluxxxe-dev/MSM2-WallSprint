@@ -5044,10 +5044,15 @@ bool swingFrameFor(const float* h, const float* A, const float* v, const float* 
   const float d[3] = {A[0] - h[0], A[1] - h[1], A[2] - h[2]}; const float len = std::sqrt(ws::swing::dot(d, d)); if (!(len > 2.f && len < 250.f)) return false;
   const float vn = ws::swing::dot(v, n); const float vp[3] = {v[0] - vn * n[0], v[1] - vn * n[1], v[2] - vn * n[2]}; const bool fast = ws::swing::dot(vp, vp) > 4.f;
   const float* level = std::hypot(d[0], d[2]) > 1.f ? d : std::hypot(v[0], v[2]) > 1.f ? v : fw; return ws::swing::make(n, fast ? vp : fw, level, f); }
+// M21ji (log 20261212-091133 00:15:26-29.8, VERIFIED-RUNTIME): chained swings (2-4) took the hold's plane, which had been moved out to the hero at the end
+// of the swing before; every tick of them was held 1.2 m off that plane (cuts 22/22, 44/44) while the wall was 3 m further in. A swing or glide now
+// takes its plane from the game's ground height along -n when the game has one.
+void facePlaneNow(const float* h, float* n, float* p0) { for (int i = 0; i < 3; ++i) { n[i] = gfN0[i].load(); p0[i] = gfP0[i].load(); }
+  float gh = -1.f; if (gbAddr > 0x5F4 && msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4) && std::isfinite(gh) && gh >= 0.f && gh < 60.f) for (int i = 0; i < 3; ++i) p0[i] = h[i] - gh * n[i]; }
 bool swingPrepLocal(std::uintptr_t params) {
   auto& w = swingRun; if (!params || !ws::settings::faceSwing.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f) return false;
   float a[3], t[3], v[3], h[3], n[3], p0[3]; if (!msm2::readMemory(params + 0x2C, a, 12) || !msm2::readMemory(params + 0x38, t, 12) || !msm2::readMemory(params + 0x6C, v, 12) || !swingHero(h)) return false;
-  for (int i = 0; i < 3; ++i) { n[i] = gfN0[i].load(); p0[i] = gfP0[i].load(); }
+  facePlaneNow(h, n, p0);
   ws::swing::Frame f; if (!swingFrameFor(h, a, v, n, f)) return false;
   swingEnd("new_swing"); w.f = f; std::memcpy(w.n, n, 12); std::memcpy(w.p0, p0, 12); std::memcpy(w.aIn, a, 12); ws::swing::realPoint(f, h, a, w.aOut); ws::swing::realPoint(f, h, t, w.tOut);
   std::memcpy(w.from, h, 12); std::memcpy(w.hero, h, 12); w.haveM = w.sent = false; w.ticks = w.cuts = 0; w.logT = 0; w.ms = GetTickCount64(); w.visual.store(0); w.state.store(0); w.on.store(true, std::memory_order_release);
@@ -5064,8 +5069,10 @@ void swingBegin(std::uintptr_t st, std::uintptr_t params) {
     return; }
   swingEnd("new_swing"); const auto tr = gfTransform.load(std::memory_order_relaxed);
   if (!ws::settings::faceSwing.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f || !tr || !params) return;
-  float m[16], a[3], t[3], v[3], fw[3], h[3], A[3], T[3]; for (int i = 0; i < 3; ++i) { w.n[i] = gfN0[i].load(); w.p0[i] = gfP0[i].load(); }
-  if (!swingHero(h) || !msm2::readMemory(st + 0x160, m, sizeof m) || !msm2::readMemory(st + 0x1AC, a, 12) || !msm2::readMemory(st + 0x1C4, t, 12) || !msm2::readMemory(params + 0x6C, v, 12) || !msm2::readMemory(tr + 0x20, fw, 12)) return;
+  float m[16], a[3], t[3], v[3], fw[3], h[3], A[3], T[3];
+  if (!swingHero(h)) return;
+  facePlaneNow(h, w.n, w.p0);
+  if (!msm2::readMemory(st + 0x160, m, sizeof m) || !msm2::readMemory(st + 0x1AC, a, 12) || !msm2::readMemory(st + 0x1C4, t, 12) || !msm2::readMemory(params + 0x6C, v, 12) || !msm2::readMemory(tr + 0x20, fw, 12)) return;
   ws::swing::toWorld(m, a, A); ws::swing::toWorld(m, t, T); const float d[3] = {A[0] - h[0], A[1] - h[1], A[2] - h[2]}; const float len = std::sqrt(ws::swing::dot(d, d)); if (!(len > 2.f && len < 250.f)) return;
   const float vn = ws::swing::dot(v, w.n); const float vp[3] = {v[0] - vn * w.n[0], v[1] - vn * w.n[1], v[2] - vn * w.n[2]}; const bool fast = ws::swing::dot(vp, vp) > 4.f;
   const float* level = std::hypot(d[0], d[2]) > 1.f ? d : std::hypot(v[0], v[2]) > 1.f ? v : fw; if (!ws::swing::make(w.n, fast ? vp : fw, level, w.f)) return;
@@ -5198,7 +5205,7 @@ void wingTurn(std::uintptr_t st, bool toGame) { auto& w = wingRun; for (int k = 
 std::uintptr_t wiStartDetour(std::uintptr_t st, std::uintptr_t params) {
   const auto r = wiStartOrig(st, params); auto& w = wingRun; wingEnd("new_glide"); const auto tr = gfTransform.load(std::memory_order_relaxed); float v[3], fw[3], h[3];
   if (!ws::settings::faceWings.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f || !tr || !swingHero(h) || !msm2::readMemory(st + 0x530, v, 12) || !msm2::readMemory(tr + 0x20, fw, 12)) return r;
-  for (int i = 0; i < 3; ++i) { w.n[i] = gfN0[i].load(); w.p0[i] = gfP0[i].load(); }
+  facePlaneNow(h, w.n, w.p0);
   const float vn = ws::swing::dot(v, w.n); const float vp[3] = {v[0] - vn * w.n[0], v[1] - vn * w.n[1], v[2] - vn * w.n[2]}; const bool fast = ws::swing::dot(vp, vp) > 4.f;
   const float side[3] = {1.f, 0.f, 0.f}; const float* level = std::hypot(v[0], v[2]) > 1.f ? v : std::hypot(fw[0], fw[2]) > 0.3f ? fw : side; if (!ws::swing::make(w.n, fast ? vp : fw, level, w.f)) return r;
   std::memcpy(w.hero, h, 12); std::memcpy(w.from, h, 12); w.ticks = w.cuts = 0; w.logT = 0; w.state.store(st); w.on.store(true, std::memory_order_release);

@@ -1102,3 +1102,5 @@ assert 'gfL.reapproach.step(gfL.pinned && !gfL.faceAir && !sbBlendQpc.load() && 
 print('M21jg PASS')
 assert 'msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4) && std::isfinite(gh) && gh >= 0.f && gh < 60.f) D = gh; }' in code
 print('M21jh PASS')
+assert code.count('facePlaneNow(h, ') == 3 and 'void facePlaneNow(const float* h, float* n, float* p0)' in code
+print('M21ji PASS')
