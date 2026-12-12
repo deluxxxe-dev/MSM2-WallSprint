@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jw (`6b04b6d`), installed and tested, logs 20261213-043414 and -044444. Swing 2 sustained speed and moved 43.79 and 43.50 m. A separate downward chain reached steep contact and the landing loop. See the top of CODEX_RESULT and OPEN ITEMS for outstanding cases. Sections 9-10 below record the original handover.
+- Latest test: M21jx (`473b39a`), log 20261213-080458. Big wall chain and landing passed. A different downward route hit a mixed corner and cancelled. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
 
 ---
 
@@ -172,6 +172,10 @@ The big wall chain reached six swings. Five swing_takeover events preserved the 
 ### M21jw runtime follow-up (2026-12-13)
 
 The big wall second swing sustained speed after correcting a repeated frame rotation. In logs 20261213-043414 and -044444 it moved 43.79 and 43.50 m. To approach the steep side contact in -043414, do the upward chain from y=19, wait for idle around (-273,103,96), then try two downward chains. M21jx tests a side slide on that route.
+
+### M21jx runtime follow-up (2026-12-13)
+
+From (-270,99.66,85.98), n=(0.985,0,-0.174), face down and use the same chain input. In 20261213-080458 this led to the corner at (-288.6,75.1,143.1). Watch for M21jy corner_support and stable idle there. The side_slide route in -043414 went in the opposite z direction and remains open.
 
 ## 10. Open items (do not lose any)
 

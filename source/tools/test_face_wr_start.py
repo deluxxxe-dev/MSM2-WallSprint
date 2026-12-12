@@ -562,7 +562,7 @@ print('M21cq removed (M21eu) PASS')
 assert '  gfRepinArmMs.store(GetTickCount64());' in code
 assert 'if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; }' in code
 assert 'float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;' in code
-assert 'if (c >= 0.985f) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }' in code
+assert 'if (c >= 0.985f && !corner) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }' in code
 assert code.count('  repinStep();') == 1
 print('M21cr PASS')
 
@@ -785,7 +785,7 @@ assert 'WS_FACE_FALL event=contact_abort_repeat count=3 window_s=5 action=cancel
 print('M21fk PASS')
 assert 'WS_FACE_FALL event=down_face_push lb=0' in code and 'M21fl (run 20261210-215206' in code
 print('M21fl PASS')
-assert 'diag("majority", n, float(bestC));' in code and 'M21fm (run 20261210-220856' in code
+assert 'diag(corner ? "corner_support" : "majority", n, float(corner ? secondC : bestC));' in code and 'M21fm (run 20261210-220856' in code
 print('M21fm PASS')
 assert 'WS_FACE_EDGE_WRAP event=probe_target n=%.3f,%.3f,%.3f count=%d' in code and 'M21fn (run 20261210-223810' in code
 print('M21fn PASS')
@@ -1173,3 +1173,7 @@ assert 'contact==2 && !wgiLbDown.load() && !geTransfer.load() && !gePivot.on.loa
 assert 'probeFace(hit,nullptr) && gfL.probe.sideHit(up,hit,actual,desired)' in code
 assert 'gfL.probe.slide(mvA ? mvA : p,q,gfL.vg);' in code
 print('M21jx PASS')
+assert 'landing && !landMaj && bestC >= 5 && bestC <= 7 && !wgiLbDown.load()' in code
+assert 'const int support = cornerSupport(b,lc,up,hm);' in code
+assert 'if (c >= 0.985f && !corner)' in code and 'corner_support' in code
+print('M21jy PASS')

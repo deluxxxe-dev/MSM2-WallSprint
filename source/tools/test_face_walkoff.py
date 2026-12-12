@@ -78,6 +78,22 @@ int main(){
  assert(wall.sideHit(tilt,side,origin,hit));
  wall.begin(2,origin,tilt,origin);assert(wall.sidePush==0.f);
  puts("M21jx PASS: side contact, tangent travel, ordinary contact and reset");
+ // M21jy: the observed corner, order changes, bad geometry and missing evidence.
+ float b[30]={-288.613f,75.119f,143.097f},lc[3]={-287.767f,75.119f,142.948f};
+ float held[3]={0.984808f,0,-0.173648f},foot[3]={0.999998f,0,-0.002f};
+ auto put=[&](int k,const float* n){for(int j=0;j<3;++j)b[3+3*k+j]=n[j];};
+ for(int k=0;k<9;++k)put(k,side);
+ assert(cornerSupport(b,lc,held,side)==-1);
+ put(8,foot);assert(cornerSupport(b,lc,held,side)==-1);
+ put(6,foot);assert(cornerSupport(b,lc,held,side)==6);
+ put(0,foot);assert(cornerSupport(b,lc,held,side)==0);
+ assert(cornerSupport(b,lc,foot,side)==-1 && cornerSupport(b,lc,side,side)==-1);
+ float farAway[3]={-285,75.119f,142.948f},behind[3]={-289.46f,75.119f,142.948f};
+ assert(cornerSupport(b,farAway,held,side)==-1 && cornerSupport(b,behind,held,side)==-1);
+ assert(cornerSupport(b,bad,held,side)==-1);
+ for(auto n:{bad,zero,tilt,away}){put(1,n);assert(cornerSupport(b,lc,held,side)==-1);}
+ put(1,foot);put(2,foot);assert(cornerSupport(b,lc,held,side)==-1);
+ puts("M21jy PASS: stable corner candidate, sparse, split, remote and invalid samples");
  puts("PASS: M17 probe0.20s/0.10m budget preserves planar travel, +u contact rollback class and deep quiet-landing refusal");
  puts("PASS: M17 noisy0.1s windows detect within0.2s, steady6m/s/gaps refuse, continued world fall never repins");
  puts("PASS: M16 face fall ignores game displacement, carries pre-fall walking velocity, caps30m/s and contact probe retains original-plane rollback");

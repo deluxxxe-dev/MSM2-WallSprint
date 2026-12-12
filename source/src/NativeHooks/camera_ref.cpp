@@ -2035,6 +2035,30 @@ struct FaceWalkoff {
 // M16_FALL_END
 
 // M17_CONTACT_BEGIN: bounded release probe and last pre-step rollback point.
+// M21jy (log 20261213-080458 23:14:21.517-25.322 UTC, VERIFIED-RUNTIME):
+// landing expired at a corner. Later probes had 7 side hits at 0.15 m and
+// 2 nearly aligned hits at 0.85 m. HYPOTHESIS: only the latter support
+// the capsule. Require two distinct vertical planes and no stray normals.
+int cornerSupport(const float* b,const float* capsule,const float* up,const float* side){
+  auto dot=[](const float* a,const float* v){return a[0]*v[0]+a[1]*v[1]+a[2]*v[2];};
+  const float d[3]={capsule[0]-b[0],capsule[1]-b[1],capsule[2]-b[2]};
+  if(!(std::fabs(up[1])<0.1f && std::fabs(dot(up,up)-1.f)<0.01f &&
+       std::fabs(dot(up,side))<0.35f && dot(d,side)>=0.f && dot(d,side)<0.35f &&
+       dot(d,d)<1.44f))return -1;
+  int support=-1,count=0;
+  for(int k=0;k<9;++k){
+    const float* m=b+3+3*k;
+    if(!(std::fabs(dot(m,m)-1.f)<0.001f && std::fabs(m[1])<0.05f))return -1;
+    if(dot(m,side)>=0.996f)continue;
+    const float c=dot(up,m),sd=dot(d,m);
+    if(!(c>0.95f && c<0.999f && std::fabs(dot(side,m))<0.1f &&
+         sd>=0.60f && sd<=1.10f))return -1;
+    if(support<0)support=k;
+    if(!(dot(b+3+3*support,m)>=0.9995f))return -1;
+    ++count;
+  }
+  return count>=2 && count<=4 ? support : -1;
+}
 struct FaceContactProbe {
   // M21jx (log 20261213-043414 19:42:45.272-50.612 UTC, VERIFIED-RUNTIME):
   // after a long fall, three contacts against n=(0,0,-1) with up=(.986,0,-.166)
@@ -3450,7 +3474,7 @@ void repinStep() {
   // and 3x 0.71,0,0.71, so every frame was `near_skip mixed_normals` and no re-pin ran. In walk mode the largest group of
   // matching normals (>= 4 of 9, strictly larger than any other group) is now used; the distance/angle/stable checks
   // below still apply. Landing re-pins still need all 9 to match.
-  static float nMaj[3]; bool allSame = true;
+  static float nMaj[3]; bool allSame = true, corner = false;
   for (int k = 1; k < 9; ++k) { const float* m = b + 3 + 3 * k; if (!(n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0.996f)) { allSame = false; break; } }
   if (!allSame) {
     int best = -1, bestC = 0, secondC = 0;
@@ -3464,7 +3488,16 @@ void repinStep() {
     // now takes a group of >= 5 of 9 that is shallow (c >= 0.6428, others wait), and from a face leaning down (up.y < -0.2) the
     // normal has to stay only 60 ms instead of 150 ms.
     const float* hm = b + 3 + 3 * (best < 0 ? 0 : best); const bool landMaj = landing && best >= 0 && bestC >= 5 && hm[0] * gfN0[0].load() + hm[1] * gfN0[1].load() + hm[2] * gfN0[2].load() >= 0.6428f;
-    if ((landing && !landMaj) || best < 0 || bestC < 4 || bestC <= secondC) { const float* m = b + 3 + 3 * (best < 0 ? 1 : best); diag("mixed_normals", m, float(bestC)); stableSince = 0; return; }
+    // M21jy: use the same 150 ms stability and near-plane checks as other landings.
+    if (landing && !landMaj && bestC >= 5 && bestC <= 7 && !wgiLbDown.load() &&
+        !gePivot.on.load() && !geTransfer.load() && !sbBlendQpc.load()) {
+      float lc[3], up[3]={gfN0[0].load(),gfN0[1].load(),gfN0[2].load()};
+      if (msm2::readMemory(gbAddr - 0x5F4 + 0x190, lc, sizeof lc)) {
+        const int support = cornerSupport(b,lc,up,hm);
+        if (support >= 0) { best = support; corner = true; }
+      }
+    }
+    if ((landing && !landMaj && !corner) || best < 0 || bestC < 4 || bestC <= secondC) { const float* m = b + 3 + 3 * (best < 0 ? 1 : best); diag("mixed_normals", m, float(bestC)); stableSince = 0; return; }
     for (int i = 0; i < 3; ++i) { nMaj[i] = b[3 + 3 * best + i]; }
     // M21fv (diagnostic): at the post chamfer corner the majority picked n=0.672,-0.018,0.740 (a face facing back along
     // the walk) before the pivot onto the chamfer -0.741,0,0.672. Log every normal group, its count, its dot with the
@@ -3479,9 +3512,9 @@ void repinStep() {
           const float sd = (lc[0] - b[0]) * m[0] + (lc[1] - b[1]) * m[1] + (lc[2] - b[2]) * m[2];
           at += std::snprintf(buf + at, sizeof buf - at, "%s%.3f,%.3f,%.3f:%d:wd=%.2f:sd=%.2f", at ? ";" : "", m[0], m[1], m[2], c, wd, sd); }
         msm2::writeLog("WS_FACE_REPIN event=groups best=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f capsule=%.3f,%.3f,%.3f groups=%s",
-          nMaj[0], nMaj[1], nMaj[2], b[0], b[1], b[2], lc[0], lc[1], lc[2], buf); } }
+          hm[0], hm[1], hm[2], b[0], b[1], b[2], lc[0], lc[1], lc[2], buf); } }
     n = nMaj;
-    diag("majority", n, float(bestC)); }
+    diag(corner ? "corner_support" : "majority", n, float(corner ? secondC : bestC)); }
   // M21cz (log 20261209-100555 01:42:48.61): after a 123 m face fall the landing re-pin took a probe hit 33 m from the hero
   // (standoff 33.05), the transfer found no wall and WS was cancelled. The probe hit must be near the capsule's
   // low centre (X+0x190). M21cz-r1 (log 20261209-105517 01:57:33.77): the walk re-pin at the chamfer -> face step read
@@ -3500,7 +3533,7 @@ void repinStep() {
     if (ms - pubMs >= 500 && std::fabs(n[1]) < 0.2f && std::fabs(gfN0[1].load()) < 0.2f && probeFace(pn, nullptr) && pn[0] * n[0] + pn[1] * n[1] + pn[2] * n[2] > 0.9995f &&
         htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) { pubMs = ms;
       for (int i = 0; i < 3; ++i) { geRefN[i].store(pn[i]); geRefP[i].store(hp[i]); } geRefProbe.store(true); geRefSeq.fetch_add(1); } }
-  if (c >= 0.985f) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }
+  if (c >= 0.985f && !corner) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }
   // M21ct (log 20261209-074422 22:46:41.99): a 45 deg building chamfer next to a face read c just below cos 45 and the
   // landing kept the old gravity on the face (10 fall/landing swaps, slow slide). Shallow now means <= 50 deg.
   // M21fo (run 20261210-230108 14:07:07-16, VERIFIED-RUNTIME): on the cornice slope (n 0,-0.351,0.936) an LB+W walk slid
