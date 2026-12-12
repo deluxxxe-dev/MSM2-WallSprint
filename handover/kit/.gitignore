@@ -1,0 +1,7 @@
+# run files written by the kit scripts
+update.log
+keys.lock
+fg.log
+walk.out
+*.out
+__pycache__/

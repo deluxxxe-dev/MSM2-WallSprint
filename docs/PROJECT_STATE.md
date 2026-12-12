@@ -22,7 +22,7 @@ D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merg
 
 E. Later features, movement first:
 - Parkour on faces: the climb over an obstacle works on a wall (M21ik-M21io); other parkour moves not checked.
-- Web swing on a face: starts, stays off the wall (M21jg) and chains while Shift is held (M21jh-M21jj); runtime-checked. Open: chained swings are short (0.6-3 m) and end through the game's release check (M21jk log pending); anchors are made up (25 m out), not real geometry.
+- Web swing on a face: starts, stays off the wall (M21jg) and chains while Shift is held (M21jh-M21jj); runtime-checked. Open: a swing started with no speed (after a swing jump) dangles and reels in for up to 4 s and moves 0.6-3.6 m; swings end through the game's release check (0x133BCA0 cannot be hooked with MinHook, mh=8); anchors are made up (25 m out), not real geometry.
 - Web wings on a face: glide works and lands on the wall (M21jb, two runs). Fall/land pose flapping after a landing still open.
 - Then combat, settings menu, distribution.
 
