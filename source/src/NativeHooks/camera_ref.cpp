@@ -5736,12 +5736,46 @@ std::uintptr_t sjDetour1(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, s
 // swing's own release check 0x13323E0 (table slot at 0x5467650); at 0x13325B4 it forces a release when bit 31 of TM+0x7C0 is set, the same bit that kept the
 // start check shut (M21is). For a swing the mod runs on a face the bit is cleared for this one call and put back after it.
 SjFn srOrig{}; std::atomic<unsigned> srLogs{0}, srRelLogs{0};
+// M21kk diagnostic (owner 2026-12-14: on a face the swing never lets go by itself, the hero faces oddly and looks slower than on the ground).
+// VERIFIED-STATIC: the path check 0x133BCA0 takes the hero's angle below the anchor, -57.2958 * atan2(dy, horizontal) with H = +0x404 and the
+// anchor = rows +0x490 applied to +0x504; it compares that with a threshold lerped from [+0x3B8]+0x10/+0x14 by the rope length between
+// [+0x3B8]+0x8/+0xC, needs +0x59C > 0 and mode +0x698 != 0 (mode 0 uses a prediction instead). Log only, for every swing (ground or face).
+struct SwDiag { bool ok{}, mine{}; std::uintptr_t st{}; unsigned mode{}; std::uint8_t b674{}, b675{}; float f468{}, ang{}, thr{}, rope{}, speed{}, vy{}, hOff{}, pa{}, upRope{}, fwdVel{}, up[3]{}, fwd[3]{}, vr[3]{}, n1{}, tune[8]{}; };
+std::atomic<unsigned> swDiagLogs{0}; std::uintptr_t swDiagSt = 0; double swDiagT = 0;
+bool swDiagRead(std::uintptr_t st, SwDiag& d) {
+  const double now = qpcSec(qpcNow()); const bool fresh = st != swDiagSt; if ((!fresh && now - swDiagT < 0.1) || swDiagLogs.load() >= 700) return false;
+  float m[16], l[3], a[3], H[3], v[3]; std::uintptr_t tp = 0;
+  if (!msm2::readMemory(st + 0x490, m, sizeof m) || !msm2::readMemory(st + 0x504, l, 12) || !msm2::readMemory(st + 0x4F8, a, 12) || !msm2::readMemory(st + 0x404, H, 12) || !msm2::readMemory(st + 0x598, v, 12) || !msm2::readMemory(st + 0x3B8, &tp, 8) || !tp || !msm2::readMemory(tp + 0x8, d.tune, sizeof d.tune)) return false;
+  msm2::readMemory(st + 0x698, &d.mode, 4); msm2::readMemory(st + 0x674, &d.b674, 1); msm2::readMemory(st + 0x675, &d.b675, 1); msm2::readMemory(st + 0x468, &d.f468, 4);
+  swDiagSt = st; swDiagT = now; d.st = st; d.mine = swingMine(st);
+  float P[3], A[3]; ws::swing::toWorld(m, l, P); ws::swing::toWorld(m, a, A); const float dd[3] = {H[0] - P[0], H[1] - P[1], H[2] - P[2]};
+  d.rope = std::sqrt(ws::swing::dot(dd, dd)); d.ang = -57.2958f * std::atan2(dd[1], std::hypot(dd[0], dd[2])); d.pa = std::hypot(P[0] - A[0], P[1] - A[1], P[2] - A[2]);
+  const float span = d.tune[1] - d.tune[0]; const float t = std::fabs(span) > 1e-4f ? std::fmin(1.f, std::fmax(0.f, (d.rope - d.tune[0]) / span)) : (d.rope >= d.tune[1] ? 1.f : 0.f); d.thr = d.tune[2] + (d.tune[3] - d.tune[2]) * t;
+  d.speed = std::sqrt(ws::swing::dot(v, v)); d.vy = v[1];
+  const auto tr = gfTransform.load(std::memory_order_relaxed); float pos[3]{};
+  if (!tr || !msm2::readMemory(tr + 0x10, d.up, 12) || !msm2::readMemory(tr + 0x20, d.fwd, 12) || !msm2::readMemory(tr + 0x30, pos, 12)) return false;
+  d.hOff = std::hypot(H[0] - pos[0], H[1] - pos[1], H[2] - pos[2]);
+  float Pr[3], r[3]; if (d.mine) { ws::swing::realPoint(swingRun.f, swingRun.hero, P, Pr); ws::swing::real(swingRun.f, v, d.vr); } else { std::memcpy(Pr, P, 12); std::memcpy(d.vr, v, 12); }
+  for (int i = 0; i < 3; ++i) { r[i] = Pr[i] - pos[i]; }
+  float vu[3] = {d.vr[0], d.vr[1], d.vr[2]};
+  d.upRope = ws::swing::unit(r) ? ws::swing::dot(d.up, r) : 9.f; d.fwdVel = ws::swing::unit(vu) ? ws::swing::dot(d.fwd, vu) : 9.f;
+  d.n1 = d.mine ? ws::swing::dot(d.up, swingRun.n) : d.up[1];
+  if (fresh) { swDiagLogs.fetch_add(1); msm2::writeLog("WS_SWING_DIAG event=tuning st=0x%llx mine=%u rope=%.3f,%.3f ang=%.3f,%.3f speed=%.3f a1c=%.3f ang_alt=%.3f,%.3f", (unsigned long long)st, unsigned(d.mine), d.tune[0], d.tune[1], d.tune[2], d.tune[3], d.tune[4], d.tune[5], d.tune[6], d.tune[7]); }
+  d.ok = true; return true; }
+void swDiagLog(const SwDiag& d, std::uintptr_t ret) {
+  if (!d.ok) { return; }
+  swDiagLogs.fetch_add(1);
+  msm2::writeLog("WS_SWING_DIAG event=tick st=0x%llx mine=%u ret=%llu mode=%u b674=%u b675=%u f468=%.2f ang=%.1f thr=%.1f rope=%.2f speed=%.2f vy=%.2f h_off=%.2f pa=%.2f up_rope=%.2f fwd_vel=%.2f up_n=%.2f up=%.2f,%.2f,%.2f fwd=%.2f,%.2f,%.2f v_real=%.2f,%.2f,%.2f",
+    (unsigned long long)d.st, unsigned(d.mine), (unsigned long long)(ret & 0xFF), d.mode, unsigned(d.b674), unsigned(d.b675), d.f468, d.ang, d.thr, d.rope, d.speed, d.vy, d.hOff, d.pa, d.upRope, d.fwdVel, d.n1,
+    d.up[0], d.up[1], d.up[2], d.fwd[0], d.fwd[1], d.fwd[2], d.vr[0], d.vr[1], d.vr[2]); }
 std::uintptr_t srDetour(std::uintptr_t st, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t i) {
   std::uintptr_t tm = 0; std::uint32_t gate = 0; bool opened = false;
   if (swingMine(st) && msm2::readMemory(st + 0x110, &tm, 8) && tm && msm2::readMemory(tm + 0x7C0, &gate, 4) && (gate & 0x80000000u)) { const std::uint32_t gg = gate & 0x7FFFFFFFu; opened = swingPut(tm + 0x7C0, &gg, 4); }
   // M21jl: which flag released a face swing. VERIFIED-STATIC: [+0x4F4] < 0.1 is one flag; when it is >= 0.1 at the release the path check (0x133BCA0) was it.
   const bool mine = swingMine(st); float f4a = -1.f, mt = -1.f; if (mine) { msm2::readMemory(st + 0x4F4, &f4a, 4); msm2::readMemory(st + 0x544, &mt, 4); } swRelSeen = false;
+  SwDiag dg; swDiagRead(st, dg);
   const auto r = srOrig(st, b, c, d, e, f, g, i);
+  swDiagLog(dg, r);
   if (mine && swRelSeen && srRelLogs.fetch_add(1) < 60) { float f4b = -1.f; std::uint8_t b7 = 0xFF; msm2::readMemory(st + 0x4F4, &f4b, 4); msm2::readMemory(st + 0x719, &b7, 1);
     msm2::writeLog("WS_FACE_SWING event=release_flags ticks=%u f4f4_before=%.3f f4f4_after=%.3f b719=%u min_time=%.3f dist=%.2f", swingRun.ticks, f4a, f4b, unsigned(b7), mt, swingDist()); }
   swRelSeen = false;
