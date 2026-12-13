@@ -5162,6 +5162,7 @@ void followInstall(std::uintptr_t image, std::size_t imageSize) {
 // world's up: before a tick the object's matrix, the hero, the camera and the stick are turned into that frame about the hero's place, and what the tick gives out
 // (displacement 0x13369B0, facing 0x13364B0, velocity and rope direction sent to the animation) is turned back. On release the velocity is real again.
 struct SwingRun {
+  ws::swing::JumpRetry jumpRetry;
   float turned[16]{};
   bool haveTurned{};
   unsigned reused{};
@@ -5215,6 +5216,18 @@ bool swingPrepLocal(std::uintptr_t params, float* entryVelocity, bool& fromJump)
              !gfWalkoffActive.load() && !gfL.stopHop && !gfL.zipUsedAir) {
     // M21kb: ordinary face jumps have a separate planar velocity.
     fromJump = ws::swing::jumpVelocity(gfL.faceAirT, gfL.airVel, gfL.vg, gfL.dash, v);
+  }
+  // M21kf (20261213-100206 01:04:34.702-.718 UTC, VERIFIED-RUNTIME):
+  // three 0-1 tick exits at the same position lost the 10.85 m/s jump.
+  const double entryTime = qpcSec(qpcNow());
+  if (state == 0xB454950 && !gfWalkoffActive.load() && !w.on.load()) {
+    fromJump = w.jumpRetry.take(entryTime, w.ticks, h, n, v);
+    if (fromJump && swingLogs.fetch_add(1) < 300)
+      msm2::writeLog("WS_FACE_SWING event=jump_retry ticks=%u age_ms=%.2f", w.ticks,
+                     (entryTime - w.jumpRetry.start)*1000.);
+  } else {
+    w.jumpRetry.ready = false;
+    if (fromJump) w.jumpRetry.begin(entryTime,h,n,v);
   }
   std::memcpy(entryVelocity, v, sizeof v);
   ws::swing::Frame f; if (!swingFrameFor(h, a, v, n, f)) return false;

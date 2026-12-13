@@ -1,3 +1,10 @@
+## 2026-12-13 M21kf: preserve a jump across immediate swing retries
+
+- M21ke (`37be304`, VERIFIED-RUNTIME). Update passed, DLL age 3.5 s. Manual 5 reached the big wall in 34 s. Log 20261213-101401. All three glides and four swings had zero WS_FACE_FALL_UNDO lines. At 01:16:42.855 UTC upward entry 10.26 m/s, moved 10.04 m in 59 ticks. Downward from y=51.19 and 70.70 at 01:17:25.172 and 01:18:52.165: entry 10.06 and 10.10, moved 7.02 and 7.36 m vs 2.90 and 3.77 in -094728, y velocities at Land -10.46 and -10.94 vs -0.18 and -0.20. Continued walking on the wall after all three.
+- Downward Shift held through 01:20:16.346 and 01:21:08.512: two separate 5.79 s swings, each released only on key up. Both swung back at about 14.5 m forward, finished about 2.9 m forward, then made contact after 0.667 and 0.656 s. Compare to a matched ground input and investigate early release on the upward route.
+- At 01:22:27.117, downward with an explicit 260 ms Shift break: first swing 10.36 m/s, 13.84 m displacement. SwingJump 28.340, second entry 28.628 (+0.288 s) with 8.38917 m/s. Second displacement 25.65 m, last sample 24.18 forward, 0.00 lateral. No game_fall_ended. Contact t=1.176, same_surface after 156 ms, stable idle at (-212.51,1.91,107.92).
+- M21kf (HYPOTHESIS): log -100206 showed Swing restarting with zero velocity at the same point 2, 15 and 16 ms after entry from Jump. Reuse only an ordinary jump's original velocity on zero-request retries within 50 ms, after at most one swing tick and under 1 cm movement on the same face. The deadline never extends. Check jump_retry and restart_speed on repeated starts.
+
 ## 2026-12-13 M21ke: preserve downward movement during native flight
 
 - M21kd (`ff69aa1`, VERIFIED-RUNTIME). Update passed, installed DLL age 2.2 s. Save 1 automatic still at 79%, timestamp 09:48. Manual 5 to big wall in 35 s. Log 20261213-100206. At 01:04:34.702 UTC first swing entry carried 10.84993 m/s, but three exits after 1, 0 and 1 ticks within 16 ms lost the speed. All three at the same position and still in Swing. First sustained swing 199 ticks, 25.41 m from zero. Check same-state retries.

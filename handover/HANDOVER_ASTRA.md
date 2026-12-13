@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21kd (`ff69aa1`), log 20261213-100206. Two clean lateral handoffs but three early Swing retries. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
+- Latest test: M21ke (`37be304`), log 20261213-101401. Downward wings and deliberate swing re-grip passed. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
 
 ---
 
@@ -199,6 +199,10 @@ Close long glides with a second F after about two seconds. A glide from a swing 
 ### M21kd runtime follow-up (2026-12-13)
 
 Check downward travel in wings and swing with M21ke. Count WS_FACE_FALL_UNDO during each move. The log is capped at 100. Retest first swing speed if several 0-1 tick exits occur.
+
+### M21ke runtime follow-up (2026-12-13)
+
+For the downward swing chain, start near y=71 and aim down the wall. Hold Shift and W for 900 ms, tap Space for 150 ms, wait 1450 ms, release Shift for 260 ms, re-hold Shift for 1600 ms and release both keys. Check restart_speed, swing_takeover, contact and same_surface. Compare the held Shift case separately.
 
 ## 10. Open items (do not lose any)
 

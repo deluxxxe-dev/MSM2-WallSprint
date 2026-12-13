@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21ke; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21kf; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,7 +22,8 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
-- M21ke: compare FALL_UNDO counts and actual descent in wings and swing. Check landing and walking.
+- M21kf: test jump_retry for the same-position 0-1 tick Swing restarts in -100206.
+- M21ke verified in -101401. Zero FALL_UNDO in three glides and four swings. Downward glides reached Land still moving at 10.46 and 10.94 m/s along world -y. Both continued on the wall. A 260 ms Shift break gave a second downward swing at 8.38917 m/s, then contact and idle. With Shift held, two downward swings reversed after 14.5 m. Compare to ground and investigate differences between upward and downward auto-release.
 - M21kd verified near-zero lateral speed at two releases in -100206. Second sustained swing 41.95 m forward, -0.31 sideways. First entry speed lost across three 0-1 tick Swing retries at the same point. Check that separately. Final release hit no_ground_cancel after 3.01 s, plane_d=-55.8.
 - M21kc verified ordinary jump entry to wings in -094728, 10.1 m/s in both directions. Downward glides stalled in world y despite continued downward steps. SwingJump to glide lost speed at 00:52:53.365 UTC (0.5 m/s). Check this case while preserving existing fast entries. Close wings with F on extended flights. The glide past the top edge flew over 1 km before test shutdown.
 - M21kb verified first swing speeds 10.46, 6.74 and 10.46 m/s in -093132. Retest lateral travel (11.16 m sideways vs 5.32 forward at 00:35:44 UTC), little progress toward the next wall despite high speed at 00:34:54 and contact_abort during takeover at 00:35:41.646. A separate late Fall restart in -091617 at t=1.088 also started at zero.

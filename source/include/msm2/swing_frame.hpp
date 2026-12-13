@@ -42,6 +42,26 @@ inline bool jumpVelocity(float elapsed, const float* planar, const float* gravit
   for (int i=0; i<3; ++i) flight[i]=planar[i]+gravity[i];
   return takeFlightVelocity(flight,out);
 }
+// M21kf: a swing can reinitialize before the first actual displacement.
+// Keep one short deadline from the initial jump, never extend it on retry.
+struct JumpRetry {
+  double start{};
+  float origin[3]{}, normal[3]{}, velocity[3]{};
+  bool ready{};
+  void begin(double now, const float* h, const float* n, const float* v) {
+    start = now;
+    std::memcpy(origin,h,sizeof origin);
+    std::memcpy(normal,n,sizeof normal);
+    std::memcpy(velocity,v,sizeof velocity);
+    ready = true;
+  }
+  bool take(double now, unsigned ticks, const float* h, const float* n, float* v) {
+    const float moved = std::hypot(h[0]-origin[0],h[1]-origin[1],h[2]-origin[2]);
+    ready = ready && ticks <= 1 && now >= start && now - start < 0.05 &&
+            moved < 0.01f && dot(normal,n) > 0.999f && takeFlightVelocity(velocity,v);
+    return ready;
+  }
+};
 // M21kc: only replace a slow glide initializer with a moving face jump.
 inline bool canSeedGlide(const float* first, const float* second, const float* jump,
                          const float* normal) {
