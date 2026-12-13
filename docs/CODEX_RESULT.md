@@ -1,3 +1,10 @@
+## 2026-12-14 M21ki-r10 runtime: two routes, both fly past the edge and land on the next building
+
+- M21ki-r10 (`3e44d86`, VERIFIED-RUNTIME). Update passed, DLL age 23 s, manual 5 checked on screen both times.
+- Log 20261214-065245 (keys held 4.5 s): contact t=4.515 (original_plane_d -111.2), `refly side_only` 0.26 s later, `far_continue` t=5.50, contact t=7.853 (plane_d -220.8), face transfer to n=(1,0,0), hero at (-524.80,121.18,212.95).
+- Log 20261214-065554 (keys held 6 s): contact t=5.564 (original_plane_d -132.7), `refly side_only` 0.27 s later, `far_continue` t=5.50, contact t=7.838 (plane_d -220.4), face transfer to n=(1,0,0), hero at (-524.80,105.55,214.24).
+- No hang, no B-like cancel in either. Together with -060657 and -063925: four of four runs past this edge since r7/r9. Still not checked: the 6 s face jump handover (M21kj) and the inside corner of -181737/-041855 (not reproduced in six runs today).
+
 ## 2026-12-14 M21ki-r9 runtime and M21ki-r10: no-input drift does not disarm the refly
 
 - M21ki-r9 (`30d0bee`, VERIFIED-RUNTIME, log 20261214-063925, keys held 4.5 s). Contact at t=4.382 (21:41:50.800 UTC, original_plane_d -110.4, same place as -062709). `refly_wait`: pinned=1, face_air=0, walkoff=0, stop_hop=0, side_only=1 from 0.109 s, timer 0.214 s at 0.229 s, but the hero had already moved 0.35 m at 0.109 s and 1.02 m at 0.229 s with no input. Refly `side_only` at 51.067 (count 1), three side slides, flight on: `far_continue` t=5.50, contact t=7.847 (plane_d -220.5) on the next building, face transfer to n=(1,0,0), Idle 0xB4595E0 at (-524.80,119.38,214.36). No hang.
