@@ -1,3 +1,8 @@
+## 2026-12-14 M21ki-r2: arm the refly on every face-fall contact
+
+- M21ki-r1 (`7545bad`, VERIFIED-RUNTIME, logs 20261213-183119 and 20261214-041855). Update passed, DLL age 23 s. Run 1 landed cleanly on the next wall (idle after 1.1 s, no refly). Run 2 (19:21:38.561-47.298 UTC) hit the same inside corner as -181737: probes 6 of 9 on (0,0,-1) (side majority), game ground 0-0.2 m, `steep_lb_not_held`, hang cancel after 6.7 s. No refly: swing 2 ended in SwingJump and the face fall began 0.42 s later through the ordinary walk-off detector, which leaves `flight=0`, so `FlightRefly` was never armed. In the M21kh run the fall began at the swing end (flight=1).
+- M21ki-r2 (HYPOTHESIS): every face-fall contact landing (not contact_abort) arms the refly; all other conditions are unchanged.
+
 ## 2026-12-13 M21ki-r1: a contact that only touches a side also flies on
 
 - M21ki (`d801055`, VERIFIED-RUNTIME, logs 20261213-181425 and -181737). Update passed, DLL age 22 s, manual 5 checked on screen both times. The long flight did not recur: both releases after swing 2 went toward the wall (v_u -0.36 and -0.39). Run 1 landed on the next wall at t=2.66 (transfer to n=(0.996,0,-0.087), idle after 1.1 s, two state changes). Run 2 touched an inside corner at t=1.60 (09:20:04.939 UTC): probe groups (0,0,-1) x4-8 (69 deg off, capsule 0.36 m) and (1,0,0) x1-5 (21 deg off, 0.93 m), game ground 0-0.23 m with flag 1/2. No `refly` (ground never reached 0.6 m); `cornerSupport` refused (wall 21 deg is outside its 5-18 deg and the side distance 0.36 >= 0.35). 6 s of fall refusals and settles, then `hang_cancel_like_b` at 10.826.

@@ -2050,6 +2050,10 @@ struct FaceWalkoff {
 // but the probes mostly held the side n=(0,0,-1) (69 deg off) and the wall
 // 21 deg off was 0.58 m away; the hero hung 6 s and was cancelled. A probe
 // majority more than 45 deg off the face (`side`) also counts as no support.
+// M21ki-r2 (log 20261214-041855 19:21:38.561-47.298 UTC, VERIFIED-RUNTIME):
+// the same corner again; the face fall began 0.42 s after the swing through
+// the ordinary walk-off detector (flight=0), so the refly was never armed.
+// Every face-fall contact landing arms it now.
 struct FlightRefly {
   double landT{-1e9}, farSince{-1}, firstT{-1e9};
   float landP[3]{};
@@ -3474,7 +3478,7 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   // M21ce (log 20261209 16:44:59.878, VERIFIED-RUNTIME): this walk-off contact landing did not set the face landing time, so the
   // M21ba/M21cd settle window never opened on the parapet (game ground 0.23-0.37 m in, flag 2, 1.9 s landing/fall loop).
   gfFaceLandingTime.store(qpcSec(now));
-  if(contact!=1&&gfL.walkoff.flight)gfL.refly.landed(qpcSec(now),out);   // M21ki
+  if(contact!=1)gfL.refly.landed(qpcSec(now),out);   // M21ki; M21ki-r2: every face fall, not only flights
   ffLandMs.store(GetTickCount64());
   gfRepinArmMs.store(GetTickCount64());
   msm2::writeLog("WS_FACE_FALL event=land reason=%s t=%.3f v_u=0 v_plane=0 plane_d=0 original_plane_d=%.4f game_push_u=%.4f probe_used_m=%.4f",contact==1 ? "contact_abort":"contact",qpcSec(now)-gfL.probe.start,distance,along,gfL.probe.used);
