@@ -1,3 +1,8 @@
+## 2026-12-14 M21ki-r4: a refly falls at once
+
+- M21ki-r3 (`d13b33d`, VERIFIED-RUNTIME, log 20261214-045540). Update passed, DLL age 22 s. The swing release is back at the swing end: 19:58:00.599 and 04.004 UTC, flight with v_u 7.85 and 17.77, swing 2 47.20 m. The M21kh long flight recurred: `no_ground_continue` at t=3.01, contact at t=5.413 near (-310.8,104.8,143.3). `refly side_only` fired 0.28 s later and again at 10.180 (count 2), each ending in another contact 0.21-0.31 s later about 1 m further (x -310.8 -> -313.6). During each refly v_u stayed 0 and plane_d -0.150 until `probe_clean` at 0.206 s, then the first push back landed. After the count limit, ordinary walk-offs crept on to x -319.8 and `slow_hang`/`hang_cancel_like_b` came at 18.429 (9 s after the first contact). No `side_slide` in the run.
+- M21ki-r4 (HYPOTHESIS): a refly starts with the release probe already clean (no 0.1 m bounded test), so the face fall moves at once and a push from the side wall can reach the M21jx side slide. Retest the same chain: after `refly`, look for `side_slide` or a real landing instead of repeated contacts.
+
 ## 2026-12-14 M21ki-r3: fix the native-move chain broken by M21ki
 
 - M21ki-r2 (`4b0ba56`, VERIFIED-RUNTIME, logs 20261214-043118, -043410, -043706, -044013 and -044312). Three normal wall landings and two landings on a standable ledge near the corner (probe majority (1,0,0), idle after 1.1 s): no refly in any of them. At 19:45:39.019 the inside corner recurred and `refly reason=side_only` fired 0.28 s after the contact, but the face fall never started (still pinned, Fall/Land swaps, hang cancel at 44.173).

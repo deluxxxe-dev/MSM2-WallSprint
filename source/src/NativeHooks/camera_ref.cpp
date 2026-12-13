@@ -3920,7 +3920,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // M21ki: a face-fall contact landing with no support flies on.
   // M21ki-r3: decided before the native-move chain below; inside it the
   // `else if` branches (swing release, refly) became unreachable.
-  bool reflyNow=false;
+  bool reflyNow=false,reflyStarted=false;
   if(!nmLand&&!nmRelease&&nmKind==0){ std::uint8_t rf=0xFF; float rh=-1.f; const float* rp=mvA ? mvA : p;
     if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&rf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&rh,4);}
     const std::uint64_t sideMs=GetTickCount64(),sideAt=gfProbeSideMs.load(),standAt=gfProbeStandMs.load();
@@ -3944,9 +3944,15 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   else if(nmRelease&&walkoffEvent==0&&!gfL.walkoff.active){const float sp=std::hypot(nativeMove.vel[0],nativeMove.vel[1],nativeMove.vel[2]),k=sp>30.f ? 30.f/sp : 1.f;
     gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=std::isfinite(sp) ? nativeMove.vel[i]*k : 0.f;walkoffEvent=1;}
   else if(reflyNow&&!gfL.walkoff.active){
-    gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=0.f;walkoffEvent=1;}
+    gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=0.f;walkoffEvent=1;reflyStarted=true;}
   if(walkoffEvent==1){
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
+    // M21ki-r4 (log 20261214-045540 19:58:09.700-10.486 UTC, VERIFIED-RUNTIME): after
+    // each refly the 0.1 m release probe held the hero (v_u 0, plane_d -0.150) and the
+    // first push back 0.21-0.31 s later was another landing, 1 m further each time.
+    // A refly already knows there is no support: the fall starts at once, and a push
+    // from the side goes to the M21jx side slide.
+    if(reflyStarted)gfL.probe.clean=true;
     // M21gg (run 20261211-084008 23:45:07.359-08.373, VERIFIED-RUNTIME): on the cornice underside the first LB release
     // (carry) did not leave the plane by 0.08 m; 0.42 s later a second release re-armed the wrap from the hero's new point,
     // 2 m past the real edge (pivot k z 122.30, front face z 119.27): no wall (h 3.425), cancel like B, street fall. A
