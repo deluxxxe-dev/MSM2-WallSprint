@@ -888,7 +888,7 @@ assert 'event=restore_ground dist=%.3f try=%u' in code and 'dn>0.99f&&dist>0.2f&
 print('M21gu PASS')
 assert 'geRefProbe.store(true); geRefSeq.fetch_add(1);' in code and 'geRefProbe.load() ? 0.99996f : 0.99966f' in code and 'reason=wall_under_feet' in code
 print('M21gv PASS')
-assert 'event=no_ground_cancel' in code and 'gfL.walkoff.elapsed>3.f&&ts-groundT>1.0' in code
+assert 'event=no_ground_continue' in code and 'gfL.walkoff.elapsed>3.f&&ts-groundT>1.0' in code   # M21kj: log only
 print('M21gx PASS')
 assert 'gbAddr - 0x5F4 + 0x6A0; float v[3];' in code and 'camGroundPoint(Bn,1.f-sm);' in code
 print('M21gy PASS')
@@ -896,7 +896,7 @@ assert 'event=plane_to_ground' in code and 'std::fabs(di) > 0.05f && std::fabs(d
 print('M21gz PASS')
 assert 'reason=lb_auto_traversal max_ms=400' in code and 'return ms - since.load() < 400; }' in code
 print('M21ha PASS')
-assert 'surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f)' in code and 'if(up[1]< -0.2f&&surfacePush>0.02f&&!graze)' in code and 'graze=gfl==2&&std::isfinite(gh)&&gh>1.5f;' in code and 'event=far_cancel' in code
+assert 'surfacePush=along-(worldDy<0.f?worldDy*up[1]:0.f)' in code and 'if(up[1]< -0.2f&&surfacePush>0.02f&&!graze)' in code and 'graze=gfl==2&&std::isfinite(gh)&&gh>1.5f;' in code and 'event=far_continue' in code
 print('M21hb PASS')
 assert 'event=repin_glide' in code and 'ggCamQpc.store(ggQpc.load())' in code and 'camGroundPoint(hp, 1.f - x * x * (3.f - 2.f * x), cq); return; }' in code
 print('M21hc PASS')
@@ -1268,9 +1268,14 @@ assert 'fromFlight = ws::swing::takeFlightVelocity(gfL.vg, v);' in code
 assert 'fromJump = retry && w.jumpRetry.fromJump;' in code
 assert 'const bool eligible = gfWalkoffActive.load() || fromJump || retry;' in code
 print('M21kg PASS')
-escape = code.split('else if(!farDone&&distance< -150.f)',1)[1].split('event=no_ground_continue',1)[0]
-assert 'event=far_cancel' in escape and 'if(FaceWalkoff::noGroundEscape(n0[1]))' in escape
-assert escape.index('event=far_cancel') < escape.index('noGroundEscape(') < escape.index('event=no_ground_cancel')
+# M21kj (owner rule 2026-12-14): no distance/time cancel in a face fall, flight or swing.
+escape = code.split('else if(!farLogged&&distance< -150.f)',1)[1].split('event=no_ground_continue',1)[0]
+assert 'event=far_continue' in escape and 'wgiBTaps' not in escape
+assert 'event=far_cancel' not in code and 'event=no_ground_cancel' not in code
+jt = code.split('if (gfL.faceAirT > 6.f) {',1)[1].split('\n  } else',1)[0]
+assert 'gfL.airHandoffOn = true' in jt and 'gfFaceLandingTime.store' not in jt
+assert 'else if(gfL.airHandoffOn&&!gfL.walkoff.active&&!gfL.faceAir&&walkoffEvent==0){' in code
+print('M21kj PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)

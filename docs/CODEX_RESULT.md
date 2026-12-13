@@ -1,3 +1,11 @@
+## 2026-12-14 M21kj: no distance or time limit on face gravity in the air
+
+- Owner rule 2026-12-14: a fall, flight or swing keeps the face gravity until it lands on another face or the ground, or until a dodge (B) cancels it, however far or long it goes.
+- Removed the two cancels of a face fall: M21hb `far_cancel` (150 m) and M21gx/M21kh `no_ground_cancel` (3 s without game ground, downward faces). Both now only log (`far_continue` once, `no_ground_continue`).
+- The face jump air (`faceAir`) no longer stops after 6 s (`WS_GRAVITY_FORCE_FACE_JUMP_TIMEOUT` used to zero the velocity and count as a landing): it now hands over to the face fall flight with its current velocity (`airHandoff`, same path as a swing release), which keeps the face gravity.
+- Swing and web-wing hooks had no distance or time end (only exit, new swing/glide, no hold, other attach). Stuck/hang cancels (no movement) stay: they are not distance or time limits on travel.
+- Checks: chk.sh compile OK, M21kj source asserts, unit tests unchanged. Runtime: pending.
+
 ## 2026-12-14 M21ki-r6 runtime: the edge contact flies on
 
 - M21ki-r6 (`f81b231`, VERIFIED-RUNTIME, log 20261214-053635). Update passed, DLL age 23 s, manual 5 checked on screen. Swing releases at the swing end (v_u 8.30 and 18.19). `no_ground_continue` t=3.00, contact t=5.497 near (-312.9,104.2,143.4), `refly side_only` 0.27 s later, then four `side_slide` against (0,0,-1) within 0.45 s (push 0.031, 0.012, 0.100, 0.100). The hero passed the edge and flew on at y=104.19 along the wall gravity, 15.5 m per 0.55 s (x -313.8 -> -446.5), `no_ground_continue` at t=3.01, 4.02 and 5.02 of the new fall, then M21hb `far_cancel` at t=5.50 (plane_d -150.3) and a world fall to the street near (-453,21,188). Six state changes in that window: no Fall/Land loop, no hang cancel. Owner choice ("do not count it as a landing, keep flying") met for this edge.
