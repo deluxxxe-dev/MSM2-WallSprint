@@ -1,3 +1,7 @@
+## 2026-12-14 M21kj runtime: B during a long flight
+
+- VERIFIED-RUNTIME (`0853cb5` installed, log 20261214-061203). Same chain, then ALT (dodge = B) 3.0 s after the keys were released: `b_tap from=0xb44e0b0` at 21:14:25.290 UTC, face fall `end reason=cancel_by_B t=3.306 v_u=-29.999 plane_d=-65.0`, `GRAVITY_FORCE_END reason=cancel_by_B`, world gravity back, landing on the street at (-250.9,0.85,122.1). B still ends a long flight at once.
+
 ## 2026-12-14 M21ki-r7 and M21kj runtime: past the edge, 222 m flight, landing on another building
 
 - M21ki-r7 (`0853cb5`, VERIFIED-RUNTIME, log 20261214-060657). Update passed, DLL age 22 s, manual 5 checked on screen. Releases v_u 7.75 and 17.44, `no_ground_continue` t=3.00, contact t=5.501 near (-314.5,103.3,143.3), `refly side_only`, three `side_slide` (the third, t=0.580, from the remembered side while the probe found nothing; its log printed n=0 because it printed the probe hit, fixed below). The hero passed the edge and flew on along the wall gravity.
