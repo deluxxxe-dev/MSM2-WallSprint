@@ -29,6 +29,13 @@ inline bool jumpVelocity(float elapsed, const float* planar, const float* gravit
   for (int i=0; i<3; ++i) flight[i]=planar[i]+gravity[i];
   return takeFlightVelocity(flight,out);
 }
+// M21kc: only replace a slow glide initializer with a moving face jump.
+inline bool canSeedGlide(const float* first, const float* second, const float* jump,
+                         const float* normal) {
+  const float speed2 = dot(jump,jump), rise = dot(jump,normal);
+  return dot(first,first) < 1.f && dot(second,second) < 1.f &&
+         speed2 <= 900.f && speed2 - rise*rise > 4.f;
+}
 // M21jz (20261213-082518 23:30:49.839 UTC, VERIFIED-RUNTIME): the
 // prepared velocity was 6.56 m/s, yet start showed -0.00,-0.00,0.00
 // and carried=0. HYPOTHESIS: the initializer left a rounding residual.

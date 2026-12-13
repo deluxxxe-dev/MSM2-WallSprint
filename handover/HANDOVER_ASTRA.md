@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21ka (`6a0ef06`), logs 20261213-091212 and -091617. No mid-flight walk re-pin on the sampled routes. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
+- Latest test: M21kb (`69ef813`), log 20261213-093132. First swing speed verified. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
 
 ---
 
@@ -187,6 +187,10 @@ Manual 5 reduces the approach from about four minutes to 38 seconds after verify
 ### M21ka runtime follow-up (2026-12-13)
 
 Use manual 5. Test wings in both directions from the big wall, then sprint up to y=71 and try the downward swing. Log -091617 saw two short glides and a three-swing chain, but the jump's planar speed was lost on entry each time.
+
+### M21kb runtime follow-up (2026-12-13)
+
+All three chains carried speed. Compare forward and lateral travel at the second start. M21kc tests the same jump speed loss with wings. Check the two glide velocities, travel, landing and a separate glide after swing release.
 
 ## 10. Open items (do not lose any)
 

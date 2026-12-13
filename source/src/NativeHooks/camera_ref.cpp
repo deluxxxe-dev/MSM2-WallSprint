@@ -5404,8 +5404,39 @@ std::uintptr_t wiStartDetour(std::uintptr_t st, std::uintptr_t params) {
   const auto r = wiStartOrig(st, params); auto& w = wingRun; wingEnd("new_glide"); const auto tr = gfTransform.load(std::memory_order_relaxed); float v[3], fw[3], h[3];
   if (!ws::settings::faceWings.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f || !tr || !swingHero(h) || !msm2::readMemory(st + 0x530, v, 12) || !msm2::readMemory(tr + 0x20, fw, 12)) return r;
   facePlaneNow(h, w.n, w.p0);
-  const float vn = ws::swing::dot(v, w.n); const float vp[3] = {v[0] - vn * w.n[0], v[1] - vn * w.n[1], v[2] - vn * w.n[2]}; const bool fast = ws::swing::dot(vp, vp) > 4.f;
-  const float side[3] = {1.f, 0.f, 0.f}; const float* level = std::hypot(v[0], v[2]) > 1.f ? v : std::hypot(fw[0], fw[2]) > 0.3f ? fw : side; if (!ws::swing::make(w.n, fast ? vp : fw, level, w.f)) return r;
+  // M21kc (20261213-091617 00:18:48.254 and 00:19:36.615 UTC, VERIFIED-RUNTIME):
+  // a 10 m/s jump entered glide at 0.5 m/s along the normal in both directions.
+  const float side[3] = {1.f, 0.f, 0.f};
+  const auto frame = [&](const float* speed, bool useSpeed) {
+    const float* level = std::hypot(speed[0],speed[2]) > 1.f ? speed :
+                         std::hypot(fw[0],fw[2]) > 0.3f ? fw : side;
+    return ws::swing::make(w.n, useSpeed ? speed : fw, level, w.f);
+  };
+  float jump[3]{}, first[3]{};
+  bool carried = false;
+  if (gHeroClassStateRva.load() == 0xB44F0A0 && gfFaceAirNow.load() && gfL.faceAir &&
+      !gfWalkoffActive.load() && !gfL.stopHop && !gfL.zipUsedAir &&
+      ws::swing::jumpVelocity(gfL.faceAirT, gfL.airVel, gfL.vg, gfL.dash, jump) &&
+      msm2::readMemory(st + kWingVec[0], first, sizeof first)) {
+    const auto speed = [](const float* a) { return std::sqrt(ws::swing::dot(a,a)); };
+    const float initial = speed(v);
+    if (ws::swing::canSeedGlide(first, v, jump, w.n) && frame(jump,true)) {
+      if (swingPut(st + kWingVec[0], jump, sizeof jump) &&
+          swingPut(st + kWingVec[1], jump, sizeof jump)) {
+        carried = true;
+        std::memcpy(v, jump, sizeof v);
+      } else {
+        swingPut(st + kWingVec[0], first, sizeof first);
+        swingPut(st + kWingVec[1], v, sizeof v);
+      }
+    }
+    if (wingLogs.fetch_add(1) < 300)
+      msm2::writeLog("WS_FACE_WINGS event=jump_speed first=%.5f initial=%.5f jump=%.5f carried=%u",
+                     speed(first), initial, speed(jump), unsigned(carried));
+  }
+  const float vn = ws::swing::dot(v, w.n);
+  const bool fast = ws::swing::dot(v,v) - vn * vn > 4.f;
+  if (!carried && !frame(v, fast)) return r;
   std::memcpy(w.hero, h, 12); std::memcpy(w.from, h, 12); w.ticks = w.cuts = 0; w.logT = 0; w.state.store(st); w.on.store(true, std::memory_order_release);
   if (wingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_WINGS event=start state=0x%llx hero=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f way=%s", (unsigned long long)st, h[0], h[1], h[2], w.n[0], w.n[1], w.n[2], v[0], v[1], v[2], fast ? "velocity" : "facing");
   return r; }

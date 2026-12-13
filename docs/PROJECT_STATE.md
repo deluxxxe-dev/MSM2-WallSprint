@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21kb; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21kc; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,7 +22,8 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
-- M21kb: test first swing speed after a sprint jump. In -091617 this went from 10.205 m/s to zero. A separate late Fall restart at t=1.088 also started at zero. Check direct glide entry too (10 m/s planar speed lost both ways).
+- M21kc: check wing entry speed after sprint jumps in both directions and compare to -091617. Preserve fast entry from SwingJump.
+- M21kb verified first swing speeds 10.46, 6.74 and 10.46 m/s in -093132. Retest lateral travel (11.16 m sideways vs 5.32 forward at 00:35:44 UTC), little progress toward the next wall despite high speed at 00:34:54 and contact_abort during takeover at 00:35:41.646. A separate late Fall restart in -091617 at t=1.088 also started at zero.
 - M21ka: two glides and a downward chain in -091617 had no walk re-pin or no_hold. Contact and normal re-pins still work. Retest near (-269.8,101,102.3). A separate edge fall in -091212 hit M21gx no_ground_cancel after 3 s. Review normal airborne gravity and the original runaway case.
 - Owner requirement (2026-12-13): every WS action including swing, wings, zip and parkour should move and behave as on ordinary ground in the local frame. Compare direction, steering, carried speed, transitions and landing control with matching inputs. A successful state transition alone is insufficient.
 - M21jz restart_speed verified in -085349, initial 0.00686, prepared and actual 6.68745 m/s. Check direction on slow restarts (about 75 degrees of facing change with forward held, -080458) and opposite lateral drift of about 12 m on fast restarts. A walk re-pin cut off a downward swing, then SprintMount froze. In -084913 a different steep hit led to 44 swaps in 3.19 s.
