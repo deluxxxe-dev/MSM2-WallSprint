@@ -5762,6 +5762,18 @@ bool swDiagRead(std::uintptr_t st, SwDiag& d) {
   d.n1 = d.mine ? ws::swing::dot(d.up, swingRun.n) : d.up[1];
   if (fresh) { swDiagLogs.fetch_add(1); msm2::writeLog("WS_SWING_DIAG event=tuning st=0x%llx mine=%u rope=%.3f,%.3f ang=%.3f,%.3f speed=%.3f a1c=%.3f ang_alt=%.3f,%.3f", (unsigned long long)st, unsigned(d.mine), d.tune[0], d.tune[1], d.tune[2], d.tune[3], d.tune[4], d.tune[5], d.tune[6], d.tune[7]); }
   d.ok = true; return true; }
+// M21kk diagnostic: the path check's mode-0 branch releases when the predictor 0x132C780 (anchor, hero, +0x5BC) gives a swing plane
+// tilt <= [+0x3B8]+0x1C and an in-plane angle >= 180 - threshold (VERIFIED-STATIC). Log its inputs and outputs during a logged swing check.
+thread_local std::uintptr_t swDiagCur = 0; std::atomic<unsigned> swPredLogs{0}; double swPredT = 0;
+SjFn swPredOrig{};
+std::uintptr_t swPredDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t i) {
+  const auto r = swPredOrig(a, b, c, d, e, f, g, i);
+  const std::uintptr_t st = swDiagCur; const double now = qpcSec(qpcNow());
+  if (st && now - swPredT >= 0.05 && swPredLogs.load() < 400) { swPredT = now; swPredLogs.fetch_add(1); float P[3]{}, H[3]{}, w[3]{}, n[3]{}, o18 = -999.f, o20 = -999.f;
+    msm2::readMemory(a, P, 12); msm2::readMemory(b, H, 12); msm2::readMemory(c, w, 12); msm2::readMemory(d, n, 12); msm2::readMemory(e, &o18, 4); msm2::readMemory(f, &o20, 4);
+    msm2::writeLog("WS_SWING_DIAG event=predict st=0x%llx mine=%u tilt=%.1f arc=%.1f flag=%u rope_in=%.2f,%.2f,%.2f plane_n=%.2f,%.2f,%.2f anchor_rel=%.2f,%.2f,%.2f", (unsigned long long)st, unsigned(swingMine(st)), o18, o20, unsigned(g & 0xFF),
+      w[0], w[1], w[2], n[0], n[1], n[2], P[0] - H[0], P[1] - H[1], P[2] - H[2]); }
+  return r; }
 void swDiagLog(const SwDiag& d, std::uintptr_t ret) {
   if (!d.ok) { return; }
   swDiagLogs.fetch_add(1);
@@ -5774,7 +5786,9 @@ std::uintptr_t srDetour(std::uintptr_t st, std::uintptr_t b, std::uintptr_t c, s
   // M21jl: which flag released a face swing. VERIFIED-STATIC: [+0x4F4] < 0.1 is one flag; when it is >= 0.1 at the release the path check (0x133BCA0) was it.
   const bool mine = swingMine(st); float f4a = -1.f, mt = -1.f; if (mine) { msm2::readMemory(st + 0x4F4, &f4a, 4); msm2::readMemory(st + 0x544, &mt, 4); } swRelSeen = false;
   SwDiag dg; swDiagRead(st, dg);
+  swDiagCur = dg.ok ? st : 0;
   const auto r = srOrig(st, b, c, d, e, f, g, i);
+  swDiagCur = 0;
   swDiagLog(dg, r);
   if (mine && swRelSeen && srRelLogs.fetch_add(1) < 60) { float f4b = -1.f; std::uint8_t b7 = 0xFF; msm2::readMemory(st + 0x4F4, &f4b, 4); msm2::readMemory(st + 0x719, &b7, 1);
     msm2::writeLog("WS_FACE_SWING event=release_flags ticks=%u f4f4_before=%.3f f4f4_after=%.3f b719=%u min_time=%.3f dist=%.2f", swingRun.ticks, f4a, f4b, unsigned(b7), mt, swingDist()); }
@@ -5803,7 +5817,9 @@ void swCheckInstall(std::uintptr_t image, std::size_t imageSize) {
   const HookSpec rl[1] = {{0x13323E0, "12bd3017d12697c38f352ac37dff0254d303eeb14ec7d85c945201a8c3153c71", reinterpret_cast<void*>(&srDetour), reinterpret_cast<void**>(&srOrig)}};
   frameHooks(image, rl, 1, "WS_FACE_SWING_RELEASE");
   const HookSpec sp[1] = {{0x133BCA0, "0c30adaadd61f1305537c2976af24844d7ecc3fdb2ee00370dadf0cf57fa158f", reinterpret_cast<void*>(&spDetour), reinterpret_cast<void**>(&spOrig)}};
-  frameHooks(image, sp, 1, "WS_FACE_SWING_PATH"); }
+  frameHooks(image, sp, 1, "WS_FACE_SWING_PATH");
+  const HookSpec pr[1] = {{0x132C780, "9eca25270c2444ae7afa26b9c870dd24b6a73afd82972da7c8f668a369d3e830", reinterpret_cast<void*>(&swPredDetour), reinterpret_cast<void**>(&swPredOrig)}};
+  frameHooks(image, pr, 1, "WS_SWING_PREDICT"); }
 void blendInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kBlendRva + 64) return;
   blendImage = image; auto* t = reinterpret_cast<void*>(image + kBlendRva); unsigned char code[64]{}; char hash[65]{}; DWORD64 fb = 0; auto* fe = RtlLookupFunctionEntry(image + kBlendRva, &fb, nullptr);
