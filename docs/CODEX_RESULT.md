@@ -1,3 +1,8 @@
+## 2026-12-13 M21ka: keep walk re-pins out of native flight
+
+- M21jz (VERIFIED-RUNTIME, 20261213-085349): 23:56:45.341 UTC, walk re-pin by 10 degrees during swing. At .356 the swing ended with no_hold. The transfer entered hold with air flag 2 and 6.408 m to the ground.
+- M21ka (HYPOTHESIS): the pinned release handoff allowed a walking surface change during flight. Reset the stable probe interval and discard any previous landing arm while swing or glide owns movement. Leave parkour, walk and post-release contact active. Check for an uninterrupted downward swing, glide and subsequent landings.
+
 ## 2026-12-13 M21jz runtime and shorter test route
 
 - Test kit: do not confirm the load automatically. Four down inputs selected manual 2 during the old-route check. The automatic save showed 75%. A screen check, two more down inputs and another check confirmed manual 4 at 79%. Loaded the original position in -085952. The manual 5 route refuses that position before sending keys. No existing manual save was overwritten or deleted.

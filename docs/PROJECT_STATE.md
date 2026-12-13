@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21jz; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21ka; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,6 +22,7 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
+- M21ka: verify that swing and wings cannot trigger a walk re-pin. Test contact and ordinary re-pins after release, especially near (-269.8,101,102.3).
 - Owner requirement (2026-12-13): every WS action including swing, wings, zip and parkour should move and behave as on ordinary ground in the local frame. Compare direction, steering, carried speed, transitions and landing control with matching inputs. A successful state transition alone is insufficient.
 - M21jz restart_speed verified in -085349, initial 0.00686, prepared and actual 6.68745 m/s. Check direction on slow restarts (about 75 degrees of facing change with forward held, -080458) and opposite lateral drift of about 12 m on fast restarts. A walk re-pin cut off a downward swing, then SprintMount froze. In -084913 a different steep hit led to 44 swaps in 3.19 s.
 - M21jy: check corner_support after a mixed landing near (-288.6,75.1,143.1). M21jx saw seven steep side hits, two near-aligned hits and a hang cancel. Check for stable idle and no steep wrap without LB.

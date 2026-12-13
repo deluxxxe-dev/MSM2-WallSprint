@@ -1186,3 +1186,11 @@ print('M21jy PASS')
 assert 'ws::swing::dot(v, v) == 0.f && ws::swing::canSeedRestart(now, g)' in code
 assert 'WS_FACE_SWING event=restart_speed' in code
 print('M21jz PASS')
+repin = code.split('void repinStep() {',1)[1].split('void gfStep(',1)[0]
+assert 'const int flightKind = nativeMoveNow.load(std::memory_order_relaxed);' in repin
+before_probe = repin.split('if (!gfPinnedNow.load()',1)[0]
+assert 'if (flightKind == 2 || flightKind == 3)' in before_probe
+assert 'if (landing) stop("flight_takeover", nullptr);' in before_probe
+assert 'stableSince = 0;\n    return;' in before_probe
+assert code.index('nativeMoveNow.store(nmKind,') < code.index('  repinStep();')
+print('M21ka PASS')

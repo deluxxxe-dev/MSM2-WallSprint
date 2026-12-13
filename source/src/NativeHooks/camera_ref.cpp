@@ -3446,6 +3446,16 @@ void repinStep() {
   auto stop = [&](const char* why, const float* n) { if (landing) gfRepinArmMs.store(0); stableSince = 0;
     if (landing ? logs.fetch_add(1) < 40 : walkLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_REPIN event=%s mode=%s n=%.3f,%.3f,%.3f since_land_ms=%llu", why, landing ? "landing" : "walk", n ? n[0] : 0.f, n ? n[1] : 0.f, n ? n[2] : 0.f, landing ? (unsigned long long)(ms - arm) : 0ULL); };
   if (killed.load() || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) { if (landing) stop("disabled", nullptr); return; }
+  // M21ka (log 20261213-085349 23:56:45.341-.356 UTC, VERIFIED-RUNTIME):
+  // a walk re-pin turned gravity 10 degrees during a swing and ended it
+  // with no_hold. Swing and glide keep pinned for the release handoff.
+  // Discard old support samples until the native air move finishes.
+  const int flightKind = nativeMoveNow.load(std::memory_order_relaxed);
+  if (flightKind == 2 || flightKind == 3) {
+    if (landing) stop("flight_takeover", nullptr);
+    stableSince = 0;
+    return;
+  }
   if (landing && ms - arm > 1500) { stop("expired", nullptr); return; }
   if (!gfPinnedNow.load() || gfFaceAirNow.load() || gbAddr <= 0x5F4) return;
   // M21db: walking with the game's ground near but air flag 2 (M21da wait), the stable wait is one frame.
