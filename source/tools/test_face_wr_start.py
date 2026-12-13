@@ -1223,7 +1223,7 @@ assert 'ws::swing::refreshMatrix(w.m, current, w.haveM && w.haveTurned ? w.turne
 assert code.count('w.haveM = w.haveTurned = w.sent = false; w.reused = 0;') == 2
 print('M21jw PASS')
 assert 'contact==2 && !wgiLbDown.load() && !geTransfer.load() && !gePivot.on.load()' in code
-assert 'probeFace(hit,nullptr) && gfL.probe.sideHit(up,hit,actual,desired)' in code
+assert '(sideProbed && gfL.probe.sideHit(up,hit,actual,desired))' in code
 assert 'gfL.probe.slide(mvA ? mvA : p,q,gfL.vg);' in code
 print('M21jx PASS')
 assert 'landing && !landMaj && bestC >= 5 && bestC <= 7 && !wgiLbDown.load()' in code
@@ -1294,5 +1294,5 @@ assert 'sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250)' in r
 assert 'carry[i]=0.f;walkoffEvent=1;reflyStarted=true;}' in refly
 start = code.split('if(walkoffEvent==1){\n    gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);',1)[1].split('float keepP[3]',1)[0]
 assert 'if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=true;}' in start   # M21ki-r4/r6
-assert 'else gfL.probe.haveLastSide=false;' in start and 'gfL.probe.sideHitRemembered(up,actual,desired)' in code   # M21ki-r7
+assert 'else gfL.probe.haveLastSide=false;' in start and '(!sideProbed && gfL.probe.sideHitRemembered(up,actual,desired))' in code   # M21ki-r7/r8
 print('M21ki PASS')

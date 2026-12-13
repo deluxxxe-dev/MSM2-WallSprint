@@ -1,3 +1,8 @@
+## 2026-12-14 M21ki-r8: the remembered side only when the probe misses
+
+- VERIFIED-RUNTIME (`0853cb5` installed, log 20261214-061536, shorter chain: keys held 4.5 s). Contact at the first building, `refly side_only`, four side slides, flight on: `far_continue` t=5.53 (plane_d -150.3), no cancel. At t=8.041 (21:18:01.231 UTC, plane_d -225.6) the probe found the next building's face n=(1,0,0) (c=0.932, a standable face), but the remembered side (0,0,-1) still slid the hero for another 40 m; landing at t=9.446 (plane_d -266.4), face transfers to (1,0,0) then (0.876,0,-0.481), Idle at (-564.98,116.57,216.95). No hang. The inside corner did not recur.
+- M21ki-r8 (HYPOTHESIS): use the remembered side only when the probe finds nothing (`!sideProbed`). A probe that finds any face decides as before.
+
 ## 2026-12-14 M21kj runtime: B during a long flight
 
 - VERIFIED-RUNTIME (`0853cb5` installed, log 20261214-061203). Same chain, then ALT (dodge = B) 3.0 s after the keys were released: `b_tap from=0xb44e0b0` at 21:14:25.290 UTC, face fall `end reason=cancel_by_B t=3.306 v_u=-29.999 plane_d=-65.0`, `GRAVITY_FORCE_END reason=cancel_by_B`, world gravity back, landing on the street at (-250.9,0.85,122.1). B still ends a long flight at once.

@@ -3481,7 +3481,11 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
     { static std::atomic<unsigned> shLogs{0}; if(shLogs.fetch_add(1)<60){ const bool probed=probeFace(hit,nullptr); const float dx=desired[0]-actual[0],dz=desired[2]-actual[2];
       msm2::writeLog("WS_FACE_FALL event=side_check probed=%u hit=%.3f,%.3f,%.3f c=%.3f up=%.3f,%.3f,%.3f d=%.4f,%.4f,%.4f push=%.4f flat=%.4f clean=%u t=%.3f",
         unsigned(probed),hit[0],hit[1],hit[2],up[0]*hit[0]+up[1]*hit[1]+up[2]*hit[2],up[0],up[1],up[2],dx,desired[1]-actual[1],dz,dx*hit[0]+dz*hit[2],std::hypot(dx,dz),unsigned(gfL.probe.clean),gfL.walkoff.elapsed); } }
-    if((probeFace(hit,nullptr) && gfL.probe.sideHit(up,hit,actual,desired)) || gfL.probe.sideHitRemembered(up,actual,desired)){
+    // M21ki-r8 (log 20261214-061536 21:18:01.231 UTC, VERIFIED-RUNTIME): the probe found the next
+    // building's face (1,0,0), 21 deg from up, but the remembered side (0,0,-1) slid the hero
+    // on for 40 m. The remembered side is used only when the probe finds nothing.
+    const bool sideProbed=probeFace(hit,nullptr);
+    if((sideProbed && gfL.probe.sideHit(up,hit,actual,desired)) || (!sideProbed && gfL.probe.sideHitRemembered(up,actual,desired))){
       static std::atomic<unsigned> sideLogs{0};
       static std::int64_t lastSide{};
       if(qpcSec(now-lastSide)>0.1 && sideLogs.fetch_add(1)<40){
