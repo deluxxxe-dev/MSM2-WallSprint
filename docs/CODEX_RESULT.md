@@ -1,3 +1,8 @@
+## 2026-12-13 M21ki-r1: a contact that only touches a side also flies on
+
+- M21ki (`d801055`, VERIFIED-RUNTIME, logs 20261213-181425 and -181737). Update passed, DLL age 22 s, manual 5 checked on screen both times. The long flight did not recur: both releases after swing 2 went toward the wall (v_u -0.36 and -0.39). Run 1 landed on the next wall at t=2.66 (transfer to n=(0.996,0,-0.087), idle after 1.1 s, two state changes). Run 2 touched an inside corner at t=1.60 (09:20:04.939 UTC): probe groups (0,0,-1) x4-8 (69 deg off, capsule 0.36 m) and (1,0,0) x1-5 (21 deg off, 0.93 m), game ground 0-0.23 m with flag 1/2. No `refly` (ground never reached 0.6 m); `cornerSupport` refused (wall 21 deg is outside its 5-18 deg and the side distance 0.36 >= 0.35). 6 s of fall refusals and settles, then `hang_cancel_like_b` at 10.826.
+- M21ki-r1 (HYPOTHESIS): `probeSideMajority` marks a probe frame with at least 5 of 9 normals more than 45 deg off the face. Within the same 3 s after a flight contact, a side-only probe (side seen in the last 100 ms, no support majority for 250 ms) also starts the refly (`reason=side_only`), so the hero slides along the side (M21jx) to the next surface. The no-ground path, limits and count are unchanged.
+
 ## 2026-12-13 M21ki: a flight contact with no support flies on
 
 - Evidence: M21kh run above (log 20261213-175316). The contact at 08:55:55.333 UTC counted as a landing, but the near re-pin probes had a majority normal (0,0,-1), 69 deg from the face, and the game's ground along the face gravity grew 0.08 -> 0.148 -> 0.738 m with air flag 2. The landing fall refusal held the hero 1.5 s (`stuck_release`), Fall/Land swaps followed and `hang_cancel_like_b` dropped him 105 m.

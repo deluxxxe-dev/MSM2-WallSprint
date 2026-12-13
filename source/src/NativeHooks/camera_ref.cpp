@@ -2045,6 +2045,11 @@ struct FaceWalkoff {
 // support flies on: within 3 s of a flight's contact landing, ground >= 0.6 m
 // with flag 2 for 0.25 s and < 1.5 m of travel start the face fall again.
 // At most two per 10 s; later ones keep the existing landing handling.
+// M21ki-r1 (log 20261213-181737 09:20:04.939-10.826 UTC, VERIFIED-RUNTIME): a
+// second flight touched an inside corner. The game ground stayed 0-0.23 m,
+// but the probes mostly held the side n=(0,0,-1) (69 deg off) and the wall
+// 21 deg off was 0.58 m away; the hero hung 6 s and was cancelled. A probe
+// majority more than 45 deg off the face (`side`) also counts as no support.
 struct FlightRefly {
   double landT{-1e9}, farSince{-1}, firstT{-1e9};
   float landP[3]{};
@@ -2054,9 +2059,9 @@ struct FlightRefly {
     farSince = -1;
     for (int i = 0; i < 3; ++i) landP[i] = p[i];
   }
-  bool step(double t, bool held, unsigned flag, float ground, const float* p) {
+  bool step(double t, bool held, unsigned flag, float ground, const float* p, bool side = false) {
     if (!held || t < landT || t - landT > 3.0) { farSince = -1; return false; }
-    const bool noGround = flag == 2 && std::isfinite(ground) && ground >= 0.6f;
+    const bool noGround = side || (flag == 2 && std::isfinite(ground) && ground >= 0.6f);
     if (!noGround) { farSince = -1; return false; }
     if (farSince < 0) farSince = t;
     if (t - farSince < 0.25) return false;
@@ -2077,6 +2082,19 @@ struct FlightRefly {
 // landing expired at a corner. Later probes had 7 side hits at 0.15 m and
 // 2 nearly aligned hits at 0.85 m. HYPOTHESIS: only the latter support
 // the capsule. Require two distinct vertical planes and no stray normals.
+// M21ki-r1: 1 when at least 5 of the 9 probe normals are more than 45 deg
+// off the face (a side only), 0 when at least 5 are within 45 deg (support),
+// -1 otherwise or for invalid data.
+int probeSideMajority(const float* b,const float* up){
+  int side=0,stand=0;
+  for(int k=0;k<9;++k){
+    const float* m=b+3+3*k;
+    const float l=m[0]*m[0]+m[1]*m[1]+m[2]*m[2],c=up[0]*m[0]+up[1]*m[1]+up[2]*m[2];
+    if(!std::isfinite(l+c)||std::fabs(l-1.f)>0.02f)return -1;
+    if(c>=0.7071f)++stand;else ++side;
+  }
+  return side>=5 ? 1 : stand>=5 ? 0 : -1;
+}
 int cornerSupport(const float* b,const float* capsule,const float* up,const float* side){
   auto dot=[](const float* a,const float* v){return a[0]*v[0]+a[1]*v[1]+a[2]*v[2];};
   const float d[3]={capsule[0]-b[0],capsule[1]-b[1],capsule[2]-b[2]};
@@ -3368,6 +3386,7 @@ std::atomic<std::uint64_t> ffLandMs{0};   // M21af-r8: GetTickCount64 of the MOD
 // surface (< 45 deg) is followed automatically, a near right angle only while LB is held - without LB gravity and camera
 // stay): GetTickCount64 of a face-gravity fall contact landing.
 std::atomic<std::uint64_t> gfRepinArmMs{0};
+std::atomic<std::uint64_t> gfProbeSideMs{0}, gfProbeStandMs{0};   // M21ki-r1
 // M21cx: end of the window in which the game's fall request is refused around a re-pin transfer blend.
 std::atomic<std::uint64_t> gfRepinBlendUntilMs{0};
 float gfRestRing[8][3]{}; bool gfRestOk[8]{};   // M21ag-r2: positions written by the last 8 gravity ticks (tick thread only)
@@ -3516,6 +3535,8 @@ void repinStep() {
     if (fl > 1 && !(fl == 2 && std::isfinite(gh) && gh > 0.f && gh < 0.75f)) { stableSince = 0; return; }
     nearAir = fl == 2; }
   float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;
+  { const float up0[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()}; const int sm = probeSideMajority(b, up0);   // M21ki-r1
+    if (sm == 1) gfProbeSideMs.store(ms); else if (sm == 0) gfProbeStandMs.store(ms); }
   const float* n = b + 3; const float l = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
   if (!std::isfinite(l) || std::fabs(l - 1.f) > 0.02f || !std::isfinite(b[0] + b[1] + b[2])) { stableSince = 0; return; }
   // M21fm (run 20261210-220856 13:14:05-26, VERIFIED-RUNTIME): an LB+A walk along the post face (n 0,0,1, y 7.9) stopped at
@@ -3908,9 +3929,11 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   bool reflyNow=false;
   if(!nmLand&&nmKind==0){ std::uint8_t rf=0xFF; float rh=-1.f; const float* rp=mvA ? mvA : p;
     if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&rf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&rh,4);}
-    reflyNow=walkoffEvent==0&&gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp);
+    const std::uint64_t sideMs=GetTickCount64(),sideAt=gfProbeSideMs.load(),standAt=gfProbeStandMs.load();
+    const bool sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250);   // M21ki-r1
+    reflyNow=walkoffEvent==0&&gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly);
     if(reflyNow){ static std::atomic<unsigned> rfLogs{0};
-      if(rfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=refly reason=no_support ground_h=%.3f flag=%u count=%u p=%.3f,%.3f,%.3f",rh,unsigned(rf),gfL.refly.count,rp[0],rp[1],rp[2]); } }
+      if(rfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=refly reason=%s ground_h=%.3f flag=%u count=%u p=%.3f,%.3f,%.3f",sideOnly ? "side_only":"no_ground",rh,unsigned(rf),gfL.refly.count,rp[0],rp[1],rp[2]); } }
   else if(nmLand){gfL.walkoff.active=false;gfL.walkoff.historyReset();walkoffEvent=2;}
   else if(nmRelease&&walkoffEvent==0&&!gfL.walkoff.active){const float sp=std::hypot(nativeMove.vel[0],nativeMove.vel[1],nativeMove.vel[2]),k=sp>30.f ? 30.f/sp : 1.f;
     gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=std::isfinite(sp) ? nativeMove.vel[i]*k : 0.f;walkoffEvent=1;}

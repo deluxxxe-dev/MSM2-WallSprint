@@ -1276,6 +1276,9 @@ assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1&&gfL.walkoff.flight)gfL.refly.landed(qpcSec(now),out);',1)
 assert len(land) == 2
 refly = code.split('bool reflyNow=false;',1)[1].split('if(walkoffEvent==1){',1)[0]
-assert 'gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp)' in refly and 'event=refly' in refly
+assert 'gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly)' in refly and 'event=refly' in refly
 assert 'else if(reflyNow&&!gfL.walkoff.active)' in refly and 'carry[i]=0.f;walkoffEvent=1;' in refly
+probe = code.split('float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;',1)[1].split('const float* n = b + 3;',1)[0]
+assert 'probeSideMajority(b, up0)' in probe and 'gfProbeSideMs.store(ms)' in probe and 'gfProbeStandMs.store(ms)' in probe
+assert 'sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250)' in refly
 print('M21ki PASS')

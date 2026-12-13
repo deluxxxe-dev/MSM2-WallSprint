@@ -32,6 +32,8 @@ int main(){
   r.landed(60,p0);assert(!r.step(60.1,false,2,0.8f,p1)&&!r.step(60.4,false,2,0.8f,p1)); // not held (flying, swing, hop)
   r.landed(70,p0);assert(!r.step(73.1,true,2,0.8f,p1)&&!r.step(73.4,true,2,0.8f,p1)); // later than 3 s
   r.landed(80,p0);assert(!r.step(80.1,true,2,NAN,p1)&&!r.step(80.4,true,2,NAN,p1));
+  r.landed(90,p0);assert(!r.step(90.1,true,1,0.1f,p1,true)&&!r.step(90.3,true,2,0.13f,p1,true)&&r.step(90.36,true,1,0.0f,p1,true)); // M21ki-r1 inside corner
+  r.landed(91,p0);assert(!r.step(91.1,true,1,0.1f,p1,false)&&!r.step(91.5,true,1,0.1f,p1,false)); // near ground and no side: a landing
   puts("M21ki PASS: no-support flight contact, limits and ordinary landings");
  }
  FaceWalkoff w;float up[3]={1,0,0},move[3]={0,0.08f,0},zero[3]{};
@@ -110,6 +112,17 @@ int main(){
  put(6,foot);assert(cornerSupport(b,lc,held,side)==6);
  put(0,foot);assert(cornerSupport(b,lc,held,side)==0);
  assert(cornerSupport(b,lc,foot,side)==-1 && cornerSupport(b,lc,side,side)==-1);
+ { // M21ki-r1: recorded inside corner, face n0 (0.932,0,-0.362), side (0,0,-1), wall (1,0,0)
+  float pb[30]{},n0[3]={0.932149f,0,-0.362076f},sd[3]={-0.003f,0,-1.f},wl[3]={1,0,0},bad[3]={0,0,0};
+  auto pp=[&](int k,const float* n){for(int j=0;j<3;++j)pb[3+3*k+j]=n[j];};
+  for(int k=0;k<9;++k){pp(k,k<8 ? sd : wl);}
+  assert(probeSideMajority(pb,n0)==1); // 8:1
+  for(int k=0;k<9;++k){pp(k,k<4 ? sd : wl);}
+  assert(probeSideMajority(pb,n0)==0); // 4:5
+  for(int k=0;k<9;++k){pp(k,n0);}
+  assert(probeSideMajority(pb,n0)==0); // flat landing
+  pp(3,bad);assert(probeSideMajority(pb,n0)==-1);
+ }
  float farAway[3]={-285,75.119f,142.948f},behind[3]={-289.46f,75.119f,142.948f};
  assert(cornerSupport(b,farAway,held,side)==-1 && cornerSupport(b,behind,held,side)==-1);
  assert(cornerSupport(b,bad,held,side)==-1);
