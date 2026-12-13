@@ -1268,3 +1268,7 @@ assert 'fromFlight = ws::swing::takeFlightVelocity(gfL.vg, v);' in code
 assert 'fromJump = retry && w.jumpRetry.fromJump;' in code
 assert 'const bool eligible = gfWalkoffActive.load() || fromJump || retry;' in code
 print('M21kg PASS')
+escape = code.split('else if(!farDone&&distance< -150.f)',1)[1].split('event=no_ground_continue',1)[0]
+assert 'event=far_cancel' in escape and 'if(FaceWalkoff::noGroundEscape(n0[1]))' in escape
+assert escape.index('event=far_cancel') < escape.index('noGroundEscape(') < escape.index('event=no_ground_cancel')
+print('M21kh PASS')

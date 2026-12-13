@@ -1,3 +1,8 @@
+## 2026-12-13 M21kh: keep face gravity across a gap from a wall
+
+- VERIFIED-RUNTIME (M21kg build, logs 20261213-104723 and -144228): three face flights ended with `no_ground_cancel` after 3.00-3.01 s with plane_d -55.7, -70.4 and -76.4 m (the M21gx no-ground timer cancelled the face gravity like B). The M21kg retry result itself was not recorded by the run that made it.
+- M21kh (HYPOTHESIS): M21gx was written for an upward escape under an overhang. The 3 s no-ground cancel now applies only when the face points down (n.y < -0.01 or not finite); on walls and up-facing faces it logs `no_ground_continue` and the flight goes on. M21hb's 150 m `far_cancel` stays. Unit test (test_face_walkoff.py) and source asserts pass. Change written by the previous agent and finished, committed and tested by Claude Code.
+
 ## 2026-12-13 M21kg: preserve chained entry velocity across retries
 
 - M21kf (`f83d3c5`, VERIFIED-RUNTIME, log 20261213-103140). Full update passed, DLL age 2.2 s. Manual 5 reached the big wall in 34 s. At 01:34:06.227 UTC first jump carried 10.31942 m/s, 169 ticks and 24.90 m, no retries. Second swing at 08.650 with 4.66981 m/s, peak 22.08, moved 47.16 m. Last sample forward 44.47 m, lateral -0.11. No early game_fall_ended. At 14.851 no_ground_cancel t=3.00 and plane_d=-55.1, then street landing. Review this recurring cutoff. Same-state retries following an ordinary jump are still unit-tested only.

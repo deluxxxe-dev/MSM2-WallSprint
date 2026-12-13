@@ -12,6 +12,10 @@ for name in ['M15_PHYSICS','M16_FALL','M17_CONTACT']:
  core+=s.split('// '+name+'_BEGIN:',1)[1].split('\n',1)[1].split('// '+name+'_END',1)[0]
 test=r"""
 int main(){
+ assert(!FaceWalkoff::noGroundEscape(0.f) && !FaceWalkoff::noGroundEscape(-0.0001f));
+ assert(!FaceWalkoff::noGroundEscape(.3f) && FaceWalkoff::noGroundEscape(-.332f));
+ assert(FaceWalkoff::noGroundEscape(-1.f) && FaceWalkoff::noGroundEscape(NAN));
+ puts("M21kh PASS: level crossing, downward slope and rising escape");
  FaceWalkoff w;float up[3]={1,0,0},move[3]={0,0.08f,0},zero[3]{};
  for(int i=0;i<10;++i)assert(w.step(true,true,1,move,0.016f,up)==0);
  for(int i=0;i<100;++i)assert(w.step(true,true,1,zero,0.016f,up)==0); // zero-step obstacle cannot release

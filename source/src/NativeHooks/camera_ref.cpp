@@ -1988,6 +1988,11 @@ struct FaceLocomotionDown {
   }
 };
 struct FaceWalkoff {
+  // M21kh: M21gx was an upward escape under an overhang. A vertical
+  // wall sends the hero across a gap without gaining world height.
+  static bool noGroundEscape(float normalY) {
+    return !std::isfinite(normalY) || normalY < -0.01f;
+  }
   bool fromSwing{};
   FaceFallWindow detector{};bool active{},havePrevious{},flight{};unsigned rises{},quiet{},frames{},logs{},next{},count{};
   float previousSpeed{},elapsed{},carry[3]{},velocities[64][3]{};double velocityTimes[64]{};
@@ -4370,8 +4375,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       static bool farDone=false; if(!gfL.walkoff.active)farDone=false;
       else if(!farDone&&distance< -150.f){farDone=true;wgiBTaps.fetch_add(1);msm2::writeLog("WS_FACE_FALL event=far_cancel t=%.2f plane_d=%.1f action=cancel_like_b",gfL.walkoff.elapsed,distance);}
       if(!gfL.walkoff.active||gbAddr<=0x5F4||!msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4)||(std::isfinite(gh)&&gh<1000.f))groundT=ts;
-      else if(gfL.walkoff.elapsed>3.f&&ts-groundT>1.0){groundT=ts;wgiBTaps.fetch_add(1);
-        if(gxLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=no_ground_cancel t=%.2f plane_d=%.1f action=cancel_like_b",gfL.walkoff.elapsed,distance);} }
+      // M21kh (20261213-104723 01:50:06.183 UTC, VERIFIED-RUNTIME):
+      // 55.7 m across a level gap, the timer cancelled the face gravity.
+      // Keep M21hb's independent 150 m limit and the rising escape check.
+      else if(!farDone&&gfL.walkoff.elapsed>3.f&&ts-groundT>1.0){
+        groundT=ts;
+        if(FaceWalkoff::noGroundEscape(n0[1])){
+          wgiBTaps.fetch_add(1);
+          if(gxLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=no_ground_cancel t=%.2f plane_d=%.1f action=cancel_like_b",gfL.walkoff.elapsed,distance);
+        } else if(gxLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=no_ground_continue t=%.2f plane_d=%.1f ny=%.3f",gfL.walkoff.elapsed,distance,n0[1]);
+      } }
     if(gfL.walkoff.active&&gfL.walkFrame.gameValid&&gfL.walkoff.frames%5==0&&gfL.walkoff.logs<300){++gfL.walkoff.logs;
       float along=0;for(int i=0;i<3;++i)along+=gfL.walkFrame.gameStep[i]*u[i];float tangent[3];for(int i=0;i<3;++i)tangent[i]=gfL.walkFrame.gameStep[i]-along*u[i];
       msm2::writeLog("WS_FACE_FALL event=sample reason=fall t=%.3f v_u=%.3f v_plane=%.3f plane_d=%.3f game_step_y=%.6f game_step_u=%.6f game_step_plane=%.6f game_step_valid=%u",gfL.walkoff.elapsed,vu,planar,distance,gfL.walkFrame.gameStep[1],along,std::hypot(tangent[0],tangent[1],tangent[2]),unsigned(gfL.walkFrame.gameValid));}
