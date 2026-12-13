@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21ki; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-14, M21ki-r6; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,7 +22,7 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
-- M21kh verified in -175316: `no_ground_continue` at t=3.00 (wall, ny=0), flight continued to contact at t=5.49 about 130 m from the wall. The contact was an edge with mixed normals: 176 Fall/Land swaps, hang_cancel_like_b, then a 105 m world fall. M21ki (owner choice: keep flying) restarts the face fall when such a contact has no ground; M21ki-r1 also when the probes see only a side (inside corner in -181737). Check both in game.
+- M21kh verified in -175316: `no_ground_continue` at t=3.00 (wall, ny=0), flight continued to contact at t=5.49 about 130 m from the wall. The contact was an edge with mixed normals: 176 Fall/Land swaps, hang_cancel_like_b, then a 105 m world fall. M21ki-r6 verified in -053635: refly, four side slides, past the edge, flight on until the 150 m far_cancel, then a world fall. Owner to decide whether the far_cancel end is acceptable. Recheck the inside corner (-181737, -041855) with the restored swing release (M21ki-r3).
 - M21kg: check a SwingJump chain with same-position 0-1 tick retries before and after swing_takeover. In -103140 at 01:35:24.079 UTC entry went from 21.78 m/s to zero. Street comparison interrupted by vaults and wall entry. On a +x wall the +z chain ended facing -z after two contacts. A separate Fall to swing at t=0.373 started at zero despite 9.65 m/s in-plane speed.
 - M21kf: clean upward chain in -103140, lateral -0.11 m. No ordinary jump retry in this run. Another no_ground_cancel at t=3.00, plane_d=-55.1.
 - M21kf: test jump_retry for the same-position 0-1 tick Swing restarts in -100206.
