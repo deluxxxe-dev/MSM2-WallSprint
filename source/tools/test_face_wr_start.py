@@ -1294,4 +1294,5 @@ assert 'sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250)' in r
 assert 'carry[i]=0.f;walkoffEvent=1;reflyStarted=true;}' in refly
 start = code.split('if(walkoffEvent==1){\n    gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);',1)[1].split('float keepP[3]',1)[0]
 assert 'if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=true;}' in start   # M21ki-r4/r6
+assert 'else gfL.probe.haveLastSide=false;' in start and 'gfL.probe.sideHitRemembered(up,actual,desired)' in code   # M21ki-r7
 print('M21ki PASS')

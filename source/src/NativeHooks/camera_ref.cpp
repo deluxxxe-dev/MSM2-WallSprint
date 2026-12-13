@@ -2126,6 +2126,14 @@ struct FaceContactProbe {
   // Keep the face gravity and slide only on a confirmed near-vertical side.
   float side[3]{},sidePush{};
   bool sideOnly{};double sideT0{-1};float sideP0[3]{};   // M21ki-r6
+  // M21ki-r7 (log 20261214-055441 20:57:10.001/.857 UTC, VERIFIED-RUNTIME): after three
+  // slides along (0,0,-1) the probe found nothing (probed=0) while the game still pushed
+  // back along up and -z; the contact became a landing, then a hang. In a refly chain the
+  // last side slid along stands in for a missing probe.
+  float lastSide[3]{};bool haveLastSide{};
+  bool sideHitRemembered(const float* up,const float* actual,const float* desired){
+    return sideOnly&&haveLastSide&&sideHit(up,lastSide,actual,desired);
+  }
   bool sideHit(const float* up,const float* hit,const float* actual,const float* desired){
     const float c=up[0]*hit[0]+up[1]*hit[1]+up[2]*hit[2];
     if(!clean || !(std::fabs(up[1])<0.15f && std::fabs(hit[1])<0.05f && c>0.f && c<0.5f))return false;
@@ -2143,7 +2151,8 @@ struct FaceContactProbe {
         if(!(moved>=0.3f))return false;
         sideT0=lastObserved;for(int i=0;i<3;++i)sideP0[i]=actual[i];
       }
-      for(int i=0;i<3;++i)side[i]=hit[i];
+      for(int i=0;i<3;++i){side[i]=hit[i];lastSide[i]=hit[i];}
+      haveLastSide=true;
       sidePush=std::min(along,0.10f);
       return true;
     }
@@ -3472,7 +3481,7 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
     { static std::atomic<unsigned> shLogs{0}; if(shLogs.fetch_add(1)<60){ const bool probed=probeFace(hit,nullptr); const float dx=desired[0]-actual[0],dz=desired[2]-actual[2];
       msm2::writeLog("WS_FACE_FALL event=side_check probed=%u hit=%.3f,%.3f,%.3f c=%.3f up=%.3f,%.3f,%.3f d=%.4f,%.4f,%.4f push=%.4f flat=%.4f clean=%u t=%.3f",
         unsigned(probed),hit[0],hit[1],hit[2],up[0]*hit[0]+up[1]*hit[1]+up[2]*hit[2],up[0],up[1],up[2],dx,desired[1]-actual[1],dz,dx*hit[0]+dz*hit[2],std::hypot(dx,dz),unsigned(gfL.probe.clean),gfL.walkoff.elapsed); } }
-    if(probeFace(hit,nullptr) && gfL.probe.sideHit(up,hit,actual,desired)){
+    if((probeFace(hit,nullptr) && gfL.probe.sideHit(up,hit,actual,desired)) || gfL.probe.sideHitRemembered(up,actual,desired)){
       static std::atomic<unsigned> sideLogs{0};
       static std::int64_t lastSide{};
       if(qpcSec(now-lastSide)>0.1 && sideLogs.fetch_add(1)<40){
@@ -3980,6 +3989,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // A refly already knows there is no support: the fall starts at once, and a push
     // from the side goes to the M21jx side slide.
     if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=true;}   // M21ki-r6: and side contacts slide
+    else gfL.probe.haveLastSide=false;   // M21ki-r7: a new flight forgets the side
     // M21gg (run 20261211-084008 23:45:07.359-08.373, VERIFIED-RUNTIME): on the cornice underside the first LB release
     // (carry) did not leave the plane by 0.08 m; 0.42 s later a second release re-armed the wrap from the hero's new point,
     // 2 m past the real edge (pivot k z 122.30, front face z 119.27): no wall (h 3.425), cancel like B, street fall. A

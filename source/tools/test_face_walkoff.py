@@ -116,6 +116,15 @@ int main(){
   r.observe(2.2);assert(r.sideHit(up,hit,moved,want2)&&std::fabs(r.sidePush-0.05f)<1e-3f); // 0.5 m: a new window
   r.begin(3,beg,up,pos);assert(!r.sideOnly&&r.sideT0<0);
   puts("M21ki-r6 PASS: refly side slide, stuck limit and reset");
+  { // M21ki-r7: a missing probe in a refly uses the last side.
+   FaceContactProbe m;float mp[3]={-320.4f,107.6f,143.5f};m.begin(1,beg,up,mp);m.clean=true;
+   float md[3]={mp[0]+0.0015f,mp[1]-0.0356f,mp[2]-0.0620f};
+   assert(!m.sideHitRemembered(up,mp,md));          // no side yet
+   m.sideOnly=true;assert(!m.sideHitRemembered(up,mp,md));
+   m.observe(1.0);assert(m.sideHit(up,hit,mp,md)&&m.haveLastSide);
+   m.observe(1.1);assert(m.sideHitRemembered(up,mp,md)&&m.side[2]==-1.f);
+   m.sideOnly=false;assert(!m.sideHitRemembered(up,mp,md)); // ordinary fall: never
+  }
  }
  // M21jy: the observed corner, order changes, bad geometry and missing evidence.
  float b[30]={-288.613f,75.119f,143.097f},lc[3]={-287.767f,75.119f,142.948f};

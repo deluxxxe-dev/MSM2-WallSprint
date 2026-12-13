@@ -1,3 +1,8 @@
+## 2026-12-14 M21kj runtime and M21ki-r7: a missing probe in a refly
+
+- M21kj (`a46e53e`, VERIFIED-RUNTIME, log 20261214-055441). Update passed, DLL age 22 s, manual 5 checked on screen. Same chain: releases v_u 8.22 and 17.42, `no_ground_continue` t=3.01, contact t=5.482 near (-315.3,107.4,143.3), `refly side_only`, three `side_slide` along (0,0,-1). At 20:57:10.001 UTC (t=0.509) the probe found nothing (`side_check probed=0`, d=(0.036,-0.053,-0.014)) and the contact became a landing; `refly no_ground` (ground_h 9999999) at 10.717, contact again at 10.857 with probed=0 (d=(0.002,-0.036,-0.062), mostly along -z), refly limit reached, `slow_hang`/`hang_cancel_like_b` at 13.003, world fall to the street. The hero did not pass this edge, so the long flight without far_cancel was not reached in this run.
+- M21ki-r7 (HYPOTHESIS): inside a refly chain, when the probe finds nothing, the last side slid along stands in for it (`sideHitRemembered`, the same refly push and stuck rules). A new ordinary flight forgets it. Unit test M21ki-r7 uses the recorded push.
+
 ## 2026-12-14 M21kj: no distance or time limit on face gravity in the air
 
 - Owner rule 2026-12-14: a fall, flight or swing keeps the face gravity until it lands on another face or the ground, or until a dodge (B) cancels it, however far or long it goes.
