@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21kb (`69ef813`), log 20261213-093132. First swing speed verified. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
+- Latest test: M21kc (`39bcd03`), log 20261213-094728. Jump to glide speed verified both ways. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
 
 ---
 
@@ -191,6 +191,10 @@ Use manual 5. Test wings in both directions from the big wall, then sprint up to
 ### M21kb runtime follow-up (2026-12-13)
 
 All three chains carried speed. Compare forward and lateral travel at the second start. M21kc tests the same jump speed loss with wings. Check the two glide velocities, travel, landing and a separate glide after swing release.
+
+### M21kc runtime follow-up (2026-12-13)
+
+Close long glides with a second F after about two seconds. A glide from a swing past the top of the wall continued with no keys held until test shutdown. Check manual 5 and the automatic entry before loading. M21kd tests the swing exit velocity estimate.
 
 ## 10. Open items (do not lose any)
 

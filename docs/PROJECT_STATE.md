@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21kc; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21kd; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,7 +22,8 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
-- M21kc: check wing entry speed after sprint jumps in both directions and compare to -091617. Preserve fast entry from SwingJump.
+- M21kd: compare measured lateral speed before and after the first SwingJump, second swing travel and idle on landing. Keep collision-limited speed.
+- M21kc verified ordinary jump entry to wings in -094728, 10.1 m/s in both directions. Downward glides stalled in world y despite continued downward steps. SwingJump to glide lost speed at 00:52:53.365 UTC (0.5 m/s). Check this case while preserving existing fast entries. Close wings with F on extended flights. The glide past the top edge flew over 1 km before test shutdown.
 - M21kb verified first swing speeds 10.46, 6.74 and 10.46 m/s in -093132. Retest lateral travel (11.16 m sideways vs 5.32 forward at 00:35:44 UTC), little progress toward the next wall despite high speed at 00:34:54 and contact_abort during takeover at 00:35:41.646. A separate late Fall restart in -091617 at t=1.088 also started at zero.
 - M21ka: two glides and a downward chain in -091617 had no walk re-pin or no_hold. Contact and normal re-pins still work. Retest near (-269.8,101,102.3). A separate edge fall in -091212 hit M21gx no_ground_cancel after 3 s. Review normal airborne gravity and the original runaway case.
 - Owner requirement (2026-12-13): every WS action including swing, wings, zip and parkour should move and behave as on ordinary ground in the local frame. Compare direction, steering, carried speed, transitions and landing control with matching inputs. A successful state transition alone is insufficient.

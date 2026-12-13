@@ -3226,7 +3226,7 @@ int nativeMoveKind(std::uintptr_t c) {
     case 0xB4691D0: return ws::settings::faceWings.load(std::memory_order_relaxed) ? 3 : 0;   // M21iq: WingsuitGlide
     default: return 0; } }
 const char* nativeMoveName(int k) { return k == 1 ? "parkour" : k == 2 ? "swing" : "wings"; }
-struct NativeMove { int kind{}; double start{}, logT{}, t{}; float from[3]{}, last[3]{}, vel[3]{}; } nativeMove; std::atomic<int> nativeMoveNow{0}; std::atomic<unsigned> nativeMoveLogs{0};
+struct NativeMove { int kind{}; double start{}, logT{}, t{}; float from[3]{}, last[3]{}, vel[3]{}; bool sampled{}; } nativeMove; std::atomic<int> nativeMoveNow{0}; std::atomic<unsigned> nativeMoveLogs{0};
 float faceGuardY(const float* from, const float* to) {
   static std::atomic<unsigned> hrLogs{0}, hsLogs{0};
   const float current=from[1], raw=to[1], ny=gfN0[1].load();
@@ -3813,7 +3813,16 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if(gfL.faceAir){airFacingEnd("native_move");gfL.faceAir=false;gfL.faceJumpT=-1.f;for(int i=0;i<3;++i)gfL.vg[i]=gfL.dash[i]=0;}
       gfL.landHold=false;gfL.landCarryOn=false;gfL.stop.active=false;
       if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=start kind=%s state=0x%llx walkoff=%u p=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",nativeMoveName(nmKind),(unsigned long long)gHeroClassStateRva.load(),unsigned(gfL.walkoff.active),np[0],np[1],np[2],n0[0],n0[1],n0[2]); }
-    if(nm.kind){ const double dts=nt-nm.t; if(dts>0.004&&dts<0.1){for(int i=0;i<3;++i)nm.vel[i]+=0.4f*((np[i]-nm.last[i])/float(dts)-nm.vel[i]);} if(dts>0.004){nm.t=nt;std::memcpy(nm.last,np,12);} }
+    // M21kd (20261213-093132 00:34:06.501-.516 UTC, VERIFIED-RUNTIME):
+    // measured and native lateral speeds were zero at exit, then -3.6 m/s
+    // in the carry. Keep measured motion so collisions still limit release.
+    if (nm.kind) {
+      const double dts = nt - nm.t;
+      const bool swingJumpExit = nm.kind == 2 && !nmKind && gHeroClassStateRva.load() == 0xB45D6B0;
+      if (ws::swing::sampleMotion(dts, swingJumpExit, nm.sampled, np, nm.last, nm.vel))
+        nm.sampled = true;
+      if (dts > 0.004) { nm.t=nt; std::memcpy(nm.last,np,12); }
+    }
     // M21jj (log 20261212-092919 00:32:43.46-47.50, VERIFIED-RUNTIME): a swing that began in the pinned hold, with its plane moved out to the hero at the end
     // of the swing before, hung for 4 s: the hold kept him on or above that plane every frame and stepped the plane out after him, so the game's swing
     // could not fall (game v.y about -0.3 m/s; 7 m/s in a swing from a jump). During a swing or glide the hold's plane is kept on the real face, at the

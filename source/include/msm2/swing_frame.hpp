@@ -5,6 +5,15 @@
 #include <cstring>
 namespace ws::swing {
 inline float dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+// M21kd: the first SwingJump displacement belongs to the next move.
+// Keep the last measured swing velocity. A one-tick swing has no such sample.
+inline bool sampleMotion(double dt, bool swingJumpExit, bool sampled,
+                         const float* now, const float* previous, float* velocity) {
+  if (!(dt > 0.004 && dt < 0.1) || (swingJumpExit && sampled)) return false;
+  for (int i=0; i<3; ++i)
+    velocity[i] += 0.4f * ((now[i] - previous[i]) / float(dt) - velocity[i]);
+  return true;
+}
 // M21js: Fall can briefly replace SwingJump on a chained swing. Only accept
 // this extra route within the early carry window of a released swing.
 inline bool restartWindow(bool swingJump, bool fall, bool fromSwing, float elapsed) {
