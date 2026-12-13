@@ -1,3 +1,10 @@
+## 2026-12-14 M21ki-r7 and M21kj runtime: past the edge, 222 m flight, landing on another building
+
+- M21ki-r7 (`0853cb5`, VERIFIED-RUNTIME, log 20261214-060657). Update passed, DLL age 22 s, manual 5 checked on screen. Releases v_u 7.75 and 17.44, `no_ground_continue` t=3.00, contact t=5.501 near (-314.5,103.3,143.3), `refly side_only`, three `side_slide` (the third, t=0.580, from the remembered side while the probe found nothing; its log printed n=0 because it printed the probe hit, fixed below). The hero passed the edge and flew on along the wall gravity.
+- M21kj: `no_ground_continue` at t=3.01, 4.02, 5.02 and 6.03, `far_continue` at t=5.50 (plane_d -150.1), no cancel. At t=7.891 (plane_d -221.8) a side slide against n=(1,0,0), contact t=7.922, `face_transfer` to n=(1,0,0) (`WS_GROUND_ENTRY source=face_transfer`), Fall -> JumpLandIdle -> Idle (0xB4595E0) pinned at (-524.80,103.30,212.07), steady for 12+ s. No hang or B-like cancel. The owner rule (keep the face gravity until a landing or B) holds for this flight.
+- Log fix: `side_slide` now prints the side used (`probe.side`), not the probe hit.
+- Not checked in this run: the 6 s face jump handover (`JUMP_TIMEOUT action=face_fall`) and a dodge (B) during a long flight.
+
 ## 2026-12-14 M21kj runtime and M21ki-r7: a missing probe in a refly
 
 - M21kj (`a46e53e`, VERIFIED-RUNTIME, log 20261214-055441). Update passed, DLL age 22 s, manual 5 checked on screen. Same chain: releases v_u 8.22 and 17.42, `no_ground_continue` t=3.01, contact t=5.482 near (-315.3,107.4,143.3), `refly side_only`, three `side_slide` along (0,0,-1). At 20:57:10.001 UTC (t=0.509) the probe found nothing (`side_check probed=0`, d=(0.036,-0.053,-0.014)) and the contact became a landing; `refly no_ground` (ground_h 9999999) at 10.717, contact again at 10.857 with probed=0 (d=(0.002,-0.036,-0.062), mostly along -z), refly limit reached, `slow_hang`/`hang_cancel_like_b` at 13.003, world fall to the street. The hero did not pass this edge, so the long flight without far_cancel was not reached in this run.

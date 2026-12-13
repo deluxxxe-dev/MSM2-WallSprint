@@ -3486,7 +3486,7 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
       static std::int64_t lastSide{};
       if(qpcSec(now-lastSide)>0.1 && sideLogs.fetch_add(1)<40){
         lastSide=now;
-        msm2::writeLog("WS_FACE_FALL event=side_slide t=%.3f n=%.3f,%.3f,%.3f push=%.4f plane_d=%.3f",gfL.walkoff.elapsed,hit[0],hit[1],hit[2],gfL.probe.sidePush,distance);
+        msm2::writeLog("WS_FACE_FALL event=side_slide t=%.3f n=%.3f,%.3f,%.3f push=%.4f plane_d=%.3f",gfL.walkoff.elapsed,gfL.probe.side[0],gfL.probe.side[1],gfL.probe.side[2],gfL.probe.sidePush,distance);
       }
       return false;
     }
