@@ -3917,6 +3917,17 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // M21jt (log 20261213-031537 18:22:20.244 UTC, VERIFIED-RUNTIME):
   // WingsuitGlide started during an edge fall. The landing path moved the
   // plane to the airborne hero. Both air moves take over without landing.
+  // M21ki: a face-fall contact landing with no support flies on.
+  // M21ki-r3: decided before the native-move chain below; inside it the
+  // `else if` branches (swing release, refly) became unreachable.
+  bool reflyNow=false;
+  if(!nmLand&&!nmRelease&&nmKind==0){ std::uint8_t rf=0xFF; float rh=-1.f; const float* rp=mvA ? mvA : p;
+    if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&rf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&rh,4);}
+    const std::uint64_t sideMs=GetTickCount64(),sideAt=gfProbeSideMs.load(),standAt=gfProbeStandMs.load();
+    const bool sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250);   // M21ki-r1
+    reflyNow=walkoffEvent==0&&gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly);
+    if(reflyNow){ static std::atomic<unsigned> rfLogs{0};
+      if(rfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=refly reason=%s ground_h=%.3f flag=%u count=%u p=%.3f,%.3f,%.3f",sideOnly ? "side_only":"no_ground",rh,unsigned(rf),gfL.refly.count,rp[0],rp[1],rp[2]); } }
   if (nmLand && (nmKind == 2 || nmKind == 3)) {
     const char* reason = nmKind == 2 ? "swing_takeover" : "wings_takeover";
     gfL.walkoff.active = false;
@@ -3929,15 +3940,6 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.walkFrame = {};
     gfL.reapproach = {};
   }
-  // M21ki: a flight's contact landing with no ground under the feet flies on.
-  bool reflyNow=false;
-  if(!nmLand&&nmKind==0){ std::uint8_t rf=0xFF; float rh=-1.f; const float* rp=mvA ? mvA : p;
-    if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&rf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&rh,4);}
-    const std::uint64_t sideMs=GetTickCount64(),sideAt=gfProbeSideMs.load(),standAt=gfProbeStandMs.load();
-    const bool sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250);   // M21ki-r1
-    reflyNow=walkoffEvent==0&&gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly);
-    if(reflyNow){ static std::atomic<unsigned> rfLogs{0};
-      if(rfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=refly reason=%s ground_h=%.3f flag=%u count=%u p=%.3f,%.3f,%.3f",sideOnly ? "side_only":"no_ground",rh,unsigned(rf),gfL.refly.count,rp[0],rp[1],rp[2]); } }
   else if(nmLand){gfL.walkoff.active=false;gfL.walkoff.historyReset();walkoffEvent=2;}
   else if(nmRelease&&walkoffEvent==0&&!gfL.walkoff.active){const float sp=std::hypot(nativeMove.vel[0],nativeMove.vel[1],nativeMove.vel[2]),k=sp>30.f ? 30.f/sp : 1.f;
     gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=std::isfinite(sp) ? nativeMove.vel[i]*k : 0.f;walkoffEvent=1;}
