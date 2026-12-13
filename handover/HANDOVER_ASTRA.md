@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jz (`2db8a55`), logs 20261213-084913 and -085349. Residual velocity carry verified. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
+- Latest test: M21ka (`6a0ef06`), logs 20261213-091212 and -091617. No mid-flight walk re-pin on the sampled routes. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
 
 ---
 
@@ -183,6 +183,10 @@ Big wall swing 2 at 23:30:49.839 UTC was a zero-speed restart with no early land
 ### M21jz runtime follow-up (2026-12-13)
 
 Manual 5 reduces the approach from about four minutes to 38 seconds after verifying the spawn. Swing 2 carried 6.68745 m/s over a 0.00686 m/s initializer residual. Check for a walk re-pin during flight and opposite sideways drift with the same forward input.
+
+### M21ka runtime follow-up (2026-12-13)
+
+Use manual 5. Test wings in both directions from the big wall, then sprint up to y=71 and try the downward swing. Log -091617 saw two short glides and a three-swing chain, but the jump's planar speed was lost on entry each time.
 
 ## 10. Open items (do not lose any)
 

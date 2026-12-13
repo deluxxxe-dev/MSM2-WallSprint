@@ -18,6 +18,17 @@ inline bool takeFlightVelocity(const float* flight, float* request) {
   for (int i = 0; i < 3; ++i) request[i] = flight[i];
   return true;
 }
+// M21kb (log 20261213-091617 00:21:01.911-02.160 UTC, VERIFIED-RUNTIME):
+// 10.205 m/s at jump, zero at swing start. Reconstruct the current jump
+// velocity using the same planar and gravity components as faceAirStep.
+inline bool jumpVelocity(float elapsed, const float* planar, const float* gravity,
+                         const float* dash, float* out) {
+  if (!(elapsed > 0.f && elapsed < 1.f && dot(dash,dash) == 0.f &&
+        dot(planar,planar) > 0.01f)) return false;
+  float flight[3];
+  for (int i=0; i<3; ++i) flight[i]=planar[i]+gravity[i];
+  return takeFlightVelocity(flight,out);
+}
 // M21jz (20261213-082518 23:30:49.839 UTC, VERIFIED-RUNTIME): the
 // prepared velocity was 6.56 m/s, yet start showed -0.00,-0.00,0.00
 // and carried=0. HYPOTHESIS: the initializer left a rounding residual.

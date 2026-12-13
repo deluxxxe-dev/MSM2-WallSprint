@@ -5185,7 +5185,7 @@ void facePlaneNow(const float* h, float* n, float* p0) { for (int i = 0; i < 3; 
 // M21jo (log 20261213-014639 16:53:17.716-.764 UTC, VERIFIED-RUNTIME): 5.756 m/s
 // along the wall, but the next swing requested zero velocity before the native move took over.
 // HYPOTHESIS: supply the current flight velocity to both the frame and the motion start.
-bool swingPrepLocal(std::uintptr_t params, float* entryVelocity) {
+bool swingPrepLocal(std::uintptr_t params, float* entryVelocity, bool& fromJump) {
   auto& w = swingRun; if (!params || !ws::settings::faceSwing.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f) return false;
   float a[3], t[3], v[3], h[3], n[3], p0[3]; if (!msm2::readMemory(params + 0x2C, a, 12) || !msm2::readMemory(params + 0x38, t, 12) || !msm2::readMemory(params + 0x6C, v, 12) || !swingHero(h)) return false;
   facePlaneNow(h, n, p0);
@@ -5196,6 +5196,10 @@ bool swingPrepLocal(std::uintptr_t params, float* entryVelocity) {
       ws::swing::restartWindow(state == 0xB45D6B0, state == 0xB44E0B0,
                                gfL.walkoff.fromSwing, gfL.walkoff.elapsed)) {
     ws::swing::takeFlightVelocity(gfL.vg, v);
+  } else if (state == 0xB44F0A0 && gfFaceAirNow.load() && gfL.faceAir &&
+             !gfWalkoffActive.load() && !gfL.stopHop && !gfL.zipUsedAir) {
+    // M21kb: ordinary face jumps have a separate planar velocity.
+    fromJump = ws::swing::jumpVelocity(gfL.faceAirT, gfL.airVel, gfL.vg, gfL.dash, v);
   }
   std::memcpy(entryVelocity, v, sizeof v);
   ws::swing::Frame f; if (!swingFrameFor(h, a, v, n, f)) return false;
@@ -5239,9 +5243,9 @@ std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
   if (params && gfOn.load(std::memory_order_relaxed) && swingLogs.load() < 300) { float a[3]{}, t[3]{}, v[3]{}, m[16]{}; msm2::readMemory(params + 0x2C, a, 12); msm2::readMemory(params + 0x38, t, 12); msm2::readMemory(params + 0x6C, v, 12); msm2::readMemory(st + 0x490, m, sizeof m);
     swingLogs.fetch_add(1); msm2::writeLog("WS_FACE_SWING event=local_enter on=%u age_ms=%lld a=%.2f,%.2f,%.2f t=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f m_x=%.2f,%.2f,%.2f m_place=%.2f,%.2f,%.2f a_in=%.2f,%.2f,%.2f", unsigned(w.on.load()),
       w.on.load() ? (long long)(GetTickCount64() - w.ms) : -1LL, a[0], a[1], a[2], t[0], t[1], t[2], v[0], v[1], v[2], m[0], m[1], m[2], m[12], m[13], m[14], w.aIn[0], w.aIn[1], w.aIn[2]); }
-  float entryVelocity[3]{};
+  float entryVelocity[3]{}; bool fromJump = false;
   const bool prepare = !w.on.load(std::memory_order_acquire) || GetTickCount64() - w.ms > 1000;
-  if (prepare && !swingPrepLocal(params, entryVelocity)) return swLocalOrig(st, params);
+  if (prepare && !swingPrepLocal(params, entryVelocity, fromJump)) return swLocalOrig(st, params);
   if (!params) return swLocalOrig(st, params);
   float a[3]{}, v[3]{}, g[3]; const bool ok = msm2::readMemory(params + 0x2C, a, 12) && msm2::readMemory(params + 0x6C, v, 12); const bool same = std::hypot(a[0] - w.aIn[0], a[1] - w.aIn[1], a[2] - w.aIn[2]) < 0.05f;
   if (!ok || !same) { if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=other_attach ok=%u a=%.2f,%.2f,%.2f expected=%.2f,%.2f,%.2f", unsigned(ok), a[0], a[1], a[2], w.aIn[0], w.aIn[1], w.aIn[2]); swingEnd("other_attach"); return swLocalOrig(st, params); }
@@ -5259,17 +5263,17 @@ std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
   // M21jz: keep the request gate exact, allow sub-centimetre/s initializer noise.
   const float initialSpeed = std::sqrt(ws::swing::dot(now,now));
   bool carried = false;
-  if (haveVelocity && prepare && swingMine(st) && gfOn.load() && gfWalkoffActive.load() &&
+  if (haveVelocity && prepare && swingMine(st) && gfOn.load() && (gfWalkoffActive.load() || fromJump) &&
       ws::swing::dot(v, v) == 0.f && ws::swing::canSeedRestart(now, g) &&
       ws::swing::takeFlightVelocity(g, seed)) {
     carried = swingPut(st + 0x598, seed, sizeof seed);
     if (carried) msm2::readMemory(st + 0x598, now, sizeof now);
   }
-  if (haveVelocity && prepare && gfWalkoffActive.load()) {
+  if (haveVelocity && prepare && (gfWalkoffActive.load() || fromJump)) {
     static std::atomic<unsigned> restartLogs{0};
     if (restartLogs.fetch_add(1) < 80)
-      msm2::writeLog("WS_FACE_SWING event=restart_speed initial=%.9g prepared=%.5f actual=%.5f carried=%u",
-                     initialSpeed, std::sqrt(ws::swing::dot(g,g)), std::sqrt(ws::swing::dot(now,now)), unsigned(carried));
+      msm2::writeLog("WS_FACE_SWING event=restart_speed initial=%.9g prepared=%.5f actual=%.5f carried=%u from_jump=%u",
+                     initialSpeed, std::sqrt(ws::swing::dot(g,g)), std::sqrt(ws::swing::dot(now,now)), unsigned(carried), unsigned(fromJump));
   }
   if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=start state=0x%llx have_m=%u v_in=%.2f,%.2f,%.2f v_game=%.2f,%.2f,%.2f carried=%u", (unsigned long long)st, unsigned(w.haveM), v[0], v[1], v[2], now[0], now[1], now[2], unsigned(carried));
   return r;

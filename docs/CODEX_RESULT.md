@@ -1,3 +1,10 @@
+## 2026-12-13 M21kb: carry an ordinary jump into swing
+
+- M21ka (`6a0ef06`, VERIFIED-RUNTIME). Full update succeeded, DLL age 2.4 s. Save 1 automatic entry showed 79% Spectacular again. Manual 5 reached the wall in 34 and 36 s after the position check. In log 20261213-091212 swing 2 began at 00:14:48.666 UTC (+0.208 s, 3.57389 m/s). Displacement 43.40 m, lateral component 0.12 m at the last sample. Contact t=3.647 then a 21.6 degree landing transfer at 00:14:55.359. Idle varied by about 0.12 m in x. A later run across that wall went over the edge and triggered no_ground_cancel at t=3.00, plane_d=-76.4. Check the automatic cutoff against the owner's gravity requirement and the original M21gx out-of-map case.
+- Log 20261213-091617: upward and downward jump speeds of 10.21 and 10.06 m/s in the plane, but both glides started with about 0.5 m/s almost entirely along the normal. Glide displacements 2.67 m in 53 ticks and 2.21 m in 48 ticks. Both led to Land and locomotion. No walk re-pin during either glide. Check glide entry speed separately.
+- Downward sprint jump at 00:21:01.911 UTC, speed 10.205 m/s. Swing 1 at 02.160 had zero velocity, swing 2 at 03.392 carried 5.70739 m/s. Swing 3 via 0xB44BA00 then Fall at t=1.088 received zero, outside the M21js window, while the face fall still had v_u=-29.960 and v_plane=1.535. No walk re-pin or no_hold in the chain. Contact after 2.227 s, landing transfer after 156 ms and idle at (-270.28,33.35,146.40). The original -085349 corner was not reached.
+- M21kb (HYPOTHESIS): carry the current face jump planar and gravity velocities into the first swing when the request has no velocity. Reuse the bounded initialization check and exclude stop hops, zips, dash and stale jumps. Check from_jump, entry speed, travel and landing.
+
 ## 2026-12-13 M21ka: keep walk re-pins out of native flight
 
 - M21jz (VERIFIED-RUNTIME, 20261213-085349): 23:56:45.341 UTC, walk re-pin by 10 degrees during swing. At .356 the swing ended with no_hold. The transfer entered hold with air flag 2 and 6.408 m to the ground.
