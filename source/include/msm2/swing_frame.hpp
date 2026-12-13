@@ -5,6 +5,10 @@
 #include <cstring>
 namespace ws::swing {
 inline float dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+// Both the first move and the current game state must identify the same flight.
+inline bool sameFlight(int owner, int current, bool blending) {
+  return !blending && (owner == 2 || owner == 3) && owner == current;
+}
 // M21kd: the first SwingJump displacement belongs to the next move.
 // Keep the last measured swing velocity. A one-tick swing has no such sample.
 inline bool sampleMotion(double dt, bool swingJumpExit, bool sampled,

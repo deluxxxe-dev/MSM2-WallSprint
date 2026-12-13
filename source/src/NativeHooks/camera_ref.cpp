@@ -3739,7 +3739,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if(mvA&&mvB&&faceFacingNativeTransform==tr&&faceFallContact(mvA,p,mvB,now))return;
   if (!newFrame) {
     if (mvB && mvA && gfL.pinned && !gfL.faceAir) {
-      mvB[1] = faceGuardY(mvA,p);
+      // M21ke (20261213-094728 00:50:38 and 00:52:02 UTC, VERIFIED-RUNTIME):
+      // subsequent movement calls undid 5.15 and 4.28 m of downward glide.
+      // Match the native flight path on the first call, including after a turn.
+      const int owner = nativeMoveNow.load(std::memory_order_relaxed);
+      const bool flying = ws::swing::sameFlight(owner, nativeMoveKind(gHeroClassStateRva.load()),
+                                                sbBlendQpc.load() != 0);
+      mvB[1] = flying ? p[1] : faceGuardY(mvA,p);
       faceMoveSample(mvA, p, mvB, "same"); }
     else if (mvB && mvA && (gfL.faceAir || gfL.walkoff.active)) { for (int i = 0; i < 3; ++i) mvB[i] = mvA[i]; }   // M10z-r18: our model owns the face jump
     else if (mvB) for (int i = 0; i < 3; ++i) mvB[i] = p[i] + gfL.lastCorr[i];
