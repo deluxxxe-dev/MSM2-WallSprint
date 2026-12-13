@@ -16,6 +16,24 @@ int main(){
  assert(!FaceWalkoff::noGroundEscape(.3f) && FaceWalkoff::noGroundEscape(-.332f));
  assert(FaceWalkoff::noGroundEscape(-1.f) && FaceWalkoff::noGroundEscape(NAN));
  puts("M21kh PASS: level crossing, downward slope and rising escape");
+ { // M21ki: recorded edge contact, ground 0.08 -> 0.74 m with flag 2, hero still.
+  FlightRefly r;float p0[3]={-315.2f,104.9f,143.3f},p1[3]={-315.3f,104.9f,143.3f},away[3]={-313.f,104.9f,143.3f};
+  assert(!r.step(0.1,true,2,0.9f,p0)); // no flight landing yet
+  r.landed(10,p0);
+  assert(!r.step(10.1,true,2,0.15f,p1)&&!r.step(10.5,true,2,0.74f,p1)&&!r.step(10.7,true,2,0.74f,p1));
+  assert(r.step(10.76,true,2,0.74f,p1)&&r.count==1);
+  assert(!r.step(10.8,true,2,0.74f,p1)); // one start per landing
+  r.landed(11,p0);assert(!r.step(11.1,true,2,0.7f,p1)&&!r.step(11.2,true,1,0.7f,p1)&&!r.step(11.4,true,2,0.7f,p1)); // flag 1 restarts the 0.25 s
+  assert(r.step(11.66,true,2,0.7f,p1)&&r.count==2);
+  r.landed(12,p0);assert(!r.step(12.1,true,2,0.8f,p1)&&!r.step(12.4,true,2,0.8f,p1)); // third within 10 s: old handling
+  r.landed(30,p0);assert(!r.step(30.1,true,2,0.8f,p1)&&r.step(30.4,true,2,0.8f,p1)); // a new 10 s window
+  r.landed(40,p0);assert(!r.step(40.1,true,2,0.8f,away)&&!r.step(40.4,true,2,0.8f,away)); // moved 2.2 m: walking, not stuck
+  r.landed(50,p0);assert(!r.step(50.1,true,2,0.5f,p1)&&!r.step(50.5,true,2,0.5f,p1)&&!r.step(50.5,true,0,0.9f,p1)); // near ground or grounded
+  r.landed(60,p0);assert(!r.step(60.1,false,2,0.8f,p1)&&!r.step(60.4,false,2,0.8f,p1)); // not held (flying, swing, hop)
+  r.landed(70,p0);assert(!r.step(73.1,true,2,0.8f,p1)&&!r.step(73.4,true,2,0.8f,p1)); // later than 3 s
+  r.landed(80,p0);assert(!r.step(80.1,true,2,NAN,p1)&&!r.step(80.4,true,2,NAN,p1));
+  puts("M21ki PASS: no-support flight contact, limits and ordinary landings");
+ }
  FaceWalkoff w;float up[3]={1,0,0},move[3]={0,0.08f,0},zero[3]{};
  for(int i=0;i<10;++i)assert(w.step(true,true,1,move,0.016f,up)==0);
  for(int i=0;i<100;++i)assert(w.step(true,true,1,zero,0.016f,up)==0); // zero-step obstacle cannot release

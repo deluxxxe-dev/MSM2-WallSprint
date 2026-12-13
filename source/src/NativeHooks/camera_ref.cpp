@@ -2037,6 +2037,39 @@ struct FaceWalkoff {
     return 0;
   }
 };
+// M21ki (log 20261213-175316 08:55:55.333-58.897 UTC, VERIFIED-RUNTIME): a
+// flight from the big wall touched the side of a building 130 m away (probe
+// normals 0,0,-1, 69 deg off the face). The contact counted as a landing, but
+// the game's ground along the face gravity grew from 0.08 to 0.74 m (air flag
+// 2) and the hero hung there 3.5 s until the hang cancel. A contact with no
+// support flies on: within 3 s of a flight's contact landing, ground >= 0.6 m
+// with flag 2 for 0.25 s and < 1.5 m of travel start the face fall again.
+// At most two per 10 s; later ones keep the existing landing handling.
+struct FlightRefly {
+  double landT{-1e9}, farSince{-1}, firstT{-1e9};
+  float landP[3]{};
+  unsigned count{};
+  void landed(double t, const float* p) {
+    landT = t;
+    farSince = -1;
+    for (int i = 0; i < 3; ++i) landP[i] = p[i];
+  }
+  bool step(double t, bool held, unsigned flag, float ground, const float* p) {
+    if (!held || t < landT || t - landT > 3.0) { farSince = -1; return false; }
+    const bool noGround = flag == 2 && std::isfinite(ground) && ground >= 0.6f;
+    if (!noGround) { farSince = -1; return false; }
+    if (farSince < 0) farSince = t;
+    if (t - farSince < 0.25) return false;
+    const float moved = std::hypot(p[0] - landP[0], p[1] - landP[1], p[2] - landP[2]);
+    landT = -1e9;
+    farSince = -1;
+    if (!std::isfinite(moved) || moved >= 1.5f) return false;
+    if (t - firstT > 10.0) { firstT = t; count = 0; }
+    if (count >= 2) return false;
+    ++count;
+    return true;
+  }
+};
 // M16_FALL_END
 
 // M17_CONTACT_BEGIN: bounded release probe and last pre-step rollback point.
@@ -2675,7 +2708,7 @@ void stateReport(const char* reason){
       reason,row,j[0],j[1],j[2],j[3],w[0],w[1],w[2],w[3],nj[0],nj[1],nj[2],nj[3],nw[0],nw[1],nw[2],nw[3]);
   }
 }
-struct GfLocal { CameraFaceMap cameraMap{};bool cameraLiveUsed{};int cameraCandidate{-1};const char* cameraReason{"not_checked"};double cameraCheckTime{-1}; FaceAirFacing airFacing{};FaceWalkoff walkoff{};FaceLocomotionDown locoDown{};FaceContactProbe probe{};double fallIgnoreUntil{}; FaceTakeoffHistory takeoffHistory{}; FaceFacingProbe facing{}; unsigned stopTraceId{};StopTraceBudget stopTrace{};bool stopReleaseBlocked{};StopDeceleration stopDecel{};StopRotation stopRotation{};StopEpisode stopEpisode{};bool stopHop{};StopHopArc hopArc{};StopStandProbe standProbe{}; double stopHopTakeoff{}; HeroFrameClock frameClock{}; FaceAirMapping airMapping{}; FaceJumpTrace jumpTrace{}; FaceStopControl stop{}; FacePlaneFollow follow{}; FaceReapproach reapproach{}; FacePlaneHistory planeHistory{}; bool stopPushFrame{}; FaceFallGuard fallGuard{}; std::int64_t callLast{}; FaceWalkModel walk{}; FaceWalkFrame walkFrame{}; const char* airSource{"none"}; unsigned gen{~0u}; bool init{}; std::int64_t last{}; float pLast[3]{}, vy{}, vg[3]{}, vh[2]{}, t{}, pinT{}, pushT{}, faceJumpT{-1.f}, dash[3]{}, faceAirT{}, lastCorr[3]{}, frameDt{}, moveDir[3]{}, moveDirT{9.f}, moveVel[3]{}, airVel[3]{}; std::int64_t moveQpc{}; bool faceAir{}; unsigned holdLogs{}, dashSeen{}, zipSeen{}; bool left{}, model{}, launched{}, pinned{}; unsigned frames{}, pinPresses{}; std::int64_t stepQpc{}; float vyEma{}; bool landHold{}; float landP[3]{}; double landHoldStart{}, landAirEnd{}; float jumpRestD{}; bool airNoSteer{}; unsigned laFrames{},laWrites{},laFlagBlocked{},laHeightBlocked{}; float laMaxOld{},laLastH{},laLast43c{}; std::uint8_t laLastFlag{}; bool landCarryOn{}, lfsOn{}, zipUsedAir{}; float lfsMoved{}, lfsUndone{}, lfsH0{}; double lfsStart{}; unsigned lfsFrames{}; float landCarry[3]{}, landCarryAdded{}; double landCarryStart{}; unsigned landCarryFrames{}; } gfL;
+struct GfLocal { CameraFaceMap cameraMap{};bool cameraLiveUsed{};int cameraCandidate{-1};const char* cameraReason{"not_checked"};double cameraCheckTime{-1}; FaceAirFacing airFacing{};FaceWalkoff walkoff{};FlightRefly refly{};FaceLocomotionDown locoDown{};FaceContactProbe probe{};double fallIgnoreUntil{}; FaceTakeoffHistory takeoffHistory{}; FaceFacingProbe facing{}; unsigned stopTraceId{};StopTraceBudget stopTrace{};bool stopReleaseBlocked{};StopDeceleration stopDecel{};StopRotation stopRotation{};StopEpisode stopEpisode{};bool stopHop{};StopHopArc hopArc{};StopStandProbe standProbe{}; double stopHopTakeoff{}; HeroFrameClock frameClock{}; FaceAirMapping airMapping{}; FaceJumpTrace jumpTrace{}; FaceStopControl stop{}; FacePlaneFollow follow{}; FaceReapproach reapproach{}; FacePlaneHistory planeHistory{}; bool stopPushFrame{}; FaceFallGuard fallGuard{}; std::int64_t callLast{}; FaceWalkModel walk{}; FaceWalkFrame walkFrame{}; const char* airSource{"none"}; unsigned gen{~0u}; bool init{}; std::int64_t last{}; float pLast[3]{}, vy{}, vg[3]{}, vh[2]{}, t{}, pinT{}, pushT{}, faceJumpT{-1.f}, dash[3]{}, faceAirT{}, lastCorr[3]{}, frameDt{}, moveDir[3]{}, moveDirT{9.f}, moveVel[3]{}, airVel[3]{}; std::int64_t moveQpc{}; bool faceAir{}; unsigned holdLogs{}, dashSeen{}, zipSeen{}; bool left{}, model{}, launched{}, pinned{}; unsigned frames{}, pinPresses{}; std::int64_t stepQpc{}; float vyEma{}; bool landHold{}; float landP[3]{}; double landHoldStart{}, landAirEnd{}; float jumpRestD{}; bool airNoSteer{}; unsigned laFrames{},laWrites{},laFlagBlocked{},laHeightBlocked{}; float laMaxOld{},laLastH{},laLast43c{}; std::uint8_t laLastFlag{}; bool landCarryOn{}, lfsOn{}, zipUsedAir{}; float lfsMoved{}, lfsUndone{}, lfsH0{}; double lfsStart{}; unsigned lfsFrames{}; float landCarry[3]{}, landCarryAdded{}; double landCarryStart{}; unsigned landCarryFrames{}; } gfL;
 void gfLogPlane(const char* event) {
   msm2::writeLog("WS_GRAVITY_FORCE_PLANE event=%s point=%.3f,%.3f,%.3f source=%s",
     event, gfP0[0].load(), gfP0[1].load(), gfP0[2].load(), gfPlaneFromWall.load() ? "wall_point_0x338" : "ws_position_minus_0.5n");
@@ -3422,6 +3455,7 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   // M21ce (log 20261209 16:44:59.878, VERIFIED-RUNTIME): this walk-off contact landing did not set the face landing time, so the
   // M21ba/M21cd settle window never opened on the parapet (game ground 0.23-0.37 m in, flag 2, 1.9 s landing/fall loop).
   gfFaceLandingTime.store(qpcSec(now));
+  if(contact!=1&&gfL.walkoff.flight)gfL.refly.landed(qpcSec(now),out);   // M21ki
   ffLandMs.store(GetTickCount64());
   gfRepinArmMs.store(GetTickCount64());
   msm2::writeLog("WS_FACE_FALL event=land reason=%s t=%.3f v_u=0 v_plane=0 plane_d=0 original_plane_d=%.4f game_push_u=%.4f probe_used_m=%.4f",contact==1 ? "contact_abort":"contact",qpcSec(now)-gfL.probe.start,distance,along,gfL.probe.used);
@@ -3870,9 +3904,18 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.walkFrame = {};
     gfL.reapproach = {};
   }
+  // M21ki: a flight's contact landing with no ground under the feet flies on.
+  bool reflyNow=false;
+  if(!nmLand&&nmKind==0){ std::uint8_t rf=0xFF; float rh=-1.f; const float* rp=mvA ? mvA : p;
+    if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&rf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&rh,4);}
+    reflyNow=walkoffEvent==0&&gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp);
+    if(reflyNow){ static std::atomic<unsigned> rfLogs{0};
+      if(rfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=refly reason=no_support ground_h=%.3f flag=%u count=%u p=%.3f,%.3f,%.3f",rh,unsigned(rf),gfL.refly.count,rp[0],rp[1],rp[2]); } }
   else if(nmLand){gfL.walkoff.active=false;gfL.walkoff.historyReset();walkoffEvent=2;}
   else if(nmRelease&&walkoffEvent==0&&!gfL.walkoff.active){const float sp=std::hypot(nativeMove.vel[0],nativeMove.vel[1],nativeMove.vel[2]),k=sp>30.f ? 30.f/sp : 1.f;
     gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=std::isfinite(sp) ? nativeMove.vel[i]*k : 0.f;walkoffEvent=1;}
+  else if(reflyNow&&!gfL.walkoff.active){
+    gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;for(int i=0;i<3;++i)gfL.walkoff.carry[i]=0.f;walkoffEvent=1;}
   if(walkoffEvent==1){
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
     // M21gg (run 20261211-084008 23:45:07.359-08.373, VERIFIED-RUNTIME): on the cornice underside the first LB release

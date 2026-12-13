@@ -1272,3 +1272,10 @@ escape = code.split('else if(!farDone&&distance< -150.f)',1)[1].split('event=no_
 assert 'event=far_cancel' in escape and 'if(FaceWalkoff::noGroundEscape(n0[1]))' in escape
 assert escape.index('event=far_cancel') < escape.index('noGroundEscape(') < escape.index('event=no_ground_cancel')
 print('M21kh PASS')
+assert 'FlightRefly refly{};' in code
+land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1&&gfL.walkoff.flight)gfL.refly.landed(qpcSec(now),out);',1)
+assert len(land) == 2
+refly = code.split('bool reflyNow=false;',1)[1].split('if(walkoffEvent==1){',1)[0]
+assert 'gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp)' in refly and 'event=refly' in refly
+assert 'else if(reflyNow&&!gfL.walkoff.active)' in refly and 'carry[i]=0.f;walkoffEvent=1;' in refly
+print('M21ki PASS')
