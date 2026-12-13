@@ -1,3 +1,8 @@
+## 2026-12-14 M21ki-r8 runtime and M21ki-r9 diagnostic
+
+- M21ki-r8 (`483ed15`, VERIFIED-RUNTIME, log 20261214-062709, keys held 4.5 s). This time the second release went along the wall (v_plane 19.69, v_u 7.80) and the contact came at t=4.481 (21:29:36.251 UTC, original_plane_d -110.0): probe (0,0,-1) c=0.362, side majority (`near_skip mixed_normals c=7`), game ground 0.12-0.45 m with flag 2, `fall_from_face_landing` refusals, Fall/JumpLandIdle swaps, `hang_cancel_like_b` at 40.458 and a world fall to the street. No `refly` in 4 s although the side majority held. The r8 change itself (remembered side only on a probe miss) was not exercised.
+- M21ki-r9 (diagnostic, no behaviour change): while a face-fall landing is under 3 s old and no refly starts, log `refly_wait` every 100 ms (at most 80 lines) with pinned, face_air, walk-off, stop hop, the walk-off event, side/stand majority ages, side_only, flag, ground, the 0.25 s timer, the distance from the landing point and the count. If no line appears, the refly block itself was skipped (native move active).
+
 ## 2026-12-14 M21ki-r8: the remembered side only when the probe misses
 
 - VERIFIED-RUNTIME (`0853cb5` installed, log 20261214-061536, shorter chain: keys held 4.5 s). Contact at the first building, `refly side_only`, four side slides, flight on: `far_continue` t=5.53 (plane_d -150.3), no cancel. At t=8.041 (21:18:01.231 UTC, plane_d -225.6) the probe found the next building's face n=(1,0,0) (c=0.932, a standable face), but the remembered side (0,0,-1) still slid the hero for another 40 m; landing at t=9.446 (plane_d -266.4), face transfers to (1,0,0) then (0.876,0,-0.481), Idle at (-564.98,116.57,216.95). No hang. The inside corner did not recur.

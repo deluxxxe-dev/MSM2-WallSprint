@@ -3962,6 +3962,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     const std::uint64_t sideMs=GetTickCount64(),sideAt=gfProbeSideMs.load(),standAt=gfProbeStandMs.load();
     const bool sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250);   // M21ki-r1
     reflyNow=walkoffEvent==0&&gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly);
+    { // M21ki-r9 diagnostic (log 20261214-062709 21:29:36.257-40.458 UTC): a side-majority landing never reflew.
+      static std::uint64_t rdMs=0; static std::atomic<unsigned> rdLogs{0}; const double rt=qpcSec(now);
+      if(!reflyNow&&rt-gfL.refly.landT<=3.0&&rt>=gfL.refly.landT&&sideMs-rdMs>=100&&rdLogs.fetch_add(1)<80){ rdMs=sideMs;
+        const float mv=std::hypot(rp[0]-gfL.refly.landP[0],rp[1]-gfL.refly.landP[1],rp[2]-gfL.refly.landP[2]);
+        msm2::writeLog("WS_FACE_FALL event=refly_wait t=%.3f pinned=%u face_air=%u walkoff=%u stop_hop=%u ev=%d side_age=%lld stand_age=%lld side_only=%u flag=%u ground_h=%.3f far_since=%.3f moved=%.3f count=%u",
+          rt-gfL.refly.landT,unsigned(gfL.pinned),unsigned(gfL.faceAir),unsigned(gfL.walkoff.active),unsigned(gfL.stopHop),int(walkoffEvent),
+          sideAt ? (long long)(sideMs-sideAt) : -1LL,standAt ? (long long)(sideMs-standAt) : -1LL,unsigned(sideOnly),unsigned(rf),rh,gfL.refly.farSince<0 ? -1.0 : rt-gfL.refly.farSince,mv,gfL.refly.count); } }
     if(reflyNow){ static std::atomic<unsigned> rfLogs{0};
       if(rfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=refly reason=%s ground_h=%.3f flag=%u count=%u p=%.3f,%.3f,%.3f",sideOnly ? "side_only":"no_ground",rh,unsigned(rf),gfL.refly.count,rp[0],rp[1],rp[2]); } }
   if (nmLand && (nmKind == 2 || nmKind == 3)) {
