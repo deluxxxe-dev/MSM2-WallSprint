@@ -1,3 +1,8 @@
+## 2026-12-14 M21ki-r5: side contact diagnostic
+
+- M21ki-r4 (`d85c544`, VERIFIED-RUNTIME, log 20261214-050928). Update passed, DLL age 22 s. Same long flight (no_ground_continue t=3.01, contact t=5.495 near (-312.8,102.5,143.4)). Each refly now fell at once (probe_used 0.0000), but the next contact came after 0.084 and 0.200 s (game_push_u 0.041 and 0.033), again a landing; still no `side_slide`. Ordinary walk-offs then crept to x -319.8.
+- M21ki-r5 (diagnostic only): `WS_FACE_FALL event=side_check` logs, at each clean contact without LB, the probe normal, its cosine to the face up, the correction (desired - actual), the push along the hit and its horizontal size, so the failing `sideHit` condition can be named. No behavior change.
+
 ## 2026-12-14 M21ki-r4: a refly falls at once
 
 - M21ki-r3 (`d13b33d`, VERIFIED-RUNTIME, log 20261214-045540). Update passed, DLL age 22 s. The swing release is back at the swing end: 19:58:00.599 and 04.004 UTC, flight with v_u 7.85 and 17.77, swing 2 47.20 m. The M21kh long flight recurred: `no_ground_continue` at t=3.01, contact at t=5.413 near (-310.8,104.8,143.3). `refly side_only` fired 0.28 s later and again at 10.180 (count 2), each ending in another contact 0.21-0.31 s later about 1 m further (x -310.8 -> -313.6). During each refly v_u stayed 0 and plane_d -0.150 until `probe_clean` at 0.206 s, then the first push back landed. After the count limit, ordinary walk-offs crept on to x -319.8 and `slow_hang`/`hang_cancel_like_b` came at 18.429 (9 s after the first contact). No `side_slide` in the run.
