@@ -1,4 +1,4 @@
-# OPEN ITEMS (complete list, 2026-12-13, M21kf; handover: handover/HANDOVER_ASTRA.md)
+# OPEN ITEMS (complete list, 2026-12-13, M21kg; handover: handover/HANDOVER_ASTRA.md)
 
 A. Changed, in-game check pending:
 - M21hm next edge right after an inner corner; M21hn short step over a ridge; M21hq step back from a rim; M21hs push out of an underside; M21ht no top try at an inner corner; M21hi ground wrap off a lip.
@@ -22,6 +22,8 @@ C. Known problems without a fix:
 D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merge of MSM2-Wisdoms pull request 2, stale c38 copy, save slots 4 and 6 (made by tests, left as is), zip past a side edge without LB.
 
 E. Later features, movement first:
+- M21kg: check a SwingJump chain with same-position 0-1 tick retries before and after swing_takeover. In -103140 at 01:35:24.079 UTC entry went from 21.78 m/s to zero. Street comparison interrupted by vaults and wall entry. On a +x wall the +z chain ended facing -z after two contacts. A separate Fall to swing at t=0.373 started at zero despite 9.65 m/s in-plane speed.
+- M21kf: clean upward chain in -103140, lateral -0.11 m. No ordinary jump retry in this run. Another no_ground_cancel at t=3.00, plane_d=-55.1.
 - M21kf: test jump_retry for the same-position 0-1 tick Swing restarts in -100206.
 - M21ke verified in -101401. Zero FALL_UNDO in three glides and four swings. Downward glides reached Land still moving at 10.46 and 10.94 m/s along world -y. Both continued on the wall. A 260 ms Shift break gave a second downward swing at 8.38917 m/s, then contact and idle. With Shift held, two downward swings reversed after 14.5 m. Compare to ground and investigate differences between upward and downward auto-release.
 - M21kd verified near-zero lateral speed at two releases in -100206. Second sustained swing 41.95 m forward, -0.31 sideways. First entry speed lost across three 0-1 tick Swing retries at the same point. Check that separately. Final release hit no_ground_cancel after 3.01 s, plane_d=-55.8.

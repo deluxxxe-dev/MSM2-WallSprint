@@ -47,9 +47,10 @@ inline bool jumpVelocity(float elapsed, const float* planar, const float* gravit
 struct JumpRetry {
   double start{};
   float origin[3]{}, normal[3]{}, velocity[3]{};
-  bool ready{};
-  void begin(double now, const float* h, const float* n, const float* v) {
+  bool ready{}, fromJump{};
+  void begin(double now, const float* h, const float* n, const float* v, bool ordinary) {
     start = now;
+    fromJump = ordinary;
     std::memcpy(origin,h,sizeof origin);
     std::memcpy(normal,n,sizeof normal);
     std::memcpy(velocity,v,sizeof velocity);

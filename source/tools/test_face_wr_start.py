@@ -1093,21 +1093,30 @@ int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way
  JumpRetry retry;
  float retryV[3]={};
  assert(!retry.take(1.,0,before,normal,retryV));
- retry.begin(1.,before,normal,jump);
+ retry.begin(1.,before,normal,jump,true);
  const double times[]={1.002,1.015,1.016};
  for (double time : times) {
    float zero[3]={};
    assert(retry.take(time,1,before,normal,zero) && eq(zero,3.72f,-10.205f,-1.45f));
  }
  assert(!retry.take(1.051,0,before,normal,retryV));
- retry.begin(2.,before,normal,jump);
+ retry.begin(2.,before,normal,jump,true);
  assert(!retry.take(2.01,2,before,normal,retryV));
- retry.begin(2.,before,normal,jump);
+ retry.begin(2.,before,normal,jump,true);
  assert(!retry.take(2.01,1,after,normal,retryV));
- retry.begin(2.,before,normal,jump);
+ retry.begin(2.,before,normal,jump,true);
  assert(!retry.take(2.01,1,before,before,retryV));
- retry.begin(2.,before,normal,jump);
+ retry.begin(2.,before,normal,jump,true);
  assert(!retry.take(2.01,1,before,normal,run) && eq(run,0,-10.205f,0));
+ assert(retry.fromJump);
+ float released[3]={-19.23f,10.23f,.36f};
+ retry.begin(3.,before,normal,released,false);
+ for (double time : times) {
+   float zero[3]={};
+   assert(retry.take(time+2.,1,before,normal,zero) && !retry.fromJump);
+   assert(eq(zero,-19.23f,10.23f,.36f));
+ }
+ assert(!retry.take(3.06,0,before,normal,retryV));
  float h[3]={5,10,2},a[3]={-15,40,2},b[3]; realPoint(f,h,a,b); assert(eq(b,5,30,32)); gamePoint(f,h,b,b); assert(eq(b,-15,40,2));
  float m[16]={0,0,1,0, 0,1,0,0, -1,0,0,0, 100,3,7,1},l[3],g[16],q[3]; realPoint(f,h,a,b); toLocal(m,b,l); toWorld(m,l,q); assert(eq(q,b[0],b[1],b[2])); gameMatrix(f,h,m,g); toWorld(g,l,q); assert(eq(q,-15,40,2)); float iv[9]; inverseRows(g,iv); float d[3]={q[0]-g[12],q[1]-g[13],q[2]-g[14]}; for(int r=0;r<3;++r) assert(std::fabs(d[0]*iv[r]+d[1]*iv[3+r]+d[2]*iv[6+r]-l[r])<1e-3f);
  float s[3]={0.1f,0.2f,-0.3f}; assert(keepOff(n,0.1f,0.0f,s)&&std::fabs(s[2]+0.1f)<1e-5f&&s[1]==0.2f); float s2[3]={0,0,-0.1f}; assert(!keepOff(n,3,0,s2)); float s3[3]={0,0,-0.1f}; assert(keepOff(n,-1,0,s3)&&std::fabs(s3[2]-0.05f)<1e-5f);
@@ -1142,7 +1151,7 @@ assert 'r = (r & ~std::uintptr_t(0xFF)) | 1;' in code
 print('M21iu PASS')
 assert 'WS_FACE_SWING event=local_enter on=%u' in code
 print('M21iv PASS')
-assert 'bool swingPrepLocal(std::uintptr_t params, float* entryVelocity, bool& fromJump)' in code and 'way=after_motion' in code and '!swingPrepLocal(params, entryVelocity, fromJump)) return swLocalOrig(st, params);' in code
+assert 'bool swingPrepLocal(std::uintptr_t params, float* entryVelocity, bool& fromJump, bool& retry)' in code and 'way=after_motion' in code and '!swingPrepLocal(params, entryVelocity, fromJump, retry)) return swLocalOrig(st, params);' in code
 print('M21iw PASS')
 assert 'frameHooks(image, j, 2, "WS_FACE_SWING_JUMP");' in code and 'event=swing_jump fn=%s' in code
 print('M21ix PASS')
@@ -1234,7 +1243,7 @@ assert code.index('nativeMoveNow.store(nmKind,') < code.index('  repinStep();')
 print('M21ka PASS')
 assert 'state == 0xB44F0A0 && gfFaceAirNow.load() && gfL.faceAir' in code
 assert 'fromJump = ws::swing::jumpVelocity(gfL.faceAirT, gfL.airVel, gfL.vg, gfL.dash, v);' in code
-assert 'gfOn.load() && (gfWalkoffActive.load() || fromJump)' in code and 'from_jump=%u' in code
+assert 'gfOn.load() && eligible' in code and 'from_jump=%u' in code
 print('M21kb PASS')
 glide_start = code.split('std::uintptr_t wiStartDetour(',1)[1].split('std::uintptr_t wiTickDetour(',1)[0]
 assert 'gHeroClassStateRva.load() == 0xB44F0A0 && gfFaceAirNow.load() && gfL.faceAir' in glide_start
@@ -1251,7 +1260,11 @@ assert 'ws::swing::sameFlight(owner, nativeMoveKind(gHeroClassStateRva.load()),'
 assert 'sbBlendQpc.load() != 0' in later_move
 assert 'mvB[1] = flying ? p[1] : faceGuardY(mvA,p);' in later_move
 print('M21ke PASS')
-assert 'state == 0xB454950 && !gfWalkoffActive.load() && !w.on.load()' in code
-assert 'fromJump = w.jumpRetry.take(entryTime, w.ticks, h, n, v);' in code
-assert 'if (fromJump) w.jumpRetry.begin(entryTime,h,n,v);' in code and 'event=jump_retry' in code
+assert 'state == 0xB454950 && !w.on.load()' in code
+assert 'retry = w.jumpRetry.take(entryTime, w.ticks, h, n, v);' in code
+assert 'if (fromJump || fromFlight) w.jumpRetry.begin(entryTime,h,n,v,fromJump);' in code and 'event=jump_retry' in code
 print('M21kf PASS')
+assert 'fromFlight = ws::swing::takeFlightVelocity(gfL.vg, v);' in code
+assert 'fromJump = retry && w.jumpRetry.fromJump;' in code
+assert 'const bool eligible = gfWalkoffActive.load() || fromJump || retry;' in code
+print('M21kg PASS')

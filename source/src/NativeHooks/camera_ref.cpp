@@ -5201,17 +5201,18 @@ void facePlaneNow(const float* h, float* n, float* p0) { for (int i = 0; i < 3; 
 // M21jo (log 20261213-014639 16:53:17.716-.764 UTC, VERIFIED-RUNTIME): 5.756 m/s
 // along the wall, but the next swing requested zero velocity before the native move took over.
 // HYPOTHESIS: supply the current flight velocity to both the frame and the motion start.
-bool swingPrepLocal(std::uintptr_t params, float* entryVelocity, bool& fromJump) {
+bool swingPrepLocal(std::uintptr_t params, float* entryVelocity, bool& fromJump, bool& retry) {
   auto& w = swingRun; if (!params || !ws::settings::faceSwing.load(std::memory_order_relaxed) || killed.load() || !gfOn.load() || gfN0[1].load() > 0.7f) return false;
   float a[3], t[3], v[3], h[3], n[3], p0[3]; if (!msm2::readMemory(params + 0x2C, a, 12) || !msm2::readMemory(params + 0x38, t, 12) || !msm2::readMemory(params + 0x6C, v, 12) || !swingHero(h)) return false;
   facePlaneNow(h, n, p0);
   // M21js (log 20261213-025431 18:05:20.206-.351 UTC, VERIFIED-RUNTIME):
   // swing -> 0xB455050 -> Fall -> swing lost 3.75 m/s in the face plane.
   const auto state = gHeroClassStateRva.load();
+  bool fromFlight = false;
   if (gfWalkoffActive.load() && gfL.walkoff.active && gfL.walkoff.flight &&
       ws::swing::restartWindow(state == 0xB45D6B0, state == 0xB44E0B0,
                                gfL.walkoff.fromSwing, gfL.walkoff.elapsed)) {
-    ws::swing::takeFlightVelocity(gfL.vg, v);
+    fromFlight = ws::swing::takeFlightVelocity(gfL.vg, v);
   } else if (state == 0xB44F0A0 && gfFaceAirNow.load() && gfL.faceAir &&
              !gfWalkoffActive.load() && !gfL.stopHop && !gfL.zipUsedAir) {
     // M21kb: ordinary face jumps have a separate planar velocity.
@@ -5220,14 +5221,18 @@ bool swingPrepLocal(std::uintptr_t params, float* entryVelocity, bool& fromJump)
   // M21kf (20261213-100206 01:04:34.702-.718 UTC, VERIFIED-RUNTIME):
   // three 0-1 tick exits at the same position lost the 10.85 m/s jump.
   const double entryTime = qpcSec(qpcNow());
-  if (state == 0xB454950 && !gfWalkoffActive.load() && !w.on.load()) {
-    fromJump = w.jumpRetry.take(entryTime, w.ticks, h, n, v);
-    if (fromJump && swingLogs.fetch_add(1) < 300)
+  // M21kg (20261213-103140 01:35:24.079-.095 UTC, VERIFIED-RUNTIME):
+  // SwingJump carried 21.78 m/s into Swing. A retry before the first
+  // swing_takeover and two after it all requested zero at the same position.
+  if (state == 0xB454950 && !w.on.load()) {
+    retry = w.jumpRetry.take(entryTime, w.ticks, h, n, v);
+    fromJump = retry && w.jumpRetry.fromJump;
+    if (retry && swingLogs.fetch_add(1) < 300)
       msm2::writeLog("WS_FACE_SWING event=jump_retry ticks=%u age_ms=%.2f", w.ticks,
                      (entryTime - w.jumpRetry.start)*1000.);
   } else {
     w.jumpRetry.ready = false;
-    if (fromJump) w.jumpRetry.begin(entryTime,h,n,v);
+    if (fromJump || fromFlight) w.jumpRetry.begin(entryTime,h,n,v,fromJump);
   }
   std::memcpy(entryVelocity, v, sizeof v);
   ws::swing::Frame f; if (!swingFrameFor(h, a, v, n, f)) return false;
@@ -5271,9 +5276,9 @@ std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
   if (params && gfOn.load(std::memory_order_relaxed) && swingLogs.load() < 300) { float a[3]{}, t[3]{}, v[3]{}, m[16]{}; msm2::readMemory(params + 0x2C, a, 12); msm2::readMemory(params + 0x38, t, 12); msm2::readMemory(params + 0x6C, v, 12); msm2::readMemory(st + 0x490, m, sizeof m);
     swingLogs.fetch_add(1); msm2::writeLog("WS_FACE_SWING event=local_enter on=%u age_ms=%lld a=%.2f,%.2f,%.2f t=%.2f,%.2f,%.2f v=%.2f,%.2f,%.2f m_x=%.2f,%.2f,%.2f m_place=%.2f,%.2f,%.2f a_in=%.2f,%.2f,%.2f", unsigned(w.on.load()),
       w.on.load() ? (long long)(GetTickCount64() - w.ms) : -1LL, a[0], a[1], a[2], t[0], t[1], t[2], v[0], v[1], v[2], m[0], m[1], m[2], m[12], m[13], m[14], w.aIn[0], w.aIn[1], w.aIn[2]); }
-  float entryVelocity[3]{}; bool fromJump = false;
+  float entryVelocity[3]{}; bool fromJump = false, retry = false;
   const bool prepare = !w.on.load(std::memory_order_acquire) || GetTickCount64() - w.ms > 1000;
-  if (prepare && !swingPrepLocal(params, entryVelocity, fromJump)) return swLocalOrig(st, params);
+  if (prepare && !swingPrepLocal(params, entryVelocity, fromJump, retry)) return swLocalOrig(st, params);
   if (!params) return swLocalOrig(st, params);
   float a[3]{}, v[3]{}, g[3]; const bool ok = msm2::readMemory(params + 0x2C, a, 12) && msm2::readMemory(params + 0x6C, v, 12); const bool same = std::hypot(a[0] - w.aIn[0], a[1] - w.aIn[1], a[2] - w.aIn[2]) < 0.05f;
   if (!ok || !same) { if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=other_attach ok=%u a=%.2f,%.2f,%.2f expected=%.2f,%.2f,%.2f", unsigned(ok), a[0], a[1], a[2], w.aIn[0], w.aIn[1], w.aIn[2]); swingEnd("other_attach"); return swLocalOrig(st, params); }
@@ -5291,13 +5296,14 @@ std::uintptr_t swLocalDetour(std::uintptr_t st, std::uintptr_t params) {
   // M21jz: keep the request gate exact, allow sub-centimetre/s initializer noise.
   const float initialSpeed = std::sqrt(ws::swing::dot(now,now));
   bool carried = false;
-  if (haveVelocity && prepare && swingMine(st) && gfOn.load() && (gfWalkoffActive.load() || fromJump) &&
+  const bool eligible = gfWalkoffActive.load() || fromJump || retry;
+  if (haveVelocity && prepare && swingMine(st) && gfOn.load() && eligible &&
       ws::swing::dot(v, v) == 0.f && ws::swing::canSeedRestart(now, g) &&
       ws::swing::takeFlightVelocity(g, seed)) {
     carried = swingPut(st + 0x598, seed, sizeof seed);
     if (carried) msm2::readMemory(st + 0x598, now, sizeof now);
   }
-  if (haveVelocity && prepare && (gfWalkoffActive.load() || fromJump)) {
+  if (haveVelocity && prepare && eligible) {
     static std::atomic<unsigned> restartLogs{0};
     if (restartLogs.fetch_add(1) < 80)
       msm2::writeLog("WS_FACE_SWING event=restart_speed initial=%.9g prepared=%.5f actual=%.5f carried=%u from_jump=%u",
