@@ -28,6 +28,7 @@ int main(){
   r.landed(12,p0);assert(!r.step(12.1,true,2,0.8f,p1)&&!r.step(12.4,true,2,0.8f,p1)); // third within 10 s: old handling
   r.landed(30,p0);assert(!r.step(30.1,true,2,0.8f,p1)&&r.step(30.4,true,2,0.8f,p1)); // a new 10 s window
   r.landed(40,p0);assert(!r.step(40.1,true,2,0.8f,away)&&!r.step(40.4,true,2,0.8f,away)); // moved 2.2 m: walking, not stuck
+  r.landed(41,p0);assert(!r.step(41.1,true,2,0.8f,away,false,false)&&r.step(41.4,true,2,0.8f,away,false,false)); // M21ki-r10: drift with no input
   r.landed(50,p0);assert(!r.step(50.1,true,2,0.5f,p1)&&!r.step(50.5,true,2,0.5f,p1)&&!r.step(50.5,true,0,0.9f,p1)); // near ground or grounded
   r.landed(60,p0);assert(!r.step(60.1,false,2,0.8f,p1)&&!r.step(60.4,false,2,0.8f,p1)); // not held (flying, swing, hop)
   r.landed(70,p0);assert(!r.step(73.1,true,2,0.8f,p1)&&!r.step(73.4,true,2,0.8f,p1)); // later than 3 s

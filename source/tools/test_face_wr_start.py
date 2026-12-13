@@ -1286,7 +1286,7 @@ head = chain.split('if (nmLand && (nmKind == 2 || nmKind == 3)) {',1)
 assert len(head) == 2 and 'gfL.refly.step(' in head[0]   # M21ki-r3: decided before the chain
 tail = head[1]
 assert tail.index('gfL.reapproach = {};\n  }\n  else if(nmLand){') < tail.index('else if(nmRelease&&walkoffEvent==0') < tail.index('else if(reflyNow&&!gfL.walkoff.active)')
-assert 'gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly)' in refly and 'event=refly' in refly
+assert 'gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly,std::hypot(wgiLx.load(),wgiLy.load())>=0.3f)' in refly and 'event=refly' in refly
 assert 'else if(reflyNow&&!gfL.walkoff.active)' in refly and 'carry[i]=0.f;walkoffEvent=1;' in refly
 probe = code.split('float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;',1)[1].split('const float* n = b + 3;',1)[0]
 assert 'probeSideMajority(b, up0)' in probe and 'gfProbeSideMs.store(ms)' in probe and 'gfProbeStandMs.store(ms)' in probe

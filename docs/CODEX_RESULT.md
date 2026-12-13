@@ -1,3 +1,9 @@
+## 2026-12-14 M21ki-r9 runtime and M21ki-r10: no-input drift does not disarm the refly
+
+- M21ki-r9 (`30d0bee`, VERIFIED-RUNTIME, log 20261214-063925, keys held 4.5 s). Contact at t=4.382 (21:41:50.800 UTC, original_plane_d -110.4, same place as -062709). `refly_wait`: pinned=1, face_air=0, walkoff=0, stop_hop=0, side_only=1 from 0.109 s, timer 0.214 s at 0.229 s, but the hero had already moved 0.35 m at 0.109 s and 1.02 m at 0.229 s with no input. Refly `side_only` at 51.067 (count 1), three side slides, flight on: `far_continue` t=5.50, contact t=7.847 (plane_d -220.5) on the next building, face transfer to n=(1,0,0), Idle 0xB4595E0 at (-524.80,119.38,214.36). No hang.
+- So in -062709 the refly was most likely disarmed by its 1.5 m "walked away" test (OBSERVED-CORRELATION: the drift rate seen here reaches 1.5 m before the 0.25 s timer ends).
+- M21ki-r10 (HYPOTHESIS): the 1.5 m test applies only with stick input (|stick| >= 0.3). Unit test: drift with no input still reflies. The r9 diagnostic stays.
+
 ## 2026-12-14 M21ki-r8 runtime and M21ki-r9 diagnostic
 
 - M21ki-r8 (`483ed15`, VERIFIED-RUNTIME, log 20261214-062709, keys held 4.5 s). This time the second release went along the wall (v_plane 19.69, v_u 7.80) and the contact came at t=4.481 (21:29:36.251 UTC, original_plane_d -110.0): probe (0,0,-1) c=0.362, side majority (`near_skip mixed_normals c=7`), game ground 0.12-0.45 m with flag 2, `fall_from_face_landing` refusals, Fall/JumpLandIdle swaps, `hang_cancel_like_b` at 40.458 and a world fall to the street. No `refly` in 4 s although the side majority held. The r8 change itself (remembered side only on a probe miss) was not exercised.

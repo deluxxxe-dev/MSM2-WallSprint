@@ -2063,7 +2063,10 @@ struct FlightRefly {
     farSince = -1;
     for (int i = 0; i < 3; ++i) landP[i] = p[i];
   }
-  bool step(double t, bool held, unsigned flag, float ground, const float* p, bool side = false) {
+  // M21ki-r10 (logs 20261214-062709/-063925, VERIFIED-RUNTIME): with no input the
+  // hero drifted 1.02 m in the first 0.23 s after an edge contact, so the 1.5 m
+  // "walked away" test could disarm the refly. It now needs stick input.
+  bool step(double t, bool held, unsigned flag, float ground, const float* p, bool side = false, bool input = true) {
     if (!held || t < landT || t - landT > 3.0) { farSince = -1; return false; }
     const bool noGround = side || (flag == 2 && std::isfinite(ground) && ground >= 0.6f);
     if (!noGround) { farSince = -1; return false; }
@@ -2072,7 +2075,7 @@ struct FlightRefly {
     const float moved = std::hypot(p[0] - landP[0], p[1] - landP[1], p[2] - landP[2]);
     landT = -1e9;
     farSince = -1;
-    if (!std::isfinite(moved) || moved >= 1.5f) return false;
+    if (input && (!std::isfinite(moved) || moved >= 1.5f)) return false;
     if (t - firstT > 10.0) { firstT = t; count = 0; }
     if (count >= 2) return false;
     ++count;
@@ -3961,7 +3964,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&rf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&rh,4);}
     const std::uint64_t sideMs=GetTickCount64(),sideAt=gfProbeSideMs.load(),standAt=gfProbeStandMs.load();
     const bool sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250);   // M21ki-r1
-    reflyNow=walkoffEvent==0&&gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly);
+    reflyNow=walkoffEvent==0&&gfL.refly.step(qpcSec(now),gfL.pinned&&!gfL.faceAir&&!gfL.walkoff.active&&!gfL.stopHop,rf,rh,rp,sideOnly,std::hypot(wgiLx.load(),wgiLy.load())>=0.3f);
     { // M21ki-r9 diagnostic (log 20261214-062709 21:29:36.257-40.458 UTC): a side-majority landing never reflew.
       static std::uint64_t rdMs=0; static std::atomic<unsigned> rdLogs{0}; const double rt=qpcSec(now);
       if(!reflyNow&&rt-gfL.refly.landT<=3.0&&rt>=gfL.refly.landT&&sideMs-rdMs>=100&&rdLogs.fetch_add(1)<80){ rdMs=sideMs;
