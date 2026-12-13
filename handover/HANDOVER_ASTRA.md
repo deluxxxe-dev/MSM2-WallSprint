@@ -4,7 +4,7 @@ Written 2026-12-12 by Claude (Opus 5.5). Work was stopped by the owner at this p
 
 - Repository: `https://github.com/deluxxxe-dev/MSM2-WallSprint.git` (private, owner `deluxxxe-dev`)
 - Branch: `codex/v01c20-edi-value-provenance` (the only development branch; never merge `main` into it, never force-push)
-- Latest test: M21jy (`bd86f6b`), log 20261213-082518. The second swing started near zero despite 6.56 m/s prepared. It accelerated and landed. The mixed corner did not recur. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
+- Latest test: M21jz (`2db8a55`), logs 20261213-084913 and -085349. Residual velocity carry verified. Use manual 5 for the big wall. See CODEX_RESULT and OPEN ITEMS for outstanding cases.
 
 ---
 
@@ -91,7 +91,7 @@ KL="/mnt/c/SteamLibrary/steamapps/common/Marvel's Spider-Man 2/Mods Library/Mods
 7. **Success** = `update.log` ends with `WS update complete: MSM2-WS-v0.1c48.script ...` and `exit=0`. Overstrike is then open.
 8. **Install**: `powershell ... -File "$(cygpath -w "$K/mvos.ps1")"` (moves Overstrike to 0,0, 1000x1000, brings it forward), `... "$K/fg.ps1"` (prints the foreground window; must be Overstrike). Then click **Install mods** at screen (465,554) (needs a GUI-control tool; the selection of mods is already saved in the profile: ordinary mods + SF + WS). If the click lands on another window (desktop shell, Parsec), run mvos/fg again and click again.
 9. **Verify the install**: `$MSM2_GAME/scripts/WallSprint.dll` must be less than ~90 s old (`echo $(( $(date +%s) - $(stat -c %Y "$MSM2_GAME/scripts/WallSprint.dll") ))`). Otherwise the install did not happen and any test would run the old DLL.
-10. **Start the game**: `cd "$LOGS"; bash "$K/start4.sh"` (launches `steam://rungameid/2651280`, presses through the title menu with keys, loads the 6th entry of the load list, prints `log=...` and `start position=(-151.8, 6.0, 136.8)` after ~90 s). The first time, check with a screenshot that the loaded save is the right one.
+10. **Start the game**: `cd "$LOGS"; bash "$K/start4.sh" 5` opens the load list and stops. Check the highlighted row on screen every time. The initial selection varies. Use S if needed and check again. Only after confirming Save 1 manual 5 (2026-12-13 08:48, 79%, Spectacular), use `bash "$K/kb.sh" down:ENTER wait:150 up:ENTER`. Wait for position (-194.565,7.442,117.654) to settle. For the old route use argument 4, verify manual 4 (2026-12-11 23:09) and position (-151.761,5.981,136.815). Loading a different save can change the automatic save.
 
 Never run Overstrike from another place; a second instance with the wrong working directory once installed a stale v0.1c38. The desktop shortcuts `MSM2 - Overstrike` / `MSM2 - Play Modded` only launch; they do not update.
 
@@ -104,7 +104,8 @@ Paths come from each script's own folder and from `MSM2_GAME`; the exe tools nee
 | `chk.sh` (WSL) | compile check + source asserts (5.2) |
 | `runupdate.cmd`, `watch.sh` | Update-WS without the pause, log to `update.log`; the watcher |
 | `killgame.ps1`, `mvos.ps1`, `fg.ps1`, `wins.ps1` | close the game and helpers; place Overstrike; show / find windows |
-| `start4.sh` | launch and load the test save (5.10) |
+| `start4.sh 5` | launch to the load list for the big wall. Check the highlight before Enter (5.10) |
+| `bigwall5.sh` | after loading manual 5, descend and run to the big wall, checking each position |
 | `near4.sh here` | from the start point to the street near the old test wall (about -165,121) |
 | `kb.sh 'down:W' 'wait:300' 'up:W' 'move:dx,dy,n' ...` | SendInput keys/mouse to the game (`kbseq.ps1`). Keys: W A S D SPACE SHIFT CTRL ALT ESC ENTER TAB C Q E F R X Z V, RMB. Brings the game forward, checks before every key that the game is in front, aborts (releasing held keys) if not. One key script at a time (`keys.lock` via `one.sh`). |
 | `goto2.py LOGDIR x,z [x,z ...] tol=M` | closed-loop street walk using the log's `position=`; prints `reached N`; delete `walk.out` first |
@@ -120,10 +121,8 @@ Keyboard in the game (VERIFIED-RUNTIME): sprint = Shift; swing = Shift held in t
 ### Big wall test (all swing and wings tests; face n = (0.93, 0, -0.36))
 
 ```bash
-cd "$LOGS"; bash "$K/start4.sh"; bash "$K/near4.sh" here
-rm -f "$K/walk.out"; timeout 90 python -u "$KW/goto2.py" "$LD" -175,130 -190,130 -204,130 tol=2   # repeat the last point if it stops early
-python "$KW/face.py" "$LD" -90;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:1600' 'up:W' 'up:SHIFT' 'wait:700'
-python "$KW/face.py" "$LD" 180;  bash "$K/kb.sh" 'down:SHIFT' 'down:W' 'wait:3400' 'up:W' 'up:SHIFT' 'wait:900'
+# After 5.10, with manual 5 loaded and its position verified:
+cd "$LOGS"; bash "$K/bigwall5.sh" || exit 1
 # now on the wall at y ~17-20 (log: WS_FACE_STATE_CHANGE ... hold=1 face_state=pinned)
 python "$KW/faceon.py" "$LD" 0 1 0          # face up the wall
 # chained swing (keeps swinging while Shift is held):
@@ -180,6 +179,10 @@ From (-270,99.66,85.98), n=(0.985,0,-0.174), face down and use the same chain in
 ### M21jy runtime follow-up (2026-12-13)
 
 Big wall swing 2 at 23:30:49.839 UTC was a zero-speed restart with no early landing. M21jz checks the initializer residual. The owner explicitly includes zip in movement parity. Compare all actions to the same input on ordinary ground, expressed in the local frame.
+
+### M21jz runtime follow-up (2026-12-13)
+
+Manual 5 reduces the approach from about four minutes to 38 seconds after verifying the spawn. Swing 2 carried 6.68745 m/s over a 0.00686 m/s initializer residual. Check for a walk re-pin during flight and opposite sideways drift with the same forward input.
 
 ## 10. Open items (do not lose any)
 

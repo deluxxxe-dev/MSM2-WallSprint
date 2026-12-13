@@ -23,7 +23,7 @@ D. Needs the owner: real pad (LB, on/off button) and Parsec check, key map, merg
 
 E. Later features, movement first:
 - Owner requirement (2026-12-13): every WS action including swing, wings, zip and parkour should move and behave as on ordinary ground in the local frame. Compare direction, steering, carried speed, transitions and landing control with matching inputs. A successful state transition alone is insufficient.
-- M21jz: verify restart_speed when the game returns a small residual. M21jy -082518 prepared 6.56 m/s but started near zero. Also check direction on slow restarts (about 75 degrees of facing change with forward held, -080458).
+- M21jz restart_speed verified in -085349, initial 0.00686, prepared and actual 6.68745 m/s. Check direction on slow restarts (about 75 degrees of facing change with forward held, -080458) and opposite lateral drift of about 12 m on fast restarts. A walk re-pin cut off a downward swing, then SprintMount froze. In -084913 a different steep hit led to 44 swaps in 3.19 s.
 - M21jy: check corner_support after a mixed landing near (-288.6,75.1,143.1). M21jx saw seven steep side hits, two near-aligned hits and a hang cancel. Check for stable idle and no steep wrap without LB.
 - M21jx: normal big wall landing passed in 20261213-080458. Retest side_slide on the original steep contact route. Downward chains drifted toward opposite sides from different walls.
 - M21jw big wall retest passed twice in 20261213-043414 and -044444. Swing 2 reached 21.90 and 21.85 m/s at tick 100 and moved 43.79 and 43.50 m. Check the initial 6.5 m anchor shift and downward drift. A separate steep contact without LB led to repeated Fall/JumpLandIdle and hang_cancel_like_b at 19:42:50.612 UTC.
