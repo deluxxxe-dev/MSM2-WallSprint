@@ -1288,5 +1288,5 @@ assert 'probeSideMajority(b, up0)' in probe and 'gfProbeSideMs.store(ms)' in pro
 assert 'sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250)' in refly
 assert 'carry[i]=0.f;walkoffEvent=1;reflyStarted=true;}' in refly
 start = code.split('if(walkoffEvent==1){\n    gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);',1)[1].split('float keepP[3]',1)[0]
-assert 'if(reflyStarted)gfL.probe.clean=true;' in start   # M21ki-r4
+assert 'if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=true;}' in start   # M21ki-r4/r6
 print('M21ki PASS')

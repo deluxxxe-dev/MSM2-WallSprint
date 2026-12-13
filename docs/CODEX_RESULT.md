@@ -1,3 +1,8 @@
+## 2026-12-14 M21ki-r6: a refly slides along a side wall
+
+- M21ki-r5 (`64fac77`, VERIFIED-RUNTIME, log 20261214-052227). Same long flight and contact at t=5.495 near (-313.7,104.3,143.1). Every `side_check` had the probe normal (0,0,-1), c=0.362, clean=1, but the correction d=desired-actual was exactly along the face up (0.1345,-,-0.0522 = 0.144 x up; later 0.0915, 0.0519, 0.0755 x up): the game blocks the whole step along the face gravity and never pushes sideways, so `push >= 0.95 * horizontal` (0.36 here) always failed. Two reflies, then ordinary walk-offs and `slow_hang`/`hang_cancel_like_b` at 20:24:58.966.
+- M21ki-r6 (HYPOTHESIS): during a refly fall (`probe.sideOnly`), a clean contact whose probe is such a side (c 0-0.5, both near vertical) slides along it: the push along the face up (0.01-0.6 m) is the side push (at most 0.10 m off the wall) and the velocity into the wall is removed (existing M21jx slide). Less than 0.3 m of travel per 1 s ends the slide and the old landing runs. Ordinary falls keep the M21jx rule. Unit test M21ki-r6 covers the recorded push, the stuck limit and the reset.
+
 ## 2026-12-14 M21ki-r5: side contact diagnostic
 
 - M21ki-r4 (`d85c544`, VERIFIED-RUNTIME, log 20261214-050928). Update passed, DLL age 22 s. Same long flight (no_ground_continue t=3.01, contact t=5.495 near (-312.8,102.5,143.4)). Each refly now fell at once (probe_used 0.0000), but the next contact came after 0.084 and 0.200 s (game_push_u 0.041 and 0.033), again a landing; still no `side_slide`. Ordinary walk-offs then crept to x -319.8.

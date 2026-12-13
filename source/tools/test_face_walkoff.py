@@ -102,6 +102,21 @@ int main(){
  assert(wall.sideHit(tilt,side,origin,hit));
  wall.begin(2,origin,tilt,origin);assert(wall.sidePush==0.f);
  puts("M21jx PASS: side contact, tangent travel, ordinary contact and reset");
+ { // M21ki-r6: recorded refly contact, push only along the face up.
+  FaceContactProbe r;float up[3]={0.932149f,0,-0.362076f},hit[3]={0,0,-1},pos[3]={-313.6f,104.3f,143.1f},beg[3]={0,0,0};
+  r.begin(1,beg,up,pos);r.clean=true;
+  float want[3];for(int i=0;i<3;++i)want[i]=pos[i]+0.144f*up[i];want[1]-=0.93f;
+  assert(!r.sideHit(up,hit,pos,want)); // ordinary fall: needs a sideways push
+  r.sideOnly=true;r.observe(1.0);
+  assert(r.sideHit(up,hit,pos,want)&&std::fabs(r.sidePush-0.10f)<1e-6f&&r.side[2]==-1.f);
+  float wall[3]={0,0,-1};assert(!r.sideHit(up,up,pos,want)&&!r.sideHit(up,wall,pos,pos)); // support normal, no push
+  r.observe(1.6);assert(r.sideHit(up,hit,pos,want));
+  r.observe(2.1);assert(!r.sideHit(up,hit,pos,want)); // < 0.3 m in 1 s: stuck, old landing
+  float moved[3]={pos[0]-0.5f,pos[1],pos[2]},want2[3];for(int i=0;i<3;++i)want2[i]=moved[i]+0.05f*up[i];
+  r.observe(2.2);assert(r.sideHit(up,hit,moved,want2)&&std::fabs(r.sidePush-0.05f)<1e-3f); // 0.5 m: a new window
+  r.begin(3,beg,up,pos);assert(!r.sideOnly&&r.sideT0<0);
+  puts("M21ki-r6 PASS: refly side slide, stuck limit and reset");
+ }
  // M21jy: the observed corner, order changes, bad geometry and missing evidence.
  float b[30]={-288.613f,75.119f,143.097f},lc[3]={-287.767f,75.119f,142.948f};
  float held[3]={0.984808f,0,-0.173648f},foot[3]={0.999998f,0,-0.002f};

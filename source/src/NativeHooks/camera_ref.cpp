@@ -2125,9 +2125,28 @@ struct FaceContactProbe {
   // led to Fall/JumpLandIdle swaps. HYPOTHESIS: a side push read as support.
   // Keep the face gravity and slide only on a confirmed near-vertical side.
   float side[3]{},sidePush{};
+  bool sideOnly{};double sideT0{-1};float sideP0[3]{};   // M21ki-r6
   bool sideHit(const float* up,const float* hit,const float* actual,const float* desired){
     const float c=up[0]*hit[0]+up[1]*hit[1]+up[2]*hit[2];
     if(!clean || !(std::fabs(up[1])<0.15f && std::fabs(hit[1])<0.05f && c>0.f && c<0.5f))return false;
+    // M21ki-r6 (log 20261214-052227 20:24:52.604-55.968 UTC, VERIFIED-RUNTIME): during
+    // a refly the game blocked the whole step and pushed back along the face up
+    // (d 0.1345,-,-0.0522 = 0.144 * up), never sideways, while the probe held the
+    // side (0,0,-1). A refly knows there is no support: such a push slides along the
+    // side. Less than 0.3 m of travel in 1 s ends the slide (the old landing runs).
+    if(sideOnly){
+      float along=0.f;for(int i=0;i<3;++i)along+=(desired[i]-actual[i])*up[i];
+      if(!(along>0.01f && along<0.6f))return false;
+      if(sideT0<0){sideT0=lastObserved;for(int i=0;i<3;++i)sideP0[i]=actual[i];}
+      else if(lastObserved-sideT0>1.0){
+        const float moved=std::hypot(actual[0]-sideP0[0],actual[1]-sideP0[1],actual[2]-sideP0[2]);
+        if(!(moved>=0.3f))return false;
+        sideT0=lastObserved;for(int i=0;i<3;++i)sideP0[i]=actual[i];
+      }
+      for(int i=0;i<3;++i)side[i]=hit[i];
+      sidePush=std::min(along,0.10f);
+      return true;
+    }
     const float dx=desired[0]-actual[0],dz=desired[2]-actual[2];
     const float push=dx*hit[0]+dz*hit[2];
     if(!(push>0.01f && push<0.6f && push>=0.95f*std::hypot(dx,dz)))return false;
@@ -2146,7 +2165,7 @@ struct FaceContactProbe {
     sidePush=0.f;
   }
   bool clean{};double start{},lastObserved{};float used{},plane[3]{},normal[3]{},before[3]{};
-  void begin(double now,const float* p,const float* n,const float* position){clean=false;sidePush=0.f;start=now;lastObserved=0;used=0;for(int i=0;i<3;++i){plane[i]=p[i];normal[i]=n[i];before[i]=position[i];}}
+  void begin(double now,const float* p,const float* n,const float* position){clean=false;sidePush=0.f;sideOnly=false;sideT0=-1;start=now;lastObserved=0;used=0;for(int i=0;i<3;++i){plane[i]=p[i];normal[i]=n[i];before[i]=position[i];}}
   int contact(float along,float distance)const{return std::isfinite(along)&&along>0.01f&&(clean||distance<0.f) ? (clean ? 2:1) : 0;}
   void observe(double now){if(std::isfinite(now)&&now>=start)lastObserved=now;}
   bool advance(double now){if(!clean&&now>=start&&now-start>=0.20&&lastObserved>=start+0.20&&now-lastObserved<=0.1){clean=true;return true;}return false;}
@@ -3956,7 +3975,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // first push back 0.21-0.31 s later was another landing, 1 m further each time.
     // A refly already knows there is no support: the fall starts at once, and a push
     // from the side goes to the M21jx side slide.
-    if(reflyStarted)gfL.probe.clean=true;
+    if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=true;}   // M21ki-r6: and side contacts slide
     // M21gg (run 20261211-084008 23:45:07.359-08.373, VERIFIED-RUNTIME): on the cornice underside the first LB release
     // (carry) did not leave the plane by 0.08 m; 0.42 s later a second release re-armed the wrap from the hero's new point,
     // 2 m past the real edge (pivot k z 122.30, front face z 119.27): no wall (h 3.425), cancel like B, street fall. A
