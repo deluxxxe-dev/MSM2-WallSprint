@@ -118,4 +118,28 @@ inline float glideDistance(float cached, float live) {
 inline bool keepOff(const float* n, float dist, float clear, float* step) { const float s = dot(step, n); const float want = std::fmax(s, std::fmin(0.05f, clear - dist)); if (!(want > s + 1e-6f)) return false; for (int i = 0; i < 3; ++i) step[i] += (want - s) * n[i]; return true; }
 // the stick's direction on the world's level plane, from a camera whose up is the world's up (right = up x forward)
 inline bool stick(const float* camF, float sx, float sy, float* o) { float f[3] = {camF[0], 0.f, camF[2]}; if (!unit(f)) return false; const float r[3] = {f[2], 0.f, -f[0]}; for (int i = 0; i < 3; ++i) o[i] = f[i] * sy + r[i] * sx; return unit(o); }
+// M21kk (log 20261214-074429, VERIFIED-RUNTIME): during a face swing the hero transform forward never moved (0.21,0.81,0.55
+// for 3 s while the velocity turned by more than 90 deg); on the ground the swing's forward follows the horizontal
+// velocity with up = world up. Face analogue: up = n, forward = velocity in the face plane, turned at most maxTurn rad.
+// rows: the transform's 3 axis rows (stride 4). Returns false when nothing needs to change or the rows are unusable.
+inline bool faceRows(const float* rows, const float* n, const float* vel, float minSpeed, float maxTurn, float* out) {
+  float ax[3][3], len[3];
+  for (int r = 0; r < 3; ++r) { for (int i = 0; i < 3; ++i) ax[r][i] = rows[4 * r + i]; len[r] = std::sqrt(dot(ax[r], ax[r])); if (!(len[r] > 0.8f && len[r] < 1.2f)) return false; for (float& x : ax[r]) x /= len[r]; }
+  float up[3] = {n[0], n[1], n[2]}; if (!unit(up)) return false;
+  float c[3]; cross(ax[1], ax[2], c); const float hand = dot(c, ax[0]); if (std::fabs(hand) < 0.9f) return false; const float sign = hand > 0.f ? 1.f : -1.f;
+  float f0[3], t[3]; const float a0 = dot(ax[2], up), at = dot(vel, up);
+  for (int i = 0; i < 3; ++i) { f0[i] = ax[2][i] - a0 * up[i]; t[i] = vel[i] - at * up[i]; }
+  const bool haveF = unit(f0); const float speed = std::sqrt(dot(t, t)); const bool haveT = speed >= minSpeed && unit(t);
+  if (!haveF && !haveT) return false;
+  float f[3];
+  if (!haveF) for (int i = 0; i < 3; ++i) f[i] = t[i];
+  else if (!haveT) for (int i = 0; i < 3; ++i) f[i] = f0[i];
+  else { float k[3]; cross(f0, t, k); float ang = std::atan2(dot(k, up), dot(f0, t)); ang = std::fmax(-maxTurn, std::fmin(maxTurn, ang));
+    float s[3]; cross(up, f0, s); for (int i = 0; i < 3; ++i) f[i] = f0[i] * std::cos(ang) + s[i] * std::sin(ang); if (!unit(f)) return false; }
+  if (dot(f, ax[2]) > 0.99999f && dot(up, ax[1]) > 0.99999f) return false;
+  float right[3]; cross(up, f, right); if (!unit(right)) return false;
+  for (int i = 0; i < 12; ++i) out[i] = rows[i];
+  for (int i = 0; i < 3; ++i) { out[i] = sign * right[i] * len[0]; out[4 + i] = up[i] * len[1]; out[8 + i] = f[i] * len[2]; }
+  return true;
+}
 }

@@ -5309,14 +5309,15 @@ struct SwingRun {
   float turned[16]{};
   bool haveTurned{};
   unsigned reused{};
-  std::atomic<bool> on{false}; std::atomic<std::uintptr_t> state{0}, visual{0}; ws::swing::Frame f; std::uint64_t ms{}; float n[3]{}, p0[3]{}, hero[3]{}, m[16]{}, from[3]{}, aIn[3]{}, aOut[3]{}, tOut[3]{}, aWorld[3]{}; bool haveM{}, sent{}; unsigned ticks{}, cuts{}; double logT{}; float keepV[3]{}, keepR[3]{}; } swingRun;
+  std::atomic<bool> on{false}; std::atomic<std::uintptr_t> state{0}, visual{0}; ws::swing::Frame f; std::uint64_t ms{}; float n[3]{}, p0[3]{}, hero[3]{}, m[16]{}, from[3]{}, aIn[3]{}, aOut[3]{}, tOut[3]{}, aWorld[3]{}; bool haveM{}, sent{}; unsigned ticks{}, cuts{}; double logT{}; float keepV[3]{}, keepR[3]{}; float faced[12]{}; bool haveFaced{}; unsigned faceWrites{}, faceLost{}; float faceMaxStep{}, apexPeak{}; } swingRun;
 std::atomic<unsigned> swingLogs{0};
 struct SwingWrite { std::uintptr_t a; const void* v; std::size_t n; }; void swingWriteCb(void* c) { const auto& w = *static_cast<SwingWrite*>(c); std::memcpy(reinterpret_cast<void*>(w.a), w.v, w.n); }
 bool swingPut(std::uintptr_t a, const void* v, std::size_t n) { SwingWrite w{a, v, n}; return ws_guarded_call(swingWriteCb, &w); }
 bool swingHero(float* p) { const auto tr = gfTransform.load(std::memory_order_relaxed); return tr && msm2::readMemory(tr + 0x30, p, 12) && std::isfinite(p[0] + p[1] + p[2]); }
 bool swingMine(std::uintptr_t st) { return st && swingRun.on.load(std::memory_order_acquire) && st == swingRun.state.load(std::memory_order_relaxed) && !killed.load(std::memory_order_relaxed); }
 void swingEnd(const char* why) { auto& w = swingRun; if (!w.on.exchange(false)) return; w.state.store(0);
-  float h[3]{}; swingHero(h); if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2])); }
+  float h[3]{}; swingHero(h); if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f face_writes=%u face_lost=%u face_max_step_deg=%.1f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2]), w.faceWrites, w.faceLost, w.faceMaxStep);
+  w.haveFaced = false; w.faceWrites = w.faceLost = 0; w.faceMaxStep = w.apexPeak = 0; }
 // Turn the last world matrix about the hero. Remember the exact output of a
 // successful write so the next refresh can recognize an unchanged matrix.
 void swingTurn(std::uintptr_t st, const float* hero) {
@@ -5476,6 +5477,23 @@ std::uintptr_t swMatDetour(std::uintptr_t st) {
 // game's speed fell to 0.3 m/s within 3 ticks (tick ~46) and stayed there for 3.3 s. Log only: every 4th tick for the whole swing, the distance to the
 // real anchor (does the rope get shorter), the speed, and the two fields the release check reads (+0x4F4, byte +0x719).
 float swingDist(); std::atomic<unsigned> swTrackLogs{0};
+// M21kk: the hero faces his velocity in the face plane during a face swing (ws::swing::faceRows). The transform rows are
+// written after the swing tick; a row set that differs from the last written one at the next tick counts as lost
+// (something else wrote the facing in between).
+constexpr float kSwFaceTurn = 9.42478f;   // rad/s (540 deg/s)
+void swingFace(std::uintptr_t st, float dt) {
+  auto& w = swingRun; const auto tr = gfTransform.load(std::memory_order_relaxed); float rows[12], vg[3], v[3], out[12];
+  if (!tr || !msm2::readMemory(tr, rows, sizeof rows) || !msm2::readMemory(st + 0x598, vg, 12)) return;
+  if (w.haveFaced && std::memcmp(rows, w.faced, sizeof rows)) ++w.faceLost;
+  ws::swing::real(w.f, vg, v); const float step = kSwFaceTurn * std::fmax(0.f, std::fmin(dt, 0.05f));
+  if (!ws::swing::faceRows(rows, w.n, v, 1.0f, step, out)) { w.haveFaced = false; return; }
+  for (int r = 0; r < 3; ++r) if (!writableByte(tr + 16 * r) || !writableByte(tr + 16 * r + 11)) { w.haveFaced = false; return; }
+  bool ok = true; for (int r = 0; r < 3; ++r) ok = ok && swingPut(tr + 16 * r, out + 4 * r, 12);   // never W
+  if (!ok) { w.haveFaced = false; return; }
+  float a = ws::swing::dot(rows + 8, out + 8) / std::fmax(1e-6f, std::sqrt(ws::swing::dot(rows + 8, rows + 8) * ws::swing::dot(out + 8, out + 8)));
+  w.faceMaxStep = std::fmax(w.faceMaxStep, std::acos(std::fmax(-1.f, std::fmin(1.f, a))) * 57.29578f);
+  std::memcpy(w.faced, out, sizeof w.faced); for (int r = 0; r < 3; ++r) w.faced[4 * r + 3] = rows[4 * r + 3]; w.haveFaced = true; ++w.faceWrites;
+}
 std::uintptr_t swTickDetour(std::uintptr_t st, float dt) {
   if (!swingMine(st)) return swTickOrig(st, dt);
   auto& w = swingRun; float h[3]; if (!gfOn.load(std::memory_order_relaxed) || !swingHero(h)) { swingEnd("no_hold"); return swTickOrig(st, dt); }
@@ -5484,6 +5502,7 @@ std::uintptr_t swTickDetour(std::uintptr_t st, float dt) {
   std::memcpy(w.hero, h, 12); swingTurn(st, h); w.sent = false; ++w.ticks;
   const auto r = swTickOrig(st, dt);
   if (w.sent && swingMine(st)) { swingPut(st + 0x598, w.keepV, 12); swingPut(st + 0x5BC, w.keepR, 12); w.sent = false; }
+  if (swingMine(st)) swingFace(st, dt);
   if (swingMine(st) && (w.ticks % 4) == 0 && swTrackLogs.fetch_add(1) < 400) { float v[3]{}, f4 = -1.f; std::uint8_t b7 = 0xFF;
     msm2::readMemory(st + 0x598, v, 12); msm2::readMemory(st + 0x4F4, &f4, 4); msm2::readMemory(st + 0x719, &b7, 1);
     msm2::writeLog("WS_FACE_SWING event=track t=%u dist=%.2f rope=%.2f speed=%.2f v_game=%.2f,%.2f,%.2f f4f4=%.3f b719=%u", w.ticks, swingDist(),
@@ -5780,6 +5799,29 @@ void swDiagLog(const SwDiag& d, std::uintptr_t ret) {
   msm2::writeLog("WS_SWING_DIAG event=tick st=0x%llx mine=%u ret=%llu mode=%u b674=%u b675=%u f468=%.2f ang=%.1f thr=%.1f rope=%.2f speed=%.2f vy=%.2f h_off=%.2f pa=%.2f up_rope=%.2f fwd_vel=%.2f up_n=%.2f up=%.2f,%.2f,%.2f fwd=%.2f,%.2f,%.2f v_real=%.2f,%.2f,%.2f",
     (unsigned long long)d.st, unsigned(d.mine), (unsigned long long)(ret & 0xFF), d.mode, unsigned(d.b674), unsigned(d.b675), d.f468, d.ang, d.thr, d.rope, d.speed, d.vy, d.hOff, d.pa, d.upRope, d.fwdVel, d.n1,
     d.up[0], d.up[1], d.up[2], d.fwd[0], d.fwd[1], d.fwd[2], d.vr[0], d.vr[1], d.vr[2]); }
+// M21kk (log 20261214-074429, VERIFIED-RUNTIME; path check VERIFIED-STATIC): a face swing is released by the game's own path check
+// only when the hero comes within the angle threshold of the anchor's height (5 deg for ropes >= 20 m); a face swing starts close to
+// the face (the drop is at most the distance from it) and often turns back before that, so the hero stays on the web. After the
+// bottom (mode 1), when the speed away from the face (game frame y) falls below kSwApexVy while still rising and the hero is less
+// than kSwApexAng below the anchor (and the speed away from the face is past its peak), the threshold angles in the swing tuning are raised to 89 for that one release check only,
+// so the game releases through its own path, and are restored right after it.
+constexpr float kSwApexVy = 3.0f, kSwApexAng = 75.f;
+std::atomic<unsigned> swApexLogs{0};
+struct SwApex { std::uintptr_t tp{}; float old[4]{}; bool on{}; float ang{}, vy{}; };
+void swApexArm(std::uintptr_t st, SwApex& x) {
+  std::uint32_t mode = 0; float vy = 0, m[16], l[3], H[3]; std::uintptr_t tp = 0;
+  if (!msm2::readMemory(st + 0x698, &mode, 4) || mode != 1 || !msm2::readMemory(st + 0x59C, &vy, 4)) return;
+  float& peak = swingRun.apexPeak; peak = std::fmax(peak, vy); if (!(vy > 0.f && vy < kSwApexVy && vy < peak - 0.5f)) return;   // falling from its peak: past the steepest rise
+  if (!msm2::readMemory(st + 0x490, m, sizeof m) || !msm2::readMemory(st + 0x504, l, 12) || !msm2::readMemory(st + 0x404, H, 12) || !msm2::readMemory(st + 0x3B8, &tp, 8) || tp < 0x10000) return;
+  float P[3]; ws::swing::toWorld(m, l, P); const float dd[3] = {H[0] - P[0], H[1] - P[1], H[2] - P[2]}; const float ang = -57.2958f * std::atan2(dd[1], std::hypot(dd[0], dd[2]));
+  if (!(ang < kSwApexAng) || !msm2::readMemory(tp + 0x10, x.old, 8) || !msm2::readMemory(tp + 0x20, x.old + 2, 8) || !writableByte(tp + 0x10) || !writableByte(tp + 0x27)) return;
+  const float hi[2] = {89.f, 89.f}; if (!swingPut(tp + 0x10, hi, 8)) return;
+  if (!swingPut(tp + 0x20, hi, 8)) { swingPut(tp + 0x10, x.old, 8); return; }
+  x.tp = tp; x.on = true; x.ang = ang; x.vy = vy; }
+void swApexRestore(SwApex& x, std::uintptr_t ret) {
+  if (!x.on) { return; }
+  swingPut(x.tp + 0x10, x.old, 8); swingPut(x.tp + 0x20, x.old + 2, 8); x.on = false;
+  if (swApexLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_SWING event=apex_check ret=%llu ang=%.1f vy=%.2f thr_was=%.1f,%.1f ticks=%u", (unsigned long long)(ret & 0xFF), x.ang, x.vy, x.old[0], x.old[1], swingRun.ticks); }
 std::uintptr_t srDetour(std::uintptr_t st, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t i) {
   std::uintptr_t tm = 0; std::uint32_t gate = 0; bool opened = false;
   if (swingMine(st) && msm2::readMemory(st + 0x110, &tm, 8) && tm && msm2::readMemory(tm + 0x7C0, &gate, 4) && (gate & 0x80000000u)) { const std::uint32_t gg = gate & 0x7FFFFFFFu; opened = swingPut(tm + 0x7C0, &gg, 4); }
@@ -5787,7 +5829,9 @@ std::uintptr_t srDetour(std::uintptr_t st, std::uintptr_t b, std::uintptr_t c, s
   const bool mine = swingMine(st); float f4a = -1.f, mt = -1.f; if (mine) { msm2::readMemory(st + 0x4F4, &f4a, 4); msm2::readMemory(st + 0x544, &mt, 4); } swRelSeen = false;
   SwDiag dg; swDiagRead(st, dg);
   swDiagCur = dg.ok ? st : 0;
+  SwApex apex; if (mine) swApexArm(st, apex);
   const auto r = srOrig(st, b, c, d, e, f, g, i);
+  swApexRestore(apex, r);
   swDiagCur = 0;
   swDiagLog(dg, r);
   if (mine && swRelSeen && srRelLogs.fetch_add(1) < 60) { float f4b = -1.f; std::uint8_t b7 = 0xFF; msm2::readMemory(st + 0x4F4, &f4b, 4); msm2::readMemory(st + 0x719, &b7, 1);
