@@ -295,7 +295,7 @@
   its side 250 ms after the transfer (\`transfer_no_wall ... walk_off_face_fall\`): the game's Fall request was allowed in
   the same ms (\`WS_FACE_STATE_REQUEST rva=0xb44e0b0 allow=1\`) and Fall began 137 ms later (was 0.53 s with the fall-ignore).
   The auto wrap that followed onto the side face found no wall twice (half_retry, then cancel_like_b at 3.9 m): open.
-- M21lc trace (log 20261215-053359): the obstacle rays run normally while pinned (low ray 0.35 m off the feet, 0.45 m
+- M21lc trace (logs 20261215-053438, -054513): the obstacle rays run normally while pinned (low ray 0.35 m off the feet, 0.45 m
   ahead, 1-3 m long). Walking the south wall at y 3.7 and climbing the lamp wall met no obstacle; the thin parts the
   wall-crossing ray met were at the entry (not yet pinned) or 0.1 m deep. No face vault-over target found yet.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
