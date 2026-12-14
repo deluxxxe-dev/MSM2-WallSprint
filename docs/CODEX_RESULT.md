@@ -130,6 +130,11 @@
   landing settles closed it).
 - M21km-r11: within 1.5 s of an air transfer the hold plane starts on the game's ground when the hero is still in the air
   and the gap is 0.1-0.8 m (\`WS_GROUND_ENTRY event=plane_to_game_ground shift=\`).
+- Runtime \`282afa4\` (r11): four lamp-wall attempts did not repeat the fall into the building side (route variance: the
+  climb crossed the side edge first; a vanilla state 0xB440A50 cancelled the hold like B; once no transfer). r11 is NOT
+  VERIFIED on its target case. One run made a jump-hit transfer from the building side onto a small slanted object
+  (n 0.687,0.643,-0.339, y 2.4: likely a car or awning; gap to the game ground 0.87 m, over the r11 cap) followed by the
+  fall / JumpLand swap until the hero walked off it. Whether such small objects should take a no-LB transfer is open.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
