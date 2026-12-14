@@ -335,7 +335,7 @@ std::atomic<float> camNextN[3]{}; std::atomic<std::uint64_t> camNextMs{0};   // 
 std::atomic<int> camFaceAhead{0};   // M21hz: the face a turn leads to, from rays: 0 unknown, 1 long, 2 short (set by rayFrame)
 constexpr float kCamWrapAccel = 1200.f; float camUpRate{}; ws::CamStep camStep;   // turn speed: ws::settings::cameraTurnDegPerSec (240)
 float camUp[3]{}; bool camUpValid{}; double camUpLastT{}; std::atomic<bool> camUpSettled{true}, camUpTurning{false};
-extern std::uintptr_t camClearImage;
+namespace { extern std::uintptr_t camClearImage; }   // defined in the unnamed namespace below
 // M21km-r8 (log 20261214-163202 07:37:24.8 UTC, VERIFIED-RUNTIME): B on the cornice underside (camera up 0,-1,0) left the
 // camera upside down on the street for good: the small-step approach camUp + (tgt - camUp) * k stays on the line through
 // both vectors when they are opposite and normalises back to the old up every frame. Opposite targets now roll the
