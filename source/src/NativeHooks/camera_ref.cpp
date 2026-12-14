@@ -5470,7 +5470,9 @@ std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::ui
   // along the wall. On a face that is not a floor only the obstacles measured along the face count (vaultRequest).
   // M21kz (log 20261215-013934 16:47:06.838-.841 UTC, VERIFIED-RUNTIME): 2 ms after a walk re-pin onto the lamp chamfer (not pinned during
   // the transfer) the game's own target (world up, height 1.61, 6.06 m away) started SprintMount on the face. A face transfer counts as on the face.
-  const bool off = ws::settings::faceParkour.load(std::memory_order_relaxed) && gfOn.load() && (gfPinnedNow.load() || geTransfer.load()) && gfN0[1].load() < 0.7f;
+  // M21kz-r1 (log 20261215-020500 17:17:12.352 UTC, VERIFIED-RUNTIME): 280 ms after a walk re-pin (transfer over, not yet pinned) the game's own
+  // target (height -1.87, 5.31 m away) started SprintMount and carried the hero 15 m along the wall. Refused for the whole WS on a non-floor face.
+  const bool off = ws::settings::faceParkour.load(std::memory_order_relaxed) && gfOn.load() && gfN0[1].load() < 0.7f;
   const auto r = off ? std::uintptr_t(0) : mountReqOrig(mgr, target, a, b, c); mountMgr.store(mgr, std::memory_order_relaxed);
   static std::uint64_t last = 0; static unsigned lastR = 9; const auto now = GetTickCount64(); const unsigned res = unsigned(r & 0xFF);
   if (ok && (res != lastR || now - last > 150) && mountLogs.fetch_add(1) < 600) { last = now; lastR = res; float n[3], q[3]; std::memcpy(n, t + 4, 12); std::memcpy(q, t + 0x10, 12);

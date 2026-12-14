@@ -239,6 +239,9 @@
   the game's edge leap was allowed (ground_h 5.27) and the hero fell along the face gravity (-z) 37 m past the building's
   side: per the owner spec (no LB = edge leap, gravity kept), not a pass-through. No face vault-over was met on the
   routes tried; M21kx stays unverified.
+- M21kz-r1 (log 20261215-020500 17:17:12.352 UTC, VERIFIED-RUNTIME): 280 ms after a walk re-pin (transfer over, hold not
+  yet pinned) the game's own target (height -1.87, 5.31 m) started SprintMount and carried the hero 15 m along the wall.
+  The game's own mount targets are now refused during the whole WS on a non-floor face (our face vault calls the original).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
