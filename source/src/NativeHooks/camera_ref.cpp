@@ -3358,7 +3358,10 @@ struct NativeMove { int kind{}; double start{}, logT{}, t{}; float from[3]{}, la
 // only the walk-off (the game's fall request) wraps without LB, the game's own edge leap / sprint jump stays (parkour first).
 // Concave faces: not while a climbable step (the face vault, <= 2.2 m) was seen in the last 1.5 s: that is parkour's.
 std::atomic<std::uint64_t> gVaultSeenMs{0};
-bool wrapAuto() { return ws::settings::autoWrap.load(std::memory_order_relaxed) && nativeMoveNow.load(std::memory_order_relaxed) != 1; }
+// M21ko-r3 (log 20261214-212754 12:47:17.157-18.290 UTC, VERIFIED-RUNTIME): at a wall's top edge the game's auto traversal
+// took the hero onto the roof (n 0,1,0) and the auto wrap took him back down the wall, four times in 1.1 s, then no wall,
+// cancel. The owner asked for the auto wrap during WS on faces only: not from the vanilla ground, not from a world-up face.
+bool wrapAuto() { return ws::settings::autoWrap.load(std::memory_order_relaxed) && gfOn.load(std::memory_order_relaxed) && gfN0[1].load(std::memory_order_relaxed) < 0.7f && nativeMoveNow.load(std::memory_order_relaxed) != 1; }
 bool wrapWanted() { return wgiLbDown.load() || wrapAuto(); }
 bool wrapWantedBig() { if (wgiLbDown.load()) return true; if (!wrapAuto()) return false; const std::uint64_t v = gVaultSeenMs.load(std::memory_order_relaxed); return !v || GetTickCount64() - v > 1500; }
 float faceGuardY(const float* from, const float* to) {
@@ -5112,6 +5115,33 @@ bool faceSmallRecent(const float* n, const float* p, std::uint64_t ms) {
   const std::uint64_t sm = faceSmallMs.load(); if (!sm || ms - sm > 1500) return false;
   const float m[3] = {faceSmallN[0].load(), faceSmallN[1].load(), faceSmallN[2].load()}, q[3] = {faceSmallP[0].load(), faceSmallP[1].load(), faceSmallP[2].load()};
   return n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0.94f && std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 4.f; }
+// M21kr (log 20261214-210834 12:16:21.9-22.9 UTC, VERIFIED-RUNTIME): at the foot of the lamp building side (n 0.344,0,0.939)
+// the written positions took the hero through the street (y 0.85 -> -3.645) and the face fall flew him 2.8 km under the
+// city; the street never stopped him. Owner 2026-12-14: in the face air the hero passes through other buildings. Every 0.1 s
+// while the gravity is a wall's (|n.y| < 0.3), a game ray from 1.0 m above the feet down to 0.1 m below them looks for a
+// floor (normal up) between 0.25 and 1.0 m above the feet: then the feet are under it. The hero glides onto it in 0.25 s
+// (the ground restore) and WS ends like B (world gravity, standing on it).
+void underFloorGuard(const float* p, std::uint64_t ms) {
+  // Two rays: at the feet and 0.8 m out along the face normal. A sill or a ledge reaches less than 0.8 m out from the wall;
+  // a street or a roof under the hero reaches both, at the same height.
+  static ws::rays::Ray r[2]; static std::uint64_t next = 0, cancelAt = 0; static float from[3]{}, out[3]{}; static std::atomic<unsigned> logs{0};
+  if (cancelAt) { if (!rgQpc.load() || ms - cancelAt > 600) { cancelAt = 0; if (gfOn.load() && !killed.load()) wgiBTaps.fetch_add(1);
+      if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=cancel_like_b"); } return; }
+  if (!gfOn.load() || killed.load() || std::fabs(gfN0[1].load()) > 0.3f || sbBlendQpc.load() || geTransfer.load() || gePivot.on.load() || rgQpc.load() || nativeMoveNow.load() != 0) { r[0].pending = r[1].pending = false; return; }
+  if (r[0].pending || r[1].pending) { ws::rays::Hit h[2]; int k[2] = {0, 0};
+    for (int j = 0; j < 2; ++j) { if (r[j].pending) { k[j] = rayQ.collect(r[j], h[j]); if (k[j] == -1) return; } else k[j] = -3; }
+    if (k[0] == 1 && k[1] == 1 && h[0].n[1] > 0.7f && h[1].n[1] > 0.7f && std::fabs(h[0].p[1] - h[1].p[1]) < 0.2f) { const float above = h[0].p[1] - from[1];
+      if (above > 0.25f && above < 1.0f) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
+        if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) {
+          for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i]; } rgB[1] = h[0].p[1] + 0.03f; rgQpc.store(qpcNow(), std::memory_order_release); cancelAt = ms;
+          if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=lift above=%.3f floor=%.3f,%.3f,%.3f out_floor_y=%.3f n=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f walkoff=%u", above, h[0].p[0], h[0].p[1], h[0].p[2], h[1].p[1], h[0].n[0], h[0].n[1], h[0].n[2], hp[0], hp[1], hp[2], unsigned(gfWalkoffActive.load())); } } } }
+  if (ms < next) { return; }
+  next = ms + 100;
+  const float n0[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
+  for (int i = 0; i < 3; ++i) { from[i] = p[i]; out[i] = p[i] + 0.8f * n0[i]; }
+  const float a0[3] = {p[0], p[1] + 1.0f, p[2]}, b0[3] = {p[0], p[1] - 0.1f, p[2]}, a1[3] = {out[0], out[1] + 1.0f, out[2]}, b1[3] = {out[0], out[1] - 0.1f, out[2]};
+  if (!rayQ.submit(r[0], a0, b0, 40) || !rayQ.submit(r[1], a1, b1, 41)) { r[0].pending = r[1].pending = false; }
+}
 void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
   static ws::rays::Ray ray; static float sentN[3]{}, sentV[3]{}, sentA[3]{};
   { const std::uint64_t hm = faceAirHitMs.load(); if (hm && ms - hm > 1000) faceAirHitMs.store(0); }
@@ -5214,6 +5244,7 @@ void rayFrame(const float* p) {
   camClearCheck(p, vel, ms, nullptr, nullptr);   // M21ie
   mountProbe(p, ms);   // M21if
   faceAirHitRay(p, vel, ms);   // M21km-r2
+  underFloorGuard(p, ms);   // M21kr
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) { rayObs.low = rayObs.high = false; return; }
   static bool vaultNew = false;

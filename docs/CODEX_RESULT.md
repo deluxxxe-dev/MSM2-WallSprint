@@ -166,6 +166,13 @@
   found no wall (\`transfer_no_wall\`), and the face fall sank the hero through the street to y -3.645, where he flew 2.8 km
   under the city for 89 s. The two straight-down guesses are LB-only again. Still open: a face fall at a wall foot can sink
   below the street (the street did not stop the written positions).
+- Runtime \`382f3db\` (log 20261214-212754): M21ko concave auto wrap VERIFIED once: walking into the lamp building side
+  (69 deg) without LB re-pinned onto it (\`REPIN mode=walk kind=wall angle_deg=68.9\`). Billboard step not reached (route).
+  New: at a wall's top edge the game's auto traversal 0xB44F4C0 put the hero on the roof and the auto wrap took him back
+  down, four times in 1.1 s, then \`transfer_no_wall\` cancel. M21ko-r3: no auto wrap from the vanilla ground or a world-up
+  face (gfOn and n.y < 0.7).
+- M21kr: under-floor guard (see the code comment; \`WS_FACE_UNDER_FLOOR event=lift|cancel_like_b\`): with a wall's gravity,
+  two rays (feet, 0.8 m out) find a floor 0.25-1.0 m above the feet -> glide onto it in 0.25 s and end WS like B.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
