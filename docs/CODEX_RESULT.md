@@ -210,6 +210,14 @@
   ground but the face fall began 0.53 s later (the 0.5 s fall-ignore of the new hold hid the M21kn flag). M21kn-r1: a
   walk-off the MOD saw for this transfer (walk_off_face_fall) does not wait for the fall-ignore. The later auto wrap there
   found no wall; top_retry landed the hero on the street (no cancel).
+- Runtime \`d1d88cf\` (log 20261215-002314 15:31:40.388 UTC): M21kv VERIFIED once: the lamp jump hit the lamp head (small,
+  n -0.122,0.456,-0.882), \`event=block\`, and the hero landed back on the wall (no pass-through, no transfer).
+- Owner spec 2026-12-15: LB decides the edge leap. With LB a run into a convex edge wraps (no 0xB44F4C0); without LB the
+  game's edge leap stays (M21cj ground_h >= 1.5 m), with auto wrap off during it and 0.4 s after (M21ko-r4). Runtime
+  (log 20261215-003426 15:43:55.754): LB sprint up the lamp wall: auto_jump_edge held=1, wrap onto the roof, leap refused.
+- M21kw: that top wrap had no pivot (side-only), the run's 9.2 m/s up lifted the hero 2.8 m over the roof and the held
+  Shift started a swing. A top wrap from a vertical face now pivots round the top edge (\`pivot_start source=top\`): end
+  0.4 m above the edge line, 0.5 m in over the roof, run speed (<= 7 m/s) turned away from the old face.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

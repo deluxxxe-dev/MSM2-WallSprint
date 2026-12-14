@@ -6613,6 +6613,23 @@ bool ledgeWrap(std::uintptr_t requested) {
       gePivot.so = endSo; gePivot.so0 = so; gePivot.back = back; gePivot.lift = 0.5f; gePivot.v = 0.f; gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
       wrapTraceArm(no); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);
       msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start source=level_face k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f back=%.3f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, back); } }
+  // M21kw (owner 2026-12-15: with LB a run into a convex edge wraps instead of the edge leap; log 20261215-003426 15:43:55.754
+  // UTC, VERIFIED-RUNTIME): the LB sprint up the lamp wall wrapped onto the roof with no pivot (the pivot was side-only): the
+  // run's 9.2 m/s up carried the hero 2.8 m above the roof during the up blend, he fell and the held Shift started a swing.
+  // A top wrap from a vertical face now swings round the top edge like the walk-off path (M21fs): corner on the old plane,
+  // end 0.4 m above the edge line and 0.5 m in over the roof, the run speed turned onto the roof (away from the old face).
+  if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && d[1] > 0.99f && std::fabs(gfEdgeN[1].load()) < 0.3f) {
+    const float q[3] = {gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()}, no[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
+    const float e[3] = {no[1] * d[2] - no[2] * d[1], no[2] * d[0] - no[0] * d[2], no[0] * d[1] - no[1] * d[0]}; const float el = std::hypot(e[0], e[1], e[2]);
+    float so = 0.f; for (int i = 0; i < 3; ++i) so += (q[i] - gfP0[i].load()) * no[i]; so = std::fmin(0.6f, std::fmax(0.f, std::isfinite(so) ? so : 0.f));
+    if (el > 0.3f && std::isfinite(el)) {
+      for (int i = 0; i < 3; ++i) { gePivot.k[i] = q[i] - so * no[i]; gePivot.e[i] = e[i] / el; gePivot.from[i] = no[i]; gePivot.to[i] = d[i]; geP[i].store(gePivot.k[i] + 0.4f * d[i] - 0.5f * no[i]); }
+      const float dd = gfEdgeDir[0].load() * d[0] + gfEdgeDir[1].load() * d[1] + gfEdgeDir[2].load() * d[2];
+      const float sp = qpcSec(qpcNow()) - gfLastWalk.t < 0.5 && std::isfinite(gfLastWalk.speed) ? std::fmin(gfLastWalk.speed, 7.f) * std::fmax(0.f, dd) : 0.f;
+      gePivot.so = 0.4f; gePivot.so0 = so; gePivot.back = 0.f; gePivot.lift = 0.5f; gePivot.v = sp > 1.f ? sp : 0.f; for (int i = 0; i < 3; ++i) gePivot.f[i] = -no[i];
+      gePivot.qpc0.store(0); gePivot.edits.store(0); gePivot.on.store(true, std::memory_order_release);
+      wrapTraceArm(no); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true);
+      msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_start source=top k=%.3f,%.3f,%.3f edge=%.3f,%.3f,%.3f standoff=%.3f speed=%.2f", gePivot.k[0], gePivot.k[1], gePivot.k[2], gePivot.e[0], gePivot.e[1], gePivot.e[2], so, gePivot.v); } }
   geWrapHold.store(true); geLedgeWrapMs.store(ms);
   if (!geTransfer.exchange(true)) { geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); }
   if (geLedgeLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ledge_request state=0x%llx p=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f",
