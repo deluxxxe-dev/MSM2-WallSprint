@@ -157,6 +157,10 @@
   game rays 1.5 m out on the hit plane must find the same plane (normal within 20 deg, within 0.35 m) at least 3 times
   (\`WS_FACE_AIR_HIT event=size verdict=big|small hits=\`); a small verdict blocks that plane for 1.5 s, also for the probe
   landing path (\`AIR_TRANSFER event=skipped reason=small_object\`). LB held skips the check.
+- Runtime \`26b6473\` (log 20261214-2108xx, lamp wall side walk-off): M21kn VERIFIED once: \`release_now reason=game_fall_no_ground
+  since_ms=32 carry=5.49\` (the face fall began 32 ms after the game's fall entry; was 710-810 ms). The M21ko edge wrap was
+  still skipped (\`reason=lb_not_held\`): one LB check in the walk-off wrap was left; M21ko-r1 routes it through
+  \`wrapWanted()\` too.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

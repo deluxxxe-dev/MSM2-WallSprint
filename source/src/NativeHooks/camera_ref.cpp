@@ -4378,7 +4378,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // stayed within 0.02 m and ended by contact in 9-40 ms); no 0.2 s probe wait, so the hero does not fly out first.
       else if((gfL.probe.clean&&dist<-0.3f)||(wrapWanted()&&since>=0.05&&dist<-0.08f)){
         gfWrap.armed=false;
-        if(!wgiLbDown.load())why="lb_not_held";
+        if(!wrapWanted())why="lb_not_held";
         if(why){if(gfWrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=skipped reason=%s since_s=%.3f plane_d=%.3f dir=%.3f,%.3f,%.3f",why,since,dist,gfWrap.dir[0],gfWrap.dir[1],gfWrap.dir[2]);}
         else{
           gfWrap.requested=true;float back=gfWrap.speed*std::fmin(0.2f,std::fmax(0.f,gfWrap.delay));
