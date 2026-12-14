@@ -1,3 +1,31 @@
+## 2026-12-14 M21km: WS air hit on a steep face transfers without LB (landing-motion version)
+- Owner spec 2026-12-14 (answer to the M21kl LB question): in the WS air (swing, swing jump, jump, wings, fall) a hit on a
+  face more than 50 deg off the gravity face makes it the new ground without LB. <= 50 deg auto-follow, the ground edge
+  wrap (LB only), B/ALT cancel, F8 and "no distance/time end in the air" are unchanged.
+- Before: the landing re-pin saw the steep face and stopped with `steep_lb_not_held` (73 times in the c4x logs), so the
+  hero kept the old gravity on it (slide, fall/landing swaps, hang cancel): one cause of Freeze.mp4.
+- Change (`camera_ref.cpp`, `airSteepTransfer`): in landing mode without LB a steep face now transfers like the LB case.
+  - Exception: within 0.5 s or 2 m of running off an edge (natural walk-off, or the game's edge leap 0xB44F4C0 within
+    1.5 s before the fall) the transfer still needs LB (`event=skipped reason=run_off_edge`).
+  - Roof-like faces (n.y >= 0.7) keep the old landing.
+  - Branch: the face-fall velocity of the last frame before the hit; angle to the new face < 35 deg, RT >= 0.5 or Shift,
+    stick >= 0.5 -> `sprint`: the in-plane velocity (capped 11.5 m/s) goes into the M21az land carry on the new face, so
+    the game's run continues from that speed. Otherwise `land`: the game's own landing plays (no change there).
+  - Log: `WS_FACE_AIR_TRANSFER event=sprint|land angle_deg= incidence_deg= rt= v_in= n_from= n_to= point=`.
+  - Crawl refusal and WallGrasp are untouched.
+- Checks: compile + unit tests (source pin in test_face_wr_start.py updated) passed. Commit `85c1454`.
+- Runtime `85c1454` (keyboard, logs 20261214-131217, -131759, -134739):
+  - Corner route (manual 5): the long flight landed elsewhere (x -1031) this time; no steep hit. The route is not repeatable.
+  - Post face jump up into the cornice (manual 4): the MOD face-jump arc passed through the cornice slope (y 6.65 -> 9.4 at
+    z 115.3) and the hero hung inside it until the hang cancel (like B). Face jumps write the position with no hit check,
+    so they never reach the steep transfer (open, next item).
+  - Lamp wall, Shift+A+Space: Shift in the air started a web swing (keyboard Shift = swing in the air); the swing and its
+    76 m release fall landed on a 22 deg face (shallow transfer). No steep hit.
+  - Lamp wall, A+Space without Shift: jump past the side edge, no wall, face fall 18 m along -z into the building side
+    n -0.94,0,0.35 (70 deg) next to the street. The probe held 3-7 of 9 rays on the side and the rest on the street:
+    `near_skip mixed_normals` until the landing re-pin expired; the hero stayed on the old gravity. -> M21km-r1.
+- M21km-r1: in landing mode a steep (> 50 deg), non-roof probe group of >= 5 of 9 (and larger than any other group) is
+  also a landing target (before: a steep landing needed all 9 rays).
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
 
 - Evidence: owner videos Freeze.mp4, Vanilla-Swing.mp4, WS-Swing.mp4 (all three sampled every 10 frames over their whole length) and log 20261214-082823.

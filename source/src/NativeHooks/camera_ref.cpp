@@ -3642,6 +3642,11 @@ void repinStep() {
     // now takes a group of >= 5 of 9 that is shallow (c >= 0.6428, others wait), and from a face leaning down (up.y < -0.2) the
     // normal has to stay only 60 ms instead of 150 ms.
     const float* hm = b + 3 + 3 * (best < 0 ? 0 : best); const bool landMaj = landing && best >= 0 && bestC >= 5 && hm[0] * gfN0[0].load() + hm[1] * gfN0[1].load() + hm[2] * gfN0[2].load() >= 0.6428f;
+    // M21km-r1 (log 20261214-134739 05:01:49.5-51.5 UTC, VERIFIED-RUNTIME): a face fall along -z hit the building side
+    // n -0.94,0,0.35 (70 deg) next to the street; the probe held 3-7 of 9 on the side and the rest on the street, so every
+    // frame was mixed_normals and the landing re-pin expired. A steep, non-roof group of >= 5 of 9 is also a landing target.
+    const float hmc = hm[0] * gfN0[0].load() + hm[1] * gfN0[1].load() + hm[2] * gfN0[2].load();
+    const bool steepMaj = landing && !landMaj && best >= 0 && bestC >= 5 && bestC > secondC && hmc < 0.6428f && hm[1] < 0.7f;
     // M21jy: use the same 150 ms stability and near-plane checks as other landings.
     if (landing && !landMaj && bestC >= 5 && bestC <= 7 && !wgiLbDown.load() &&
         !gePivot.on.load() && !geTransfer.load() && !sbBlendQpc.load()) {
@@ -3651,7 +3656,7 @@ void repinStep() {
         if (support >= 0) { best = support; corner = true; }
       }
     }
-    if ((landing && !landMaj && !corner) || best < 0 || bestC < 4 || bestC <= secondC) { const float* m = b + 3 + 3 * (best < 0 ? 1 : best); diag("mixed_normals", m, float(bestC)); stableSince = 0; return; }
+    if ((landing && !landMaj && !steepMaj && !corner) || best < 0 || bestC < 4 || bestC <= secondC) { const float* m = b + 3 + 3 * (best < 0 ? 1 : best); diag("mixed_normals", m, float(bestC)); stableSince = 0; return; }
     for (int i = 0; i < 3; ++i) { nMaj[i] = b[3 + 3 * best + i]; }
     // M21fv (diagnostic): at the post chamfer corner the majority picked n=0.672,-0.018,0.740 (a face facing back along
     // the walk) before the pivot onto the chamfer -0.741,0,0.672. Log every normal group, its count, its dot with the
