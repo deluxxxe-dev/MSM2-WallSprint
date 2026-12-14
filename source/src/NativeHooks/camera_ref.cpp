@@ -5327,6 +5327,11 @@ void rayFrame(const float* p) {
   wallCrossGuard(p, ms);   // M21lb
   vaultNoStartCheck(ms);   // M21kt
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
+  // M21lc (log 20261215-043925 19:51:06.934 UTC): the wall-crossing ray met a face standing out 0.7 m from the wall but the low obstacle ray
+  // logged no hit before it. Trace (every 300 ms while WS is on): why the obstacle rays did not see it.
+  { static std::uint64_t trMs = 0; static std::atomic<unsigned> trLogs{0};
+    if (gfOn.load() && ms - trMs >= 300 && trLogs.load() < 400) { trMs = ms; trLogs.fetch_add(1);
+      msm2::writeLog("WS_RAYS event=obs_trace pinned=%u face_air=%u pend=%u,%u low=%u from=%.2f,%.2f,%.2f to=%.2f,%.2f,%.2f p=%.2f,%.2f,%.2f vel=%.2f,%.2f,%.2f", unsigned(gfPinnedNow.load()), unsigned(gfFaceAirNow.load()), unsigned(obs[0].pending), unsigned(obs[1].pending), unsigned(rayObs.low), obs[0].from[0], obs[0].from[1], obs[0].from[2], obs[0].to[0], obs[0].to[1], obs[0].to[2], p[0], p[1], p[2], vel[0], vel[1], vel[2]); } }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) { rayObs.low = rayObs.high = false; return; }
   static bool vaultNew = false;
   for (int k = 0; k < 2; ++k) { if (!obs[k].pending) continue;
