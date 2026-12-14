@@ -2545,6 +2545,7 @@ struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, t
 struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0}; } geGroundWalk; std::atomic<unsigned> geGroundWrapLogs{0};
 // M21er-r1: time of the last game change WR 0xB467FD0 -> climb over the top 0xB4507C0.
 std::atomic<std::uint64_t> gWrTopVaultMs{0};
+std::atomic<float> geEntryY{-1e9f};   // M21la: hero y at the last ground/air entry
 std::atomic<std::uint64_t> geHoldStartMs{0};std::atomic<float> geRefN[3]{},geRefP[3]{};std::atomic<unsigned> geRefSeq{0},geRefLogs{0};std::atomic<bool> geTransfer{false};std::atomic<unsigned> geTransferRefused{0};constexpr float kSameFaceCos=0.9396926f,kSameFacePlane=0.6f;
 std::atomic<bool> stopEndReady{false};std::atomic<bool> stopHopRun{false};std::atomic<unsigned> stopDebounceLogs{0};
 StopDebounce stopDebounce;
@@ -6584,6 +6585,22 @@ bool ledgeWrap(std::uintptr_t requested) {
     known = rayEdge.ms.load() && age < 350 && std::fabs(m[1]) < 0.3f && c > 0.2f && std::fabs(m[0] * no0[0] + m[1] * no0[1] + m[2] * no0[2]) < 0.35f && far2 < 6.25f;
     if (known) { const float old[3] = {d[0], d[1], d[2]}; d[0] = m[0] / hl; d[2] = m[2] / hl; for (int i = 0; i < 3; ++i) knownD += (gfEdgeP[i].load() - rayEdge.p[i]) * d[i];
       static std::atomic<unsigned> keLogs{0}; if (keLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_EDGE_WRAP event=edge_known n=%.3f,0,%.3f guess=%.3f,0,%.3f past_edge=%.3f age_ms=%llu", d[0], d[2], old[0], old[2], knownD, (unsigned long long)age); } }
+  // M21la (log 20261215-022627 17:48:02.354-03.560 UTC, VERIFIED-RUNTIME): at street level (y 1.4) a walk along the street
+  // front (n 0,0,1) wrapped round a doorway jamb (n -1,0,0, 4.2 m deep) and 1.2 s later round the jamb's end onto n 0,0,-1:
+  // the back of the street front block, inside the building. The hero then walked onto the underside of the street (up
+  // 0,-1,0, y 1.0) for 100 m. A second wrap round vertical edges that turns onto the reverse of the face held before the
+  // first one (dot < -0.9) within 4 s, more than 2 m from the first edge and less than 3 m above the WS entry, is refused
+  // and WS ends like B (world gravity; the hero drops onto the street). Owner 2026-12-14: the hero must not get behind or
+  // inside buildings. Thin ends (< 2 m) and wraps higher up are unchanged.
+  { static float wFrom[3]{}, wP[3]{}; static std::uint64_t wMs = 0, refuseMs = 0;
+    if (refuseMs && ms - refuseMs < 1000) return true;
+    const float no0[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()}, q[3] = {gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()};
+    const float rev = d[0] * wFrom[0] + d[1] * wFrom[1] + d[2] * wFrom[2], sep = std::hypot(q[0] - wP[0], q[1] - wP[1], q[2] - wP[2]), ey = geEntryY.load();
+    if (gfOn.load() && !killed.load() && wMs && ms - wMs < 4000 && std::fabs(d[1]) < 0.3f && std::fabs(no0[1]) < 0.3f && std::fabs(wFrom[1]) < 0.3f && rev < -0.9f && sep > 2.f && q[1] - ey < 3.f) {
+      msm2::writeLog("WS_FACE_EDGE_WRAP event=behind_refused n=%.3f,%.3f,%.3f first_from=%.3f,%.3f,%.3f sep=%.2f above_entry=%.2f since_ms=%llu action=cancel_like_b", d[0], d[1], d[2], wFrom[0], wFrom[1], wFrom[2], sep, q[1] - ey, (unsigned long long)(ms - wMs));
+      refuseMs = ms; wMs = 0; wgiBTaps.fetch_add(1);
+      return true; }
+    for (int i = 0; i < 3; ++i) { wFrom[i] = no0[i]; wP[i] = q[i]; } wMs = ms; }
   for (int i = 0; i < 3; ++i) { geP[i].store(gfEdgeP[i].load()); geN[i].store(d[i]); }
   if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.on.load() && std::fabs(d[1]) < 0.3f) {
     float q[3] = {gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()}, no[3] = {gfEdgeN[0].load(), gfEdgeN[1].load(), gfEdgeN[2].load()};
@@ -7661,6 +7678,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         else if (!gePivot.on.load()) { camFwdArm.store(true); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); }
         if (ws::drive::wsEntryNoJump.load() && gHeroStateRva.load() == 0xB454950) { geRtMaskUntilMs.store(GetTickCount64() + 1200);
           msm2::writeLog("WS_GROUND_ENTRY event=swing_end rt_mask_ms=1200"); }
+        if (!transfer) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed); if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[1])) geEntryY.store(hp[1]); }   // M21la
         msm2::writeLog("WS_GROUND_ENTRY event=start test=%u n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f source=%s standoff=%.3f vy=%.2f", gbTests, gbN[0], gbN[1], gbN[2], from[0], from[1], from[2], transfer ? "face_transfer" : "ground_or_air", gbPlaneStandoff, vOk ? vy : 0.f);
       } } }
   if (gbState == 4) {

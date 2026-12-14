@@ -248,6 +248,14 @@
   (0x1117060, vtable slot found by the qword) takes the targeting best target itself and asks only for SprintMount
   (0x11176C3). M21kz-r2 hooks it (code hash checked) and refuses it during WS on a non-floor face
   (\`WS_PARKOUR_PROBE event=best_request_refused slot=105\`).
+- M21la (log 20261215-022627 17:48:02.354-17:50:33 UTC, VERIFIED-RUNTIME): after a run on the south street wall WS stayed
+  on at the wall foot (y 1.4). Walking -x it wrapped round a doorway jamb (n -1,0,0, 4.2 m deep) and 1.2 s later round the
+  jamb's end onto n 0,0,-1, the back of the street front block inside the building; then it re-pinned onto a downward
+  slope and the underside of the street (actor up 0,-1,0 at y 1.0) and walked upside down under the street for 100 m.
+  The under-floor guard did not fire (it runs only with wall gravity). A second wrap round vertical edges onto the reverse
+  of the face held before the first wrap (within 4 s, > 2 m from the first edge, < 3 m above the WS entry) is now refused
+  and WS ends like B (\`WS_FACE_EDGE_WRAP event=behind_refused\`). Still open: a guard for standing on the underside of a
+  zero-thickness floor.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
