@@ -203,6 +203,9 @@
   request ret=1 -> start 31 ms -> 0xB453400 -> step slope re-pin -> wall again, no auto wrap during it (M21ko-r4 VERIFIED
   for this case). Since this session the pad RT reads -1.00 (a second pad seems connected); keyboard moves were
   intermittent.
+- M21kv (owner: passes through other things in face air): a hit judged small (no gravity transfer, M21kq) blocked
+  nothing. For 0.25 s after it the face air drops the velocity part into it (vg, airVel, dash), so the arc slides along
+  it; the gravity stays the face's (\`WS_FACE_AIR_HIT event=block reason=small\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

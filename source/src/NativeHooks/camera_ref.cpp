@@ -1940,6 +1940,11 @@ void generalGravityStep(float* v,const float* up,float g,float dt,bool faceAirFr
   for(int i=0;i<3;++i)v[i]-=g*up[i]*dt;
   float speed=std::hypot(v[0],v[1],v[2]);if(speed>30.f)for(int i=0;i<3;++i)v[i]*=30.f/speed;
 }
+// M21kv (owner 2026-12-14: in face-gravity air the hero passes through other things): a hit judged small (M21kq: no gravity
+// transfer onto cars, awnings, lamp heads) still blocked nothing, so the arc went through it. For 0.25 s after such a hit
+// the face air drops the velocity part that goes into it (slides along it); the gravity stays the face's.
+std::atomic<std::uint64_t> gfBlockMs{0}; std::atomic<float> gfBlockN[3]{};
+void faceAirBlock(float* v, const float* bn) { const float d = v[0] * bn[0] + v[1] * bn[1] + v[2] * bn[2]; if (d < 0.f) for (int i = 0; i < 3; ++i) v[i] -= d * bn[i]; }
 void faceAirStep(float* q,const float* previous,float* v,const float* normal,const float* planar,float* dash,float g,float dt) {
   float decay=std::exp(-dt/0.5f);
   for(int i=0;i<3;++i){v[i]-=g*normal[i]*dt;q[i]=previous[i]+(v[i]+0.5f*g*normal[i]*dt+planar[i]+dash[i])*dt;dash[i]*=decay;}
@@ -4549,6 +4554,9 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     if (gfL.airNoSteer && !takeoffFrame && gfMoveMag() < 0.2f) { gfL.airNoSteer = false; static unsigned ul = 0; if (ul++ < 40) msm2::writeLog("WS_FACE_AIR_STEER event=unlocked reason=stick_neutral t=%.3f", gfL.faceAirT); }
     if (mapped && !takeoffFrame && !gfL.airNoSteer) { gfL.airSource=gfL.cameraLiveUsed ? "camera_live":"model"; steerFaceVelocity(gfL.airVel,st,dt,n0); }
     faceZipImpulse(n0,now);
+    { const std::uint64_t bm = gfBlockMs.load(), bnow = GetTickCount64();   // M21kv
+      if (bm && bnow >= bm && bnow - bm < 250) { const float bn[3] = {gfBlockN[0].load(), gfBlockN[1].load(), gfBlockN[2].load()};
+        faceAirBlock(gfL.vg, bn); faceAirBlock(gfL.airVel, bn); faceAirBlock(gfL.dash, bn); } }
     faceAirStep(q,gfL.pLast,gfL.vg,n0,gfL.airVel,gfL.dash,gfL.stopHop ? gfL.hopArc.gravity : kGfG,airDt);
     if(gfL.stopHop)gfL.stopDecel.integrate(q,gfL.pLast,double(gfL.faceAirT-dt),airDt);
     float dq = (q[0] - p0[0]) * n0[0] + (q[1] - p0[1]) * n0[1] + (q[2] - p0[2]) * n0[2];
@@ -5205,7 +5213,9 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
       else if (c < 0.985f && (h.n[1] < 0.7f || roofOk) && vn < 0.f && !early) {
         { const int sv = wgiLbDown.load() ? 1 : faceSizeVerdict(h.n, h.p, ms);   // M21kq
           if (sv == 0) { lastHitMs = ms; for (int i = 0; i < 3; ++i) { lastHitN[i] = h.n[i]; } return; }
-          if (sv < 0) { lastHitMs = 0; return; } }
+          if (sv < 0) { lastHitMs = 0; for (int i = 0; i < 3; ++i) gfBlockN[i].store(h.n[i]); gfBlockMs.store(ms);   // M21kv
+            if (fahLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_AIR_HIT event=block reason=small dist=%.2f n=%.3f,%.3f,%.3f vn=%.2f", dist, h.n[0], h.n[1], h.n[2], vn);
+            return; } }
         faceAirHitVn.store(std::fmax(-15.f, vn));
         if (!geTransfer.load()) { float d0 = 0.f; for (int i = 0; i < 3; ++i) { fhLock.p0[i] = p[i]; fhLock.n[i] = h.n[i]; fhLock.hp[i] = h.p[i]; d0 += (p[i] - h.p[i]) * h.n[i]; }
           fhLock.d0 = std::fmin(2.f, std::fmax(kFhLockStandoff, d0)); fhLock.edits.store(0); fhLock.holdStarted.store(false); fhLock.landAsked.store(false); fhLock.qpc0.store(qpcNow(), std::memory_order_release); }
