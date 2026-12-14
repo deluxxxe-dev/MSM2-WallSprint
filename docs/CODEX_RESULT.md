@@ -198,6 +198,11 @@
 - Runtime \`f6c048f\` (log 20261214-230707, lamp wall face jump): 125 ms into the jump the ray hit the lamp head top
   (n -0.058,0.817,-0.574, 0.45 m); M21ku took it as a roof, no wall, cancel like B (regression). M21ku-r1: a roof must
   be near flat (n.y >= 0.94) and pass the size check like walls.
+- Runtime \`3cb214b\` (logs 20261214-232552, -233xxx): M21ku-r1 VERIFIED once: the lamp head top was judged small (size
+  check hits 0 of 4) and the face jump landed back on the wall. Billboard step (manual route, x -221): vault seen ->
+  request ret=1 -> start 31 ms -> 0xB453400 -> step slope re-pin -> wall again, no auto wrap during it (M21ko-r4 VERIFIED
+  for this case). Since this session the pad RT reads -1.00 (a second pad seems connected); keyboard moves were
+  intermittent.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
