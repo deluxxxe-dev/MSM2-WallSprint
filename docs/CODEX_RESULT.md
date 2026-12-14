@@ -101,6 +101,12 @@
   manager kept the upside-down up. NOT OK.
 - M21km-r9b: an unfinished exit blend whose camera up is still more than 60 deg off world up engages the new manager and
   goes on (\`WS_CAMERA_REF reengage reason=exit_roll\`).
+- Runtime \`9ccfa4d\` (r9b): underside transfer clean again (\`game_left_jump\` 314 ms). After Alt the camera stayed upside
+  down: the roll moved the up only from y -0.999 to -0.992 (the chord step \`up + (tgt - up) * k\` hardly turns near the
+  antipode) and no \`reengage reason=exit_roll\` appeared after \`camera_manager_changed\`. NOT OK.
+- M21km-r9c: camera up targets more than 90 deg away now turn by a real rotation about up x target at the normal rate; a
+  \`WS_CAMERA_REF exit_roll_check\` line (every 0.5 s while the WS camera is off and the up is still upside down) shows why a
+  re-engage does or does not happen.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

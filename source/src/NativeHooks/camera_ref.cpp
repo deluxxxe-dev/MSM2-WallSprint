@@ -371,6 +371,12 @@ void exitBlend(std::uintptr_t r8) noexcept {
   float mx = float(rate * 3.14159265f / 180.f * std::fmin(dt, 0.1));
   camUpTurning.store(ang > mx + 0.01f || camStep.lean, std::memory_order_relaxed);
   if (ang <= mx || ang < 1e-4f) { std::memcpy(camUp, tgt, sizeof camUp); camUpRate = wrapWin && dt > 1e-4 ? ang * 57.29578f / float(dt) : 0.f; }
+  else if (d < 0.f && d >= -0.995f) {   // M21km-r9c: the chord step stalls near the antipode (r9 run: 4 deg in 0.6 s); rotate
+    float ax[3] = {camUp[1] * tgt[2] - camUp[2] * tgt[1], camUp[2] * tgt[0] - camUp[0] * tgt[2], camUp[0] * tgt[1] - camUp[1] * tgt[0]};
+    const float al = std::sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]); if (!(al > 1e-4f)) { return; }
+    for (float& e : ax) { e /= al; }
+    const float c = std::cos(mx), sn = std::sin(mx); const float axu[3] = {ax[1] * camUp[2] - ax[2] * camUp[1], ax[2] * camUp[0] - ax[0] * camUp[2], ax[0] * camUp[1] - ax[1] * camUp[0]};
+    for (int i = 0; i < 3; ++i) { camUp[i] = camUp[i] * c + axu[i] * sn; } }
   else if (d < -0.995f) {   // M21km-r8: target opposite to the camera up (B on a ceiling): roll about the view forward
     float f[3]{}, vm[3]{}; bool ok = camClearImage && msm2::readMemory(camClearImage + 0xC2F0FA0 - 0x18, vm, sizeof vm) && std::isfinite(vm[0]) && std::isfinite(vm[1]) && std::isfinite(vm[2]);
     if (ok) { const float pr = vm[0] * camUp[0] + vm[1] * camUp[1] + vm[2] * camUp[2]; for (int i = 0; i < 3; ++i) f[i] = vm[i] - pr * camUp[i]; }
@@ -7862,6 +7868,8 @@ void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool a
   // exit blend whose camera up is still more than 60 deg off world up now engages the new manager and goes on.
   const std::uint64_t xbStart = exitBlendStart.load();
   const bool exitRollPending = xbStart && camUpValid && !camUpSettled.load() && camUp[1] < 0.5f && now - xbStart < kExitBlendMs + 2000;
+  { static std::uint64_t xrLog = 0; if (xbStart && !engagedManager.load() && camUp[1] < 0.5f && now - xrLog > 500) { xrLog = now;
+      static unsigned xrLogs = 0; if (xrLogs++ < 30) writeLog("WS_CAMERA_REF exit_roll_check pending=%d valid=%d settled=%d cam_up_y=%.3f age_ms=%llu installed=%d manager=0x%llx", int(exitRollPending), int(camUpValid), int(camUpSettled.load()), camUp[1], (unsigned long long)(now - xbStart), int(installed.load()), (unsigned long long)ws_camref_this); } }
   if ((gbHoldA.load() || exitRollPending) && !killed.load() && installed.load() && !engagedManager.load()) { auto m = ws_camref_this;
     unsigned char cur = 0;
     if (m && m <= UINTPTR_MAX - 0x400 && writableByte(m + kActorRelativeFlag) && readMemory(m + kActorRelativeFlag, &cur, 1)) {
