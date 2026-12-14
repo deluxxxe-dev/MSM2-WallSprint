@@ -116,6 +116,14 @@
   speed slide the hero 5.2 m down the post face (y 6.58 -> 1.40), the same post-foot ending as in r4 and r7.
 - M21km-r10: every face transfer that starts while the game is in its jump state uses the same blend lock
   (\`WS_FACE_AIR_HIT event=lock_start source=transfer_in_jump\`).
+- Runtime \`1b2aac9\` (r10, log 20261214-175546, VERIFIED-RUNTIME):
+  - W held 0.9 s then jump (the r10 case): the walk re-pin slope -> post face in the jump state used the lock
+    (\`lock_start source=transfer_in_jump\`, \`lock_land_request\`, \`lock_end reason=game_left_jump\` 257 ms, glide 0.05 m);
+    the hero stayed at y 6.74 on the post face (was: slid 5.2 m to the post foot).
+  - Jump from there onto the cornice underside: \`AIR_TRANSFER event=land angle_deg=90.0\`, \`game_left_jump\` 317 ms, Idle
+    at y 9.00.
+  - Alt on the underside (camera up opposite to world up): \`opposite_roll\`, the rotation reached up y 0.19 before the
+    game's fall camera took over (\`camera_manager_changed\`); the camera ended upright on the street (screenshot).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
