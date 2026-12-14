@@ -281,6 +281,9 @@
   not parallel to the held face, 0.1-3 m behind, is glided back to 0.35 m in front of it once no pivot or transfer runs
   (no glide if the hero was re-pinned onto that face). Logs \`WS_FACE_WALL_CROSS event=crossed\` / \`glide_back\`.
   Not yet verified in the game.
+- M21lb-r1 (log 20261215-042439 19:29:50.719-52.822 UTC, VERIFIED-RUNTIME): walking along the south street wall the guard
+  glided the hero back 0.6-0.7 m three times from small trim on the wall (false positives). A crossing now also needs a
+  second ray, the same movement 0.8 m out from the held face, to hit the same face (\`event=confirm big=1\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

@@ -5176,8 +5176,17 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
 // to the held face (|cos| < 0.5) and that the hero is now 0.1-3 m behind is a crossing: once no pivot or transfer runs,
 // the restore glide (0.25 s) puts the hero back 0.35 m in front of it. WS stays on.
 void wallCrossGuard(const float* p, std::uint64_t ms) {
-  static ws::rays::Ray r; static float prev[3]{}, mv[3]{}, tgt[3]{}, hn[3]{}; static bool havePrev = false, pend = false; static std::uint64_t pendMs = 0; static std::atomic<unsigned> logs{0};
-  if (!gfOn.load() || killed.load() || gfFaceAirNow.load()) { r.pending = false; havePrev = false; pend = false; return; }
+  // M21lb-r1 (log 20261215-042439 19:29:50.719-52.822 UTC, VERIFIED-RUNTIME): walking along the south street wall the guard glided the
+  // hero back 0.6-0.7 m three times from small trim on the wall (n 0.90,0.33,0.27 / 1,0,0, hit 0.1 m off the wall). A crossing
+  // now needs a second ray, the same movement 0.8 m out from the held face, to hit the same face (cos > 0.9): only an
+  // obstacle that stands out from the face (the alcove door) counts.
+  static ws::rays::Ray r, cr; static float prev[3]{}, mv[3]{}, tgt[3]{}, hn[3]{}, cfrom[3]{}, cto[3]{}; static bool havePrev = false, pend = false, conf = false; static std::uint64_t pendMs = 0; static std::atomic<unsigned> logs{0};
+  if (!gfOn.load() || killed.load() || gfFaceAirNow.load()) { r.pending = false; cr.pending = false; conf = false; havePrev = false; pend = false; return; }
+  if (conf) { ws::rays::Hit h; const int k = cr.pending ? rayQ.collect(cr, h) : 0; if (k == -1) return; conf = false;
+    const bool big = k == 1 && h.n[0] * hn[0] + h.n[1] * hn[1] + h.n[2] * hn[2] > 0.9f;
+    if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WALL_CROSS event=confirm big=%u hit=%d", unsigned(big), k);
+    if (big) { pend = true; pendMs = ms; } else havePrev = false;
+    return; }
   if (pend) { if (ms - pendMs > 1500) { pend = false; return; }
     if (gePivot.on.load() || geTransfer.load() || rgQpc.load()) return;
     float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
@@ -5189,7 +5198,8 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
   if (r.pending) { ws::rays::Hit h; const int k = rayQ.collect(r, h); if (k == -1) return;
     if (k == 1) { const float c = h.n[0] * mv[0] + h.n[1] * mv[1] + h.n[2] * mv[2], f = h.n[0] * gfN0[0].load() + h.n[1] * gfN0[1].load() + h.n[2] * gfN0[2].load();
       float beyond = 0.f; for (int i = 0; i < 3; ++i) beyond += (p[i] - h.p[i]) * h.n[i];
-      if (c < -0.7f && std::fabs(f) < 0.5f && beyond < -0.1f && beyond > -3.f) { for (int i = 0; i < 3; ++i) { hn[i] = h.n[i]; tgt[i] = h.p[i] + 0.35f * h.n[i]; } pend = true; pendMs = ms;
+      if (c < -0.7f && std::fabs(f) < 0.5f && beyond < -0.1f && beyond > -3.f) { for (int i = 0; i < 3; ++i) { hn[i] = h.n[i]; tgt[i] = h.p[i] + 0.35f * h.n[i]; }
+        for (int i = 0; i < 3; ++i) { const float o = 0.8f * gfN0[i].load(); cfrom[i] = r.from[i] + o; cto[i] = r.to[i] + o; } conf = true; if (!rayQ.submit(cr, cfrom, cto, 45)) cr.pending = false;
         if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WALL_CROSS event=crossed beyond=%.3f n=%.3f,%.3f,%.3f hit=%.3f,%.3f,%.3f face=%.3f,%.3f,%.3f pivot=%u transfer=%u", -beyond, h.n[0], h.n[1], h.n[2], h.p[0], h.p[1], h.p[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), unsigned(gePivot.on.load()), unsigned(geTransfer.load()));
         return; } } }
   if (!havePrev) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; havePrev = true; return; }
