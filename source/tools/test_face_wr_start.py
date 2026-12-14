@@ -1126,6 +1126,11 @@ int main(){ Frame f; float n[3]={0,0,1},way[3]={0.1f,1,0.3f},lv[3]={-3,5,0}; way
    float slow[3]={0.5f,3,0}; assert(!faceRows(R,up,slow,1.f,10.f,O));
    float L[12]={-1,0,0,0, 0,1,0,0, 0,0,1,0}; assert(faceRows(L,up,vx,1.f,10.f,O)&&eq(O,0,0,1)&&eq(O+8,1,0,0));
    float tilt[3]={0,0.6f,0.8f}; float w2[3]={0,0,0}; assert(faceRows(R,tilt,w2,1.f,10.f,O)&&eq(O+4,0,0.6f,0.8f)&&std::fabs(dot(O+8,tilt))<1e-5f); }
+  { float up[3]={1,0,0}; float v[3]={1.9f,-0.7f,6.5f}; float st[3]={0,0.4f,0}; float l=swingJumpLift(v,up,st,0.02f);
+    assert(std::fabs(l-18.1f)<1e-3f&&eq(v,20.f,-0.7f,6.5f));
+    float v2[3]={25,0,0}; assert(swingJumpLift(v2,up,st,0.02f)==0.f&&eq(v2,25,0,0));
+    float big[3]={0,2,0}; float v3[3]={0,0,0}; assert(std::fabs(swingJumpLift(v3,up,big,0.02f)-30.f)<1e-4f);
+    float v4[3]={0,0,0}; assert(swingJumpLift(v4,up,st,0.2f)==0.f&&swingJumpLift(v4,up,st,0.001f)==0.f); }
  float cf[3]={0,-0.5f,1}; assert(stick(cf,1,0,o)&&eq(o,1,0,0)); assert(stick(cf,0,1,o)&&eq(o,0,0,1)); float bad[3]={0,1,0}; assert(!make(n,n,lv,f)&&!make(n,way,bad,f)); }
 """)
 subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-I',str(root/'include'),str(unit),'-o',str(root/'build/swing_frame_tests')],check=True)

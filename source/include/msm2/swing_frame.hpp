@@ -142,4 +142,14 @@ inline bool faceRows(const float* rows, const float* n, const float* vel, float 
   for (int i = 0; i < 3; ++i) { out[i] = sign * right[i] * len[0]; out[4 + i] = up[i] * len[1]; out[8 + i] = f[i] * len[2]; }
   return true;
 }
+// M21kl (owner 2026-12-14, log 20261214-082823 23:29:54.641-55.6, VERIFIED-RUNTIME): after a face swing the game's
+// SwingJump moved the hero up the world 0.46 m in its first frame, fading to 0 at ~0.7 s, but the face fall ran its own
+// gravity and kept 1.9 m/s along the face up. The game's world-up speed of that step is the vanilla push; the velocity
+// along the face up is raised to it (never lowered, at most 30 m/s). Returns the added speed, 0 if none.
+inline float swingJumpLift(float* v, const float* up, const float* gameStep, float gameDt) {
+  if (!(gameDt >= 0.005f && gameDt <= 0.1f)) return 0.f;
+  const float vy = gameStep[1] / gameDt; if (!std::isfinite(vy)) return 0.f;
+  const float want = std::fmin(vy, 30.f), now = dot(v, up); if (!(want > now)) return 0.f;
+  for (int i = 0; i < 3; ++i) v[i] += (want - now) * up[i];
+  return want - now; }
 }

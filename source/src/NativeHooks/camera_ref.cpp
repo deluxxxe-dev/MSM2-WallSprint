@@ -1853,10 +1853,10 @@ struct FaceTakeoffHistory {
 // Frame anchors use current Transform BEFORE this frame's first SetPosition call, not its first desired-current delta.
 // Subtract our own committed corrections over the interval, so later game calls contribute once, and drop/plane stores do not train the fit.
 struct FaceWalkFrame {
-  double start{}; float position[3]{}, correction[3]{}, sx{},sy{}, normalStep{},gameStep[3]{}; bool anchored{},eligible{},normalValid{},gameValid{},nativeAnchor{};
+  double start{}; float position[3]{}, correction[3]{}, sx{},sy{}, normalStep{},gameStep[3]{},gameDt{}; bool anchored{},eligible{},normalValid{},gameValid{},nativeAnchor{};
   void advance(double now, const float* current, bool walking, float x, float y, const float* n, FaceWalkModel& model,bool native=true) {
     normalValid=gameValid=false;
-    if(anchored){for(int i=0;i<3;++i)gameStep[i]=current[i]-position[i]-correction[i];
+    if(anchored){for(int i=0;i<3;++i)gameStep[i]=current[i]-position[i]-correction[i];gameDt=float(now-start);
       gameValid=native&&nativeAnchor&&now-start>=0.005&&now-start<=0.1&&std::isfinite(std::hypot(gameStep[0],gameStep[1],gameStep[2]));}
     if(anchored && native&&nativeAnchor&&eligible && walking) { float step[3]; for(int i=0;i<3;++i) step[i]=current[i]-position[i]-correction[i];
       double len=std::sqrt(double(n[0])*n[0]+double(n[1])*n[1]+double(n[2])*n[2]);
@@ -4053,6 +4053,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   }
   bool faceAirFrame=gfL.pinned && !sbBlendQpc.load() && (gfL.faceAir || wgiPresses.load()!=gfL.pinPresses);
   generalGravityStep(gfL.vg,u,kGfG,dt,faceAirFrame);
+  // M21kl: SwingJump after a face swing keeps the game's own upward push, along the face up (ws::swing::swingJumpLift).
+  if(gfL.walkoff.active&&gfL.walkoff.fromSwing&&gfL.walkoff.elapsed<1.5f&&gHeroClassStateRva.load(std::memory_order_relaxed)==0xB45D6B0&&gfL.walkFrame.gameValid){
+    const float lift=ws::swing::swingJumpLift(gfL.vg,u,gfL.walkFrame.gameStep,gfL.walkFrame.gameDt); static std::atomic<unsigned> sjlLogs{0};
+    if(lift>0.f&&sjlLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_FALL event=swing_jump_lift t=%.3f game_vy=%.2f lift=%.2f v_u=%.2f",gfL.walkoff.elapsed,gfL.walkFrame.gameStep[1]/gfL.walkFrame.gameDt,lift,gfL.vg[0]*u[0]+gfL.vg[1]*u[1]+gfL.vg[2]*u[2]); }
   if(gfL.stop.active && !gfL.pinned && !gfL.faceAir && gfL.pushT<=0.f) capStopVelocity(gfL.vg,n0);
   float dyGame = p[1] - gfL.pLast[1];
   if (p[0] != gfL.pLast[0] || p[1] != gfL.pLast[1] || p[2] != gfL.pLast[2]) {   // the game stepped since our last store
