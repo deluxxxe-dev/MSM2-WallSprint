@@ -83,6 +83,12 @@
   Better than r5 (no fall-through) but the dip is bigger than in r3. NOT OK.
 - M21km-r7: the lock lasts until the game leaves its jump state 0xB44F0A0 (\`lock_end reason=game_left_jump\`, cap 0.8 s)
   and its standoff is measured from the hit plane itself (end 0.03 m off), not from the one-frame-old ray position.
+- Runtime \`d928f34\` (r7, post jump onto the 20 deg slope near its lower seam): the lock put the hero on the slope
+  (\`hold_no_hop plane_d=0.030 ground_h=0.027\`), but the game stayed in its jump state for the whole lock (\`lock_end
+  reason=timeout el_ms=801\`); the probes then picked the post face (seam), and the jump's world-down speed slid the hero
+  down the post face to its foot (y 6.8 -> 1.4). NOT OK.
+- M21km-r8: once the lock is on the face after the hold start it sets \`ffLandMs\` (\`event=lock_land_request\`), so the
+  existing landing hand-off (\`lpDetour\`, ground_h <= 1 m) lands the game; the lock then ends with \`game_left_jump\`.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
