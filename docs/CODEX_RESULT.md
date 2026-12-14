@@ -284,6 +284,11 @@
 - M21lb-r1 (log 20261215-042439 19:29:50.719-52.822 UTC, VERIFIED-RUNTIME): walking along the south street wall the guard
   glided the hero back 0.6-0.7 m three times from small trim on the wall (false positives). A crossing now also needs a
   second ray, the same movement 0.8 m out from the held face, to hit the same face (\`event=confirm big=1\`).
+- Runtime M21lb-r1 (log 20261215-043925 19:51:06.934-08.367 UTC): walking -x along the south wall at y 4.7 (glass awnings and a
+  sign stand out from the facade there, screenshot) the guard glided the hero back twice from faces n ~1,0,0 with the
+  0.8 m confirm ray also hitting (big=1); one crossing was not confirmed (big=0) and passed. The hero now stops at the
+  awning side instead of walking through it; a vault or transfer onto it is still open. The alcove jamb case did not
+  come up again in these runs (entry at x -142.8 gives no WS; at x -140.3 the walk stayed above the alcove).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
