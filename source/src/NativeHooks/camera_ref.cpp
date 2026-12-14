@@ -5347,15 +5347,15 @@ struct SwingRun {
   float turned[16]{};
   bool haveTurned{};
   unsigned reused{};
-  std::atomic<bool> on{false}; std::atomic<std::uintptr_t> state{0}, visual{0}; ws::swing::Frame f; std::uint64_t ms{}; float n[3]{}, p0[3]{}, hero[3]{}, m[16]{}, from[3]{}, aIn[3]{}, aOut[3]{}, tOut[3]{}, aWorld[3]{}; bool haveM{}, sent{}; unsigned ticks{}, cuts{}; double logT{}; float keepV[3]{}, keepR[3]{}; float faced[12]{}; bool haveFaced{}; unsigned faceWrites{}, faceLost{}; float faceMaxStep{}, apexPeak{}; } swingRun;
+  std::atomic<bool> on{false}; std::atomic<std::uintptr_t> state{0}, visual{0}; ws::swing::Frame f; std::uint64_t ms{}; float n[3]{}, p0[3]{}, hero[3]{}, m[16]{}, from[3]{}, aIn[3]{}, aOut[3]{}, tOut[3]{}, aWorld[3]{}; bool haveM{}, sent{}; unsigned ticks{}, cuts{}; double logT{}; float keepV[3]{}, keepR[3]{}; float faced[12]{}; bool haveFaced{}; unsigned faceWrites{}, faceLost{}; float faceMaxStep{}, apexPeak{}, faceLostDeg{}; } swingRun;
 std::atomic<unsigned> swingLogs{0};
 struct SwingWrite { std::uintptr_t a; const void* v; std::size_t n; }; void swingWriteCb(void* c) { const auto& w = *static_cast<SwingWrite*>(c); std::memcpy(reinterpret_cast<void*>(w.a), w.v, w.n); }
 bool swingPut(std::uintptr_t a, const void* v, std::size_t n) { SwingWrite w{a, v, n}; return ws_guarded_call(swingWriteCb, &w); }
 bool swingHero(float* p) { const auto tr = gfTransform.load(std::memory_order_relaxed); return tr && msm2::readMemory(tr + 0x30, p, 12) && std::isfinite(p[0] + p[1] + p[2]); }
 bool swingMine(std::uintptr_t st) { return st && swingRun.on.load(std::memory_order_acquire) && st == swingRun.state.load(std::memory_order_relaxed) && !killed.load(std::memory_order_relaxed); }
 void swingEnd(const char* why) { auto& w = swingRun; if (!w.on.exchange(false)) return; w.state.store(0);
-  static std::atomic<unsigned> endLogs{0}; float h[3]{}; swingHero(h); if (endLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f face_writes=%u face_lost=%u face_max_step_deg=%.1f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2]), w.faceWrites, w.faceLost, w.faceMaxStep);
-  w.haveFaced = false; w.faceWrites = w.faceLost = 0; w.faceMaxStep = w.apexPeak = 0; }
+  static std::atomic<unsigned> endLogs{0}; float h[3]{}; swingHero(h); if (endLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f face_writes=%u face_lost=%u face_lost_max_deg=%.1f face_max_step_deg=%.1f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2]), w.faceWrites, w.faceLost, w.faceLostDeg, w.faceMaxStep);
+  w.haveFaced = false; w.faceWrites = w.faceLost = 0; w.faceMaxStep = w.apexPeak = w.faceLostDeg = 0; }
 // Turn the last world matrix about the hero. Remember the exact output of a
 // successful write so the next refresh can recognize an unchanged matrix.
 void swingTurn(std::uintptr_t st, const float* hero) {
@@ -5522,7 +5522,11 @@ constexpr float kSwFaceTurn = 9.42478f;   // rad/s (540 deg/s)
 void swingFace(std::uintptr_t st, float dt) {
   auto& w = swingRun; const auto tr = gfTransform.load(std::memory_order_relaxed); float rows[12], vg[3], v[3], out[12];
   if (!tr || !msm2::readMemory(tr, rows, sizeof rows) || !msm2::readMemory(st + 0x598, vg, 12)) return;
-  if (w.haveFaced && std::memcmp(rows, w.faced, sizeof rows)) ++w.faceLost;
+  // M21kl (open item: face_lost was 119-144 of 120-145 ticks in runs 20261214-094957/-100202): how far the forward row found at
+  // the next tick is from the one written (a large angle means another writer turns the hero back between the ticks).
+  if (w.haveFaced && std::memcmp(rows, w.faced, sizeof rows)) { ++w.faceLost;
+    const float c = ws::swing::dot(rows + 8, w.faced + 8) / std::fmax(1e-6f, std::sqrt(ws::swing::dot(rows + 8, rows + 8) * ws::swing::dot(w.faced + 8, w.faced + 8)));
+    w.faceLostDeg = std::fmax(w.faceLostDeg, std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.29578f); }
   ws::swing::real(w.f, vg, v); const float step = kSwFaceTurn * std::fmax(0.f, std::fmin(dt, 0.05f));
   if (!ws::swing::faceRows(rows, w.n, v, 1.0f, step, out)) { w.haveFaced = false; return; }
   for (int r = 0; r < 3; ++r) if (!writableByte(tr + 16 * r) || !writableByte(tr + 16 * r + 11)) { w.haveFaced = false; return; }
