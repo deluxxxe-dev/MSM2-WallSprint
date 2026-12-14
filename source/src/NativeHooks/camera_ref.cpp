@@ -3147,6 +3147,11 @@ void landCarryStep(float* q,const float* n,float dt,double now){
 // M21en/M21es: one way back to the face the last shallow (<= 50 deg) transfer came from, while the hero is still within
 // 1 m of that face; at most once per 10 s (shared by the hang and the no-ground fall paths).
 std::atomic<std::uint64_t> geWayBackMs{0};
+// M21ks (log 20261214-215642 13:04:30.66-31.47 UTC, VERIFIED-RUNTIME; owner: "建物の裏側に入ってる"): an auto edge wrap at the
+// end of the lamp side face (-0.939,0,0.344) guessed (-0.344,0,-0.939), no wall; the half retry (-0.907,0,-0.421) found
+// none either, and the way back then went to the first guess, because every transfer records its start face as the face
+// to go back to. The hero fell world-down behind the building. A half retry now keeps the real face it started from.
+std::atomic<bool> geHalfKeepFrom{false}; std::atomic<float> geRealFromN[3]{}, geRealFromP[3]{};
 bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs, bool needPin = true) {
   const std::uint64_t trMs = geTransferMs.load(), wb = geWayBackMs.load();
   float fn[3], fp[3]; for (int i = 0; i < 3; ++i) { fn[i] = geFromN[i].load(); fp[i] = geFromP[i].load(); }
@@ -3895,7 +3900,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
                      for (int i = 0; i < 3; ++i) { h2[i] = o[i] + g[i]; } const float hl = std::hypot(h2[0], h2[1], h2[2]);
                      if (!(hl > 0.5f) || std::fabs(h2[1] / hl) >= 0.3f) { return false; } for (float& c : h2) { c /= hl; }
                      if (!(o[0] * h2[0] + o[1] * h2[1] + o[2] * h2[2] < 0.985f)) return false;   // under 10 deg: no half turn to try
-                     halfTryMs = nowMs;
+                     halfTryMs = nowMs; for (int i = 0; i < 3; ++i) { geRealFromN[i].store(o[i]); geRealFromP[i].store(geFromP[i].load()); } geHalfKeepFrom.store(true);   // M21ks
                      for (int i = 0; i < 3; ++i) { geP[i].store(p[i]); geN[i].store(h2[i]); }
                      geWrapHold.store(true); geLedgeWrapMs.store(nowMs); geTransfer.store(true); geVetoUntilMs.store(nowMs + 1500); geReqSeq.fetch_add(1);
                      msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=half_retry n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), h2[0], h2[1], h2[2], o[0], o[1], o[2]);
@@ -5117,30 +5122,28 @@ bool faceSmallRecent(const float* n, const float* p, std::uint64_t ms) {
   return n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0.94f && std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 4.f; }
 // M21kr (log 20261214-210834 12:16:21.9-22.9 UTC, VERIFIED-RUNTIME): at the foot of the lamp building side (n 0.344,0,0.939)
 // the written positions took the hero through the street (y 0.85 -> -3.645) and the face fall flew him 2.8 km under the
-// city; the street never stopped him. Owner 2026-12-14: in the face air the hero passes through other buildings. Every 0.1 s
-// while the gravity is a wall's (|n.y| < 0.3), a game ray from 1.0 m above the feet down to 0.1 m below them looks for a
-// floor (normal up) between 0.25 and 1.0 m above the feet: then the feet are under it. The hero glides onto it in 0.25 s
-// (the ground restore) and WS ends like B (world gravity, standing on it).
+// city; the street never stopped him. Owner 2026-12-14: in the face air the hero passes through other buildings. While the
+// gravity is a wall's (|n.y| < 0.3), a downward crossing of a floor (r1 below) glides the hero back onto it in 0.25 s (the
+// ground restore) and WS ends like B (world gravity, standing on it).
 void underFloorGuard(const float* p, std::uint64_t ms) {
-  // Two rays: at the feet and 0.8 m out along the face normal. A sill or a ledge reaches less than 0.8 m out from the wall;
-  // a street or a roof under the hero reaches both, at the same height.
-  static ws::rays::Ray r[2]; static std::uint64_t next = 0, cancelAt = 0; static float from[3]{}, out[3]{}; static std::atomic<unsigned> logs{0};
-  if (cancelAt) { if (!rgQpc.load() || ms - cancelAt > 600) { cancelAt = 0; if (gfOn.load() && !killed.load()) wgiBTaps.fetch_add(1);
+  // M21kr-r1 (log 20261214-215642 13:08:09.9 and 13:08:55.7 UTC, VERIFIED-RUNTIME): the first rule (floor 0.25-1.0 m above
+  // the feet, two rays) fired at a wall foot under an overhang (floor y 2.50 over feet y 2.30, n 0,1,0) and ended WS like B.
+  // It now looks for a crossing instead: one game ray from the feet at the last check (+0.05 m up) to the feet now; an
+  // up-facing hit (n.y > 0.7) that the feet are now 0.15 m or more below means the hero went down through that floor.
+  static ws::rays::Ray r; static std::uint64_t cancelAt = 0; static float prev[3]{}, from[3]{}, to[3]{}; static bool havePrev = false; static std::atomic<unsigned> logs{0};
+  if (cancelAt) { if (!rgQpc.load() || ms - cancelAt > 600) { cancelAt = 0; havePrev = false; if (gfOn.load() && !killed.load()) wgiBTaps.fetch_add(1);
       if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=cancel_like_b"); } return; }
-  if (!gfOn.load() || killed.load() || std::fabs(gfN0[1].load()) > 0.3f || sbBlendQpc.load() || geTransfer.load() || gePivot.on.load() || rgQpc.load() || nativeMoveNow.load() != 0) { r[0].pending = r[1].pending = false; return; }
-  if (r[0].pending || r[1].pending) { ws::rays::Hit h[2]; int k[2] = {0, 0};
-    for (int j = 0; j < 2; ++j) { if (r[j].pending) { k[j] = rayQ.collect(r[j], h[j]); if (k[j] == -1) return; } else k[j] = -3; }
-    if (k[0] == 1 && k[1] == 1 && h[0].n[1] > 0.7f && h[1].n[1] > 0.7f && std::fabs(h[0].p[1] - h[1].p[1]) < 0.2f) { const float above = h[0].p[1] - from[1];
-      if (above > 0.25f && above < 1.0f) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
-        if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) {
-          for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i]; } rgB[1] = h[0].p[1] + 0.03f; rgQpc.store(qpcNow(), std::memory_order_release); cancelAt = ms;
-          if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=lift above=%.3f floor=%.3f,%.3f,%.3f out_floor_y=%.3f n=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f walkoff=%u", above, h[0].p[0], h[0].p[1], h[0].p[2], h[1].p[1], h[0].n[0], h[0].n[1], h[0].n[2], hp[0], hp[1], hp[2], unsigned(gfWalkoffActive.load())); } } } }
-  if (ms < next) { return; }
-  next = ms + 100;
-  const float n0[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
-  for (int i = 0; i < 3; ++i) { from[i] = p[i]; out[i] = p[i] + 0.8f * n0[i]; }
-  const float a0[3] = {p[0], p[1] + 1.0f, p[2]}, b0[3] = {p[0], p[1] - 0.1f, p[2]}, a1[3] = {out[0], out[1] + 1.0f, out[2]}, b1[3] = {out[0], out[1] - 0.1f, out[2]};
-  if (!rayQ.submit(r[0], a0, b0, 40) || !rayQ.submit(r[1], a1, b1, 41)) { r[0].pending = r[1].pending = false; }
+  if (!gfOn.load() || killed.load() || std::fabs(gfN0[1].load()) > 0.3f || sbBlendQpc.load() || geTransfer.load() || gePivot.on.load() || rgQpc.load() || nativeMoveNow.load() != 0) { r.pending = false; havePrev = false; return; }
+  if (r.pending) { ws::rays::Hit h; const int k = rayQ.collect(r, h); if (k == -1) return;
+    if (k == 1 && h.n[1] > 0.7f && from[1] - to[1] > 0.f) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
+      if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2]) && h.p[1] - hp[1] >= 0.15f && h.p[1] - hp[1] < 6.f) {
+        for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = h.p[i]; } rgB[1] = h.p[1] + 0.03f; rgQpc.store(qpcNow(), std::memory_order_release); cancelAt = ms;
+        if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=lift depth=%.3f floor=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f walkoff=%u face_air=%u", h.p[1] - hp[1], h.p[0], h.p[1], h.p[2], h.n[0], h.n[1], h.n[2], from[0], from[1], from[2], hp[0], hp[1], hp[2], unsigned(gfWalkoffActive.load()), unsigned(gfFaceAirNow.load()));
+        return; } } }
+  if (!havePrev) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; havePrev = true; return; }
+  if (prev[1] - p[1] < 0.05f) { if (p[1] > prev[1]) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; } return; }
+  for (int i = 0; i < 3; ++i) { from[i] = prev[i]; to[i] = p[i]; prev[i] = p[i]; } from[1] += 0.05f;
+  if (!rayQ.submit(r, from, to, 42)) r.pending = false;
 }
 void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
   static ws::rays::Ray ray; static float sentN[3]{}, sentV[3]{}, sentA[3]{};
@@ -7531,7 +7534,8 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         if (!std::isfinite(sd) || std::fabs(sd) > 3.f) { farPlane = true; static std::atomic<unsigned> farLogs{0};
           if (farLogs.fetch_add(1) < 20) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=far_plane standoff=%.3f n=%.3f,%.3f,%.3f", sd, geN[0].load(), geN[1].load(), geN[2].load()); } }
       if (!farPlane && (transfer || (gbState == 0 && !wsNow))) {
-        float from[3] = {0, 1, 0}; if (transfer) { std::memcpy(from, gbN, sizeof from); gfSummary("face_transfer"); for (int i = 0; i < 3; ++i) { geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]); geToP[i].store(geP[i].load()); } geTransferMs.store(GetTickCount64()); }
+        float from[3] = {0, 1, 0}; if (transfer) { std::memcpy(from, gbN, sizeof from); gfSummary("face_transfer"); const bool keep = geHalfKeepFrom.exchange(false); for (int i = 0; i < 3; ++i) { geFromN[i].store(keep ? geRealFromN[i].load() : from[i]); geFromP[i].store(keep ? geRealFromP[i].load() : gbPlane[i]); geToP[i].store(geP[i].load()); } geTransferMs.store(GetTickCount64());
+          if (keep) msm2::writeLog("WS_FACE_EDGE_WRAP event=half_retry_keeps_from n=%.3f,%.3f,%.3f", geFromN[0].load(), geFromN[1].load(), geFromN[2].load()); }
         for (int i = 0; i < 3; ++i) gbFrom[i] = from[i];
         for (int i = 0; i < 3; ++i) { gbN[i] = geN[i].load(); gbPlane[i] = geP[i].load(); }
         gbPlaneFromWall = true; gbPlaneStandoff = (hero.position[0] - gbPlane[0]) * gbN[0] + (hero.position[1] - gbPlane[1]) * gbN[1] + (hero.position[2] - gbPlane[2]) * gbN[2];

@@ -173,6 +173,14 @@
   face (gfOn and n.y < 0.7).
 - M21kr: under-floor guard (see the code comment; \`WS_FACE_UNDER_FLOOR event=lift|cancel_like_b\`): with a wall's gravity,
   two rays (feet, 0.8 m out) find a floor 0.25-1.0 m above the feet -> glide onto it in 0.25 s and end WS like B.
+- Runtime \`0dc556c\` (log 20261214-215642): auto convex edge wrap fires without LB (\`pivot_start\` at the lamp side
+  face end, 13:04:30.66) - VERIFIED. There was no face behind; half retry and way back failed and the hero fell world-down
+  behind the building (owner watching: "the hero is behind the building"). M21ks: the way back after a half retry went to
+  the first guess (every transfer records its start face); a half retry now keeps the real start face
+  (\`half_retry_keeps_from\`).
+- M21kr false positives (13:08:09.9 cornice slope, 13:08:55.7 wall foot under an overhang): the "floor above the feet"
+  rule ended WS like B. M21kr-r1: a crossing check (ray from the feet at the last check to the feet now; up-facing hit
+  0.15-6 m above the feet now).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

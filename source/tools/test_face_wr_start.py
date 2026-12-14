@@ -562,7 +562,7 @@ print('M21cq removed (M21eu) PASS')
 assert '  gfRepinArmMs.store(GetTickCount64());' in code
 assert 'if (!wgiLbDown.load() && !airSteepTransfer(n, b, c, ms)) { stop("steep_lb_not_held", n); return; }' in code   # M21km
 assert '!landMaj && !steepMaj && !corner' in code   # M21km-r1
-assert 'faceAirHitRay(p, vel, ms);   // M21km-r2' in code and 'early_or_close' in code and 'event=wait reason=far' in code and 'event=lock_hold_start edits' in code and 'game_left_jump' in code and 'lock_land_request' in code and 'event=opposite_roll' in code and 'exit_roll' in code and 'source=transfer_in_jump' in code and 'plane_to_game_ground' in code and 'game_fall_no_ground' in code and 'wrapWantedBig()' in code and 'event=speed_gain' in code and 'reason=small_object' in code and 'WS_FACE_UNDER_FLOOR event=lift' in code and 'gfN0[1].load(std::memory_order_relaxed) < 0.7f && nativeMoveNow' in code and 'airSteepTransfer(h.n, h.p, c, ms, true);' in code
+assert 'faceAirHitRay(p, vel, ms);   // M21km-r2' in code and 'early_or_close' in code and 'event=wait reason=far' in code and 'event=lock_hold_start edits' in code and 'game_left_jump' in code and 'lock_land_request' in code and 'event=opposite_roll' in code and 'exit_roll' in code and 'source=transfer_in_jump' in code and 'plane_to_game_ground' in code and 'game_fall_no_ground' in code and 'wrapWantedBig()' in code and 'event=speed_gain' in code and 'reason=small_object' in code and 'WS_FACE_UNDER_FLOOR event=lift' in code and 'half_retry_keeps_from' in code and 'gfN0[1].load(std::memory_order_relaxed) < 0.7f && nativeMoveNow' in code and 'airSteepTransfer(h.n, h.p, c, ms, true);' in code
 assert 'reason=run_off_edge' in code and 'if (n[1] >= 0.7f) return false;' in code and 'kAirTransferAlongDeg = 35.f' in code
 assert 'float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;' in code
 assert 'if (c >= 0.985f && !corner) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }' in code
@@ -715,7 +715,7 @@ assert 'if ((nr == 0xB440A50 || nr == 0xB4662B0) && gfOn.load() && !killed.load(
 print('M21el PASS')
 assert 'blockedScanStep(A);stuckStateStep(A);' in code and 'sx*sx+sy*sy<0.25f||st==0xB4519A0){since=0;return;}' in code and 'WS_FACE_STUCK_STATE event=cancel_like_b' in code
 print('M21em PASS')
-assert 'geFromN[i].store(from[i]); geFromP[i].store(gbPlane[i]);' in code and 'fc >= 0.6428f && fc < 0.985f' in code and 'WS_FACE_LAND_STUCK event=hang_way_back' in code and '(!wb || tms - wb > 10000)' in code
+assert 'geFromN[i].store(keep ? geRealFromN[i].load() : from[i]); geFromP[i].store(keep ? geRealFromP[i].load() : gbPlane[i]);' in code and 'fc >= 0.6428f && fc < 0.985f' in code and 'WS_FACE_LAND_STUCK event=hang_way_back' in code and '(!wb || tms - wb > 10000)' in code
 print('M21en PASS')
 assert '&& std::fabs((hp[0] - fp[0]) * fn[0] + (hp[1] - fp[1]) * fn[1] + (hp[2] - fp[2]) * fn[2]) < 1.f' in code
 print('M21en-r1 PASS')
