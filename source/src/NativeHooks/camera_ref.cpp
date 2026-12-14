@@ -5193,14 +5193,17 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
       // was always ignored ("roof"), so with a wall's gravity the arc went through roofs and the building below them. With a
       // wall's gravity (|n.y| < 0.7) a roof in the way is now a landing like any other face hit (no size check: a small top is
       // still a floor).
-      const bool roofOk = h.n[1] >= 0.7f && std::fabs(sentN[1]) < 0.7f;
+      // r1 (log 20261214-230707 14:15:26.162-.442 UTC, VERIFIED-RUNTIME): 125 ms into a jump off the lamp wall the ray hit the
+      // lamp head top (n -0.058,0.817,-0.574, 0.45 m): the landing found no wall, cancel like B. A roof must be near flat
+      // (n.y >= 0.94, 20 deg) and big (the size check like walls).
+      const bool roofOk = h.n[1] >= 0.94f && std::fabs(sentN[1]) < 0.7f;
       if (c < 0.985f && (h.n[1] < 0.7f || roofOk) && vn < 0.f && !early && !same) { lastHitMs = ms; for (int i = 0; i < 3; ++i) { lastHitN[i] = h.n[i]; } }
       else if (c < 0.985f && (h.n[1] < 0.7f || roofOk) && vn < 0.f && !early && dist > 0.4f + 0.05f * std::hypot(sentV[0], sentV[1], sentV[2])) {
         lastHitMs = ms; for (int i = 0; i < 3; ++i) { lastHitN[i] = h.n[i]; }   // M21km-r4: confirmed but still far: wait until close
         if (fahLogs.fetch_add(1) < 60) { msm2::writeLog("WS_FACE_AIR_HIT event=wait reason=far dist=%.2f n=%.3f,%.3f,%.3f", dist, h.n[0], h.n[1], h.n[2]); }
         return; }
       else if (c < 0.985f && (h.n[1] < 0.7f || roofOk) && vn < 0.f && !early) {
-        { const int sv = (wgiLbDown.load() || roofOk) ? 1 : faceSizeVerdict(h.n, h.p, ms);   // M21kq
+        { const int sv = wgiLbDown.load() ? 1 : faceSizeVerdict(h.n, h.p, ms);   // M21kq
           if (sv == 0) { lastHitMs = ms; for (int i = 0; i < 3; ++i) { lastHitN[i] = h.n[i]; } return; }
           if (sv < 0) { lastHitMs = 0; return; } }
         faceAirHitVn.store(std::fmax(-15.f, vn));

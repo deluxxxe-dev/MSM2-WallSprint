@@ -195,6 +195,9 @@
   wall crawl 0xB4662B0) before WS; the billboard step run did not happen. Air trick static: AirTrick2Local slot ~42
   (0x12ED670 area) calls the stick-to-world function 0x1450440 at 0x12EE02C (steering in the trick); the trick choice
   itself is not located yet.
+- Runtime \`f6c048f\` (log 20261214-230707, lamp wall face jump): 125 ms into the jump the ray hit the lamp head top
+  (n -0.058,0.817,-0.574, 0.45 m); M21ku took it as a roof, no wall, cancel like B (regression). M21ku-r1: a roof must
+  be near flat (n.y >= 0.94) and pass the size check like walls.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
