@@ -289,6 +289,8 @@
   0.8 m confirm ray also hitting (big=1); one crossing was not confirmed (big=0) and passed. The hero now stops at the
   awning side instead of walking through it; a vault or transfer onto it is still open. The alcove jamb case did not
   come up again in these runs (entry at x -142.8 gives no WS; at x -140.3 the walk stayed above the alcove).
+- M21lb-r2 (same log 19:51:05.136-06.196): unconfirmed crossings every 2 m were the wall's window frames: the feet walk
+  0.12 m inside the wall plane. The sweep ray now runs 0.4 m out from the held face, the confirm ray 1.0 m out.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

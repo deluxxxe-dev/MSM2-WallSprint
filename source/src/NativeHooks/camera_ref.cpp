@@ -5197,15 +5197,18 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
     pend = false; havePrev = false; return; }
   if (r.pending) { ws::rays::Hit h; const int k = rayQ.collect(r, h); if (k == -1) return;
     if (k == 1) { const float c = h.n[0] * mv[0] + h.n[1] * mv[1] + h.n[2] * mv[2], f = h.n[0] * gfN0[0].load() + h.n[1] * gfN0[1].load() + h.n[2] * gfN0[2].load();
-      float beyond = 0.f; for (int i = 0; i < 3; ++i) beyond += (p[i] - h.p[i]) * h.n[i];
+      float beyond = 0.f; for (int i = 0; i < 3; ++i) beyond += (p[i] + 0.4f * gfN0[i].load() - h.p[i]) * h.n[i];
       if (c < -0.7f && std::fabs(f) < 0.5f && beyond < -0.1f && beyond > -3.f) { for (int i = 0; i < 3; ++i) { hn[i] = h.n[i]; tgt[i] = h.p[i] + 0.35f * h.n[i]; }
-        for (int i = 0; i < 3; ++i) { const float o = 0.8f * gfN0[i].load(); cfrom[i] = r.from[i] + o; cto[i] = r.to[i] + o; } conf = true; if (!rayQ.submit(cr, cfrom, cto, 45)) cr.pending = false;
+        for (int i = 0; i < 3; ++i) { const float o = 0.6f * gfN0[i].load(); cfrom[i] = r.from[i] + o; cto[i] = r.to[i] + o; } conf = true; if (!rayQ.submit(cr, cfrom, cto, 45)) cr.pending = false;
         if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WALL_CROSS event=crossed beyond=%.3f n=%.3f,%.3f,%.3f hit=%.3f,%.3f,%.3f face=%.3f,%.3f,%.3f pivot=%u transfer=%u", -beyond, h.n[0], h.n[1], h.n[2], h.p[0], h.p[1], h.p[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), unsigned(gePivot.on.load()), unsigned(geTransfer.load()));
         return; } } }
   if (!havePrev) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; havePrev = true; return; }
   const float d = std::hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]); if (d < 0.03f) return;
   if (d > 2.f || rgQpc.load()) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; return; }
-  float from[3], to[3]; for (int i = 0; i < 3; ++i) { mv[i] = (p[i] - prev[i]) / d; from[i] = prev[i]; to[i] = p[i] + 0.05f * mv[i]; prev[i] = p[i]; }
+  // M21lb-r2 (log 20261215-043925 19:51:05.136-06.196 UTC, VERIFIED-RUNTIME): the feet walk 0.12 m inside the wall plane, so a ray at
+  // the feet crossed every window frame of the wall (2 m apart, hit on the wall's own plane). The ray now runs 0.4 m out from the
+  // held face (body), the confirm ray 1.0 m out.
+  float from[3], to[3]; for (int i = 0; i < 3; ++i) { const float o = 0.4f * gfN0[i].load(); mv[i] = (p[i] - prev[i]) / d; from[i] = prev[i] + o; to[i] = p[i] + 0.05f * mv[i] + o; prev[i] = p[i]; }
   if (!rayQ.submit(r, from, to, 44)) r.pending = false;
 }
 void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
