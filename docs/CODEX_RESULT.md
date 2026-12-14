@@ -77,6 +77,12 @@
   feet on the ray-hit plane the game's ground was 0.2 m further out (\`hold_no_hop ground_h=-0.198\`): the probe then found no
   ground (9999999), \`FACE_FALL release\` with plane_d < 0, and the hero went through the cornice into the building. NOT OK.
 - M21km-r6: the lock stops 0.35 m short of the hit plane (\`kFhLockStandoff\`); the hold closes the rest as on any entry.
+- Runtime \`13ee39e\` (r6, post jump, hit the cornice underside n 0,-1,0): lock held the hero at y 8.70 (0.3 m under the
+  underside, 58 edits); at the lock end the game's jump state still carried its own world-down speed (j25c -13 to -14 m/s)
+  and the hero dropped 1.6 m (y 7.1) in 0.2 s before the hold brought it up to the underside (y 9.00, JumpLand -> Idle).
+  Better than r5 (no fall-through) but the dip is bigger than in r3. NOT OK.
+- M21km-r7: the lock lasts until the game leaves its jump state 0xB44F0A0 (\`lock_end reason=game_left_jump\`, cap 0.8 s)
+  and its standoff is measured from the hit plane itself (end 0.03 m off), not from the one-frame-old ray position.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
