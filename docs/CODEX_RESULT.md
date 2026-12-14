@@ -107,6 +107,15 @@
 - M21km-r9c: camera up targets more than 90 deg away now turn by a real rotation about up x target at the normal rate; a
   \`WS_CAMERA_REF exit_roll_check\` line (every 0.5 s while the WS camera is off and the up is still upside down) shows why a
   re-engage does or does not happen.
+- Runtime \`ed6f398\` (r9c): the jump onto the 20 deg cornice slope now stays on it (2/2: \`AIR_TRANSFER event=land
+  angle_deg=20.5\`, \`lock_end reason=game_left_jump\` 267-274 ms, JumpLand -> Idle at y 7.7-7.9; r7 had slid to the post
+  foot). After Alt from the slope (camera up 110 deg off) and from a 160 deg face the camera came back upright. The exact
+  underside (180 deg) case was not reached in this run.
+- Same run, W held 0.9 s before the jump: the walk climbed onto the slope, the jump started there, and the walk re-pin
+  back to the post face (20 deg) ran while the game was still in its jump state: the blend let the jump's world-down
+  speed slide the hero 5.2 m down the post face (y 6.58 -> 1.40), the same post-foot ending as in r4 and r7.
+- M21km-r10: every face transfer that starts while the game is in its jump state uses the same blend lock
+  (\`WS_FACE_AIR_HIT event=lock_start source=transfer_in_jump\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

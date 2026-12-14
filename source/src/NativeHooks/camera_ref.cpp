@@ -7406,6 +7406,15 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         for (int i = 0; i < 3; ++i) { gbN[i] = geN[i].load(); gbPlane[i] = geP[i].load(); }
         gbPlaneFromWall = true; gbPlaneStandoff = (hero.position[0] - gbPlane[0]) * gbN[0] + (hero.position[1] - gbPlane[1]) * gbN[1] + (hero.position[2] - gbPlane[2]) * gbN[2];
         if (!transfer) ++gbTests;
+        // M21km-r10 (log 20261214-173802 08:45:49.47-49.73 UTC, VERIFIED-RUNTIME): a walk re-pin from the cornice slope back to
+        // the post face while the game was still in its jump state (pressed 1.2 s before) let the jump's world-down speed
+        // slide the hero 5.2 m down the post face during the blend (y 6.58 -> 1.40; the r4 and r7 post-foot endings too).
+        // Every face transfer that starts in the game's jump state now uses the jump-hit blend lock.
+        if (transfer && gHeroClassStateRva.load() == 0xB44F0A0 && !fhLock.qpc0.load()) {
+          for (int i = 0; i < 3; ++i) { fhLock.p0[i] = hero.position[i]; fhLock.n[i] = gbN[i]; fhLock.hp[i] = gbPlane[i]; }
+          fhLock.d0 = std::fmin(2.f, std::fmax(kFhLockStandoff, gbPlaneStandoff)); fhLock.edits.store(0); fhLock.holdStarted.store(false); fhLock.landAsked.store(false);
+          fhLock.qpc0.store(qpcNow(), std::memory_order_release);
+          msm2::writeLog("WS_FACE_AIR_HIT event=lock_start source=transfer_in_jump standoff=%.3f n=%.3f,%.3f,%.3f", gbPlaneStandoff, gbN[0], gbN[1], gbN[2]); }
         gbSetUp(from);
         sgSubBlock.store(gbAddr); sgSubActive.store(true); sgAirPhase.store(false); gbAirCam.store(false); gbHoldA.store(true); gbActive = true;
         if (gePivot.on.load()) { gbPlaneStandoff = 0.f; gePivot.qpc0.store(qpcNow()); }
