@@ -6025,9 +6025,11 @@ SwTickFn atTickOrig{};
 std::uintptr_t atTickDetour(std::uintptr_t st, float dt) {
   const auto r = atTickOrig(st, dt); static std::uintptr_t last = 0; static std::uint64_t lastMs = 0; static unsigned ticks = 0; static std::atomic<unsigned> logs{0};
   const std::uint64_t ms = GetTickCount64(); if (st != last || ms - lastMs > 200) ticks = 0; last = st; lastMs = ms;
-  if (++ticks == 3 && logs.fetch_add(1) < 60) { std::uint32_t w[64]{}; if (msm2::readMemory(st + 0x200, w, sizeof w)) {
-      char t[64 * 9 + 8]{}; int o = 0; for (int i = 0; i < 64; ++i) o += std::snprintf(t + o, sizeof t - o, "%08x%s", w[i], i == 63 ? "" : ",");
-      msm2::writeLog("WS_FACE_AIR_TRICK event=state_dump stick=%.2f,%.2f face_air=%u gf=%u st=0x%llx w200=%s", wgiLx.load(), wgiLy.load(), unsigned(gfFaceAirNow.load()), unsigned(gfOn.load()), (unsigned long long)st, t); } }
+  // M21lf-r1 (log 20261215-073159 22:35:17.995/31.961 UTC): slot 41 also runs outside AirTrick2 (14 dumps, 2 tricks). Only in
+  // 0xB44C120 now, +0x100..+0x4FF in four lines; A vs D differed at +0x2CC (0x7F589933 / 0x1E03919C, maybe the trick's anim hash).
+  if (gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB44C120 && ++ticks == 3 && logs.fetch_add(1) < 60) { std::uint32_t w[256]{}; if (msm2::readMemory(st + 0x100, w, sizeof w)) {
+      for (int part = 0; part < 4; ++part) { char t[64 * 9 + 8]{}; int o = 0; for (int i = 0; i < 64; ++i) o += std::snprintf(t + o, sizeof t - o, "%08x%s", w[part * 64 + i], i == 63 ? "" : ",");
+        msm2::writeLog("WS_FACE_AIR_TRICK event=state_dump part=%d stick=%.2f,%.2f face_air=%u gf=%u st=0x%llx off=0x%x w=%s", part, wgiLx.load(), wgiLy.load(), unsigned(gfFaceAirNow.load()), unsigned(gfOn.load()), (unsigned long long)st, 0x100 + part * 0x100, t); } } }
   return r; }
 void airTrickInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= 0x12ED670 + 64) return;

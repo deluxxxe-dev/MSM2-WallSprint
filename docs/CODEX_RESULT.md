@@ -324,6 +324,10 @@
 - M21lf diagnostic: read-only hook on AirTrick2 slot 41 0x12ED670 (state, dt; first 64 bytes SHA-256 checked); the 3rd
   tick of each trick logs the state's +0x200..+0x2FF with the stick (\`WS_FACE_AIR_TRICK event=state_dump\`) to find the
   field of the chosen trick direction (TrickData Base/Up/Down/Left/Right).
+- M21lf runtime (log 20261215-073159 22:35:17.949 / 22:35:31.913 UTC): swing release + A + X and + D + X gave AirTrick2
+  (W and S runs ended on ledges first). Slot 41 also runs outside AirTrick2 (14 dumps for 2 tricks). Between the A and D
+  tricks +0x2CC differed (0x7F589933 / 0x1E03919C; HYPOTHESIS: the chosen trick's anim hash). M21lf-r1 dumps only in
+  0xB44C120, +0x100..+0x4FF.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
