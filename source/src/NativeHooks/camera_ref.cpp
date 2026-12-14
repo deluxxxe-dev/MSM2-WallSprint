@@ -5202,7 +5202,9 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
     if (k == 1) { const float c = h.n[0] * mv[0] + h.n[1] * mv[1] + h.n[2] * mv[2], f = h.n[0] * gfN0[0].load() + h.n[1] * gfN0[1].load() + h.n[2] * gfN0[2].load();
       float beyond = 0.f; for (int i = 0; i < 3; ++i) beyond += (p[i] + 0.4f * gfN0[i].load() - h.p[i]) * h.n[i];
       if (c < -0.7f && std::fabs(f) < 0.5f && beyond < -0.1f && beyond > -3.f) { for (int i = 0; i < 3; ++i) { hn[i] = h.n[i]; tgt[i] = h.p[i] + 0.35f * h.n[i]; }
-        for (int i = 0; i < 3; ++i) { const float o = 0.6f * gfN0[i].load(); cfrom[i] = r.from[i] + o; cto[i] = r.to[i] + o; } conf = true; if (!rayQ.submit(cr, cfrom, cto, 45)) cr.pending = false;
+        // M21ld-r1 (log 20261215-062510 21:30:49.344-.590 UTC): the entry climb went 0.22-0.55 m into three sign undersides that stand
+        // out less than 1 m (confirm hit=0). The confirm ray now runs 0.7 m off the feet (0.3 m beyond the crossing ray).
+        for (int i = 0; i < 3; ++i) { const float o = 0.3f * gfN0[i].load(); cfrom[i] = r.from[i] + o; cto[i] = r.to[i] + o; } conf = true; if (!rayQ.submit(cr, cfrom, cto, 45)) cr.pending = false;
         if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=crossed beyond=%.3f n=%.3f,%.3f,%.3f hit=%.3f,%.3f,%.3f face=%.3f,%.3f,%.3f pivot=%u transfer=%u", -beyond, h.n[0], h.n[1], h.n[2], h.p[0], h.p[1], h.p[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), unsigned(gePivot.on.load()), unsigned(geTransfer.load()));
         return; } } }
   if (!havePrev) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; havePrev = true; return; }

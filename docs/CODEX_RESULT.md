@@ -308,6 +308,9 @@
   (screenshot: the hero stands on a sign box under the canopy) the guard stopped him three times at sign box edges
   (\`glide_back\`, confirm cos_move -0.74..-0.96) instead of passing through; no vault: the hits were 45-degree bevels
   (|n.face| > 0.5) or nearer than 0.5 m. The face vault-over (M21kx) stays unverified.
+- M21ld-r1 (log 20261215-062510 21:30:49.344-.590 UTC): the entry climb (not yet pinned) went 0.22-0.55 m into three sign
+  undersides (y 4.0, 5.1, 6.5) that stand out less than 1 m: confirm hit=0, no glide. The confirm ray now runs 0.7 m off
+  the feet (0.3 m beyond the crossing ray, which is itself 0.4 m off, clear of the wall's own frames).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
