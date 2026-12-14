@@ -6017,6 +6017,23 @@ void frameHooks(std::uintptr_t image, const HookSpec* h, unsigned n, const char*
   if (good == n) for (unsigned i = 0; i < n; ++i) enabled += frameHookSet(image + h[i].rva, true);
   if (good == n && enabled != n) for (unsigned i = 0; i < n; ++i) frameHookSet(image + h[i].rva, false);
   msm2::writeLog("%s event=hook checked=%u enabled=%u of=%u vex=%u", tag, good, enabled, n, vex); }
+// M21lf diagnostic (owner A: air trick by screen direction). Keyboard trick input found (log 20261215-071719 22:19:58 UTC): swing
+// (LShift), release, X (KEY_BINDING_TRICK_MODE, DIK 0x2D) + direction gives HeroStateAirTrick2 0xB44C120. Its slot 41 0x12ED670
+// (state rcx, dt xmm1) reads +0x270..+0x284. Read-only: after the original runs, the 3rd tick of each trick logs +0x200..+0x2FF
+// with the stick, to find the field that holds the chosen trick direction (compare W/A/S/D runs).
+SwTickFn atTickOrig{};
+std::uintptr_t atTickDetour(std::uintptr_t st, float dt) {
+  const auto r = atTickOrig(st, dt); static std::uintptr_t last = 0; static std::uint64_t lastMs = 0; static unsigned ticks = 0; static std::atomic<unsigned> logs{0};
+  const std::uint64_t ms = GetTickCount64(); if (st != last || ms - lastMs > 200) ticks = 0; last = st; lastMs = ms;
+  if (++ticks == 3 && logs.fetch_add(1) < 60) { std::uint32_t w[64]{}; if (msm2::readMemory(st + 0x200, w, sizeof w)) {
+      char t[64 * 9 + 8]{}; int o = 0; for (int i = 0; i < 64; ++i) o += std::snprintf(t + o, sizeof t - o, "%08x%s", w[i], i == 63 ? "" : ",");
+      msm2::writeLog("WS_FACE_AIR_TRICK event=state_dump stick=%.2f,%.2f face_air=%u gf=%u st=0x%llx w200=%s", wgiLx.load(), wgiLy.load(), unsigned(gfFaceAirNow.load()), unsigned(gfOn.load()), (unsigned long long)st, t); } }
+  return r; }
+void airTrickInstall(std::uintptr_t image, std::size_t imageSize) {
+  if (!image || imageSize <= 0x12ED670 + 64) return;
+  const HookSpec h[1] = {{0x12ED670, "55d8d0219d48dc42c4f4f415fff431f8e0584518c320721dd51f8bf84f0584ba", reinterpret_cast<void*>(&atTickDetour), reinterpret_cast<void**>(&atTickOrig)}};
+  frameHooks(image, h, 1, "WS_FACE_AIR_TRICK");
+}
 void swingInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= 0x1450440 + 64) return;
   blendImage = image; const HookSpec h[9] = {
@@ -8035,7 +8052,7 @@ void configure(bool verified, std::uintptr_t image, std::size_t imageSize) {
   sp2Install(image, imageSize);  // M10z-r15 hero SetPosition
   jlInstall(image, imageSize);   // M21af-r6 jump state slot 28 (log only)
   mountProbeInstall(image, imageSize);   // M21if (log only)
-  blendInstall(image, imageSize); followInstall(image, imageSize); swingInstall(image, imageSize); wingInstall(image, imageSize); swCheckInstall(image, imageSize);   // M21ij
+  blendInstall(image, imageSize); followInstall(image, imageSize); swingInstall(image, imageSize); airTrickInstall(image, imageSize); wingInstall(image, imageSize); swCheckInstall(image, imageSize);   // M21ij
   if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(&ws_camref_thunk), &ws_camref_original) != MH_OK) return;
   installed = MH_EnableHook(reinterpret_cast<void*>(target)) == MH_OK;
   if (installed.load()) {ws_wallsprint_update_listener.store(&onWallSprintUpdate, std::memory_order_release);

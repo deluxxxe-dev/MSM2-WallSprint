@@ -319,6 +319,11 @@
 - Air trick input (VERIFIED-STATIC): the PC key binding table (0x1479C00..) gives KEY_BINDING_TRICK_MODE default DIK 0x2D
   (X) or code 0x12F; SWING is DIK 0x2A (LShift), JUMP 0x39. TrickData has fields TrickBase/Up/Down/Left/Right
   (reflected names at 0x582DB08..). Holding X with W/LMB/Space in short face air gave no AirTrick2.
+- Air trick on the keyboard (log 20261215-071719 22:19:56-59 UTC, VERIFIED-RUNTIME): W run, Space, hold LShift (swing
+  0xB454950), release (0xB45D6B0), then X (trick mode) gave HeroStateAirTrick2 0xB44C120 (vanilla, street spawn).
+- M21lf diagnostic: read-only hook on AirTrick2 slot 41 0x12ED670 (state, dt; first 64 bytes SHA-256 checked); the 3rd
+  tick of each trick logs the state's +0x200..+0x2FF with the stick (\`WS_FACE_AIR_TRICK event=state_dump\`) to find the
+  field of the chosen trick direction (TrickData Base/Up/Down/Left/Right).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
