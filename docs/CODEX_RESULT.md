@@ -261,7 +261,7 @@
   z 113.6, correct) and then onto n 0,0,-1 at z 115.44 (inner face over the alcove opening); the hero stayed in the
   alcove. In the first run the hero walked along the jamb face past the door plane (z 114.9 -> 110.4) before the second
   wrap, i.e. through the glass. Still open: the face walk does not stop at that glass door (no re-pin onto it there).
-- Runtime M21kz-r2 (log 20261215-032130 18:40:39.379 UTC, VERIFIED-RUNTIME): on the lamp chamfer, 380 ms after a walk
+- Runtime M21kz-r2 (log 20261215-033213 18:40:39.379 UTC, VERIFIED-RUNTIME): on the lamp chamfer, 380 ms after a walk
   re-pin (not pinned yet), the game's slot 105 mount request was refused; no SprintMount on the face. The game's edge
   leap (sprint, no LB) followed as specified.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
