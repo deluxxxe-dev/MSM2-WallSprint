@@ -3546,6 +3546,37 @@ void faceJumpGravityLog(const char* event,double t) { static unsigned n=0; if(n>
 // for 150 ms and 10-45 deg from the hold normal (>= 45 deg: only with LB held) starts the existing no-hop face transfer onto
 // it (walls, |n.y| < 0.3), or a wrap-style transfer to world up that ends the hold after the blend (n.y > 0.99, M21an).
 // Other slopes stay as they are (next step).
+// M21km (owner spec 2026-12-14 "air steep transfer without LB, landing-motion version"): in the WS air (swing, swing
+// jump, jump, wings, fall) a hit on a face more than 50 deg off the gravity face makes it the new ground without LB.
+// Exception: within 0.5 s or 2 m of running off an edge (natural walk-off or the game's edge leap) the face beyond that
+// edge still needs LB. Velocity along the new face (< 35 deg to it) with RT/Shift held -> sprint (the landing carries
+// the speed into the game's run); otherwise the game's own landing. Roof-like faces (n.y >= 0.7) keep the old landing.
+std::atomic<std::uint64_t> airLeaveMs{0}, edgeLeapMs{0}, gfFallVelMs{0}, atSprintMs{0}; std::atomic<bool> airLeaveRunOff{false};
+std::atomic<float> airLeaveP[3]{}, gfFallVel[3]{}, atSprintVel[3]{};
+constexpr float kAirTransferAlongDeg = 35.f, kAirTransferSprintMax = 11.5f;
+bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms) {
+  static std::atomic<unsigned> logs{0};
+  const float n0[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
+  if (n[1] >= 0.7f) return false;
+  const float lp[3] = {airLeaveP[0].load(), airLeaveP[1].load(), airLeaveP[2].load()};
+  const float ld = std::hypot(b[0] - lp[0], b[1] - lp[1], b[2] - lp[2]); const std::uint64_t lm = airLeaveMs.load();
+  if (airLeaveRunOff.load() && lm && (ms - lm < 500 || ld < 2.f)) {
+    if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_AIR_TRANSFER event=skipped reason=run_off_edge since_leave_ms=%llu leave_dist=%.2f n_to=%.3f,%.3f,%.3f", (unsigned long long)(ms - lm), ld, n[0], n[1], n[2]);
+    return false; }
+  float v[3] = {gfFallVel[0].load(), gfFallVel[1].load(), gfFallVel[2].load()}; const std::uint64_t vm = gfFallVelMs.load();
+  if (!vm || ms - vm > 300 || !std::isfinite(v[0] + v[1] + v[2])) v[0] = v[1] = v[2] = 0.f;
+  const float vl = std::hypot(v[0], v[1], v[2]), vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
+  const float inc = vl > 0.5f ? std::asin(std::fmin(1.f, std::fabs(vn) / vl)) * 57.2958f : 90.f;
+  const bool rt = wgiRt.load() >= 0.5 || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+  const bool sprint = rt && inc < kAirTransferAlongDeg && vl > 1.f && gfMoveMag() >= 0.5f;
+  if (sprint) { float t[3], tl; for (int i = 0; i < 3; ++i) t[i] = v[i] - vn * n[i]; tl = std::hypot(t[0], t[1], t[2]);
+    const float k = tl > kAirTransferSprintMax ? kAirTransferSprintMax / tl : 1.f;
+    for (int i = 0; i < 3; ++i) { atSprintVel[i].store(t[i] * k); } atSprintMs.store(ms); }
+  else atSprintMs.store(0);
+  if (logs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_AIR_TRANSFER event=%s angle_deg=%.1f incidence_deg=%.1f rt=%u v_in=%.2f n_from=%.3f,%.3f,%.3f n_to=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f",
+    sprint ? "sprint" : "land", std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, inc, unsigned(rt), vl, n0[0], n0[1], n0[2], n[0], n[1], n[2], b[0], b[1], b[2]);
+  return true;
+}
 void repinStep() {
   // M21cs (owner spec 2026-12-09): also while walking. Grounded (air flag 0/1) and pinned outside a landing window, a
   // stable probe normal 10-45 deg from the hold normal (shallow convex edge or shallow concave step) re-pins automatically;
@@ -3666,7 +3697,7 @@ void repinStep() {
   // the walk re-pin now also takes a stable probe surface 50-90 deg from the hold.
   // M21fp (owner 2026-12-10: "with LB the turn may be more than 90 deg; after it gravity straight under the player and the
   // camera level"): the M21fo 90 deg cap is removed; with LB any stable probe surface is taken.
-  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load()) { stop("steep_lb_not_held", n); return; } } else if (!wgiLbDown.load()) { stableSince = 0; return; } }
+  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load() && !airSteepTransfer(n, b, c, ms)) { stop("steep_lb_not_held", n); return; } } else if (!wgiLbDown.load()) { stableSince = 0; return; } }
   // M21cw (log 20261209-092918 00:31:56-32:18): a shallow surface tilted 23 deg down from the face (n 0,-0.391,0.920) was
   // `slope_kept` and the hero looped fall/landing on it. The owner spec follows every shallow change, so any normal is a
   // target; one within ~45 deg of world up (n.y >= 0.7) is ordinary ground: world up, and the hold ends after the blend.
@@ -3688,7 +3719,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if (!tr || !gfOn.load(std::memory_order_relaxed) || killed.load(std::memory_order_relaxed)) return;
   if(gfL.walkoff.active&&!gfWalkoffActive.load()){gfL.walkoff={};gfL.init=false;return;}
   if (!mvB && gmActive()) return;   // the mover drives this hold
-  unsigned gen = gfGen.load(); if (gen != gfL.gen) { gfL = {}; gfL.gen = gen; gfMaxIntraMs.store(0);gfMinFrameMs.store(0); }
+  unsigned gen = gfGen.load(); if (gen != gfL.gen) { gfL = {}; gfL.gen = gen; gfMaxIntraMs.store(0);gfMinFrameMs.store(0);
+    // M21km: an air transfer classed as sprint carries its in-plane speed into the run on the new face.
+    const std::uint64_t sm = atSprintMs.exchange(0); if (sm && GetTickCount64() - sm < 2500) { const float nn[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
+      for (int i = 0; i < 3; ++i) { gfL.airVel[i] = atSprintVel[i].load(); } landCarryArm(nn, qpcSec(qpcNow())); } }
   float p[4]{}; if (mvB) { std::memcpy(p, mvB, 12); p[3] = 1.f; } else if (!msm2::readMemory(tr + 0x30, p, 16) || !std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2])) { gfReadFails.fetch_add(1); return; }
   // M10t (log 20261108-130228): the force ran while the hero was still on a wall (vanilla WallRun/crawl) and froze its
   // height there (shaking, re-attach failed). Pause while WallRun updates arrive.
@@ -4015,6 +4049,8 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     walkoffEvent=1;reflyStarted=true;}
   if(walkoffEvent==1){
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
+    { const float* lp=mvA ? mvA : p; const std::uint64_t lm=GetTickCount64(), el=edgeLeapMs.load();   // M21km
+      for(int i=0;i<3;++i){airLeaveP[i].store(lp[i]);} airLeaveMs.store(lm); airLeaveRunOff.store(!gfL.walkoff.flight||(el&&lm-el<1500)); }
     // M21ki-r4 (log 20261214-045540 19:58:09.700-10.486 UTC, VERIFIED-RUNTIME): after
     // each refly the 0.1 m release probe held the hero (v_u 0, plane_d -0.150) and the
     // first push back 0.21-0.31 s later was another landing, 1 m further each time.
@@ -4532,7 +4568,8 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if(!gfL.walkoff.active)gfL.stop.limit(q,p0,n0,gfL.pinned,gfL.faceAir,gfL.stopPushFrame,qpcSec(now));
   if(gfL.walkoff.active||walkoffEvent){
     const float* actual=mvA ? mvA : p;float vu=0,total=0;
-    for(int i=0;i<3;++i){float v=gfL.walkoff.active ? (q[i]-actual[i])/dt : 0.f;vu+=v*u[i];total+=v*v;}
+    for(int i=0;i<3;++i){float v=gfL.walkoff.active ? (q[i]-actual[i])/dt : 0.f;vu+=v*u[i];total+=v*v;if(gfL.walkoff.active&&std::isfinite(v))gfFallVel[i].store(v);}
+    if(gfL.walkoff.active&&total>0.f&&std::isfinite(total))gfFallVelMs.store(GetTickCount64());   // M21km
     float planar=std::sqrt(std::fmax(0.f,total-vu*vu)),distance=facePlaneDistance(q,p0,n0);
     gfFallUp.store(vu);gfFallPlanar.store(planar);gfFallTime.store(gfL.walkoff.elapsed);
     gfWalkoffSpeed.store(std::sqrt(total));gfWalkoffDistance.store(distance);gfWalkoffFrames.store(gfL.walkoff.frames);
@@ -6778,7 +6815,7 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
     std::uintptr_t now70 = *reinterpret_cast<const std::uintptr_t*>(machine + 0x70);
     // M21u: state of the hero-class machine (the source of WS_FACE_STATE_CHANGE); the owner-filtered gHeroStateRva did not
     // show the air state at the face-jump landing in log 20261128-225853 (no WS_FACE_JUMP_HOLD event in 23 jumps).
-    if (now70 != before) { std::uintptr_t nr = wrRequestRva(now70), br = wrRequestRva(before); gHeroClassStateRva.store(nr);
+    if (now70 != before) { std::uintptr_t nr = wrRequestRva(now70), br = wrRequestRva(before); gHeroClassStateRva.store(nr); if (nr == 0xB44F4C0 && gfPinnedNow.load()) edgeLeapMs.store(GetTickCount64());   // M21km
       if (br == 0xB467FD0 && nr == 0xB4507C0) gWrTopVaultMs.store(GetTickCount64());
       if (nr == 0xB44F0A0) { gJumpEntryTick.store(gfTickNo.load()); lcAirStart(machine); } else if (br == 0xB44F0A0) lcAirEnd(nr); 
       // M21ao (owner 2026-12-08 R1, log 20261208-072039): with the keyboard the dodge never reached the MOD (pad B only), so the
