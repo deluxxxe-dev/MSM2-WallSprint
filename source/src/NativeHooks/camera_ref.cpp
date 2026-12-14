@@ -5183,8 +5183,11 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
   static ws::rays::Ray r, cr; static float prev[3]{}, mv[3]{}, tgt[3]{}, hn[3]{}, cfrom[3]{}, cto[3]{}; static bool havePrev = false, pend = false, conf = false; static std::uint64_t pendMs = 0; static std::atomic<unsigned> logs{0};
   if (!gfOn.load() || killed.load() || gfFaceAirNow.load()) { r.pending = false; cr.pending = false; conf = false; havePrev = false; pend = false; return; }
   if (conf) { ws::rays::Hit h; const int k = cr.pending ? rayQ.collect(cr, h) : 0; if (k == -1) return; conf = false;
-    const bool big = k == 1 && h.n[0] * hn[0] + h.n[1] * hn[1] + h.n[2] * hn[2] > 0.9f;
-    if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WALL_CROSS event=confirm big=%u hit=%d", unsigned(big), k);
+    // M21ld (log 20261215-055440 21:00:20.079/.330 UTC): climbing into a sign and a sloped glass canopy (0.42-0.45 m deep) the
+    // confirm ray hit them with other normals (big=0) and the hero went through. Any confirm hit that faces the movement counts.
+    const float cn = h.n[0] * hn[0] + h.n[1] * hn[1] + h.n[2] * hn[2], cm = h.n[0] * mv[0] + h.n[1] * mv[1] + h.n[2] * mv[2];
+    const bool big = k == 1 && (cn > 0.9f || cm < -0.5f);
+    if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=confirm big=%u hit=%d n=%.3f,%.3f,%.3f cos_first=%.2f cos_move=%.2f", unsigned(big), k, h.n[0], h.n[1], h.n[2], cn, cm);
     if (big) { pend = true; pendMs = ms; } else havePrev = false;
     return; }
   if (pend) { if (ms - pendMs > 1500) { pend = false; return; }
@@ -5193,14 +5196,14 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
     const bool held = hn[0] * gfN0[0].load() + hn[1] * gfN0[1].load() + hn[2] * gfN0[2].load() > 0.9f;   // re-pinned onto it: no glide
     if (!held && htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) { float b = 0.f; for (int i = 0; i < 3; ++i) b += (hp[i] - tgt[i]) * hn[i];
       if (b + 0.35f < -0.05f) { for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i] - b * hn[i]; } rgQpc.store(qpcNow(), std::memory_order_release);
-        if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WALL_CROSS event=glide_back depth=%.3f n=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f", -b, hn[0], hn[1], hn[2], hp[0], hp[1], hp[2], rgB[0], rgB[1], rgB[2]); } }
+        if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=glide_back depth=%.3f n=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f", -b, hn[0], hn[1], hn[2], hp[0], hp[1], hp[2], rgB[0], rgB[1], rgB[2]); } }
     pend = false; havePrev = false; return; }
   if (r.pending) { ws::rays::Hit h; const int k = rayQ.collect(r, h); if (k == -1) return;
     if (k == 1) { const float c = h.n[0] * mv[0] + h.n[1] * mv[1] + h.n[2] * mv[2], f = h.n[0] * gfN0[0].load() + h.n[1] * gfN0[1].load() + h.n[2] * gfN0[2].load();
       float beyond = 0.f; for (int i = 0; i < 3; ++i) beyond += (p[i] + 0.4f * gfN0[i].load() - h.p[i]) * h.n[i];
       if (c < -0.7f && std::fabs(f) < 0.5f && beyond < -0.1f && beyond > -3.f) { for (int i = 0; i < 3; ++i) { hn[i] = h.n[i]; tgt[i] = h.p[i] + 0.35f * h.n[i]; }
         for (int i = 0; i < 3; ++i) { const float o = 0.6f * gfN0[i].load(); cfrom[i] = r.from[i] + o; cto[i] = r.to[i] + o; } conf = true; if (!rayQ.submit(cr, cfrom, cto, 45)) cr.pending = false;
-        if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WALL_CROSS event=crossed beyond=%.3f n=%.3f,%.3f,%.3f hit=%.3f,%.3f,%.3f face=%.3f,%.3f,%.3f pivot=%u transfer=%u", -beyond, h.n[0], h.n[1], h.n[2], h.p[0], h.p[1], h.p[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), unsigned(gePivot.on.load()), unsigned(geTransfer.load()));
+        if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=crossed beyond=%.3f n=%.3f,%.3f,%.3f hit=%.3f,%.3f,%.3f face=%.3f,%.3f,%.3f pivot=%u transfer=%u", -beyond, h.n[0], h.n[1], h.n[2], h.p[0], h.p[1], h.p[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), unsigned(gePivot.on.load()), unsigned(geTransfer.load()));
         return; } } }
   if (!havePrev) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; havePrev = true; return; }
   const float d = std::hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]); if (d < 0.03f) return;
@@ -5361,8 +5364,9 @@ void rayFrame(const float* p) {
         if (rayQ.submit(vTop, a, b, 13)) { vTopHit = false; vDrop = 10.f; vDone = false; rayQ.submit(vFar, c, d, 14); } } }
     vaultNew = false; }
   { std::lock_guard<std::mutex> lk(vaultSeen.mu); std::memcpy(vaultSeen.foot, p, 12); vaultSeen.speed = sp; }
+  // M21ld: the obstacle rays start 0.1 m ahead (was 0.45 m: a sign 0.4 m ahead at 9.9 m/s was never seen)
   if (sp > 1.f && sp < 20.f) { for (int i = 0; i < 3; ++i) obsDir[i] = v[i] / sp;
-    for (int k = 0; k < 2; ++k) if (!obs[k].pending) { const float lift = k ? 1.3f : 0.35f, reach = 0.6f + std::fmin(0.4f * sp, 3.5f); float a[3], b[3]; for (int i = 0; i < 3; ++i) { a[i] = p[i] + lift * n[i] + 0.45f * obsDir[i]; b[i] = a[i] + reach * obsDir[i]; } rayQ.submit(obs[k], a, b, k); } }
+    for (int k = 0; k < 2; ++k) if (!obs[k].pending) { const float lift = k ? 1.3f : 0.35f, reach = 0.95f + std::fmin(0.4f * sp, 3.5f); float a[3], b[3]; for (int i = 0; i < 3; ++i) { a[i] = p[i] + lift * n[i] + 0.1f * obsDir[i]; b[i] = a[i] + reach * obsDir[i]; } rayQ.submit(obs[k], a, b, k); } }
 }
 // M21ii (runs step6 / step7, DLL 9483ffe, VERIFIED-RUNTIME): at the start of a pivot off an underside the hero went back 0.083 m (one frame of his run) and stood
 // for a frame; with the camera's own jump (M21ij) that was 3.2-3.7 deg on the screen in one frame.

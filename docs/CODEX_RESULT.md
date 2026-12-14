@@ -298,6 +298,10 @@
 - M21lc trace (logs 20261215-053438, -054513): the obstacle rays run normally while pinned (low ray 0.35 m off the feet, 0.45 m
   ahead, 1-3 m long). Walking the south wall at y 3.7 and climbing the lamp wall met no obstacle; the thin parts the
   wall-crossing ray met were at the entry (not yet pinned) or 0.1 m deep. No face vault-over target found yet.
+- M21ld (log 20261215-055440 21:00:20.079-.330 UTC): climbing the south wall at 9.9 m/s the hero went 0.42-0.45 m into a
+  sign (y 4.05) and a sloped glass canopy (y 6.48); the hero was pinned only at y 5.3 and the low obstacle ray started
+  0.45 m ahead of the feet, so neither was seen; the wall-crossing confirm ray hit them with other normals (big=0). Now the
+  obstacle rays start 0.1 m ahead, and a confirm hit that faces the movement (cos < -0.5) also counts.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
