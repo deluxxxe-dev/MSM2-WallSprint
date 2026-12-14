@@ -291,6 +291,13 @@
   come up again in these runs (entry at x -142.8 gives no WS; at x -140.3 the walk stayed above the alcove).
 - M21lb-r2 (same log 19:51:05.136-06.196): unconfirmed crossings every 2 m were the wall's window frames: the feet walk
   0.12 m inside the wall plane. The sweep ray now runs 0.4 m out from the held face, the confirm ray 1.0 m out.
+- Runtime M21kn-r1 (log 20261215-051511 20:23:43.326 UTC, VERIFIED-RUNTIME): lamp chamfer walk re-pin, then a walk off
+  its side 250 ms after the transfer (\`transfer_no_wall ... walk_off_face_fall\`): the game's Fall request was allowed in
+  the same ms (\`WS_FACE_STATE_REQUEST rva=0xb44e0b0 allow=1\`) and Fall began 137 ms later (was 0.53 s with the fall-ignore).
+  The auto wrap that followed onto the side face found no wall twice (half_retry, then cancel_like_b at 3.9 m): open.
+- M21lc trace (log 20261215-053359): the obstacle rays run normally while pinned (low ray 0.35 m off the feet, 0.45 m
+  ahead, 1-3 m long). Walking the south wall at y 3.7 and climbing the lamp wall met no obstacle; the thin parts the
+  wall-crossing ray met were at the entry (not yet pinned) or 0.1 m deep. No face vault-over target found yet.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
