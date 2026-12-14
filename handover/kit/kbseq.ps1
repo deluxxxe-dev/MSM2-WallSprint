@@ -20,17 +20,17 @@ public static class KB2 {
   public static uint Move(int dx, int dy) { var a = new INPUT[1]; a[0].type = 0; a[0].mi.dx = dx; a[0].mi.dy = dy; a[0].mi.dwFlags = 0x0001u; return SendInput(1, a, Marshal.SizeOf(typeof(INPUT))); }
 }
 "@
-$sc = @{ W = 0x11; A = 0x1E; S = 0x1F; D = 0x20; SPACE = 0x39; SHIFT = 0x2A; ESC = 0x01; CTRL = 0x1D; C = 0x2E; ALT = 0x38; Q = 0x10; E = 0x12; F = 0x21; R = 0x13; ENTER = 0x1C; TAB = 0x0F; X = 0x2D; Z = 0x2C; V = 0x2F; G = 0x22; F7 = 0x41 }
+$sc = @{ W = 0x11; A = 0x1E; S = 0x1F; D = 0x20; SPACE = 0x39; SHIFT = 0x2A; ESC = 0x01; CTRL = 0x1D; C = 0x2E; ALT = 0x38; Q = 0x10; E = 0x12; F = 0x21; R = 0x13; ENTER = 0x1C; TAB = 0x0F; X = 0x2D; Z = 0x2C; V = 0x2F; G = 0x22; F7 = 0x41; T = 0x14 }
 $fgLog = "$PSScriptRoot/fg.log"
 $down = @()
 foreach ($s in $Steps) {
   $k, $v = $s.Split(':')
   if ($k -eq 'down') { $t = [KB2]::FgTitle(); if ($t -notmatch 'Spider') { Add-Content $fgLog ("{0} fg_not_game title=[{1}] step={2}" -f (Get-Date -Format 'HH:mm:ss.fff'), $t, $s); & "$PSScriptRoot/wins.ps1" -Match Spider -Front Spider | Out-Null; Start-Sleep -Milliseconds 150
     if ([KB2]::FgTitle() -notmatch 'Spider') { Start-Sleep -Milliseconds 400; & "$PSScriptRoot/wins.ps1" -Match Spider -Front Spider | Out-Null; Start-Sleep -Milliseconds 200 }
-    if ([KB2]::FgTitle() -notmatch 'Spider') { Add-Content $fgLog ("{0} ABORTED not sent" -f (Get-Date -Format 'HH:mm:ss.fff')); foreach ($d in $down) { if ($d -eq 'RMB') { [void][KB2]::Mouse(0x0010) } else { [void][KB2]::Key($sc[$d], $true) } }; Write-Output 'ABORTED: the game is not in front'; exit 3 } } }
+    if ([KB2]::FgTitle() -notmatch 'Spider') { Add-Content $fgLog ("{0} ABORTED not sent" -f (Get-Date -Format 'HH:mm:ss.fff')); foreach ($d in $down) { if ($d -eq 'RMB') { [void][KB2]::Mouse(0x0010) } elseif ($d -eq 'LMB') { [void][KB2]::Mouse(0x0004) } else { [void][KB2]::Key($sc[$d], $true) } }; Write-Output 'ABORTED: the game is not in front'; exit 3 } } }
   switch ($k) {
-    'down' { $down += $v.ToUpper(); if ($v.ToUpper() -eq 'RMB') { [KB2]::Center(); $r = [KB2]::Mouse(0x0008) } else { $r = [KB2]::Key($sc[$v.ToUpper()], $false) } }
-    'up' { if ($v.ToUpper() -eq 'RMB') { $r = [KB2]::Mouse(0x0010) } else { $r = [KB2]::Key($sc[$v.ToUpper()], $true) } }
+    'down' { $down += $v.ToUpper(); if ($v.ToUpper() -eq 'RMB') { [KB2]::Center(); $r = [KB2]::Mouse(0x0008) } elseif ($v.ToUpper() -eq 'LMB') { $r = [KB2]::Mouse(0x0002) } else { $r = [KB2]::Key($sc[$v.ToUpper()], $false) } }
+    'up' { if ($v.ToUpper() -eq 'RMB') { $r = [KB2]::Mouse(0x0010) } elseif ($v.ToUpper() -eq 'LMB') { $r = [KB2]::Mouse(0x0004) } else { $r = [KB2]::Key($sc[$v.ToUpper()], $true) } }
     'wait' { Start-Sleep -Milliseconds ([int]$v) }
     'move' { $dx, $dy, $n = $v.Split(','); if (-not $n) { $n = 1 }; for ($i = 0; $i -lt [int]$n; $i++) { $r = [KB2]::Move([int]$dx, [int]$dy); Start-Sleep -Milliseconds 10 } }
   }

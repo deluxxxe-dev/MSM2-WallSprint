@@ -264,6 +264,17 @@
 - Runtime M21kz-r2 (log 20261215-033213 18:40:39.379 UTC, VERIFIED-RUNTIME): on the lamp chamfer, 380 ms after a walk
   re-pin (not pinned yet), the game's slot 105 mount request was refused; no SprintMount on the face. The game's edge
   leap (sprint, no LB) followed as specified.
+- Air trick (owner A, static 2026-12-15, VERIFIED-STATIC unless marked): the call 0x1450440 at 0x12EC52E is in
+  HeroStateAirTrick2Local slot 28 = the jump landing method 0x12EC470; its r13b (stick ahead of the hero on xz) only picks
+  the moving or idle landing (0xB44FD00 / 0xB459DD0), not the trick. RTTI: HeroStateAirTrick2 vtable 0x545F398,
+  HeroStateAirTrick2Local vtable 0x545F540. AirTrick2 slot 10 (0x12C4760) sets five ints +0x4A8..+0x4B8 to 10 and
+  registers four animation event handlers; slot 15 and the Local slots read no stick. The state is requested by
+  HeroTransitionManager slot 257 (0x1135970), which builds a launch direction from the hero velocity (+0x7A8/+0x7B0),
+  called through vtable +0x808 from 0x12ECB10, 0x1439DB7 and 0x143F900. The direction enum kAirTrickDirectionNone/Up/
+  Down/Left/Right is reflected (name tables 0xA0A2FA8, 0xA0A5FE8): HYPOTHESIS that the direction is chosen in animation
+  graph data. 0x113F440 is the hero input update (stick world direction to hero+0x76C/+0x760/+0x778 each frame).
+  Keyboard: E/R/C/X/Z/V/G/T gave no AirTrick2; LMB in a fall gave 0xB443FB0 -> 0xB4455F0 -> 0xB44DE80 (unnamed).
+  Not located yet; the pad is needed to log a real trick.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
