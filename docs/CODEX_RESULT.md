@@ -231,6 +231,14 @@
   frame on a face is not handled yet: runtime needed.
 - M21ky diagnostic: in the face air (or AirTrick2) each caller of the stick-to-world function 0x1450440 is logged
   (\`WS_FACE_AIR_TRICK event=stick_world ret=...\`) to find where the trick kind is chosen (owner: screen up = up).
+- M21kz (log 20261215-013934 16:47:06.838-.841 UTC, VERIFIED-RUNTIME): 2 ms after a walk re-pin onto the lamp chamfer
+  (not pinned during the transfer) the game's own world-up target (height 1.61, 6.06 m) started SprintMount on the face.
+  The refusal of the game's own mount targets now also covers face transfers. M21ky-r1: the stick diagnostic logs each
+  caller/state pair once (ten callers run every frame in the jump state).
+- Runtime 8ab1564 (same log 16:55:10.352): sprinting sideways off the vertical corner of the south street wall (no LB)
+  the game's edge leap was allowed (ground_h 5.27) and the hero fell along the face gravity (-z) 37 m past the building's
+  side: per the owner spec (no LB = edge leap, gravity kept), not a pass-through. No face vault-over was met on the
+  routes tried; M21kx stays unverified.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

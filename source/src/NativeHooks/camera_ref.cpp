@@ -5468,7 +5468,9 @@ std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::ui
   float hp[3]{}, sp = 0; unsigned char t[0x50]{}; const bool ok = msm2::readMemory(mgr + 0x710, hp, sizeof hp) && msm2::readMemory(target, t, sizeof t); msm2::readMemory(mgr + 0x7D4, &sp, 4);
   // M21ik-r1 (run 20261212-014155 16:45:46.679, VERIFIED-RUNTIME): on a wall the game's own target (a flower pot, its top toward the world's up) started a climb 9 m
   // along the wall. On a face that is not a floor only the obstacles measured along the face count (vaultRequest).
-  const bool off = ws::settings::faceParkour.load(std::memory_order_relaxed) && gfOn.load() && gfPinnedNow.load() && gfN0[1].load() < 0.7f;
+  // M21kz (log 20261215-013934 16:47:06.838-.841 UTC, VERIFIED-RUNTIME): 2 ms after a walk re-pin onto the lamp chamfer (not pinned during
+  // the transfer) the game's own target (world up, height 1.61, 6.06 m away) started SprintMount on the face. A face transfer counts as on the face.
+  const bool off = ws::settings::faceParkour.load(std::memory_order_relaxed) && gfOn.load() && (gfPinnedNow.load() || geTransfer.load()) && gfN0[1].load() < 0.7f;
   const auto r = off ? std::uintptr_t(0) : mountReqOrig(mgr, target, a, b, c); mountMgr.store(mgr, std::memory_order_relaxed);
   static std::uint64_t last = 0; static unsigned lastR = 9; const auto now = GetTickCount64(); const unsigned res = unsigned(r & 0xFF);
   if (ok && (res != lastR || now - last > 150) && mountLogs.fetch_add(1) < 600) { last = now; lastR = res; float n[3], q[3]; std::memcpy(n, t + 4, 12); std::memcpy(q, t + 0x10, 12);
@@ -5906,9 +5908,11 @@ float* swStickDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::
   // M21ky diagnostic (owner 2026-12-15: air trick by screen direction): in the face air, which callers turn the stick into a
   // world direction (return address, class state, stick, result). Up to 120 lines, one per caller and state change.
   if (r && (gfFaceAirNow.load(std::memory_order_relaxed) || gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB44C120)) {
-    static std::atomic<unsigned> atdLogs{0}; static std::uintptr_t lastRet = 0, lastState = 0; static std::uint64_t lastMs = 0;
-    const std::uintptr_t ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage, cs = gHeroClassStateRva.load(); const std::uint64_t ms = GetTickCount64();
-    if ((ret != lastRet || cs != lastState || ms - lastMs > 250) && atdLogs.fetch_add(1) < 120) { lastRet = ret; lastState = cs; lastMs = ms;
+    // M21ky-r1 (log 20261215-013934 16:55:10.365): ten callers run every frame in the jump state; each caller/state pair is logged once (<= 64).
+    static std::atomic<unsigned> atdLogs{0}; static std::uintptr_t seen[64][2]{}; static unsigned seenN = 0;
+    const std::uintptr_t ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage, cs = gHeroClassStateRva.load(); bool known = false;
+    for (unsigned q = 0; q < seenN && !known; ++q) known = seen[q][0] == ret && seen[q][1] == cs;
+    if (!known && seenN < 64 && atdLogs.fetch_add(1) < 64) { seen[seenN][0] = ret; seen[seenN][1] = cs; ++seenN;
       msm2::writeLog("WS_FACE_AIR_TRICK event=stick_world ret=0x%llx state=0x%llx stick=%.2f,%.2f out=%.3f,%.3f,%.3f face_air=%u", (unsigned long long)ret, (unsigned long long)cs, wgiLx.load(), wgiLy.load(), r[0], r[1], r[2], unsigned(gfFaceAirNow.load())); } }
   if (turned && r && ws::swing::stick(cam + 8, wgiLx.load(std::memory_order_relaxed), wgiLy.load(std::memory_order_relaxed), v)) for (int t = 0; t < 3; ++t) r[t] = v[t];
   return r; }
