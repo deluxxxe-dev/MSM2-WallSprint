@@ -25,6 +25,10 @@ int main(){
  assert(!shouldNeutralFaceStick(false,false,false,true,true,10,100));
  assert(!shouldNeutralFaceStick(true,true,false,true,true,10,100));
  assert(!shouldNeutralFaceStick(true,false,true,true,true,10,100));
+ assert(airTrickStick(true,0,10,0)); // M21kl: X held
+ assert(airTrickStick(false,1000,1399,0)); assert(!airTrickStick(false,1000,1400,0)); // 400 ms after the X press
+ assert(airTrickStick(false,0,10,0xB44C120)); assert(!airTrickStick(false,0,10,0xB44E0B0)); // in AirTrick2 only
+ assert(!airTrickStick(false,2000,1000,0)); // a press time after now is not a press
  FaceFacingProbe probe;float origin[3]={0,0,0},n[3]={1,0,0},pos[3]={0.4f,2,3};probe.begin(1,10,origin,1,0);
  assert(!probe.sample(10.05,pos,n));pos[0]=0.5f;assert(probe.sample(10.11,pos,n));
  pos[0]=0.1f;assert(!probe.sample(10.2,pos,n));assert(near(probe.peak,0.5)&&near(probe.peakTime,0.11));

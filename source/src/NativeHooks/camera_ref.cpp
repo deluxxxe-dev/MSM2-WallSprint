@@ -850,7 +850,7 @@ extern std::atomic<bool> gfOn; extern std::atomic<unsigned> gfGen;
 std::atomic<bool> gfPinnedNow{false},gfFaceMaskLatched{false};
 std::atomic<std::uint64_t> gfFaceMaskUntil{0};
 void faceFacingPress(float sx,float sy);
-bool shouldNeutralFaceStick(bool hold,bool ws,bool killedNow,bool air,bool latched,std::uint64_t now,std::uint64_t until);
+bool shouldNeutralFaceStick(bool hold,bool ws,bool killedNow,bool air,bool latched,std::uint64_t now,std::uint64_t until); bool airTrickStick(bool xDown,std::uint64_t xPressMs,std::uint64_t now,std::uintptr_t classState);
 enum : int { kChIdle, kChHold, kChGive, kChSwallow };
 std::atomic<int> chState{kChIdle}; std::atomic<std::uint64_t> chStart{0}, chGiveUntil{0}; unsigned chLogs{};
 // M10t: the jump height of the last WS jump release (normal 1.8 m, charge 15 -> 39 m like the ground curve) for the
@@ -1113,7 +1113,11 @@ HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
     // turned sideways for up/down input); the takeoff walking velocity is kept by the force instead.
     // M10z-r17: raw stick kept for our air control; during a face jump the game gets a neutral stick.
     auto maskNow=GetTickCount64();
-    if(shouldNeutralFaceStick(gfOn.load(),wsActiveNow(maskNow),killed.load(),gfFaceAirNow.load(),gfFaceMaskLatched.load(),maskNow,gfFaceMaskUntil.load())) { r->lx=0;r->ly=0; }
+    { static std::uint64_t xPressMs = 0; static bool prevX = false; const bool xDown = (r->buttons & 0x10u) != 0; if (xDown && !prevX) xPressMs = maskNow; prevX = xDown;
+      if(shouldNeutralFaceStick(gfOn.load(),wsActiveNow(maskNow),killed.load(),gfFaceAirNow.load(),gfFaceMaskLatched.load(),maskNow,gfFaceMaskUntil.load())) {
+        if (airTrickStick(xDown, xPressMs, maskNow, gHeroClassStateRva.load(std::memory_order_relaxed))) { static std::uint64_t loggedPress = ~0ull; static std::atomic<unsigned> atLogs{0};
+          if (loggedPress != xPressMs && atLogs.fetch_add(1) < 200) { loggedPress = xPressMs; msm2::writeLog("WS_FACE_AIR_TRICK event=stick_passed x=%u press_age_ms=%lld state=0x%llx stick=%.2f,%.2f", unsigned(xDown), xPressMs ? (long long)(maskNow - xPressMs) : -1LL, (unsigned long long)gHeroClassStateRva.load(std::memory_order_relaxed), r->lx, r->ly); } }
+        else { r->lx=0;r->ly=0; } } }
     // M10z-r4 (owner: stopping during WS goes to the crawl; upright only after a jump): when the stick stays neutral for
     // 120 ms during a WS, one 60 ms A tap is given to the game (a small jump, 0.4 m) so the hero lands on the face in the
     // face-as-ground mode. Once per WS session; not while a charge is held.
@@ -2357,6 +2361,12 @@ std::atomic<double> gfMaxIntraMs{0},gfMinFrameMs{0};
 // M14_FACING_BEGIN: press masking and sampled normal-arc evidence, no rotation write.
 bool shouldNeutralFaceStick(bool hold,bool ws,bool killedNow,bool air,bool latched,std::uint64_t now,std::uint64_t until) {
   return hold && !ws && !killedNow && (air || latched || now<until);
+}
+// M21kl (owner 2026-12-14: under WS the air trick fires but the stick neither picks its kind nor stops it; Xbox X + stick):
+// the face air hides the stick from the game (M10z-r17), so the trick only ever saw a neutral stick. While pad X is held,
+// within 400 ms of an X press, or while the game is in HeroStateAirTrick2 0xB44C120, the stick stays the game's.
+bool airTrickStick(bool xDown,std::uint64_t xPressMs,std::uint64_t now,std::uintptr_t classState) {
+  return xDown || (xPressMs && now>=xPressMs && now-xPressMs<400) || classState==0xB44C120;
 }
 struct FaceFacingProbe {
   bool active{},delayed{}; unsigned id{}; double takeoff{},peakTime{}; float origin[3]{},peak{},walkUp{},walkSide{};
