@@ -187,6 +187,14 @@
 - M21kt: \`WS_FACE_VAULT event=no_start\` 400 ms after a granted vault request that did not start (state, speed, rise,
   stick, rt, lb). Owner logs 194457 10:46:26.110 (speed 0.71, rise 1.30, drop 10) and 195600 11:06:19.372 (rise 0.50,
   owner turning right) had grants with no start; my runs: 10 of 12 grants started 0xB453400 within 50 ms.
+- M21ku (owner: in face-gravity air the hero passes through other buildings): the face air hit ray ignored every
+  up-facing hit ("roof"), so with a wall's gravity the arc went through roofs. With a wall's gravity a roof in the way is
+  now a landing like any other face hit (transfer to world up; no size check). Small objects (size check) are still
+  passed through; walls/undersides were already transfers. Runtime: not yet tested.
+- Harness note (log 20261214-224142): climb.sh from the save now enters the game's own parkour onto the wall (0xB453400 ->
+  wall crawl 0xB4662B0) before WS; the billboard step run did not happen. Air trick static: AirTrick2Local slot ~42
+  (0x12ED670 area) calls the stick-to-world function 0x1450440 at 0x12EE02C (steering in the trick); the trick choice
+  itself is not located yet.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
