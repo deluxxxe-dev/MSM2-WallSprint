@@ -26,6 +26,17 @@
     `near_skip mixed_normals` until the landing re-pin expired; the hero stayed on the old gravity. -> M21km-r1.
 - M21km-r1: in landing mode a steep (> 50 deg), non-roof probe group of >= 5 of 9 (and larger than any other group) is
   also a landing target (before: a steep landing needed all 9 rays).
+- Runtime `5a91d4a` (log 20261214-141122, lamp wall, A+Space without Shift, VERIFIED-RUNTIME:
+  - Jump past the side edge, no wall, face fall 35 m along -z at 30 m/s into the building side.
+  - `WS_FACE_AIR_TRANSFER event=land angle_deg=70.5 incidence_deg=16.8 rt=0 v_in=30.00 n_from=0.010,0,1.000
+    n_to=-0.939,0,0.344`, re-pin request 156 ms after the contact, ground entry blend 250 ms, then the game's
+    JumpLand -> Run -> Idle on the building side. The hero settled 1.1 m onto the new face during the blend (about 3.7 m/s,
+    no teleport in the follow trace). Shift was not held, so `land` was correct (incidence 16.8 deg would be `sprint` with RT).
+- M21km-r2: face jumps. During the MOD face-jump arc (not swing/wings) a game ray (rayQ, tag 30) from the body centre
+  (feet + 0.9 m along the face normal) along the velocity, 0.6 m + 0.1 s of travel long, looks for a face ahead. A steep
+  (> 50 deg), non-roof face facing the travel: the arc stops (position held up to 0.6 s), the transfer is requested at the
+  hit (same request as the landing re-pin, no run-off exception) and `WS_FACE_AIR_HIT event=transfer` /
+  `WS_FACE_AIR_TRANSFER` are logged. Other hits log `event=ignored reason=roof|not_facing|shallow`.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
 
 - Evidence: owner videos Freeze.mp4, Vanilla-Swing.mp4, WS-Swing.mp4 (all three sampled every 10 frames over their whole length) and log 20261214-082823.

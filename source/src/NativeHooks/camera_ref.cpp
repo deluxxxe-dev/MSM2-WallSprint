@@ -3553,14 +3553,15 @@ void faceJumpGravityLog(const char* event,double t) { static unsigned n=0; if(n>
 // the speed into the game's run); otherwise the game's own landing. Roof-like faces (n.y >= 0.7) keep the old landing.
 std::atomic<std::uint64_t> airLeaveMs{0}, edgeLeapMs{0}, gfFallVelMs{0}, atSprintMs{0}; std::atomic<bool> airLeaveRunOff{false};
 std::atomic<float> airLeaveP[3]{}, gfFallVel[3]{}, atSprintVel[3]{};
+std::atomic<std::uint64_t> faceAirHitMs{0};   // M21km-r2 (set by faceAirHitRay)
 constexpr float kAirTransferAlongDeg = 35.f, kAirTransferSprintMax = 11.5f;
-bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms) {
+bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms, bool jump = false) {
   static std::atomic<unsigned> logs{0};
   const float n0[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
   if (n[1] >= 0.7f) return false;
   const float lp[3] = {airLeaveP[0].load(), airLeaveP[1].load(), airLeaveP[2].load()};
   const float ld = std::hypot(b[0] - lp[0], b[1] - lp[1], b[2] - lp[2]); const std::uint64_t lm = airLeaveMs.load();
-  if (airLeaveRunOff.load() && lm && (ms - lm < 500 || ld < 2.f)) {
+  if (!jump && airLeaveRunOff.load() && lm && (ms - lm < 500 || ld < 2.f)) {
     if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_AIR_TRANSFER event=skipped reason=run_off_edge since_leave_ms=%llu leave_dist=%.2f n_to=%.3f,%.3f,%.3f", (unsigned long long)(ms - lm), ld, n[0], n[1], n[2]);
     return false; }
   float v[3] = {gfFallVel[0].load(), gfFallVel[1].load(), gfFallVel[2].load()}; const std::uint64_t vm = gfFallVelMs.load();
@@ -3726,6 +3727,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   if (!mvB && gmActive()) return;   // the mover drives this hold
   unsigned gen = gfGen.load(); if (gen != gfL.gen) { gfL = {}; gfL.gen = gen; gfMaxIntraMs.store(0);gfMinFrameMs.store(0);
     // M21km: an air transfer classed as sprint carries its in-plane speed into the run on the new face.
+    faceAirHitMs.store(0);   // M21km-r2
     const std::uint64_t sm = atSprintMs.exchange(0); if (sm && GetTickCount64() - sm < 2500) { const float nn[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
       for (int i = 0; i < 3; ++i) { gfL.airVel[i] = atSprintVel[i].load(); } landCarryArm(nn, qpcSec(qpcNow())); } }
   float p[4]{}; if (mvB) { std::memcpy(p, mvB, 12); p[3] = 1.f; } else if (!msm2::readMemory(tr + 0x30, p, 16) || !std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2])) { gfReadFails.fetch_add(1); return; }
@@ -4449,7 +4451,8 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // gravity; the drop undo kept only the rise (pulled toward the roof). During a face jump the game's step is rotated
   // from its frame into the face frame (world up -> face normal; R(v) = a x v + a (a.v), a = unit(y x n)), so the jump
   // keeps the game's own arc (height/timing) but leaves the face and comes back; no drop undo while in the air.
-  if (gfL.pinned && gfL.faceAir && !sbBlendQpc.load(std::memory_order_relaxed)) {
+  if (gfL.pinned && gfL.faceAir && faceAirHitMs.load() && GetTickCount64() - faceAirHitMs.load() < 600) { for (int i = 0; i < 3; ++i) { q[i] = gfL.pLast[i]; } }   // M21km-r2: the hit ends the arc; the transfer takes over
+  else if (gfL.pinned && gfL.faceAir && !sbBlendQpc.load(std::memory_order_relaxed)) {
     // M10z-r18 (log 20261109-174347): during face jumps the game's SetPosition steps were all zero (it does not move the hero),
     // so the face jump is fully ours: launch along the normal (1.8 m), gravity toward the face, in-plane velocity = takeoff
     // walk velocity steered by the learned face mapping (faceAirDir), air A = web zip impulse. The game animates.
@@ -4995,6 +4998,31 @@ void camClearCheck(const float* p, const float* vel, std::uint64_t ms, const flo
   if (cur && kView[cur].yaw != 0.f && std::fabs(camClear.wantYaw.load() - camClear.gotYaw.load()) < 0.02f) { camClear.wantYaw.store(0); camClear.gotYaw.store(0); cur = 0; }   // a finished yaw turn is the new normal view
   full = turn; wait = true; for (int k = 0; k < kViews; ++k) { ray[k].pending = false; dist[k] = -1.f; } send(0); if (full) for (int k = 1; k < kViews; ++k) send(k); else if (cur) send(cur);
 }
+// M21km-r2 (log 20261214-131759 04:22:41.3-42.0 UTC, VERIFIED-RUNTIME): a face jump up the post face went through the
+// cornice slope (y 6.65 -> 9.4 at z 115.3): the MOD arc writes the position and nothing checks it. During the face-jump arc
+// a game ray from the body centre along the velocity looks for a face ahead; a steep (> 50 deg), non-roof face that faces
+// the travel ends the arc and transfers there like an air landing (owner spec 2026-12-14).
+std::atomic<unsigned> fahLogs{0};
+void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
+  static ws::rays::Ray ray; static float sentN[3]{}, sentV[3]{}, sentA[3]{};
+  { const std::uint64_t hm = faceAirHitMs.load(); if (hm && ms - hm > 1000) faceAirHitMs.store(0); }
+  if (!gfOn.load() || !gfFaceAirNow.load() || nativeMoveNow.load() != 0 || killed.load() || sbBlendQpc.load() || geTransfer.load() || faceAirHitMs.load()) { ray.pending = false; return; }
+  if (ray.pending) { ws::rays::Hit h; const int r = rayQ.collect(ray, h); if (r == -1) return;
+    if (r == 1) { const float c = h.n[0] * sentN[0] + h.n[1] * sentN[1] + h.n[2] * sentN[2], vn = h.n[0] * sentV[0] + h.n[1] * sentV[1] + h.n[2] * sentV[2];
+      const float dist = std::hypot(h.p[0] - sentA[0], h.p[1] - sentA[1], h.p[2] - sentA[2]);
+      if (c < 0.6428f && h.n[1] < 0.7f && vn < 0.f) {
+        for (int i = 0; i < 3; ++i) { gfFallVel[i].store(sentV[i]); } gfFallVelMs.store(ms);
+        airSteepTransfer(h.n, h.p, c, ms, true);
+        if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(h.p[i]); geN[i].store(h.n[i]); }
+          geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(ms + 600); faceAirHitMs.store(ms); }
+        if (fahLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_AIR_HIT event=transfer dist=%.2f n=%.3f,%.3f,%.3f angle_deg=%.1f point=%.3f,%.3f,%.3f", dist, h.n[0], h.n[1], h.n[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, h.p[0], h.p[1], h.p[2]);
+        return; }
+      if (fahLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_AIR_HIT event=ignored reason=%s dist=%.2f n=%.3f,%.3f,%.3f c=%.3f", h.n[1] >= 0.7f ? "roof" : vn >= 0.f ? "not_facing" : "shallow", dist, h.n[0], h.n[1], h.n[2], c); } }
+  const float sp = std::hypot(vel[0], vel[1], vel[2]); if (!(sp > 1.f)) return;
+  float a[3], b[3]; const float len = 0.6f + 0.1f * sp;
+  for (int i = 0; i < 3; ++i) { sentN[i] = gfN0[i].load(); sentV[i] = vel[i]; a[i] = p[i] + 0.9f * sentN[i]; b[i] = a[i] + vel[i] / sp * len; sentA[i] = a[i]; }
+  rayQ.submit(ray, a, b, 30);
+}
 void rayFrame(const float* p) {
   static std::int64_t last = 0; static ws::rays::Ray ahead[3], obs[2]; static unsigned seq = 0; static int got[3]{}; static std::uint64_t aheadMs = 0; static float an[3]{}, obsDir[3]{}, prev[3]{}, face[3]{0, 1, 0}; static double prevT = 0; static float vel[3]{};
   if (!raysOn.load(std::memory_order_relaxed) || !rayQ.enabled() || !std::isfinite(p[0] + p[1] + p[2])) return;
@@ -5038,6 +5066,7 @@ void rayFrame(const float* p) {
       aheadMs = 0; } }
   camClearCheck(p, vel, ms, nullptr, nullptr);   // M21ie
   mountProbe(p, ms);   // M21if
+  faceAirHitRay(p, vel, ms);   // M21km-r2
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) { rayObs.low = rayObs.high = false; return; }
   static bool vaultNew = false;
