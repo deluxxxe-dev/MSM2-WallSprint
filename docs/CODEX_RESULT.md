@@ -153,6 +153,10 @@
 - M21kp (owner choice 1 for the slower face swing): each face swing tick's speed change is multiplied by
   FACE_SWING_SPEED^2 (default 1.4, so about 1.4x the peak speed; capped at 45 m/s), like a stronger gravity along the face.
   Ticks where the mod replaced the velocity, or the change is over 4 m/s, are left alone. Log \`WS_FACE_SWING event=speed_gain\`.
+- M21kq (owner 2026-12-14: small objects excluded from the no-LB air transfer): before a jump/fall ray hit transfers, four
+  game rays 1.5 m out on the hit plane must find the same plane (normal within 20 deg, within 0.35 m) at least 3 times
+  (\`WS_FACE_AIR_HIT event=size verdict=big|small hits=\`); a small verdict blocks that plane for 1.5 s, also for the probe
+  landing path (\`AIR_TRANSFER event=skipped reason=small_object\`). LB held skips the check.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

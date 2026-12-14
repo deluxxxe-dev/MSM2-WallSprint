@@ -562,7 +562,7 @@ print('M21cq removed (M21eu) PASS')
 assert '  gfRepinArmMs.store(GetTickCount64());' in code
 assert 'if (!wgiLbDown.load() && !airSteepTransfer(n, b, c, ms)) { stop("steep_lb_not_held", n); return; }' in code   # M21km
 assert '!landMaj && !steepMaj && !corner' in code   # M21km-r1
-assert 'faceAirHitRay(p, vel, ms);   // M21km-r2' in code and 'early_or_close' in code and 'event=wait reason=far' in code and 'event=lock_hold_start edits' in code and 'game_left_jump' in code and 'lock_land_request' in code and 'event=opposite_roll' in code and 'exit_roll' in code and 'source=transfer_in_jump' in code and 'plane_to_game_ground' in code and 'game_fall_no_ground' in code and 'wrapWantedBig()' in code and 'event=speed_gain' in code and 'airSteepTransfer(h.n, h.p, c, ms, true);' in code
+assert 'faceAirHitRay(p, vel, ms);   // M21km-r2' in code and 'early_or_close' in code and 'event=wait reason=far' in code and 'event=lock_hold_start edits' in code and 'game_left_jump' in code and 'lock_land_request' in code and 'event=opposite_roll' in code and 'exit_roll' in code and 'source=transfer_in_jump' in code and 'plane_to_game_ground' in code and 'game_fall_no_ground' in code and 'wrapWantedBig()' in code and 'event=speed_gain' in code and 'reason=small_object' in code and 'airSteepTransfer(h.n, h.p, c, ms, true);' in code
 assert 'reason=run_off_edge' in code and 'if (n[1] >= 0.7f) return false;' in code and 'kAirTransferAlongDeg = 35.f' in code
 assert 'float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;' in code
 assert 'if (c >= 0.985f && !corner) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }' in code

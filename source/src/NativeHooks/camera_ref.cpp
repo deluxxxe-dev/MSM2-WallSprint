@@ -3594,12 +3594,16 @@ constexpr double kFhLockSec = 0.25, kFhLockMaxSec = 0.8;
 // position, one frame old: the hero ended 0.19 m inside the cornice). It holds until the game leaves its jump state.
 constexpr float kFhLockStandoff = 0.03f;
 constexpr float kAirTransferAlongDeg = 35.f, kAirTransferSprintMax = 11.5f;
+bool faceSmallRecent(const float* n, const float* p, std::uint64_t ms);   // M21kq
 bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms, bool jump = false) {
   static std::atomic<unsigned> logs{0};
   const float n0[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()};
   if (n[1] >= 0.7f) return false;
   const float lp[3] = {airLeaveP[0].load(), airLeaveP[1].load(), airLeaveP[2].load()};
   const float ld = std::hypot(b[0] - lp[0], b[1] - lp[1], b[2] - lp[2]); const std::uint64_t lm = airLeaveMs.load();
+  if (!wgiLbDown.load() && faceSmallRecent(n, b, ms)) {   // M21kq
+    if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_AIR_TRANSFER event=skipped reason=small_object n_to=%.3f,%.3f,%.3f", n[0], n[1], n[2]);
+    return false; }
   if (!jump && airLeaveRunOff.load() && lm && (ms - lm < 500 || ld < 2.f)) {
     if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_AIR_TRANSFER event=skipped reason=run_off_edge since_leave_ms=%llu leave_dist=%.2f n_to=%.3f,%.3f,%.3f", (unsigned long long)(ms - lm), ld, n[0], n[1], n[2]);
     return false; }
@@ -5062,6 +5066,49 @@ void camClearCheck(const float* p, const float* vel, std::uint64_t ms, const flo
 // a game ray from the body centre along the velocity looks for a face ahead; a steep (> 50 deg), non-roof face that faces
 // the travel ends the arc and transfers there like an air landing (owner spec 2026-12-14).
 std::atomic<unsigned> fahLogs{0};
+// M21kq (owner 2026-12-14: small objects such as cars and awnings are excluded from the no-LB air transfer; only big faces).
+// Before a jump/fall hit transfers, four rays 1.5 m out on the hit plane (both in-plane axes) must find the same plane
+// (normal within 20 deg, within 0.35 m of it) at least three times. Fewer: a small object, no transfer for 1.5 s.
+struct FaceSizeCheck { ws::rays::Ray r[4]; float n[3]{}, p[3]{}; std::uint64_t ms{}; int hits{}, done{}, verdict{}; } faceSize;
+std::atomic<std::uint64_t> faceSmallMs{0}; std::atomic<float> faceSmallN[3]{}, faceSmallP[3]{};
+constexpr float kFaceSizeOff = 1.5f;
+bool faceSizeSame(const float* n, const float* p) {
+  const auto& z = faceSize; const float c = n[0] * z.n[0] + n[1] * z.n[1] + n[2] * z.n[2];
+  return c > 0.97f && std::hypot(p[0] - z.p[0], p[1] - z.p[1], p[2] - z.p[2]) < 3.f; }
+// 1 = big face, -1 = small object, 0 = rays out, ask again next frame.
+int faceSizeVerdict(const float* n, const float* p, std::uint64_t ms) {
+  auto& z = faceSize;
+  if (!rayQ.enabled()) return 1;
+  if (z.ms && ms - z.ms < 1500 && faceSizeSame(n, p)) {
+    if (z.verdict) return z.verdict;
+    for (int k = 0; k < 4; ++k) { if (!z.r[k].pending) continue; ws::rays::Hit h; const int r = rayQ.collect(z.r[k], h);
+      if (r == -1 && ms - z.ms < 120) continue;
+      if (r == -1) z.r[k].pending = false;
+      ++z.done; if (r == 1) { const float c = h.n[0] * z.n[0] + h.n[1] * z.n[1] + h.n[2] * z.n[2];
+        const float d = (h.p[0] - z.p[0]) * z.n[0] + (h.p[1] - z.p[1]) * z.n[1] + (h.p[2] - z.p[2]) * z.n[2];
+        if (c > 0.94f && std::fabs(d) < 0.35f) ++z.hits; } }
+    if (z.done < 4) return 0;
+    z.verdict = z.hits >= 3 ? 1 : -1;
+    if (z.verdict < 0) { faceSmallMs.store(ms); for (int i = 0; i < 3; ++i) { faceSmallN[i].store(z.n[i]); faceSmallP[i].store(z.p[i]); } }
+    if (fahLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_AIR_HIT event=size verdict=%s hits=%d of=4 off=%.1f n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f wait_ms=%llu", z.verdict > 0 ? "big" : "small", z.hits, kFaceSizeOff, z.n[0], z.n[1], z.n[2], z.p[0], z.p[1], z.p[2], (unsigned long long)(ms - z.ms));
+    return z.verdict; }
+  for (int k = 0; k < 4; ++k) z.r[k].pending = false;
+  z = FaceSizeCheck{}; for (int i = 0; i < 3; ++i) { z.n[i] = n[i]; z.p[i] = p[i]; } z.ms = ms;
+  const float ref[3] = {std::fabs(n[1]) < 0.9f ? 0.f : 1.f, std::fabs(n[1]) < 0.9f ? 1.f : 0.f, 0.f};
+  float a[3] = {n[1] * ref[2] - n[2] * ref[1], n[2] * ref[0] - n[0] * ref[2], n[0] * ref[1] - n[1] * ref[0]}; const float al = std::hypot(a[0], a[1], a[2]);
+  if (!(al > 0.1f)) return 1;
+  for (int i = 0; i < 3; ++i) a[i] /= al;
+  const float b[3] = {n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]};
+  const float* ax[4] = {a, a, b, b}; const float sg[4] = {1.f, -1.f, 1.f, -1.f}; int sent = 0;
+  for (int k = 0; k < 4; ++k) { float f[3], t[3]; for (int i = 0; i < 3; ++i) { const float o = p[i] + sg[k] * kFaceSizeOff * ax[k][i]; f[i] = o + 0.8f * n[i]; t[i] = o - 0.8f * n[i]; }
+    if (rayQ.submit(z.r[k], f, t, 30 + k)) { ++sent; } else { ++z.done; } }
+  if (!sent) { z.verdict = 1; return 1; }
+  return 0;
+}
+bool faceSmallRecent(const float* n, const float* p, std::uint64_t ms) {
+  const std::uint64_t sm = faceSmallMs.load(); if (!sm || ms - sm > 1500) return false;
+  const float m[3] = {faceSmallN[0].load(), faceSmallN[1].load(), faceSmallN[2].load()}, q[3] = {faceSmallP[0].load(), faceSmallP[1].load(), faceSmallP[2].load()};
+  return n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0.94f && std::hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 4.f; }
 void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
   static ws::rays::Ray ray; static float sentN[3]{}, sentV[3]{}, sentA[3]{};
   { const std::uint64_t hm = faceAirHitMs.load(); if (hm && ms - hm > 1000) faceAirHitMs.store(0); }
@@ -5102,6 +5149,9 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
         if (fahLogs.fetch_add(1) < 60) { msm2::writeLog("WS_FACE_AIR_HIT event=wait reason=far dist=%.2f n=%.3f,%.3f,%.3f", dist, h.n[0], h.n[1], h.n[2]); }
         return; }
       else if (c < 0.985f && h.n[1] < 0.7f && vn < 0.f && !early) {
+        { const int sv = wgiLbDown.load() ? 1 : faceSizeVerdict(h.n, h.p, ms);   // M21kq
+          if (sv == 0) { lastHitMs = ms; for (int i = 0; i < 3; ++i) { lastHitN[i] = h.n[i]; } return; }
+          if (sv < 0) { lastHitMs = 0; return; } }
         faceAirHitVn.store(std::fmax(-15.f, vn));
         if (!geTransfer.load()) { float d0 = 0.f; for (int i = 0; i < 3; ++i) { fhLock.p0[i] = p[i]; fhLock.n[i] = h.n[i]; fhLock.hp[i] = h.p[i]; d0 += (p[i] - h.p[i]) * h.n[i]; }
           fhLock.d0 = std::fmin(2.f, std::fmax(kFhLockStandoff, d0)); fhLock.edits.store(0); fhLock.holdStarted.store(false); fhLock.landAsked.store(false); fhLock.qpc0.store(qpcNow(), std::memory_order_release); }
