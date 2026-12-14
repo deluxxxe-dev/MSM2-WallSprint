@@ -53,6 +53,15 @@
     (standoff 0.72 m): the upward speed of the jump is not carried into the new hold.
   - W was still held: the hero walked 4 m out along the underside and off its outer edge; without LB the face gravity
     (up) is kept in the air (owner rule), so the hero fell upward to y 92 (B ends it).
+- Sprint branch on the keyboard (logs 20261214-145613.log, 20261214-150608.log): not reached. Shift pressed shortly
+  before the expected hit started the game's web swing (Shift = swing in the air; on the pad RT is the swing too), the
+  fall ended with `swing_takeover` and the swing carried the hero elsewhere. NOT VERIFIED; the owner's pad test decides it.
+- Run-off exception seen (log 20261214-145613.log, VERIFIED-RUNTIME): pressed into a concave corner (hold n 0.344,0,0.939,
+  wall n 1,0,0) the hold made 17 ms micro releases; each `AIR_TRANSFER event=skipped reason=run_off_edge since_leave_ms=171-219
+  leave_dist=0.56-0.76` kept the old gravity (ground corners stay LB-only, as before M21km); the M21dd stuck watchdog ended
+  WS like B after 3 s (pre-existing behaviour).
+- Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
+  the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
 
 - Evidence: owner videos Freeze.mp4, Vanilla-Swing.mp4, WS-Swing.mp4 (all three sampled every 10 frames over their whole length) and log 20261214-082823.
