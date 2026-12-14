@@ -256,6 +256,11 @@
   of the face held before the first wrap (within 4 s, > 2 m from the first edge, < 3 m above the WS entry) is now refused
   and WS ends like B (\`WS_FACE_EDGE_WRAP event=behind_refused\`). Still open: a guard for standing on the underside of a
   zero-thickness floor.
+- M21la follow-up (log 20261215-031414 18:27:34-39 UTC and a screenshot): the "doorway" is a shallow street alcove with
+  glass doors at about z 113.5. A second run wrapped onto the jamb, half_retry, re-pinned onto the door face (n 0,0,1 at
+  z 113.6, correct) and then onto n 0,0,-1 at z 115.44 (inner face over the alcove opening); the hero stayed in the
+  alcove. In the first run the hero walked along the jamb face past the door plane (z 114.9 -> 110.4) before the second
+  wrap, i.e. through the glass. Still open: the face walk does not stop at that glass door (no re-pin onto it there).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
