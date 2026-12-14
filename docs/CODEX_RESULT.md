@@ -181,6 +181,12 @@
 - M21kr false positives (13:08:09.9 cornice slope, 13:08:55.7 wall foot under an overhang): the "floor above the feet"
   rule ended WS like B. M21kr-r1: a crossing check (ray from the feet at the last check to the feet now; up-facing hit
   0.15-6 m above the feet now).
+- Runtime \`167926e\` (log 20261214-221929): climb route went astray (start not reset); at a wall top (n 1,0,0) the game's
+  edge leap 0xB44F4C0 started and the auto wrap armed during it and wrapped onto a guess (0,0,-1): no wall, cancel like B.
+  M21ko-r4: no auto wrap in a game traversal state (0xB44F4C0, 0xB453400, 0xB450DC0) or 0.4 s after one (parkour first).
+- M21kt: \`WS_FACE_VAULT event=no_start\` 400 ms after a granted vault request that did not start (state, speed, rise,
+  stick, rt, lb). Owner logs 194457 10:46:26.110 (speed 0.71, rise 1.30, drop 10) and 195600 11:06:19.372 (rise 0.50,
+  owner turning right) had grants with no start; my runs: 10 of 12 grants started 0xB453400 within 50 ms.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

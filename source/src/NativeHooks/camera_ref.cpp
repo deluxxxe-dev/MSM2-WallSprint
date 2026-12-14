@@ -3366,7 +3366,16 @@ std::atomic<std::uint64_t> gVaultSeenMs{0};
 // M21ko-r3 (log 20261214-212754 12:47:17.157-18.290 UTC, VERIFIED-RUNTIME): at a wall's top edge the game's auto traversal
 // took the hero onto the roof (n 0,1,0) and the auto wrap took him back down the wall, four times in 1.1 s, then no wall,
 // cancel. The owner asked for the auto wrap during WS on faces only: not from the vanilla ground, not from a world-up face.
-bool wrapAuto() { return ws::settings::autoWrap.load(std::memory_order_relaxed) && gfOn.load(std::memory_order_relaxed) && gfN0[1].load(std::memory_order_relaxed) < 0.7f && nativeMoveNow.load(std::memory_order_relaxed) != 1; }
+// M21ko-r4 (log 20261214-221929 13:31:23.864-24.622 UTC, VERIFIED-RUNTIME): at the top of a wall (n 1,0,0) the game's edge leap
+// 0xB44F4C0 started (parkour); 0.41 s into it the auto wrap armed from the walk and wrapped onto a guess (0,0,-1): no wall,
+// cancel like B. Parkour comes first (owner): no auto wrap while the game is in a traversal state (edge leap 0xB44F4C0,
+// auto traversal 0xB453400, parkour pivot 0xB450DC0) or within 0.4 s after one.
+bool parkourStateNow() {
+  static std::atomic<std::uint64_t> lastMs{0}; const auto st = gHeroClassStateRva.load(std::memory_order_relaxed); const auto ms = GetTickCount64();
+  if (st == 0xB44F4C0 || st == 0xB453400 || st == 0xB450DC0) { lastMs.store(ms); return true; }
+  const auto l = lastMs.load(); return l && ms >= l && ms - l < 400;
+}
+bool wrapAuto() { return ws::settings::autoWrap.load(std::memory_order_relaxed) && gfOn.load(std::memory_order_relaxed) && gfN0[1].load(std::memory_order_relaxed) < 0.7f && nativeMoveNow.load(std::memory_order_relaxed) != 1 && !parkourStateNow(); }
 bool wrapWanted() { return wgiLbDown.load() || wrapAuto(); }
 bool wrapWantedBig() { if (wgiLbDown.load()) return true; if (!wrapAuto()) return false; const std::uint64_t v = gVaultSeenMs.load(std::memory_order_relaxed); return !v || GetTickCount64() - v > 1500; }
 float faceGuardY(const float* from, const float* to) {
@@ -5125,6 +5134,7 @@ bool faceSmallRecent(const float* n, const float* p, std::uint64_t ms) {
 // city; the street never stopped him. Owner 2026-12-14: in the face air the hero passes through other buildings. While the
 // gravity is a wall's (|n.y| < 0.3), a downward crossing of a floor (r1 below) glides the hero back onto it in 0.25 s (the
 // ground restore) and WS ends like B (world gravity, standing on it).
+void vaultNoStartCheck(std::uint64_t ms);
 void underFloorGuard(const float* p, std::uint64_t ms) {
   // M21kr-r1 (log 20261214-215642 13:08:09.9 and 13:08:55.7 UTC, VERIFIED-RUNTIME): the first rule (floor 0.25-1.0 m above
   // the feet, two rays) fired at a wall foot under an overhang (floor y 2.50 over feet y 2.30, n 0,1,0) and ended WS like B.
@@ -5248,6 +5258,7 @@ void rayFrame(const float* p) {
   mountProbe(p, ms);   // M21if
   faceAirHitRay(p, vel, ms);   // M21km-r2
   underFloorGuard(p, ms);   // M21kr
+  vaultNoStartCheck(ms);   // M21kt
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) { rayObs.low = rayObs.high = false; return; }
   static bool vaultNew = false;
@@ -5449,7 +5460,7 @@ std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::ui
 // +8 height, +0x10 depth of the ground behind. So the obstacle found with rays is given to the game's own request (slot 96) as a target with no actor, in front of the hero
 // and as high as the step, and the frame functions below answer with the real place and the face's up. The sprint button check is the game's own.
 struct FaceVault { std::atomic<std::uintptr_t> state{0}, ctrl{0}; std::atomic<std::uint64_t> ms{0}; ws::vault::Step s; float hero[3]{}, dirW[3]{}, ahead{}, rise{}; } faceVault;
-std::atomic<std::uint64_t> vaultArmMs{0}; std::uintptr_t vaultImage{};
+std::atomic<std::uint64_t> vaultArmMs{0}; std::uintptr_t vaultImage{}; std::atomic<float> gVaultGrantSpeed{0.f}, gVaultGrantRise{0.f};   // M21kt
 constexpr std::uintptr_t kLedgeFillRva = 0x121A590, kLedgeFrameRva = 0x121F000, kMountPickRva = 0x131BC30, kLookRva = 0x3124360, kMountPickFrameRet = 0x131AAC4;
 constexpr char kLedgeFillSha[] = "a871ef04b355022b3e56a4dc07c55c9d20d53babea7f5b1f3e55e94f8870a576", kLedgeFrameSha[] = "109a68498c9a5cebd15d70b1e5823a031dc3769a30a457b928e3649cd495df5e",
   kMountPickSha[] = "7888ca9ceb8cc41883a1639e70dee16cf6a0d76df23eccfe73b069d1c1eb9cd4", kLookSha[] = "eefc42b642efdd55f6a39307e3ec9407c14a00a5139b85f046bd9bcd1666bb7e";
@@ -5508,10 +5519,19 @@ bool vaultRequest(std::uintptr_t mgr) {
   alignas(16) unsigned char t[0x50]{}; float tn[3] = {-v.dirW[0], 0.f, -v.dirW[2]}, tp[3]; for (int i = 0; i < 3; ++i) tp[i] = v.hero[i] + ah * v.dirW[i] + (i == 1 ? up : 0.f);
   std::memcpy(t + 4, tn, 12); std::memcpy(t + 0x10, tp, 12); const unsigned none = 0xFFFFFFFFu; std::memcpy(t + 0x38, &none, 4);
   VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c); const bool got = ok && (c.ret & 0xFF);
-  if (!got) { v.state.store(0); vaultArmMs.store(0); }
+  if (!got) { v.state.store(0); vaultArmMs.store(0); } else { gVaultGrantSpeed.store(sp); gVaultGrantRise.store(up); }
   if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
   if (!ok) killed.store(true);
   return got;
+}
+// M21kt (owner logs 20261214-194457 10:46:26.110 and -195600 11:06:19.372 UTC): the request was granted (ret=1) but no climb
+// started and the state stayed 0xB4519A0 (my runs: 10 of 12 grants started 0xB453400 within 50 ms). The state, stick,
+// trigger and speed 400 ms after a grant that did not start are logged so that the owner's next log tells why.
+void vaultNoStartCheck(std::uint64_t ms) {
+  const std::uint64_t armed = vaultArmMs.load(std::memory_order_acquire); if (!armed || ms < armed || ms - armed < 400) return;
+  std::uint64_t exp = armed; if (!vaultArmMs.compare_exchange_strong(exp, 0)) return; static std::atomic<unsigned> logs{0};
+  if (logs.fetch_add(1) < 100) msm2::writeLog("WS_FACE_VAULT event=no_start wait_ms=%llu state=0x%llx speed=%.2f rise=%.2f stick=%.2f rt=%.2f lb=%u pinned=%u face_air=%u",
+    (unsigned long long)(ms - armed), (unsigned long long)gHeroClassStateRva.load(), gVaultGrantSpeed.load(), gVaultGrantRise.load(), wgiStick.load(), wgiRt.load(), unsigned(wgiLbDown.load()), unsigned(gfPinnedNow.load()), unsigned(gfFaceAirNow.load()));
 }
 std::uintptr_t mountBestDetour(std::uintptr_t mgr, std::uintptr_t a, std::uintptr_t dir, float angle, std::uintptr_t b, std::uintptr_t c) {
   mountMgr.store(mgr, std::memory_order_relaxed); mountBestCalls.fetch_add(1, std::memory_order_relaxed); const auto r = mountBestOrig(mgr, a, dir, angle, b, c);
