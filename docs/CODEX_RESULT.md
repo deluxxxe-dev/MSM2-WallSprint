@@ -89,6 +89,12 @@
   down the post face to its foot (y 6.8 -> 1.4). NOT OK.
 - M21km-r8: once the lock is on the face after the hold start it sets \`ffLandMs\` (\`event=lock_land_request\`), so the
   existing landing hand-off (\`lpDetour\`, ground_h <= 1 m) lands the game; the lock then ends with \`game_left_jump\`.
+- Runtime \`1d0e0a2\` (r8, post jump onto the cornice underside, VERIFIED-RUNTIME): \`lock_land_request el_ms=271\`, the game went
+  straight from its jump to JumpLand 0xB459DD0 and the lock ended with \`game_left_jump\` (324 ms, 71 edits), then Idle.
+  Hero y 8.44 -> 8.97 onto the underside without a dip (0.15 m sag after the lock, rest at y 9.00).
+- Bug found in the same run: B (Alt) on the underside hold dropped the hero to the street with the camera still upside down
+  for good (keyboard steering inverted). The camera up approach \`camUp + (tgt - camUp) * k\` cannot leave an exactly opposite
+  up. M21km-r9: opposite targets roll the camera up about the view forward (\`WS_CAMERA_UP event=opposite_roll\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

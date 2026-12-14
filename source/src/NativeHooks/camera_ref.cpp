@@ -335,6 +335,11 @@ std::atomic<float> camNextN[3]{}; std::atomic<std::uint64_t> camNextMs{0};   // 
 std::atomic<int> camFaceAhead{0};   // M21hz: the face a turn leads to, from rays: 0 unknown, 1 long, 2 short (set by rayFrame)
 constexpr float kCamWrapAccel = 1200.f; float camUpRate{}; ws::CamStep camStep;   // turn speed: ws::settings::cameraTurnDegPerSec (240)
 float camUp[3]{}; bool camUpValid{}; double camUpLastT{}; std::atomic<bool> camUpSettled{true}, camUpTurning{false};
+extern std::uintptr_t camClearImage;
+// M21km-r8 (log 20261214-163202 07:37:24.8 UTC, VERIFIED-RUNTIME): B on the cornice underside (camera up 0,-1,0) left the
+// camera upside down on the street for good: the small-step approach camUp + (tgt - camUp) * k stays on the line through
+// both vectors when they are opposite and normalises back to the old up every frame. Opposite targets now roll the
+// camera up about the view forward (a roll, not a pitch flip).
 void exitBlend(std::uintptr_t r8) noexcept {
   if (!setYawLock.load(std::memory_order_relaxed) || killed.load() || r8 < 0x10000 || r8 > UINTPTR_MAX - 16) return;
   float tgt[3];
@@ -366,6 +371,17 @@ void exitBlend(std::uintptr_t r8) noexcept {
   float mx = float(rate * 3.14159265f / 180.f * std::fmin(dt, 0.1));
   camUpTurning.store(ang > mx + 0.01f || camStep.lean, std::memory_order_relaxed);
   if (ang <= mx || ang < 1e-4f) { std::memcpy(camUp, tgt, sizeof camUp); camUpRate = wrapWin && dt > 1e-4 ? ang * 57.29578f / float(dt) : 0.f; }
+  else if (d < -0.995f) {   // M21km-r8: target opposite to the camera up (B on a ceiling): roll about the view forward
+    float f[3]{}, vm[3]{}; bool ok = camClearImage && msm2::readMemory(camClearImage + 0xC2F0FA0 - 0x18, vm, sizeof vm) && std::isfinite(vm[0]) && std::isfinite(vm[1]) && std::isfinite(vm[2]);
+    if (ok) { const float pr = vm[0] * camUp[0] + vm[1] * camUp[1] + vm[2] * camUp[2]; for (int i = 0; i < 3; ++i) f[i] = vm[i] - pr * camUp[i]; }
+    float fl = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    if (!(fl > 0.2f)) { const float x[3] = {std::fabs(camUp[0]) < 0.9f ? 1.f : 0.f, 0.f, std::fabs(camUp[0]) < 0.9f ? 0.f : 1.f};
+      f[0] = camUp[1] * x[2] - camUp[2] * x[1]; f[1] = camUp[2] * x[0] - camUp[0] * x[2]; f[2] = camUp[0] * x[1] - camUp[1] * x[0]; fl = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]); }
+    if (!(fl > 1e-3f)) { return; }
+    for (float& e : f) { e /= fl; }
+    const float c = std::cos(mx), sn = std::sin(mx); const float fx[3] = {f[1] * camUp[2] - f[2] * camUp[1], f[2] * camUp[0] - f[0] * camUp[2], f[0] * camUp[1] - f[1] * camUp[0]};
+    for (int i = 0; i < 3; ++i) camUp[i] = camUp[i] * c + fx[i] * sn;
+    static std::atomic<unsigned> oppLogs{0}; if (oppLogs.fetch_add(1) < 20) msm2::writeLog("WS_CAMERA_UP event=opposite_roll cam_up=%.3f,%.3f,%.3f tgt=%.3f,%.3f,%.3f axis=%.3f,%.3f,%.3f view=%d", camUp[0], camUp[1], camUp[2], tgt[0], tgt[1], tgt[2], f[0], f[1], f[2], int(ok)); }
   else { float k = mx / ang; float v[3]; for (int i = 0; i < 3; ++i) v[i] = camUp[i] + (tgt[i] - camUp[i]) * k; // small-step approach
     float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (!(l > 1e-3f)) return; for (int i = 0; i < 3; ++i) camUp[i] = v[i] / l; }
   camUpSettled.store(camUp[1] > 0.9998f, std::memory_order_relaxed);
