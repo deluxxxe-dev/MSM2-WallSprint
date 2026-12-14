@@ -44,6 +44,15 @@
 - M21km-r3: no arc hit in the first 0.1 s or closer than 0.3 m to the ray start; a hit must repeat (same normal within
   8 deg, within 150 ms) before the transfer (`event=first reason=confirm_next`). Shallow non-roof faces (10-50 deg) that
   face the travel count as hits too, so a jump up into the 20 deg cornice slope lands on it instead of entering it.
+- Runtime `22d28c2` (log 20261214-144942.log, post face jump up, W held, VERIFIED-RUNTIME):
+  - Four hits within 0.17 s of the jump start, 0.00-0.14 m from the ray start, normals facing into the wall: all
+    `ignored reason=early_or_close`.
+  - At 313 ms `first` then `transfer` on the cornice underside n 0,-1,0 (0.8 m ahead, y 9.0): `AIR_TRANSFER event=land
+    angle_deg=90.0 incidence_deg=79.9`, ground entry blend 250 ms, JumpLand on the underside.
+  - Open: right after the blend the hero dipped 0.37 m away from the underside in 70 ms before rising 1.6 m onto it
+    (standoff 0.72 m): the upward speed of the jump is not carried into the new hold.
+  - W was still held: the hero walked 4 m out along the underside and off its outer edge; without LB the face gravity
+    (up) is kept in the air (owner rule), so the hero fell upward to y 92 (B ends it).
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
 
 - Evidence: owner videos Freeze.mp4, Vanilla-Swing.mp4, WS-Swing.mp4 (all three sampled every 10 frames over their whole length) and log 20261214-082823.
