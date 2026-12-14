@@ -1940,11 +1940,6 @@ void generalGravityStep(float* v,const float* up,float g,float dt,bool faceAirFr
   for(int i=0;i<3;++i)v[i]-=g*up[i]*dt;
   float speed=std::hypot(v[0],v[1],v[2]);if(speed>30.f)for(int i=0;i<3;++i)v[i]*=30.f/speed;
 }
-// M21kv (owner 2026-12-14: in face-gravity air the hero passes through other things): a hit judged small (M21kq: no gravity
-// transfer onto cars, awnings, lamp heads) still blocked nothing, so the arc went through it. For 0.25 s after such a hit
-// the face air drops the velocity part that goes into it (slides along it); the gravity stays the face's.
-std::atomic<std::uint64_t> gfBlockMs{0}; std::atomic<float> gfBlockN[3]{};
-void faceAirBlock(float* v, const float* bn) { const float d = v[0] * bn[0] + v[1] * bn[1] + v[2] * bn[2]; if (d < 0.f) for (int i = 0; i < 3; ++i) v[i] -= d * bn[i]; }
 void faceAirStep(float* q,const float* previous,float* v,const float* normal,const float* planar,float* dash,float g,float dt) {
   float decay=std::exp(-dt/0.5f);
   for(int i=0;i<3;++i){v[i]-=g*normal[i]*dt;q[i]=previous[i]+(v[i]+0.5f*g*normal[i]*dt+planar[i]+dash[i])*dt;dash[i]*=decay;}
@@ -1955,6 +1950,11 @@ void releasedAirStep(float* q,const float* previous,const float* velocity,float*
   for(int i=0;i<3;++i){q[i]=previous[i]+total[i]*scale*dt;dash[i]*=std::exp(-dt/0.4f);}
 }
 // M15_PHYSICS_END
+// M21kv (owner 2026-12-14: in face-gravity air the hero passes through other things): a hit judged small (M21kq: no gravity
+// transfer onto cars, awnings, lamp heads) still blocked nothing, so the arc went through it. For 0.25 s after such a hit
+// the face air drops the velocity part that goes into it (slides along it); the gravity stays the face's.
+std::atomic<std::uint64_t> gfBlockMs{0}; std::atomic<float> gfBlockN[3]{};
+void faceAirBlock(float* v, const float* bn) { const float d = v[0] * bn[0] + v[1] * bn[1] + v[2] * bn[2]; if (d < 0.f) for (int i = 0; i < 3; ++i) v[i] -= d * bn[i]; }
 // M16_FALL_BEGIN: measured world-down signature; no zero-step/nonzero-resume proxy.
 struct FaceFallWindow {
   struct Sample{double end{},dt{},down{};} samples[64]{};unsigned next{},used{};
