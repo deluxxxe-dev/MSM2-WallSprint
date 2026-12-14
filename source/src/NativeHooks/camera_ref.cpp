@@ -4086,7 +4086,11 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   // M21kn: the game entered its fall while pinned with no ground under the hero: start the face fall now, carrying the
   // last in-plane game step (at most 12 m/s) instead of waiting ~0.7 s for the locomotion-down limit and the window.
-  if(walkoffEvent==0&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&!geTransfer.load()&&!gePivot.on.load()&&ws::drive::wsFaceWalkoff.load()&&qpcSec(now)>=gfL.fallIgnoreUntil){
+  if(walkoffEvent==0&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&!geTransfer.load()&&!gePivot.on.load()&&ws::drive::wsFaceWalkoff.load()&&(qpcSec(now)>=gfL.fallIgnoreUntil||(geWalkedOffTr.load()&&geWalkedOffTr.load()==geTransferMs.load()))){
+    // M21kn-r1 (log 20261214-235445 15:02:50.260-.962 UTC, VERIFIED-RUNTIME): after a walk re-pin onto the lamp chamfer the
+    // hero walked off its side at once (transfer_no_wall action=walk_off_face_fall); the game fell with no ground at .427
+    // but the 0.5 s fall-ignore of the new hold hid it until the flag was stale, and the face fall began 0.53 s later. A
+    // walk-off the MOD itself saw for this transfer does not wait for the fall-ignore.
     const std::uint64_t ngMs=gfNoGroundFallMs.load(),tm=GetTickCount64();
     if(ngMs&&tm-ngMs<250&&gHeroClassStateRva.load()==0xB44E0B0){ gfNoGroundFallMs.store(0);
       float tv[3]{}; const float* st=gfL.walkFrame.gameStep; const bool okStep=gfL.walkFrame.gameValid&&dt>=0.005f&&dt<=0.1f&&std::isfinite(st[0]+st[1]+st[2]);

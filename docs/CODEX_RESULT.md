@@ -206,6 +206,10 @@
 - M21kv (owner: passes through other things in face air): a hit judged small (no gravity transfer, M21kq) blocked
   nothing. For 0.25 s after it the face air drops the velocity part into it (vg, airVel, dash), so the arc slides along
   it; the gravity stays the face's (\`WS_FACE_AIR_HIT event=block reason=small\`).
+- Runtime \`90e67e3\` (log 20261214-235445): lamp chamfer walk re-pin, then a walk off its side: the game fell with no
+  ground but the face fall began 0.53 s later (the 0.5 s fall-ignore of the new hold hid the M21kn flag). M21kn-r1: a
+  walk-off the MOD saw for this transfer (walk_off_face_fall) does not wait for the fall-ignore. The later auto wrap there
+  found no wall; top_retry landed the hero on the street (no cancel).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
