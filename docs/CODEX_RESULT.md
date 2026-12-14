@@ -150,6 +150,9 @@
   Convex edges: the walk-off (game fall request) wraps; the game's edge leap / sprint jump stays parkour (LB still turns it
   into a wrap). Concave: blocked wrap, steep walk re-pin, the game's WR onto another face and the ground-entry early wrap,
   but not within 1.5 s of a climbable face-vault step (<= 2.2 m). Air rules (M21km) unchanged. LB still blocks parkour.
+- M21kp (owner choice 1 for the slower face swing): each face swing tick's speed change is multiplied by
+  FACE_SWING_SPEED^2 (default 1.4, so about 1.4x the peak speed; capped at 45 m/s), like a stronger gravity along the face.
+  Ticks where the mod replaced the velocity, or the change is over 4 m/s, are left alone. Log \`WS_FACE_SWING event=speed_gain\`.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

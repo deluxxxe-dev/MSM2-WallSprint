@@ -21,6 +21,7 @@ so the values can be changed while the game runs (VERIFIED-RUNTIME 2026-12-11, l
 | FACE_ZIP_SPEED | 18 | speed of the web zip along a face (m/s) |
 | FACE_PARKOUR | 1 | the game's own climb over an obstacle on a face, with the face's ledge data and facing (VERIFIED-RUNTIME on a wall) |
 | AUTO_WRAP | 1 | during WS, wrap onto a face where no parkour starts without LB: walk-off at a convex edge, a blocked or steep face ahead (no climbable step seen in the last 1.5 s). The game's edge leap / sprint jump stays parkour. 0 = the old LB-only wrap |
+| FACE_SWING_SPEED | 1.4 | face web swing speed multiplier (1.0-2.0): each swing tick's speed change is multiplied by its square, capped at 45 m/s |
 | FACE_SWING | 1 | the game's web swing in the face's frame (hooks on; a swing does not start on a wall yet) |
 | FACE_WINGS | 1 | the game's web wings in the face's frame (glides on a wall; no landing on the face yet) |
 | CAMERA_KEEP_FOLLOW | 1 | the camera's follow point may not run away from the hero at a surface change (0.35 m along the normal, 1 m along the face, 4 m/s) |

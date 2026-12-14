@@ -5715,8 +5715,20 @@ std::uintptr_t swTickDetour(std::uintptr_t st, float dt) {
   float dh[3] = {h[0] - w.hero[0], h[1] - w.hero[1], h[2] - w.hero[2]}, g[3], q[3]; ws::swing::game(w.f, dh, g);   // the frame turns about the hero, so a fixed point moves in it as he does
   if (msm2::readMemory(st + 0x510, q, 12)) { for (int i = 0; i < 3; ++i) q[i] += dh[i] - g[i]; swingPut(st + 0x510, q, 12); }
   std::memcpy(w.hero, h, 12); swingTurn(st, h); w.sent = false; ++w.ticks;
+  float v0[3]{}; const bool haveV0 = msm2::readMemory(st + 0x598, v0, 12) && std::isfinite(v0[0] + v0[1] + v0[2]);
   const auto r = swTickOrig(st, dt);
+  const bool replaced = w.sent;
   if (w.sent && swingMine(st)) { swingPut(st + 0x598, w.keepV, 12); swingPut(st + 0x5BC, w.keepR, 12); w.sent = false; }
+  // M21kp (owner 2026-12-14, choice 1 of the face swing speed answer): a face swing drops only 2-14 m (the face is the ground,
+  // M21kk), so it is slower than a roof swing. The speed change of each swing tick is multiplied by FACE_SWING_SPEED^2
+  // (like a stronger gravity along the face): the peak speed grows by about FACE_SWING_SPEED and the arc keeps its shape.
+  { const float m = ws::settings::faceSwingSpeed.load(std::memory_order_relaxed); float v1[3]{};
+    if (m > 1.001f && haveV0 && !replaced && swingMine(st) && msm2::readMemory(st + 0x598, v1, 12) && std::isfinite(v1[0] + v1[1] + v1[2])) {
+      const float k = m * m, dv[3] = {v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]}, dl = std::sqrt(dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]);
+      if (dl < 4.f) { float o[3]; for (int i = 0; i < 3; ++i) { o[i] = v0[i] + k * dv[i]; } const float ol = std::sqrt(o[0] * o[0] + o[1] * o[1] + o[2] * o[2]);
+        if (ol > 45.f) { for (int i = 0; i < 3; ++i) { o[i] *= 45.f / ol; } }
+        swingPut(st + 0x598, o, 12); static std::atomic<unsigned> gainLogs{0};
+        if ((w.ticks % 16) == 0 && gainLogs.fetch_add(1) < 200) msm2::writeLog("WS_FACE_SWING event=speed_gain mult=%.2f game=%.2f used=%.2f dv=%.3f", m, std::sqrt(v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2]), std::fmin(ol, 45.f), dl); } } }
   if (swingMine(st)) swingFace(st, dt);
   if (swingMine(st) && (w.ticks % 4) == 0 && swTrackLogs.fetch_add(1) < 400) { float v[3]{}, f4 = -1.f; std::uint8_t b7 = 0xFF;
     msm2::readMemory(st + 0x598, v, 12); msm2::readMemory(st + 0x4F4, &f4, 4); msm2::readMemory(st + 0x719, &b7, 1);
