@@ -135,6 +135,13 @@
   VERIFIED on its target case. One run made a jump-hit transfer from the building side onto a small slanted object
   (n 0.687,0.643,-0.339, y 2.4: likely a car or awning; gap to the game ground 0.87 m, over the r11 cap) followed by the
   fall / JumpLand swap until the hero walked off it. Whether such small objects should take a no-LB transfer is open.
+- M21kn (owner video 2026-12-14 19-55-32 + logs 20261214-190304/-194457/-195600): "the fall still lags". In 23 of 29
+  game fall entries while pinned with no ground (\`WS_FACE_PINNED_FALL ... ground_h=9999999 air_flag=2\`) the face fall
+  started 0.71-0.81 s later: the locomotion-down limit and the land carry held the hero on the face plane past the edge
+  (FALL_UNDO undid 0.17-0.26 m of world-down drop per frame), then the 0.1 s world-down window had to fill. In the video
+  the hero hangs in the spread pose and the view jerks in that span; the fall pose starts after it. Change: such an
+  entry starts the face fall at once with the last in-plane game step (<= 12 m/s), log
+  \`WS_FACE_FALL event=release_now reason=game_fall_no_ground\`. Fall-ignore windows still apply.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

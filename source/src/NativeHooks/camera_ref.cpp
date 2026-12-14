@@ -2850,7 +2850,7 @@ bool faceAirDir(const float* n, float* out) {
   for(int i=0;i<3;++i) out[i]=(sx*r[i]+sy*p[i])/mag;
   return true;
 }
-std::atomic<double> gfLastReleaseMs{0};std::atomic<bool> gfWalkoffActive{false};std::atomic<float> gfWalkoffSpeed{0},gfWalkoffDistance{0},gfFallUp{0},gfFallPlanar{0},gfFallTime{0};std::atomic<unsigned> gfWalkoffFrames{0};
+std::atomic<double> gfLastReleaseMs{0};std::atomic<bool> gfWalkoffActive{false};std::atomic<std::uint64_t> gfNoGroundFallMs{0};std::atomic<float> gfWalkoffSpeed{0},gfWalkoffDistance{0},gfFallUp{0},gfFallPlanar{0},gfFallTime{0};std::atomic<unsigned> gfWalkoffFrames{0};
 void walkoffEnd(const char* why){if(gfWalkoffActive.exchange(false))msm2::writeLog("WS_FACE_FALL event=end reason=%s t=%.3f v_u=%.3f v_plane=%.3f plane_d=%.3f frames=%u",why,gfFallTime.load(),gfFallUp.load(),gfFallPlanar.load(),gfWalkoffDistance.load(),gfWalkoffFrames.load());}
 thread_local std::uintptr_t faceFacingNativeTransform=0;
 struct FaceFacingCallScope {std::uintptr_t old{faceFacingNativeTransform};explicit FaceFacingCallScope(std::uintptr_t tr){faceFacingNativeTransform=tr;}~FaceFacingCallScope(){faceFacingNativeTransform=old;}};
@@ -4047,6 +4047,18 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     nativeMoveNow.store(nmKind,std::memory_order_relaxed); }
   int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
+  // M21kn: the game entered its fall while pinned with no ground under the hero: start the face fall now, carrying the
+  // last in-plane game step (at most 12 m/s) instead of waiting ~0.7 s for the locomotion-down limit and the window.
+  if(walkoffEvent==0&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&ws::drive::wsFaceWalkoff.load()&&qpcSec(now)>=gfL.fallIgnoreUntil){
+    const std::uint64_t ngMs=gfNoGroundFallMs.load(),tm=GetTickCount64();
+    if(ngMs&&tm-ngMs<250&&gHeroClassStateRva.load()==0xB44E0B0){ gfNoGroundFallMs.store(0);
+      float tv[3]{}; const float* st=gfL.walkFrame.gameStep; const bool okStep=gfL.walkFrame.gameValid&&dt>=0.005f&&dt<=0.1f&&std::isfinite(st[0]+st[1]+st[2]);
+      if(okStep){const float sn=st[0]*u[0]+st[1]*u[1]+st[2]*u[2];for(int i=0;i<3;++i){tv[i]=(st[i]-sn*u[i])/dt;}}
+      const float tl=std::hypot(tv[0],tv[1],tv[2]),k=tl>12.f ? 12.f/tl : 1.f;
+      gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=false;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;
+      for(int i=0;i<3;++i){gfL.walkoff.carry[i]=tv[i]*k;} walkoffEvent=1;
+      static std::atomic<unsigned> ngLogs{0};
+      if(ngLogs.fetch_add(1)<60)msm2::writeLog("WS_FACE_FALL event=release_now reason=game_fall_no_ground since_ms=%llu carry=%.2f step_ok=%u",(unsigned long long)(tm-ngMs),tl*k,unsigned(okStep)); } }
   // M21jq (log 20261213-021917 17:25:26.840-.867 UTC, VERIFIED-RUNTIME):
   // swing 2 took over 4.09 m above the face. Treating that as a landing moved
   // the plane to the hero for one frame. Keep the measured plane and hand off
@@ -6961,10 +6973,15 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
       // 0xB4519A0 -> 0xB44E0B0 after 90 ms and a 1.9 s landing/fall loop followed without passing the M21by refusal. Every
       // entry into the fall while pinned logs the source state, plane_d and the game's ground height/flag: near ground
       // (h < 0.6) -> lower the hero onto it while walking; no ground -> a real edge.
+      // M21kn (owner video 2026-12-14 19-55-32, logs 20261214-190304/-194457/-195600, VERIFIED-RUNTIME): 23 of 29 such
+      // entries with no ground (ground_h 9999999, flag 2) released the face fall only 0.71-0.81 s later: the face
+      // locomotion-down limit and the land carry kept the hero pinned in the air past the edge, then the 0.1 s
+      // world-down window had to fill. The owner saw the lag. Such an entry now starts the face fall at once (tick).
       if (nr == 0xB44E0B0 && gfPinnedNow.load() && !gfFaceAirNow.load()) { static std::atomic<unsigned> fpLogs{0};
-        if (fpLogs.fetch_add(1) < 80) { float gh = -1.f; std::uint8_t gfl = 0xFF;
+        { float gh = -1.f; std::uint8_t gfl = 0xFF;
           if (gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1); }
-          msm2::writeLog("WS_FACE_PINNED_FALL from=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u stick=%.2f,%.2f walkoff=%u", (unsigned long long)br, gfPlaneDNow.load(), gh, unsigned(gfl), wgiLx.load(), wgiLy.load(), unsigned(gfWalkoffActive.load())); } }
+          if (gh > 1.0e5f && gfl == 2) gfNoGroundFallMs.store(GetTickCount64());
+          if (fpLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_PINNED_FALL from=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u stick=%.2f,%.2f walkoff=%u", (unsigned long long)br, gfPlaneDNow.load(), gh, unsigned(gfl), wgiLx.load(), wgiLy.load(), unsigned(gfWalkoffActive.load())); } }
       // M21cc (log 20261209 16:20:47-50, VERIFIED-RUNTIME): a side-edge walk-off without LB fell 72 m along the face gravity
       // (owner spec) and landed on a curved billboard of another building; there, not pinned, the game swapped its fall
       // 0xB44E0B0 and landing 0xB459DD0 every frame and the hero was stuck. When that swap runs >= 20 times within 1 s while
