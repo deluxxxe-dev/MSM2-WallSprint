@@ -65,6 +65,14 @@
   game's position through (set_pos = game_pos + 0.006 m), so the hero moved 0.37 m away before the MOD pull won. Now the
   transfer waits until the confirmed hit is within 0.4 m + 0.05 s of travel (`event=wait reason=far` before), and the hold
   starts with the jump's speed toward the new face (`gfVy0` = the velocity along the hit normal, <= 0, cap 15 m/s).
+- Runtime \`a4315e8\` (r4, post face jump, W released 0.45 s after the jump): the confirmed hit on the 20 deg cornice slope
+  waited (\`event=wait reason=far dist=1.12\`) and transferred at 0.89 m (\`AIR_TRANSFER event=land angle_deg=20.0
+  incidence_deg=81.7\`). During the 250 ms blend the hero slid 3.1 m down the slope (y 7.4 -> 3.76): nothing holds the
+  hero in the blend and the game's world-down fall moves it (same gap as the r3 underside dip). The next probe found the
+  post face again (20 deg auto follow) and the hero ended at the post foot. NOT OK.
+- M21km-r5: a blend lock after a jump hit (\`sp2Detour\`, \`fhLock\`): the hero keeps its in-plane position and closes the
+  standoff to the hit plane along its normal in 0.25 s (smoothstep); ends at the hold start (\`event=lock_end
+  reason=hold_start edits=\`), on any WS end (B) or after 0.6 s. The hold starts at rest (r4 approach speed removed).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

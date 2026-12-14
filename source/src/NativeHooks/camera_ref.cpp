@@ -3555,6 +3555,10 @@ std::atomic<std::uint64_t> airLeaveMs{0}, edgeLeapMs{0}, gfFallVelMs{0}, atSprin
 std::atomic<float> airLeaveP[3]{}, gfFallVel[3]{}, atSprintVel[3]{};
 std::atomic<std::uint64_t> faceAirHitMs{0};   // M21km-r2 (set by faceAirHitRay)
 std::atomic<float> faceAirHitVn{0.f};   // M21km-r4: the jump's speed along the hit normal (<= 0, toward the face)
+// M21km-r5: blend lock after a jump hit: the hero keeps its in-plane position and moves onto the new face along its normal.
+struct FaceHitLock { std::atomic<std::int64_t> qpc0{0}; float p0[3]{}, n[3]{}, d0{}; std::atomic<unsigned> edits{0}; };
+FaceHitLock fhLock;
+constexpr double kFhLockSec = 0.25, kFhLockMaxSec = 0.6;
 constexpr float kAirTransferAlongDeg = 35.f, kAirTransferSprintMax = 11.5f;
 bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms, bool jump = false) {
   static std::atomic<unsigned> logs{0};
@@ -5015,6 +5019,11 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
   // M21km-r4 (log 20261214-144942 05:54:28.96-29.27 UTC, VERIFIED-RUNTIME): the hit 0.8 m ahead put the hold 1.7 m off the underside
   // with vy 0 while the game's own jump fell world-down at 8 m/s: the hero dipped 0.37 m away before rising onto it. The
   // transfer now waits until the hit is within 0.4 m + 0.05 s of travel, and the hold starts with the jump's speed toward it.
+  // M21km-r5 (log 20261214-152806 06:36:36.42-37.40 UTC, VERIFIED-RUNTIME): a jump from the post face hit the 20 deg cornice
+  // slope at y 7.4; during the 250 ms ground-entry blend nothing held the hero and the game's world-down fall slid it 3.1 m
+  // down the near-vertical slope (y 3.76 at the hold start), the next probe found the post face again and the hero ended at
+  // the post foot. The r3 underside dip was the same blend gap. Now the hero's SetPosition is locked for the blend: in-plane
+  // position kept, standoff to the hit plane closed by smoothstep in 0.25 s (sp2Detour, fhLock); the hold starts at rest.
   static std::uint64_t airSince = 0, lastHitMs = 0; static float lastHitN[3]{};
   if (!gfOn.load() || !gfFaceAirNow.load() || nativeMoveNow.load() != 0 || killed.load() || sbBlendQpc.load() || geTransfer.load() || faceAirHitMs.load()) { ray.pending = false; airSince = 0; lastHitMs = 0; return; }
   if (!airSince) airSince = ms;
@@ -5030,6 +5039,8 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
         return; }
       else if (c < 0.985f && h.n[1] < 0.7f && vn < 0.f && !early) {
         faceAirHitVn.store(std::fmax(-15.f, vn));
+        if (!geTransfer.load()) { float d0 = 0.f; for (int i = 0; i < 3; ++i) { fhLock.p0[i] = p[i]; fhLock.n[i] = h.n[i]; d0 += (p[i] - h.p[i]) * h.n[i]; }
+          fhLock.d0 = std::fmin(2.f, std::fmax(0.f, d0)); fhLock.edits.store(0); fhLock.qpc0.store(qpcNow(), std::memory_order_release); }
         for (int i = 0; i < 3; ++i) { gfFallVel[i].store(sentV[i]); } gfFallVelMs.store(ms);
         airSteepTransfer(h.n, h.p, c, ms, true);
         if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(h.p[i]); geN[i].store(h.n[i]); }
@@ -5138,6 +5149,10 @@ std::uintptr_t sp2Detour(std::uintptr_t tr, std::uintptr_t pos, std::uintptr_t r
         {const float x=std::fmin(1.f,(t-wjT0)/std::fmax(0.1f,1.f-wjT0));for(int i=0;i<3;++i)Bn[i]+=wjJoin.at(i,x);}
         wjTrack.note(Bn,qpcSec(qpcNow()));gePivot.edits.fetch_add(1,std::memory_order_relaxed);camGroundPoint(Bn,1.f-sm);wrapTraceSample(tr,Bn,1);
         return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
+  if(tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){const std::int64_t q0=fhLock.qpc0.load(std::memory_order_acquire);   // M21km-r5
+    if(q0){const double el=qpcSec(qpcNow()-q0);if(el>=kFhLockMaxSec){fhLock.qpc0.store(0);msm2::writeLog("WS_FACE_AIR_HIT event=lock_end reason=timeout edits=%u",fhLock.edits.load());}
+      else{const float x=float(std::fmin(1.0,el/kFhLockSec)),sm=x*x*(3.f-2.f*x);float Bn[4];for(int i=0;i<3;++i)Bn[i]=fhLock.p0[i]-sm*fhLock.d0*fhLock.n[i];Bn[3]=1.f;
+        fhLock.edits.fetch_add(1,std::memory_order_relaxed);return sp2Orig(tr,reinterpret_cast<std::uintptr_t>(Bn),r8,r9);}}}
   bool force=tr&&pos&&tr==gfTransform.load(std::memory_order_relaxed)&&gfOn.load(std::memory_order_relaxed)&&ws::drive::wsGravitySetPos.load(std::memory_order_relaxed)&&!killed.load();
   bool diagnostic=tr&&pos&&stateDiagOn.load()&&tr==stateHeroTransform.load()&&!killed.load();
   bool stopSample=tr&&pos&&tr==gfTransform.load()&&gbHoldA.load()&&ws::drive::wsGravityForce.load()&&ws::drive::wsGravitySetPos.load()&&!killed.load();
@@ -7275,6 +7290,7 @@ void gfSummary(const char* why) {
   gfFrames.store(0); gfWrites.store(0); gfReadFails.store(0); gfClamps.store(0); gfDyGameSum.store(0);
 }
 void gbEnd(const char* why, std::uint64_t now, bool writeVanilla = true) {
+  fhLock.qpc0.store(0);   // M21km-r5: B and every other end free the hero
   gePivot.soAdd.store(0.f); if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end reason=%s edits=%u", why, gePivot.edits.load());
   geSettleUntilMs.store(0);
   gfSummary(why); geTurnQpc.store(0); sbBlendQpc.store(0); gfContact.store(false);
@@ -7456,7 +7472,8 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gbState = 2; gbStart = now; geTurnQpc.store(0); gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");
-        { const std::uint64_t fh = faceAirHitMs.load(); gfVy0.store(fh && GetTickCount64() - fh < 1500 ? faceAirHitVn.load() : 0.f); }   // M21km-r4: a jump hit keeps its approach speed
+        gfVy0.store(0.f);   // M21km-r5: the blend lock already brought a jump hit onto the face
+        if (fhLock.qpc0.exchange(0)) msm2::writeLog("WS_FACE_AIR_HIT event=lock_end reason=hold_start edits=%u", fhLock.edits.load());
         gfContact.store(false); sbBlendQpc.store(0); airFacingHoldTransform.store(hero.transform);
         gfEntryNoHop.store(true); geHoldStartMs.store(geWrapHold.exchange(false) ? 0 : GetTickCount64()); geSameFaceLogs.store(0);
         gfContactGen.store(gfGen.fetch_add(1) + 1 + 0x80000000u); gfOn.store(ws::drive::wsGravityForce.load() && !sgLocked.load()); if (gfOn.load()) gfStartThread();
