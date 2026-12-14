@@ -148,7 +148,7 @@ inline bool faceRows(const float* rows, const float* n, const float* vel, float 
 // along the face up is raised to it (never lowered, at most 30 m/s). Returns the added speed, 0 if none.
 inline float swingJumpLift(float* v, const float* up, const float* gameStep, float gameDt) {
   if (!(gameDt >= 0.005f && gameDt <= 0.1f)) return 0.f;
-  const float vy = gameStep[1] / gameDt; if (!std::isfinite(vy)) return 0.f;
+  const float vy = gameStep[1] / gameDt; if (!std::isfinite(vy) || !(vy > 0.f)) return 0.f; // M21kl-r1: only while the game pushes up
   const float want = std::fmin(vy, 30.f), now = dot(v, up); if (!(want > now)) return 0.f;
   for (int i = 0; i < 3; ++i) v[i] += (want - now) * up[i];
   return want - now; }
