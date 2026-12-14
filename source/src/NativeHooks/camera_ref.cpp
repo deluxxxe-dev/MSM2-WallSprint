@@ -6787,7 +6787,10 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
       // M21gk (run 20261211-103015 01:35:00.496, VERIFIED-RUNTIME): during the no-LB upward face fall (M21gj) the keyboard dodge
       // (ALT) took the machine 0xB44E0B0 -> 0xB44BC00 -> 0xB44E0B0 (HYPOTHESIS: the air dodge; seen once in the last 40 logs,
       // only there) and was not taken as B, so the fall went on to y 470. Entry into 0xB44BC00 also counts as a B tap.
-      if ((nr == 0xB451430 || nr == 0xB44BC00) && br != nr && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {
+      // M21kl (run 20261214-101702 01:27:02.034, VERIFIED-RUNTIME): in a long face fall at 30 m/s (past a building corner) ALT took
+      // the machine 0xB44E0B0 -> 0xB45D9B0 -> 0xB44E0B0 and the flight went on (over 1 km). Names from the static initializers
+      // (VERIFIED-STATIC): 0xB451430 HeroStateRoll, 0xB44BC00 HeroStateAirDodge, 0xB45D9B0 HeroStateTraversalDodge; all three count.
+      if ((nr == 0xB451430 || nr == 0xB44BC00 || nr == 0xB45D9B0) && br != nr && ws::drive::wsDodgeCancel.load(std::memory_order_relaxed) && !killed.load() && (gbHoldA.load() || gfOn.load())) {
         wgiBTaps.fetch_add(1); static std::atomic<unsigned> dcLogs{0};
         if (dcLogs.fetch_add(1) < 40) msm2::writeLog("WS_DODGE_CANCEL event=b_tap from=0x%llx hold=%u", (unsigned long long)br, unsigned(gbHoldA.load())); }
       // M21cq / M21cq-r1 diagnostics (unit-vector and raw dumps of the mover at landings) removed in M21eu: the
