@@ -248,7 +248,7 @@
   (0x1117060, vtable slot found by the qword) takes the targeting best target itself and asks only for SprintMount
   (0x11176C3). M21kz-r2 hooks it (code hash checked) and refuses it during WS on a non-floor face
   (\`WS_PARKOUR_PROBE event=best_request_refused slot=105\`).
-- M21la (log 20261215-022627 17:48:02.354-17:50:33 UTC, VERIFIED-RUNTIME): after a run on the south street wall WS stayed
+- M21la (log 20261215-024234 17:48:02.354-17:50:33 UTC, VERIFIED-RUNTIME): after a run on the south street wall WS stayed
   on at the wall foot (y 1.4). Walking -x it wrapped round a doorway jamb (n -1,0,0, 4.2 m deep) and 1.2 s later round the
   jamb's end onto n 0,0,-1, the back of the street front block inside the building; then it re-pinned onto a downward
   slope and the underside of the street (actor up 0,-1,0 at y 1.0) and walked upside down under the street for 100 m.
@@ -256,7 +256,7 @@
   of the face held before the first wrap (within 4 s, > 2 m from the first edge, < 3 m above the WS entry) is now refused
   and WS ends like B (\`WS_FACE_EDGE_WRAP event=behind_refused\`). Still open: a guard for standing on the underside of a
   zero-thickness floor.
-- M21la follow-up (log 20261215-031414 18:27:34-39 UTC and a screenshot): the "doorway" is a shallow street alcove with
+- M21la follow-up (log 20261215-031932 18:27:34-39 UTC and a screenshot): the "doorway" is a shallow street alcove with
   glass doors at about z 113.5. A second run wrapped onto the jamb, half_retry, re-pinned onto the door face (n 0,0,1 at
   z 113.6, correct) and then onto n 0,0,-1 at z 115.44 (inner face over the alcove opening); the hero stayed in the
   alcove. In the first run the hero walked along the jamb face past the door plane (z 114.9 -> 110.4) before the second
@@ -275,6 +275,12 @@
   graph data. 0x113F440 is the hero input update (stick world direction to hero+0x76C/+0x760/+0x778 each frame).
   Keyboard: E/R/C/X/Z/V/G/T gave no AirTrick2; LMB in a fall gave 0xB443FB0 -> 0xB4455F0 -> 0xB44DE80 (unnamed).
   Not located yet; the pad is needed to log a real trick.
+- M21lb (log 20261215-024234 17:48:02.354-02.878 UTC): the alcove glass door was crossed during the wrap pivot and the
+  M21gt carry (written positions, not swept; the pinned obstacle rays are off during a pivot). New wall-crossing guard:
+  while WS is on (not face air) one game ray follows the hero's movement; a crossed face across the movement (cos < -0.7),
+  not parallel to the held face, 0.1-3 m behind, is glided back to 0.35 m in front of it once no pivot or transfer runs
+  (no glide if the hero was re-pinned onto that face). Logs \`WS_FACE_WALL_CROSS event=crossed\` / \`glide_back\`.
+  Not yet verified in the game.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
