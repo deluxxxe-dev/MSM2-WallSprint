@@ -302,6 +302,12 @@
   sign (y 4.05) and a sloped glass canopy (y 6.48); the hero was pinned only at y 5.3 and the low obstacle ray started
   0.45 m ahead of the feet, so neither was seen; the wall-crossing confirm ray hit them with other normals (big=0). Now the
   obstacle rays start 0.1 m ahead, and a confirm hit that faces the movement (cos < -0.5) also counts.
+- Runtime M21ld (log 20261215-061642 21:22:26-21:23:25 UTC): the same south wall climb saw the thin obstacle at y 3.2-3.5 at
+  once (\`WS_FACE_VAULT event=seen height=1.01 ahead=0.13 drop=-0.23\`, a vault-over shape) but the hero was in the entry
+  fall/landing (0xB44E0B0/0xB44FD00), where no vault is asked; no crossing. Walking +x at y 4.9 along shop signs
+  (screenshot: the hero stands on a sign box under the canopy) the guard stopped him three times at sign box edges
+  (\`glide_back\`, confirm cos_move -0.74..-0.96) instead of passing through; no vault: the hits were 45-degree bevels
+  (|n.face| > 0.5) or nearer than 0.5 m. The face vault-over (M21kx) stays unverified.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
