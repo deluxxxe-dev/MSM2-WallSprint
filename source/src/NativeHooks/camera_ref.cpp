@@ -3669,6 +3669,7 @@ void repinStep() {
   if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=request mode=%s kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f angle_deg=%.1f since_land_ms=%llu",
     landing ? "landing" : "walk", top ? "world_up" : std::fabs(n[1]) < 0.3f ? "wall" : "slope", n[0], n[1], n[2], b[0], b[1], b[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, landing ? (unsigned long long)(ms - arm) : 0ULL);
 }
+float swingDist(); std::atomic<unsigned> nativeEndLogs{0};
 void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   auto tr = gfTransform.load(std::memory_order_relaxed);
   if (!gfOn.load(std::memory_order_relaxed) && sbBlendQpc.load(std::memory_order_relaxed) && !mvB) {   // M10z-r11: orientation only
@@ -3942,8 +3943,15 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if(nt-nm.logT>0.1&&nativeMoveLogs.fetch_add(1)<200){nm.logT=nt;msm2::writeLog("WS_FACE_NATIVE_MOVE event=sample t=%.2f p=%.3f,%.3f,%.3f v=%.2f,%.2f,%.2f v_n=%.2f",nt-nm.start,np[0],np[1],np[2],nm.vel[0],nm.vel[1],nm.vel[2],nm.vel[0]*n0[0]+nm.vel[1]*n0[1]+nm.vel[2]*n0[2]);} }
     else if(nm.kind){ std::uint8_t nf=0xFF;float ng=-1.f;if(gbAddr>0x5F4){msm2::readMemory(gbAddr-0x5F4+0x45C,&nf,1);msm2::readMemory(gbAddr-0x5F4+0x440,&ng,4);}
       if(gfL.pinned)for(int i=0;i<3;++i){p0[i]=np[i];gfP0[i].store(p0[i]);}
-      nmRelease=gfL.pinned&&nm.kind>=2&&nf==2;   // out of a swing the hero flies on with the swing's speed and falls toward the face
-      if(nativeMoveLogs.fetch_add(1)<200)msm2::writeLog("WS_FACE_NATIVE_MOVE event=end kind=%s state=0x%llx t=%.2f moved=%.2f flag=%u ground_h=%.3f v=%.2f,%.2f,%.2f release=%u",nativeMoveName(nm.kind),(unsigned long long)gHeroClassStateRva.load(),nt-nm.start,std::hypot(np[0]-nm.from[0],np[1]-nm.from[1],np[2]-nm.from[2]),unsigned(nf),ng,nm.vel[0],nm.vel[1],nm.vel[2],unsigned(nmRelease));
+      // M21kl (owner Freeze.mp4; log 20261214-082823 23:32:07.414-11.246, VERIFIED-RUNTIME): a face swing ran round a
+      // building corner into the next wall (121 deg off the face) and stopped there 22.98 m off the swing's face. At its end
+      // the hold was not pinned, so it gave no release; the hold's plane had followed the hero (game ground height 0 against
+      // that wall), so the landing check pinned him in the air on the old gravity, running into the wall for 3 s until the
+      // stuck cancel. A swing that ends more than 2 m off its face is a release flight (along the face gravity) whatever the
+      // pin and the game's air flag say.
+      const float realD=nm.kind==2 ? swingDist() : -1.f; const bool farSwing=nm.kind==2&&std::isfinite(realD)&&realD>2.f;
+      nmRelease=nm.kind>=2&&((gfL.pinned&&nf==2)||farSwing);   // out of a swing the hero flies on with the swing's speed and falls toward the face
+      if(nativeEndLogs.fetch_add(1)<400)msm2::writeLog("WS_FACE_NATIVE_MOVE event=end kind=%s state=0x%llx t=%.2f moved=%.2f flag=%u ground_h=%.3f v=%.2f,%.2f,%.2f release=%u pinned=%u face_d=%.2f",nativeMoveName(nm.kind),(unsigned long long)gHeroClassStateRva.load(),nt-nm.start,std::hypot(np[0]-nm.from[0],np[1]-nm.from[1],np[2]-nm.from[2]),unsigned(nf),ng,nm.vel[0],nm.vel[1],nm.vel[2],unsigned(nmRelease),unsigned(gfL.pinned),realD);
       if (nmRelease) gfL.walkoff.fromSwing = nm.kind == 2;
       nm.kind=0; }
     nativeMoveNow.store(nmKind,std::memory_order_relaxed); }
@@ -5320,7 +5328,7 @@ bool swingPut(std::uintptr_t a, const void* v, std::size_t n) { SwingWrite w{a, 
 bool swingHero(float* p) { const auto tr = gfTransform.load(std::memory_order_relaxed); return tr && msm2::readMemory(tr + 0x30, p, 12) && std::isfinite(p[0] + p[1] + p[2]); }
 bool swingMine(std::uintptr_t st) { return st && swingRun.on.load(std::memory_order_acquire) && st == swingRun.state.load(std::memory_order_relaxed) && !killed.load(std::memory_order_relaxed); }
 void swingEnd(const char* why) { auto& w = swingRun; if (!w.on.exchange(false)) return; w.state.store(0);
-  float h[3]{}; swingHero(h); if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f face_writes=%u face_lost=%u face_max_step_deg=%.1f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2]), w.faceWrites, w.faceLost, w.faceMaxStep);
+  static std::atomic<unsigned> endLogs{0}; float h[3]{}; swingHero(h); if (endLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f face_writes=%u face_lost=%u face_max_step_deg=%.1f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2]), w.faceWrites, w.faceLost, w.faceMaxStep);
   w.haveFaced = false; w.faceWrites = w.faceLost = 0; w.faceMaxStep = w.apexPeak = 0; }
 // Turn the last world matrix about the hero. Remember the exact output of a
 // successful write so the next refresh can recognize an unchanged matrix.
@@ -5550,7 +5558,7 @@ float* swStickDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::
 std::uintptr_t swExitDetour(std::uintptr_t st, std::uintptr_t x) {
   if (swingMine(st)) { auto& w = swingRun; float v[3]{}; if (msm2::readMemory(st + 0x598, v, 12)) { ws::swing::real(w.f, v, v); swingPut(st + 0x598, v, 12); }
     if (w.haveM) { float iv[9]; ws::swing::inverseRows(w.m, iv); swingPut(st + 0x490, w.m, sizeof w.m); swingPut(st + 0x4D0, iv, sizeof iv); }
-    if (swingLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=release v=%.2f,%.2f,%.2f", v[0], v[1], v[2]);
+    static std::atomic<unsigned> relLogs{0}; if (relLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=release v=%.2f,%.2f,%.2f", v[0], v[1], v[2]);
     swingEnd("exit"); }
   return swExitOrig(st, x); }
 struct HookSpec { std::uintptr_t rva; const char* sha; void* to; void** orig; };
