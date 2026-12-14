@@ -3576,6 +3576,7 @@ void faceJumpGravityLog(const char* event,double t) { static unsigned n=0; if(n>
 std::atomic<std::uint64_t> airLeaveMs{0}, edgeLeapMs{0}, gfFallVelMs{0}, atSprintMs{0}; std::atomic<bool> airLeaveRunOff{false};
 std::atomic<float> airLeaveP[3]{}, gfFallVel[3]{}, atSprintVel[3]{};
 std::atomic<std::uint64_t> faceAirHitMs{0};   // M21km-r2 (set by faceAirHitRay)
+std::atomic<std::uint64_t> airTransferMs{0};   // M21km-r11: GetTickCount64 of the last no-LB air transfer
 std::atomic<float> faceAirHitVn{0.f};   // M21km-r4: the jump's speed along the hit normal (<= 0, toward the face)
 // M21km-r5: blend lock after a jump hit: the hero keeps its in-plane position and moves onto the new face along its normal.
 struct FaceHitLock { std::atomic<std::int64_t> qpc0{0}; float p0[3]{}, n[3]{}, hp[3]{}, d0{}; std::atomic<unsigned> edits{0}; std::atomic<bool> holdStarted{false}, landAsked{false}; };
@@ -3606,6 +3607,7 @@ bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms,
   else atSprintMs.store(0);
   if (logs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_AIR_TRANSFER event=%s angle_deg=%.1f incidence_deg=%.1f rt=%u v_in=%.2f n_from=%.3f,%.3f,%.3f n_to=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f",
     sprint ? "sprint" : "land", std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, inc, unsigned(rt), vl, n0[0], n0[1], n0[2], n[0], n[1], n[2], b[0], b[1], b[2]);
+  airTransferMs.store(ms);   // M21km-r11
   return true;
 }
 void repinStep() {
@@ -3784,6 +3786,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         if (geTransferMs.load() && GetTickCount64() - geTransferMs.load() < 1000 && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.35f && std::isfinite(di) && std::fabs(di) > 0.05f && std::fabs(di) < 3.0f) {   // M21id: 0.15 -> 0.35 (h 0.239 at the billboard step: 1.48 m in one frame)   // M21gz-r1: 1.740 m at a set-back wall (run 20261211-160802 07:11:18.309)
           for (int i = 0; i < 3; ++i) { gfP0[i].store(p[i]); } gfStandoff.store(0.f);
           static std::atomic<unsigned> gzLogs{0}; if (gzLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=plane_to_ground plane_d=%.3f ground_h=%.3f", di, gh); }
+        // M21km-r11 (log 20261214-181016 09:19:50.98-51.75 UTC, VERIFIED-RUNTIME): after the no-LB fall transfer onto the
+        // lamp building's side the re-pin plane lay 0.55 m off the game's ground (hold start plane_d 0.966, ground_h 1.513,
+        // flag 2): after touching the plane the game swapped fall / JumpLand 7 times in 0.5 s until the landing settles
+        // closed the gap. Right after an air transfer the hold plane now starts on the game's ground (0.1-0.8 m deeper).
+        else if (airTransferMs.load() && GetTickCount64() - airTransferMs.load() < 1500 && gfl == 2 && std::isfinite(gh) && std::isfinite(di) && di > -0.1f && gh - di > 0.1f && gh - di < 0.8f) {
+          const float sh = gh - di; for (int i = 0; i < 3; ++i) { gfP0[i].store(gfP0[i].load() - sh * n0i[i]); }
+          static std::atomic<unsigned> atgLogs{0}; if (atgLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=plane_to_game_ground shift=%.3f plane_d=%.3f ground_h=%.3f", sh, di, gh); }
         // M21cn (log 20261209-054959 20:52:16-20, VERIFIED-RUNTIME): chained LB wraps round a thin sign use the face transfer,
         // which never arms the M21bd no-wall settle. Holds after transfers 1-2 saw a wall (h 0.000 flag 1, h -0.015 flag 0);
         // after transfer 3 h was 9.582 with flag 2 (no wall), the hero hung there 1.2 s, the game fell and the next transfer

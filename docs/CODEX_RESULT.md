@@ -124,6 +124,12 @@
     at y 9.00.
   - Alt on the underside (camera up opposite to world up): \`opposite_roll\`, the rotation reached up y 0.19 before the
     game's fall camera took over (\`camera_manager_changed\`); the camera ended upright on the street (screenshot).
+- Runtime \`676c47f\` lamp wall regression (r10): the fall past the side edge still transfers (\`AIR_TRANSFER event=land
+  angle_deg=70.0\`) and the hero stays on the building side; but after touching the plane the game swapped fall / JumpLand
+  7 times in 0.5 s (hold start plane_d 0.966, ground_h 1.513: the re-pin plane lay 0.55 m off the game's ground; the M21cd
+  landing settles closed it).
+- M21km-r11: within 1.5 s of an air transfer the hold plane starts on the game's ground when the hero is still in the air
+  and the gap is 0.1-0.8 m (\`WS_GROUND_ENTRY event=plane_to_game_ground shift=\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
