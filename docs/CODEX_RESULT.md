@@ -60,6 +60,11 @@
   wall n 1,0,0) the hold made 17 ms micro releases; each `AIR_TRANSFER event=skipped reason=run_off_edge since_leave_ms=171-219
   leave_dist=0.56-0.76` kept the old gravity (ground corners stay LB-only, as before M21km); the M21dd stuck watchdog ended
   WS like B after 3 s (pre-existing behaviour).
+- M21km-r4 (dip at a jump-hit transfer; log 20261214-144942 05:54:28.96-29.27): at the hold start the hero was 1.7 m off
+  the underside with vy 0 while the game's jump state already fell world-down (`j25c` -7.6 to -9.0 m/s); the MOD passed the
+  game's position through (set_pos = game_pos + 0.006 m), so the hero moved 0.37 m away before the MOD pull won. Now the
+  transfer waits until the confirmed hit is within 0.4 m + 0.05 s of travel (`event=wait reason=far` before), and the hold
+  starts with the jump's speed toward the new face (`gfVy0` = the velocity along the hit normal, <= 0, cap 15 m/s).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

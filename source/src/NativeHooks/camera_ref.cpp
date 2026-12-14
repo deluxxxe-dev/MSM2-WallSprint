@@ -3554,6 +3554,7 @@ void faceJumpGravityLog(const char* event,double t) { static unsigned n=0; if(n>
 std::atomic<std::uint64_t> airLeaveMs{0}, edgeLeapMs{0}, gfFallVelMs{0}, atSprintMs{0}; std::atomic<bool> airLeaveRunOff{false};
 std::atomic<float> airLeaveP[3]{}, gfFallVel[3]{}, atSprintVel[3]{};
 std::atomic<std::uint64_t> faceAirHitMs{0};   // M21km-r2 (set by faceAirHitRay)
+std::atomic<float> faceAirHitVn{0.f};   // M21km-r4: the jump's speed along the hit normal (<= 0, toward the face)
 constexpr float kAirTransferAlongDeg = 35.f, kAirTransferSprintMax = 11.5f;
 bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms, bool jump = false) {
   static std::atomic<unsigned> logs{0};
@@ -5011,6 +5012,9 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
   // gravity went onto it and the hero flew 50 m to another building. Now: no hit in the first 0.1 s of the arc or closer
   // than 0.3 m to the ray start, and two hits in a row with the same normal (within 8 deg).
   // A shallow face (10-50 deg, e.g. the 20 deg cornice slope above the post) is a hit too: the arc must not enter it.
+  // M21km-r4 (log 20261214-144942 05:54:28.96-29.27 UTC, VERIFIED-RUNTIME): the hit 0.8 m ahead put the hold 1.7 m off the underside
+  // with vy 0 while the game's own jump fell world-down at 8 m/s: the hero dipped 0.37 m away before rising onto it. The
+  // transfer now waits until the hit is within 0.4 m + 0.05 s of travel, and the hold starts with the jump's speed toward it.
   static std::uint64_t airSince = 0, lastHitMs = 0; static float lastHitN[3]{};
   if (!gfOn.load() || !gfFaceAirNow.load() || nativeMoveNow.load() != 0 || killed.load() || sbBlendQpc.load() || geTransfer.load() || faceAirHitMs.load()) { ray.pending = false; airSince = 0; lastHitMs = 0; return; }
   if (!airSince) airSince = ms;
@@ -5020,7 +5024,12 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
       const bool early = ms - airSince < 100 || dist < 0.3f;
       const bool same = lastHitMs && ms - lastHitMs < 150 && h.n[0] * lastHitN[0] + h.n[1] * lastHitN[1] + h.n[2] * lastHitN[2] > 0.99f;
       if (c < 0.985f && h.n[1] < 0.7f && vn < 0.f && !early && !same) { lastHitMs = ms; for (int i = 0; i < 3; ++i) { lastHitN[i] = h.n[i]; } }
+      else if (c < 0.985f && h.n[1] < 0.7f && vn < 0.f && !early && dist > 0.4f + 0.05f * std::hypot(sentV[0], sentV[1], sentV[2])) {
+        lastHitMs = ms; for (int i = 0; i < 3; ++i) { lastHitN[i] = h.n[i]; }   // M21km-r4: confirmed but still far: wait until close
+        if (fahLogs.fetch_add(1) < 60) { msm2::writeLog("WS_FACE_AIR_HIT event=wait reason=far dist=%.2f n=%.3f,%.3f,%.3f", dist, h.n[0], h.n[1], h.n[2]); }
+        return; }
       else if (c < 0.985f && h.n[1] < 0.7f && vn < 0.f && !early) {
+        faceAirHitVn.store(std::fmax(-15.f, vn));
         for (int i = 0; i < 3; ++i) { gfFallVel[i].store(sentV[i]); } gfFallVelMs.store(ms);
         airSteepTransfer(h.n, h.p, c, ms, true);
         if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(h.p[i]); geN[i].store(h.n[i]); }
@@ -7447,7 +7456,8 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gbState = 2; gbStart = now; geTurnQpc.store(0); gbSetUp(gbN); prevOk = false; sgAirPhase.store(true); gbAirCam.store(true); sgGameLanded.store(false); stopEndReady.store(false);
         for (int i = 0; i < 3; ++i) { gfP0[i].store(gbPlane[i]); gfN0[i].store(gbN[i]); }
         gfPlaneFromWall.store(true); gfStandoff.store(gbPlaneStandoff); gfLogPlane("hold_start_ground_entry");
-        gfVy0.store(0.f); gfContact.store(false); sbBlendQpc.store(0); airFacingHoldTransform.store(hero.transform);
+        { const std::uint64_t fh = faceAirHitMs.load(); gfVy0.store(fh && GetTickCount64() - fh < 1500 ? faceAirHitVn.load() : 0.f); }   // M21km-r4: a jump hit keeps its approach speed
+        gfContact.store(false); sbBlendQpc.store(0); airFacingHoldTransform.store(hero.transform);
         gfEntryNoHop.store(true); geHoldStartMs.store(geWrapHold.exchange(false) ? 0 : GetTickCount64()); geSameFaceLogs.store(0);
         gfContactGen.store(gfGen.fetch_add(1) + 1 + 0x80000000u); gfOn.store(ws::drive::wsGravityForce.load() && !sgLocked.load()); if (gfOn.load()) gfStartThread();
         gvHero.store(hero.hero); gfVyGame.store(0); gfVyGameQpc.store(0);
