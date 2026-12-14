@@ -218,6 +218,19 @@
 - M21kw: that top wrap had no pivot (side-only), the run's 9.2 m/s up lifted the hero 2.8 m over the roof and the held
   Shift started a swing. A top wrap from a vertical face now pivots round the top edge (\`pivot_start source=top\`): end
   0.4 m above the edge line, 0.5 m in over the roof, run speed (<= 7 m/s) turned away from the old face.
+- Runtime \`80129ab\` (log 20261215-010519 16:13:47.263 UTC): M21kw top pivot ran (82 edits) and put the hero 0.3 m over
+  the roof edge, 1.1 m in (WS_WRAP_TRACE). The roof behind the parapet is ~1.8 m lower (game ground 1.809 at the end),
+  so the game fell and the held Shift started its own swing. Side wraps with LB (20261215-005552 16:03:47.874,
+  16:03:55.554): auto_jump_edge held=1, pivot_start/pivot_end, no edge leap.
+- M21kx (face vault over): every face vault that started was a step (drop = -rise, 12 of 12); the two owner grants that
+  did not start were a low wall with ground behind (rise 0.50, drop -0.17) and a ledge over a drop (rise 1.30, drop 10).
+  Static (slot 96 0x1115320, 0x1115a59-0x1115a6d): with no actor the game asks for SprintMountToVault 0xB4536F0 first when
+  height < 1.1 m, target +0x4B != 0 and +0x48 == 0, else SprintMount 0xB453400. Our target had +0x4B = 0. A low thin
+  obstacle (ground 2 m behind its front within 0.35 m of the feet, rise < 1.1) now sets +0x4B = 1 (meaning of +0x4B is a
+  HYPOTHESIS; the probe request log now prints target bytes 0x48-0x4B to check it on the ground). The vault states'
+  frame on a face is not handled yet: runtime needed.
+- M21ky diagnostic: in the face air (or AirTrick2) each caller of the stick-to-world function 0x1450440 is logged
+  (\`WS_FACE_AIR_TRICK event=stick_world ret=...\`) to find where the trick kind is chosen (owner: screen up = up).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

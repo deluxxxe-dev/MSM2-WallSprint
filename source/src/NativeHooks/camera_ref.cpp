@@ -5472,8 +5472,8 @@ std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::ui
   const auto r = off ? std::uintptr_t(0) : mountReqOrig(mgr, target, a, b, c); mountMgr.store(mgr, std::memory_order_relaxed);
   static std::uint64_t last = 0; static unsigned lastR = 9; const auto now = GetTickCount64(); const unsigned res = unsigned(r & 0xFF);
   if (ok && (res != lastR || now - last > 150) && mountLogs.fetch_add(1) < 600) { last = now; lastR = res; float n[3], q[3]; std::memcpy(n, t + 4, 12); std::memcpy(q, t + 0x10, 12);
-    msm2::writeLog("WS_PARKOUR_PROBE event=request ret=%u hold=%u state=0x%llx d=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f hero=%.2f,%.2f,%.2f speed=%.2f args=%u,%u,%u flags=%02x,%02x,%02x refused=%u", res, unsigned(gfOn.load()), (unsigned long long)gHeroClassStateRva.load(),
-      q[0] - hp[0], q[1] - hp[1], q[2] - hp[2], n[0], n[1], n[2], hp[0], hp[1], hp[2], sp, unsigned(a & 0xFF), unsigned(b & 0xFF), unsigned(c & 0xFF), t[0x44], t[0x45], t[0x46], unsigned(off)); }
+    msm2::writeLog("WS_PARKOUR_PROBE event=request ret=%u hold=%u state=0x%llx d=%.2f,%.2f,%.2f n=%.2f,%.2f,%.2f hero=%.2f,%.2f,%.2f speed=%.2f args=%u,%u,%u flags=%02x,%02x,%02x b48=%02x,%02x,%02x,%02x refused=%u", res, unsigned(gfOn.load()), (unsigned long long)gHeroClassStateRva.load(),
+      q[0] - hp[0], q[1] - hp[1], q[2] - hp[2], n[0], n[1], n[2], hp[0], hp[1], hp[2], sp, unsigned(a & 0xFF), unsigned(b & 0xFF), unsigned(c & 0xFF), t[0x44], t[0x45], t[0x46], t[0x48], t[0x49], t[0x4A], t[0x4B], unsigned(off)); }
   return r;
 }
 // M21ik (owner 2026-12-12: parkour on a face as on the ground). Static (2026-12-12): the game's targets and heights use the world's up, so a run on a face never gets one.
@@ -5540,9 +5540,15 @@ bool vaultRequest(std::uintptr_t mgr) {
   auto& v = faceVault; v.state.store(0); v.s = s; v.ahead = ah; v.rise = up; ws::vault::level(s.dir, v.dirW); if (!msm2::readMemory(mgr + 0x710, v.hero, 12)) return false;
   alignas(16) unsigned char t[0x50]{}; float tn[3] = {-v.dirW[0], 0.f, -v.dirW[2]}, tp[3]; for (int i = 0; i < 3; ++i) tp[i] = v.hero[i] + ah * v.dirW[i] + (i == 1 ? up : 0.f);
   std::memcpy(t + 4, tn, 12); std::memcpy(t + 0x10, tp, 12); const unsigned none = 0xFFFFFFFFu; std::memcpy(t + 0x38, &none, 4);
+  // M21kx (owner logs 20261214-194457 10:46:26.110 rise 1.30 drop 10 and -195600 11:06:19.372 rise 0.50 drop -0.17: granted, never started;
+  // all 12 face vaults that started were steps, drop = -rise). Static (2026-12-15, slot 96 0x1115320 at 0x1115a59-0x1115a6d): with no actor
+  // the game asks for SprintMountToVault 0xB4536F0 first when the height is < 1.1 m, target byte +0x4B != 0 and +0x48 == 0; otherwise
+  // SprintMount 0xB453400. The meaning of +0x4B ("can vault over") is a HYPOTHESIS. A low thin obstacle (ground found 2 m behind its front
+  // within 0.35 m of the feet) is marked so.
+  const bool over = up < 1.1f && s.drop < 9.f && s.drop > -0.35f; if (over) t[0x4B] = 1;
   VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c); const bool got = ok && (c.ret & 0xFF);
   if (!got) { v.state.store(0); vaultArmMs.store(0); } else { gVaultGrantSpeed.store(sp); gVaultGrantRise.store(up); }
-  if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
+  if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u over=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), unsigned(over), unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
   if (!ok) killed.store(true);
   return got;
 }
@@ -5897,6 +5903,13 @@ float* swStickDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::
   const bool swing = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x1335DBE; const std::uintptr_t st = swing ? swingRun.state.load(std::memory_order_relaxed) : 0; float cam[16]{}; bool turned = false;
   if (swing && c == st + 0x460 && swingMine(st)) { auto& w = swingRun; float m[16], q[16]; if (msm2::readMemory(st + 0x3D4, m, sizeof m) && msm2::readMemory(st + 0x414, q, sizeof q)) { ws::swing::gameMatrix(w.f, w.hero, m, m); ws::swing::gameMatrix(w.f, w.hero, q, cam); turned = swingPut(st + 0x3D4, m, sizeof m) && swingPut(st + 0x414, cam, sizeof cam); } }
   float* r = swStickOrig(a, b, c, d, e, f, g, h, i, j, k, l, o); float v[3];
+  // M21ky diagnostic (owner 2026-12-15: air trick by screen direction): in the face air, which callers turn the stick into a
+  // world direction (return address, class state, stick, result). Up to 120 lines, one per caller and state change.
+  if (r && (gfFaceAirNow.load(std::memory_order_relaxed) || gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB44C120)) {
+    static std::atomic<unsigned> atdLogs{0}; static std::uintptr_t lastRet = 0, lastState = 0; static std::uint64_t lastMs = 0;
+    const std::uintptr_t ret = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage, cs = gHeroClassStateRva.load(); const std::uint64_t ms = GetTickCount64();
+    if ((ret != lastRet || cs != lastState || ms - lastMs > 250) && atdLogs.fetch_add(1) < 120) { lastRet = ret; lastState = cs; lastMs = ms;
+      msm2::writeLog("WS_FACE_AIR_TRICK event=stick_world ret=0x%llx state=0x%llx stick=%.2f,%.2f out=%.3f,%.3f,%.3f face_air=%u", (unsigned long long)ret, (unsigned long long)cs, wgiLx.load(), wgiLy.load(), r[0], r[1], r[2], unsigned(gfFaceAirNow.load())); } }
   if (turned && r && ws::swing::stick(cam + 8, wgiLx.load(std::memory_order_relaxed), wgiLy.load(std::memory_order_relaxed), v)) for (int t = 0; t < 3; ++t) r[t] = v[t];
   return r; }
 std::uintptr_t swExitDetour(std::uintptr_t st, std::uintptr_t x) {
