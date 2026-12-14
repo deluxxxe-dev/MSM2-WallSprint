@@ -5480,6 +5480,19 @@ std::uintptr_t mountReqDetour(std::uintptr_t mgr, std::uintptr_t target, std::ui
       q[0] - hp[0], q[1] - hp[1], q[2] - hp[2], n[0], n[1], n[2], hp[0], hp[1], hp[2], sp, unsigned(a & 0xFF), unsigned(b & 0xFF), unsigned(c & 0xFF), t[0x44], t[0x45], t[0x46], t[0x48], t[0x49], t[0x4A], t[0x4B], unsigned(off)); }
   return r;
 }
+// M21kz-r2 (log 20261215-022627 17:31:39.549 UTC, VERIFIED-RUNTIME): with slot 96 refused the game still started SprintMount on the face while
+// pinned (pick face=0, height -0.99, 5.35 m, no slot 96 request). Static (2026-12-15): HeroTransitionManager slot 105 (0x1117060) takes the best
+// target of HeroFreeRunTargeting itself and always asks for SprintMount 0xB453400 (lea rdx at 0x11176C3). Refused the same way on a face.
+constexpr std::uintptr_t kMountBestReqRva = 0x1117060; constexpr char kMountBestReqSha[] = "1b9b90234c31898e417f8f2ce220e64c7a6f5bef21a3086037f70575d89c1398";
+using MountBestReqFn = std::uintptr_t (*)(std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t, std::uintptr_t);
+MountBestReqFn mountBestReqOrig{};
+std::uintptr_t mountBestReqDetour(std::uintptr_t mgr, std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g) {
+  if (ws::settings::faceParkour.load(std::memory_order_relaxed) && gfOn.load() && gfN0[1].load() < 0.7f && !killed.load()) {
+    static std::atomic<unsigned> logs{0}; static std::uint64_t last = 0; const auto now = GetTickCount64();
+    if (now - last > 500 && logs.fetch_add(1) < 60) { last = now; msm2::writeLog("WS_PARKOUR_PROBE event=best_request_refused slot=105 state=0x%llx pinned=%u", (unsigned long long)gHeroClassStateRva.load(), unsigned(gfPinnedNow.load())); }
+    return 0; }
+  return mountBestReqOrig(mgr, a, b, c, d, e, f, g);
+}
 // M21ik (owner 2026-12-12: parkour on a face as on the ground). Static (2026-12-12): the game's targets and heights use the world's up, so a run on a face never gets one.
 // The whole SprintMount motion goes through one ledge frame, 0x121F000(state, out 4x4) = look(ledge point, way in, up (0,1,0)); the ledge point and normal are in [state+0x100]
 // (+4, +0x10), filled in 0x121A590 at the start from an actor handle (an empty handle leaves them). The animation is chosen in 0x131BC30(state, in, out): in +4 distance,
@@ -5579,7 +5592,7 @@ void mountProbe(const float* p, std::uint64_t ms) {
 }
 void mountProbeInstall(std::uintptr_t image, std::size_t imageSize) {
   if (!image || imageSize <= kMountReqRva + 64) return;
-  const struct { std::uintptr_t rva; const char* sha; void* to; void** orig; } h[6] = {{kMountReqRva, kMountReqSha, reinterpret_cast<void*>(&mountReqDetour), reinterpret_cast<void**>(&mountReqOrig)}, {kMountBestRva, kMountBestSha, reinterpret_cast<void*>(&mountBestDetour), reinterpret_cast<void**>(&mountBestOrig)},
+  const struct { std::uintptr_t rva; const char* sha; void* to; void** orig; } h[7] = {{kMountBestReqRva, kMountBestReqSha, reinterpret_cast<void*>(&mountBestReqDetour), reinterpret_cast<void**>(&mountBestReqOrig)}, {kMountReqRva, kMountReqSha, reinterpret_cast<void*>(&mountReqDetour), reinterpret_cast<void**>(&mountReqOrig)}, {kMountBestRva, kMountBestSha, reinterpret_cast<void*>(&mountBestDetour), reinterpret_cast<void**>(&mountBestOrig)},
     {kLedgeFillRva, kLedgeFillSha, reinterpret_cast<void*>(&ledgeFillDetour), reinterpret_cast<void**>(&ledgeFillOrig)}, {kLedgeFrameRva, kLedgeFrameSha, reinterpret_cast<void*>(&ledgeFrameDetour), reinterpret_cast<void**>(&ledgeFrameOrig)}, {kMountPickRva, kMountPickSha, reinterpret_cast<void*>(&mountPickDetour), reinterpret_cast<void**>(&mountPickOrig)},
     {kMotionSetRva, kMotionSetSha, reinterpret_cast<void*>(&motionSetDetour), reinterpret_cast<void**>(&motionSetOrig)}};
   vaultImage = image; { unsigned char code[64]{}; char hash[65]{}; if (msm2::readMemory(image + kLookRva, code, sizeof code) && sha256(code, sizeof code, hash) && !std::strcmp(hash, kLookSha)) vaultLook = reinterpret_cast<LookFn>(image + kLookRva); }

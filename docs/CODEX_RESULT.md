@@ -242,6 +242,12 @@
 - M21kz-r1 (log 20261215-020500 17:17:12.352 UTC, VERIFIED-RUNTIME): 280 ms after a walk re-pin (transfer over, hold not
   yet pinned) the game's own target (height -1.87, 5.31 m) started SprintMount and carried the hero 15 m along the wall.
   The game's own mount targets are now refused during the whole WS on a non-floor face (our face vault calls the original).
+- Runtime 6102dee (log 20261215-022627): the ground probe target of a step (height 1.72) had bytes +0x48..+0x4B =
+  01,01,01,00 -> SprintMount, consistent with the M21kx reading (+0x4B = 0 gives no vault-over). At 17:31:39.549 the game
+  still started SprintMount on the face while pinned with no slot 96 request. Static: HeroTransitionManager slot 105
+  (0x1117060, vtable slot found by the qword) takes the targeting best target itself and asks only for SprintMount
+  (0x11176C3). M21kz-r2 hooks it (code hash checked) and refuses it during WS on a non-floor face
+  (\`WS_PARKOUR_PROBE event=best_request_refused slot=105\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
