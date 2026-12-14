@@ -5006,18 +5006,28 @@ std::atomic<unsigned> fahLogs{0};
 void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
   static ws::rays::Ray ray; static float sentN[3]{}, sentV[3]{}, sentA[3]{};
   { const std::uint64_t hm = faceAirHitMs.load(); if (hm && ms - hm > 1000) faceAirHitMs.store(0); }
-  if (!gfOn.load() || !gfFaceAirNow.load() || nativeMoveNow.load() != 0 || killed.load() || sbBlendQpc.load() || geTransfer.load() || faceAirHitMs.load()) { ray.pending = false; return; }
+  // M21km-r3 (log 20261214-143200 05:36:50.021 UTC, VERIFIED-RUNTIME): 13 ms into a face jump up the post the ray hit
+  // n -0.709,-0.590,-0.387 (facing into the wall) 0.12 m from its start, under the cornice: a hit from inside geometry. The
+  // gravity went onto it and the hero flew 50 m to another building. Now: no hit in the first 0.1 s of the arc or closer
+  // than 0.3 m to the ray start, and two hits in a row with the same normal (within 8 deg).
+  // A shallow face (10-50 deg, e.g. the 20 deg cornice slope above the post) is a hit too: the arc must not enter it.
+  static std::uint64_t airSince = 0, lastHitMs = 0; static float lastHitN[3]{};
+  if (!gfOn.load() || !gfFaceAirNow.load() || nativeMoveNow.load() != 0 || killed.load() || sbBlendQpc.load() || geTransfer.load() || faceAirHitMs.load()) { ray.pending = false; airSince = 0; lastHitMs = 0; return; }
+  if (!airSince) airSince = ms;
   if (ray.pending) { ws::rays::Hit h; const int r = rayQ.collect(ray, h); if (r == -1) return;
     if (r == 1) { const float c = h.n[0] * sentN[0] + h.n[1] * sentN[1] + h.n[2] * sentN[2], vn = h.n[0] * sentV[0] + h.n[1] * sentV[1] + h.n[2] * sentV[2];
       const float dist = std::hypot(h.p[0] - sentA[0], h.p[1] - sentA[1], h.p[2] - sentA[2]);
-      if (c < 0.6428f && h.n[1] < 0.7f && vn < 0.f) {
+      const bool early = ms - airSince < 100 || dist < 0.3f;
+      const bool same = lastHitMs && ms - lastHitMs < 150 && h.n[0] * lastHitN[0] + h.n[1] * lastHitN[1] + h.n[2] * lastHitN[2] > 0.99f;
+      if (c < 0.985f && h.n[1] < 0.7f && vn < 0.f && !early && !same) { lastHitMs = ms; for (int i = 0; i < 3; ++i) { lastHitN[i] = h.n[i]; } }
+      else if (c < 0.985f && h.n[1] < 0.7f && vn < 0.f && !early) {
         for (int i = 0; i < 3; ++i) { gfFallVel[i].store(sentV[i]); } gfFallVelMs.store(ms);
         airSteepTransfer(h.n, h.p, c, ms, true);
         if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(h.p[i]); geN[i].store(h.n[i]); }
           geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(ms + 600); faceAirHitMs.store(ms); }
         if (fahLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_AIR_HIT event=transfer dist=%.2f n=%.3f,%.3f,%.3f angle_deg=%.1f point=%.3f,%.3f,%.3f", dist, h.n[0], h.n[1], h.n[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, h.p[0], h.p[1], h.p[2]);
         return; }
-      if (fahLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_AIR_HIT event=ignored reason=%s dist=%.2f n=%.3f,%.3f,%.3f c=%.3f", h.n[1] >= 0.7f ? "roof" : vn >= 0.f ? "not_facing" : "shallow", dist, h.n[0], h.n[1], h.n[2], c); } }
+      if (fahLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_AIR_HIT event=%s reason=%s dist=%.2f n=%.3f,%.3f,%.3f c=%.3f air_ms=%llu", lastHitMs == ms ? "first" : "ignored", lastHitMs == ms ? "confirm_next" : h.n[1] >= 0.7f ? "roof" : vn >= 0.f ? "not_facing" : early ? "early_or_close" : "shallow", dist, h.n[0], h.n[1], h.n[2], c, (unsigned long long)(ms - airSince)); } }
   const float sp = std::hypot(vel[0], vel[1], vel[2]); if (!(sp > 1.f)) return;
   float a[3], b[3]; const float len = 0.6f + 0.1f * sp;
   for (int i = 0; i < 3; ++i) { sentN[i] = gfN0[i].load(); sentV[i] = vel[i]; a[i] = p[i] + 0.9f * sentN[i]; b[i] = a[i] + vel[i] / sp * len; sentA[i] = a[i]; }

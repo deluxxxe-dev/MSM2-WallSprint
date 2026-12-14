@@ -37,6 +37,13 @@
   (> 50 deg), non-roof face facing the travel: the arc stops (position held up to 0.6 s), the transfer is requested at the
   hit (same request as the landing re-pin, no run-off exception) and `WS_FACE_AIR_HIT event=transfer` /
   `WS_FACE_AIR_TRANSFER` are logged. Other hits log `event=ignored reason=roof|not_facing|shallow`.
+- Runtime `ef8b9a5` (log 20261214-143200, post face jump up, VERIFIED-RUNTIME): 13 ms after the jump start the ray hit
+  n -0.709,-0.590,-0.387 (facing into the post wall) 0.12 m from its start, under the cornice: a hit from inside geometry.
+  The gravity went onto it (angle 112.8 deg); the face fall then flew 50 m and transferred (`land`, 67.3 deg) onto a wall
+  of another building at y 35. -> M21km-r3.
+- M21km-r3: no arc hit in the first 0.1 s or closer than 0.3 m to the ray start; a hit must repeat (same normal within
+  8 deg, within 150 ms) before the transfer (`event=first reason=confirm_next`). Shallow non-roof faces (10-50 deg) that
+  face the travel count as hits too, so a jump up into the 20 deg cornice slope lands on it instead of entering it.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
 
 - Evidence: owner videos Freeze.mp4, Vanilla-Swing.mp4, WS-Swing.mp4 (all three sampled every 10 frames over their whole length) and log 20261214-082823.
