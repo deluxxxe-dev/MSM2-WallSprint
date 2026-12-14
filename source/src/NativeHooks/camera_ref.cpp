@@ -3959,7 +3959,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // that wall), so the landing check pinned him in the air on the old gravity, running into the wall for 3 s until the
       // stuck cancel. A swing that ends more than 2 m off its face is a release flight (along the face gravity) whatever the
       // pin and the game's air flag say.
-      const float realD=nm.kind==2 ? swingDist() : -1.f; const bool farSwing=nm.kind==2&&std::isfinite(realD)&&realD>2.f;
+      const float realD=nm.kind==2 ? swingDist() : -1.f; const bool farSwing=nm.kind==2&&nf==2&&std::isfinite(realD)&&realD>2.f;   // M21kl-r2: only while the game is in the air (a swing that lands on a roof stays a landing)
       nmRelease=nm.kind>=2&&((gfL.pinned&&nf==2)||farSwing);   // out of a swing the hero flies on with the swing's speed and falls toward the face
       if(nativeEndLogs.fetch_add(1)<400)msm2::writeLog("WS_FACE_NATIVE_MOVE event=end kind=%s state=0x%llx t=%.2f moved=%.2f flag=%u ground_h=%.3f v=%.2f,%.2f,%.2f release=%u pinned=%u face_d=%.2f",nativeMoveName(nm.kind),(unsigned long long)gHeroClassStateRva.load(),nt-nm.start,std::hypot(np[0]-nm.from[0],np[1]-nm.from[1],np[2]-nm.from[2]),unsigned(nf),ng,nm.vel[0],nm.vel[1],nm.vel[2],unsigned(nmRelease),unsigned(gfL.pinned),realD);
       if (nmRelease) gfL.walkoff.fromSwing = nm.kind == 2;
