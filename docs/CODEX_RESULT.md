@@ -161,6 +161,11 @@
   since_ms=32 carry=5.49\` (the face fall began 32 ms after the game's fall entry; was 710-810 ms). The M21ko edge wrap was
   still skipped (\`reason=lb_not_held\`): one LB check in the walk-off wrap was left; M21ko-r1 routes it through
   \`wrapWanted()\` too.
+- M21ko-r2 (log 20261214-210834 12:16:19.86-22.07 UTC, VERIFIED-RUNTIME): after an auto walk re-pin onto the lamp building
+  side the hero walked down it; at y 2 the straight-down "downward_under" wrap (an LB guess onto an underside) ran without LB,
+  found no wall (\`transfer_no_wall\`), and the face fall sank the hero through the street to y -3.645, where he flew 2.8 km
+  under the city for 89 s. The two straight-down guesses are LB-only again. Still open: a face fall at a wall foot can sink
+  below the street (the street did not stop the written positions).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

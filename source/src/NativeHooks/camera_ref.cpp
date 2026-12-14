@@ -3350,6 +3350,9 @@ int nativeMoveKind(std::uintptr_t c) {
     default: return 0; } }
 const char* nativeMoveName(int k) { return k == 1 ? "parkour" : k == 2 ? "swing" : "wings"; }
 struct NativeMove { int kind{}; double start{}, logT{}, t{}; float from[3]{}, last[3]{}, vel[3]{}; bool sampled{}; } nativeMove; std::atomic<int> nativeMoveNow{0}; std::atomic<unsigned> nativeMoveLogs{0};
+// M21ko-r2 (log 20261214-210834 12:16:21.348-22.07 UTC, VERIFIED-RUNTIME): the straight-down wrap onto a guessed underside
+// (LB rule M21dy) ran without LB on the lamp building side at y 2; there was no underside, the face fall that followed sank
+// the hero under the street (y -3.645) and he flew 2.8 km beneath the city. Those two guesses stay LB-only.
 // M21ko (owner 2026-12-14 evening: the LB-only wrap is cancelled; during WS a face where no parkour starts is always wrapped
 // onto). wrapWanted() replaces "LB held" at the wrap decisions; LB itself still blocks parkour where it did. Convex edges:
 // only the walk-off (the game's fall request) wraps without LB, the game's own edge leap / sprint jump stays (parkour first).
@@ -6360,7 +6363,7 @@ bool ledgeWrap(std::uintptr_t requested) {
         if (c >= 3) side = true; } }
     if (!side) { static std::atomic<unsigned> tfLogs{0}; if (tfLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_from_side dir=%.3f,%.3f,%.3f", d[0], d[1], d[2]);
       d[0] = 0.f; d[1] = 1.f; d[2] = 0.f; } }
-  if (d[1] < -0.7f && wrapWanted() && hs >= 0.4f && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> ddLogs{0};
+  if (d[1] < -0.7f && wgiLbDown.load() && hs >= 0.4f && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> ddLogs{0};
     for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
     if (ddLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_side dir=%.3f,%.3f,%.3f horizontal=%.3f", d[0], d[1], d[2], hs);
     d[1] = 0.f; d[0] /= hs; d[2] /= hs; }
@@ -6368,7 +6371,7 @@ bool ledgeWrap(std::uintptr_t requested) {
   // face n 0,0,1 the face ends at y ~8 over the 4 m deep underside of the panel (the base face sits at z 115.3), and the
   // walk-off fell along the face gravity. With LB held, straight-down travel now wraps onto the underside (n 0,-1,0,
   // the top-edge rule mirrored); M21cn checks the surface after it and M21dx/M21dy take the way back / face fall.
-  else if (d[1] < -0.7f && wrapWanted() && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> duLogs{0};
+  else if (d[1] < -0.7f && wgiLbDown.load() && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> duLogs{0};
     for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
     if (duLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_under dir=%.3f,%.3f,%.3f", d[0], d[1], d[2]);
     d[0] = 0; d[1] = -1; d[2] = 0; }
