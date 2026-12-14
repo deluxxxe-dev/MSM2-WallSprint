@@ -7856,12 +7856,18 @@ void tick(const msm2::Snapshot& snapshot, const ws::diag::Motion& motion, bool a
   // M10z-r7 (log 20261109-023914): during a face-as-ground hold the game switched the camera manager; the WS camera was
   // restored (`camera_manager_changed`) and never engaged again (engaging only ran on WS updates). While the wall
   // gravity is held, the WS camera is engaged on the current manager.
-  if (gbHoldA.load() && !killed.load() && installed.load() && !engagedManager.load()) { auto m = ws_camref_this;
+  // M21km-r9b (log 20261214-165710 08:01:53.4-54.0 UTC, VERIFIED-RUNTIME): after B on a ceiling the exit roll had turned the
+  // camera up only ~6 deg when the game's fall camera became the live manager (`camera_manager_changed`); the WS camera was
+  // restored, the setter stopped calling the exit blend and the new manager kept the upside-down up for good. An unfinished
+  // exit blend whose camera up is still more than 60 deg off world up now engages the new manager and goes on.
+  const std::uint64_t xbStart = exitBlendStart.load();
+  const bool exitRollPending = xbStart && camUpValid && !camUpSettled.load() && camUp[1] < 0.5f && now - xbStart < kExitBlendMs + 2000;
+  if ((gbHoldA.load() || exitRollPending) && !killed.load() && installed.load() && !engagedManager.load()) { auto m = ws_camref_this;
     unsigned char cur = 0;
     if (m && m <= UINTPTR_MAX - 0x400 && writableByte(m + kActorRelativeFlag) && readMemory(m + kActorRelativeFlag, &cur, 1)) {
       savedFlag.store(cur); *reinterpret_cast<volatile unsigned char*>(m + kActorRelativeFlag) = 1;
       engagedManager.store(m); engages.fetch_add(1); ws_camera_engage_ms.store(now);
-      static unsigned reLogs = 0; if (reLogs++ < 20) writeLog("WS_CAMERA_REF reengage reason=gravity_hold manager=0x%llx", (unsigned long long)m); } }
+      static unsigned reLogs = 0; if (reLogs++ < 20) writeLog("WS_CAMERA_REF reengage reason=%s manager=0x%llx cam_up_y=%.3f", gbHoldA.load() ? "gravity_hold" : "exit_roll", (unsigned long long)m, camUp[1]); } }
   m6GroundTurn(snapshot, motion, stick, now);
   m6Framing(snapshot, motion, now);
   m6SetterLog(snapshot, now);

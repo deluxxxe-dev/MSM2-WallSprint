@@ -95,6 +95,12 @@
 - Bug found in the same run: B (Alt) on the underside hold dropped the hero to the street with the camera still upside down
   for good (keyboard steering inverted). The camera up approach \`camUp + (tgt - camUp) * k\` cannot leave an exactly opposite
   up. M21km-r9: opposite targets roll the camera up about the view forward (\`WS_CAMERA_UP event=opposite_roll\`).
+- Runtime \`15a7ea4\` (r9): underside jump transfer again clean (\`game_left_jump\` 314 ms, JumpLand -> Idle at y 9.00). After
+  Alt the roll started (\`opposite_roll\` cam_up y -0.999 -> -0.995) but 0.6 s later the game's fall camera became the live
+  manager (\`WS_CAMERA_REF restore reason=camera_manager_changed\`), the setter stopped calling the exit blend and the new
+  manager kept the upside-down up. NOT OK.
+- M21km-r9b: an unfinished exit blend whose camera up is still more than 60 deg off world up engages the new manager and
+  goes on (\`WS_CAMERA_REF reengage reason=exit_roll\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
