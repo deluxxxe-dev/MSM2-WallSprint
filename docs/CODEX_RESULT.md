@@ -73,6 +73,10 @@
 - M21km-r5: a blend lock after a jump hit (\`sp2Detour\`, \`fhLock\`): the hero keeps its in-plane position and closes the
   standoff to the hit plane along its normal in 0.25 s (smoothstep); ends at the hold start (\`event=lock_end
   reason=hold_start edits=\`), on any WS end (B) or after 0.6 s. The hold starts at rest (r4 approach speed removed).
+- Runtime \`744dfc6\` (r5, same post jump): the lock held the hero (\`lock_end reason=hold_start edits=57\`), but with the
+  feet on the ray-hit plane the game's ground was 0.2 m further out (\`hold_no_hop ground_h=-0.198\`): the probe then found no
+  ground (9999999), \`FACE_FALL release\` with plane_d < 0, and the hero went through the cornice into the building. NOT OK.
+- M21km-r6: the lock stops 0.35 m short of the hit plane (\`kFhLockStandoff\`); the hold closes the rest as on any entry.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

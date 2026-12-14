@@ -3559,6 +3559,9 @@ std::atomic<float> faceAirHitVn{0.f};   // M21km-r4: the jump's speed along the 
 struct FaceHitLock { std::atomic<std::int64_t> qpc0{0}; float p0[3]{}, n[3]{}, d0{}; std::atomic<unsigned> edits{0}; };
 FaceHitLock fhLock;
 constexpr double kFhLockSec = 0.25, kFhLockMaxSec = 0.6;
+// M21km-r6: the lock stops this far off the ray-hit plane; the game's collision surface lay 0.2 m further out than the
+// ray hit on the cornice slope (ground_h -0.198 at the hold start), so feet on the hit plane were inside the cornice.
+constexpr float kFhLockStandoff = 0.35f;
 constexpr float kAirTransferAlongDeg = 35.f, kAirTransferSprintMax = 11.5f;
 bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms, bool jump = false) {
   static std::atomic<unsigned> logs{0};
@@ -5022,7 +5025,10 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
   // M21km-r5 (log 20261214-152806 06:36:36.42-37.40 UTC, VERIFIED-RUNTIME): a jump from the post face hit the 20 deg cornice
   // slope at y 7.4; during the 250 ms ground-entry blend nothing held the hero and the game's world-down fall slid it 3.1 m
   // down the near-vertical slope (y 3.76 at the hold start), the next probe found the post face again and the hero ended at
-  // the post foot. The r3 underside dip was the same blend gap. Now the hero's SetPosition is locked for the blend: in-plane
+  // the post foot. The r3 underside dip was the same blend gap.
+  // r6 (log 20261214-154720 06:52:04.47-06.1 UTC, VERIFIED-RUNTIME): with the lock the hero stayed (57 edits), but feet on
+  // the ray-hit plane were 0.2 m inside the game's collision surface: no ground below (9999999), fall release, the hero
+  // went through the cornice into the building. The lock now stops kFhLockStandoff short and the hold closes the rest. Now the hero's SetPosition is locked for the blend: in-plane
   // position kept, standoff to the hit plane closed by smoothstep in 0.25 s (sp2Detour, fhLock); the hold starts at rest.
   static std::uint64_t airSince = 0, lastHitMs = 0; static float lastHitN[3]{};
   if (!gfOn.load() || !gfFaceAirNow.load() || nativeMoveNow.load() != 0 || killed.load() || sbBlendQpc.load() || geTransfer.load() || faceAirHitMs.load()) { ray.pending = false; airSince = 0; lastHitMs = 0; return; }
@@ -5040,7 +5046,7 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
       else if (c < 0.985f && h.n[1] < 0.7f && vn < 0.f && !early) {
         faceAirHitVn.store(std::fmax(-15.f, vn));
         if (!geTransfer.load()) { float d0 = 0.f; for (int i = 0; i < 3; ++i) { fhLock.p0[i] = p[i]; fhLock.n[i] = h.n[i]; d0 += (p[i] - h.p[i]) * h.n[i]; }
-          fhLock.d0 = std::fmin(2.f, std::fmax(0.f, d0)); fhLock.edits.store(0); fhLock.qpc0.store(qpcNow(), std::memory_order_release); }
+          fhLock.d0 = std::fmin(2.f, std::fmax(0.f, d0 - kFhLockStandoff)); fhLock.edits.store(0); fhLock.qpc0.store(qpcNow(), std::memory_order_release); }
         for (int i = 0; i < 3; ++i) { gfFallVel[i].store(sentV[i]); } gfFallVelMs.store(ms);
         airSteepTransfer(h.n, h.p, c, ms, true);
         if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(h.p[i]); geN[i].store(h.n[i]); }
