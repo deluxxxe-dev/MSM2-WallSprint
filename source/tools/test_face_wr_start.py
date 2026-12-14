@@ -110,7 +110,7 @@ print("PASS: M21g fast-travel/hero-change reset and read-only face state-change 
 # M21h: LB + the game's ledge state 0xB45E2B0 during a pinned hold = immediate wrap from the last pinned edge position
 # (request refused); no new entry from a running vanilla wall state.
 lw=code.split('bool ledgeWrap(std::uintptr_t requested) {',1)[1].split('\n}',1)[0]
-assert 'if (!edgeState || !wgiLbDown.load() || !ws::drive::wsEdgeWrap' in lw and 'if (!gfEdgeValid.load() || !gfOn.load()) return false;' in lw
+assert 'if (!edgeState || !(wgiLbDown.load() || (rr == 0xB44E0B0 && wrapAuto())) || !ws::drive::wsEdgeWrap' in lw and 'if (!gfEdgeValid.load() || !gfOn.load()) return false;' in lw
 assert code.count('ledgeWrap(requested) || holdRefuse(requested))')+code.count('ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested))')==4 and 'kLedgeStateRva = 0xB45E2B0' in code
 assert 'bool inWallState = curRva == 0xB465FB0 || curRva == kWrStateRva;' in code and '(geArmedNow.load() && !inWallState)' in code
 print("PASS: M21h ledge-state wrap with LB and no entry from a running vanilla wall state")
@@ -127,7 +127,7 @@ print("PASS: M21i wrap jump refusal, crawl refusal in holds, face re-levelling f
 # 0xB465AB0 forces the hold start and crawl is refused only 0.5 s after it; LB walk-off wrap after 0.05 s / 0.08 m.
 assert 'bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;' in code
 assert 'if (exitOn && r == 0xB465AB0 && gbHoldA.load() && !gfOn.load())' in code and 'bool forceHold = gbState == 1 && geForceHold.exchange(false);' in code
-assert '(wgiLbDown.load()&&since>=0.05&&dist<-0.08f)' in code
+assert '(wrapWanted()&&since>=0.05&&dist<-0.08f)' in code
 print("PASS: M21j edge-state wrap, LB jump refusal, bounded crawl refusal with forced hold at WR exit, early LB walk-off wrap")
 
 # M21k: every experiment after M21c is behind its own INI switch, code default 0 and shipped 0 (owner: return to the last
@@ -136,7 +136,7 @@ tel=(root/'src/msm2/telemetry.cpp').read_text()
 for k in ['WALLSPRINT_WS_EDGE_WRAP','WALLSPRINT_WS_WR_EXIT_ASSIST','WALLSPRINT_WS_FACE_RELEVEL']:
     assert 'L"'+k+'",0,' in tel, k
     assert ini.getint('WallSprint',k)==(1 if k=='WALLSPRINT_WS_EDGE_WRAP' else 0), k   # M21al: the LB wrap is back on
-assert 'gfWrap.armed&&!gfWrap.requested&&ws::drive::wsEdgeWrap.load' in code and 'wgiLbDown.load()&&ws::drive::wsEdgeWrap.load' in code
+assert 'gfWrap.armed&&!gfWrap.requested&&ws::drive::wsEdgeWrap.load' in code and 'wrapWanted()&&ws::drive::wsEdgeWrap.load' in code
 assert 'bool lbJump = wrapOn && r == 0xB454950' in code and 'ws::drive::wsFaceRelevel.load(std::memory_order_relaxed) && same &&' in code
 assert '(ws::drive::wsEdgeWrap.load(std::memory_order_relaxed) || ws::drive::wsWrExitAssist.load(std::memory_order_relaxed))' in code
 print("PASS: M21k post-M21c experiments gated by INI switches, all shipped OFF")
@@ -329,7 +329,7 @@ assert 'const bool as = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0, ll = llRmb
 assert 'wgiLbDown.store(lb || kbLbDown.load());' in code and 'wgiLbDown.store(kbLbDown.load());' in code
 print("PASS: M21al right mouse button holds the edge wrap like LB (keyboard/mouse play)")
 # M21am: with LB held the walk-off wrap takes the last walking direction (1.5 s) and the game's fall request starts it.
-assert "const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f&&gfEdgeN[0]" in code
+assert "const bool lbWalk=wrapWanted()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f&&gfEdgeN[0]" in code
 assert "gfLastWalk.dir[i]=d[i]/l;}gfLastWalk.speed=mv;gfLastWalk.t=qpcSec(now);" in code
 assert "bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;" in code
 print("PASS: M21am LB wrap uses the walk direction and starts at the game's edge fall")
@@ -562,7 +562,7 @@ print('M21cq removed (M21eu) PASS')
 assert '  gfRepinArmMs.store(GetTickCount64());' in code
 assert 'if (!wgiLbDown.load() && !airSteepTransfer(n, b, c, ms)) { stop("steep_lb_not_held", n); return; }' in code   # M21km
 assert '!landMaj && !steepMaj && !corner' in code   # M21km-r1
-assert 'faceAirHitRay(p, vel, ms);   // M21km-r2' in code and 'early_or_close' in code and 'event=wait reason=far' in code and 'event=lock_hold_start edits' in code and 'game_left_jump' in code and 'lock_land_request' in code and 'event=opposite_roll' in code and 'exit_roll' in code and 'source=transfer_in_jump' in code and 'plane_to_game_ground' in code and 'game_fall_no_ground' in code and 'airSteepTransfer(h.n, h.p, c, ms, true);' in code
+assert 'faceAirHitRay(p, vel, ms);   // M21km-r2' in code and 'early_or_close' in code and 'event=wait reason=far' in code and 'event=lock_hold_start edits' in code and 'game_left_jump' in code and 'lock_land_request' in code and 'event=opposite_roll' in code and 'exit_roll' in code and 'source=transfer_in_jump' in code and 'plane_to_game_ground' in code and 'game_fall_no_ground' in code and 'wrapWantedBig()' in code and 'airSteepTransfer(h.n, h.p, c, ms, true);' in code
 assert 'reason=run_off_edge' in code and 'if (n[1] >= 0.7f) return false;' in code and 'kAirTransferAlongDeg = 35.f' in code
 assert 'float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b, sizeof b)) return;' in code
 assert 'if (c >= 0.985f && !corner) { if (landing) stop("same_surface", n); else diag("same_surface", n, c); return; }' in code
@@ -576,7 +576,7 @@ print('M21cs PASS')
 assert 'if (c < 0.6428f) { if (landing) {' in code and 'if (c < 0.7071f)' not in code
 print('M21ct PASS')
 
-assert 'if (std::isfinite(c) && c < 0.6428f && !wgiLbDown.load()) { static std::atomic<unsigned> cuLogs{0};' in code
+assert 'if (std::isfinite(c) && c < 0.6428f && !wrapWantedBig()) { static std::atomic<unsigned> cuLogs{0};' in code
 print('M21cu PASS')
 
 print('M21cv PASS')
@@ -620,7 +620,7 @@ assert 'airFacingStep();blockedScanStep(A);' in code and 'WS_FACE_BLOCKED_SCAN l
 print('M21dg PASS')
 
 assert 'const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&facing< -0.5f;' in code and 'WS_FACE_BLOCKED_WRAP event=request' in code
-assert 'if(!wgiLbDown.load()){if(!lbLogged' in code
+assert 'if(!wrapWantedBig()){if(!lbLogged' in code
 print('M21dh PASS')
 
 assert 'event=ledge_skipped reason=ground_near' in code and "(gfl != 2 || (std::isfinite(gh) && gh >= 0.f && gh < 0.75f))" in code
@@ -651,7 +651,7 @@ print('M21dp PASS')
 assert 'event=settle_end reason=no_ground ground_h=%.3f refusals=%u lb=%u' in code and 'if (gfl == 2 && (!std::isfinite(gh) || gh > 0.75f) && geSettleUntilMs.exchange(0))' in code
 print('M21dq PASS')
 
-assert 'event=near_fall_held ground_h=%.3f flag=%u max_ms=400' in code and 'if (wgiLbDown.load() && ms - nearSince < 400) {' in code
+assert 'event=near_fall_held ground_h=%.3f flag=%u max_ms=400' in code and 'if (wrapWanted() && ms - nearSince < 400) {' in code
 print('M21dr PASS')
 
 assert 'constexpr float kLag = 1.0f, kLagN = 0.35f;' in code and 'if (std::fabs(dn) > kLagN) { const float cut = dn - std::copysign(kLagN, dn);' in code
@@ -794,7 +794,7 @@ assert 'WS_FACE_EDGE_WRAP event=probe_target n=%.3f,%.3f,%.3f count=%d' in code 
 print('M21fn PASS')
 assert 'M21fo (run 20261210-230108' in code
 print('M21fo PASS')
-assert '} } else if (!wgiLbDown.load()) { stableSince = 0; return; } }' in code and 'else if (!gePivot.on.load()) { camFwdArm.store(true); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); }' in code
+assert '} } else if (!wrapWantedBig()) { stableSince = 0; return; } }' in code and 'else if (!gePivot.on.load()) { camFwdArm.store(true); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); }' in code
 print('M21fp PASS')
 assert 'armSrc="ring"' in code and 'event=down_face_push lb=1 t=%.3f action=cancel_like_b' in code
 print('M21fq PASS')

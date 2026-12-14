@@ -802,7 +802,7 @@ std::atomic<std::uint64_t> wgiBPresses{0};
 // M21d (owner 2026-11-26): only a short B press (released within 0.3 s) cancels the face; B held is the edge-wrap modifier.
 std::atomic<std::uint64_t> wgiBTaps{0},wgiBDownMs{0};std::atomic<bool> wgiBDown{false};
 // M21e (owner 2026-11-26): LB (WGI LeftShoulder 0x400) replaces B as the edge-wrap button.
-std::atomic<bool> wgiLbDown{false};constexpr std::uint64_t kBTapMs=300;
+std::atomic<bool> wgiLbDown{false};bool wrapWanted();bool wrapWantedBig();bool wrapAuto();constexpr std::uint64_t kBTapMs=300;
 // M21l: game-only A press (the MOD's own A reading happens before it) and the hero machine's current state.
 std::atomic<float> gfPlaneDNow{0.f};  // M21bz: plane distance of the applied hero position (WS_GRAVITY_FORCE_SAMPLE plane_d)
 std::atomic<std::uint64_t> gcInjectUntilMs{0};std::atomic<std::uintptr_t> gHeroStateRva{0},gDetourStateRva{0},gHeroClassStateRva{0};std::atomic<std::uint64_t> gHeroStateMs{0};
@@ -2944,7 +2944,7 @@ void blockedScanStep(const float* p){
     if(ms-nfMs>1000&&nfLogs.fetch_add(1)<40){nfMs=ms;msm2::writeLog("WS_FACE_BLOCKED_WRAP event=skipped reason=not_facing_travel n=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f dir_ok=%u facing=%.2f dist=%.2f",cn[0],cn[1],cn[2],lastDir[0],lastDir[1],lastDir[2],unsigned(lastDirOk),facing,cd);}}
   const std::uint64_t tms=geTransferMs.load(),hs=geHoldStartMs.load();const bool settling=(tms&&ms-tms<1000)||(hs&&ms-hs<1000);
   if(contact&&!wrapped&&!settling){
-    if(!wgiLbDown.load()){if(!lbLogged&&wrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_BLOCKED_WRAP event=lb_not_held n=%.3f,%.3f,%.3f angle_deg=%.1f",cn[0],cn[1],cn[2],std::acos(std::fmax(-1.f,std::fmin(1.f,c)))*57.2958f);lbLogged=true;}
+    if(!wrapWantedBig()){if(!lbLogged&&wrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_BLOCKED_WRAP event=lb_not_held n=%.3f,%.3f,%.3f angle_deg=%.1f",cn[0],cn[1],cn[2],std::acos(std::fmax(-1.f,std::fmin(1.f,c)))*57.2958f);lbLogged=true;}
     else{const bool top=cn[1]>=0.7f;const float worldUp[3]={0.f,1.f,0.f};const float* tn=top ? worldUp:cn;
       if(!geTransfer.exchange(true)){for(int i=0;i<3;++i){geP[i].store(cp[i]);geN[i].store(tn[i]);}
         if(top){geWrapHold.store(true);geLedgeWrapMs.store(ms);}
@@ -3243,7 +3243,7 @@ void fallWrapKick(){
     else if(!stillSince)stillSince=ms;
     else if(ms-stillSince>=1500){stillSince=0;wgiBTaps.fetch_add(1);static std::atomic<unsigned> sfLogs{0};
       if(sfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=stuck_fall action=cancel_like_b ground_h=%.3f speed=%.3f",gh,sp);} }
-  if(gHeroClassStateRva.load()!=0xB44E0B0||!gfPinnedNow.load()||gfFaceAirNow.load()||!wgiLbDown.load()||gbAddr<=0x5F4||!wrRequestImage||killed.load())return;
+  if(gHeroClassStateRva.load()!=0xB44E0B0||!gfPinnedNow.load()||gfFaceAirNow.load()||!wrapWanted()||gbAddr<=0x5F4||!wrRequestImage||killed.load())return;
   const std::uint64_t ms=GetTickCount64(); if(ms-geLedgeWrapMs.load()<1500||ms-kickMs<1500)return;
   float gh=-1.f; std::uint8_t gfl=0xFF; msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);
   if(gfl!=2||!std::isfinite(gh)||gh<0.75f)return;
@@ -3350,6 +3350,14 @@ int nativeMoveKind(std::uintptr_t c) {
     default: return 0; } }
 const char* nativeMoveName(int k) { return k == 1 ? "parkour" : k == 2 ? "swing" : "wings"; }
 struct NativeMove { int kind{}; double start{}, logT{}, t{}; float from[3]{}, last[3]{}, vel[3]{}; bool sampled{}; } nativeMove; std::atomic<int> nativeMoveNow{0}; std::atomic<unsigned> nativeMoveLogs{0};
+// M21ko (owner 2026-12-14 evening: the LB-only wrap is cancelled; during WS a face where no parkour starts is always wrapped
+// onto). wrapWanted() replaces "LB held" at the wrap decisions; LB itself still blocks parkour where it did. Convex edges:
+// only the walk-off (the game's fall request) wraps without LB, the game's own edge leap / sprint jump stays (parkour first).
+// Concave faces: not while a climbable step (the face vault, <= 2.2 m) was seen in the last 1.5 s: that is parkour's.
+std::atomic<std::uint64_t> gVaultSeenMs{0};
+bool wrapAuto() { return ws::settings::autoWrap.load(std::memory_order_relaxed) && nativeMoveNow.load(std::memory_order_relaxed) != 1; }
+bool wrapWanted() { return wgiLbDown.load() || wrapAuto(); }
+bool wrapWantedBig() { if (wgiLbDown.load()) return true; if (!wrapAuto()) return false; const std::uint64_t v = gVaultSeenMs.load(std::memory_order_relaxed); return !v || GetTickCount64() - v > 1500; }
 float faceGuardY(const float* from, const float* to) {
   static std::atomic<unsigned> hrLogs{0}, hsLogs{0};
   const float current=from[1], raw=to[1], ny=gfN0[1].load();
@@ -3735,7 +3743,7 @@ void repinStep() {
   // the walk re-pin now also takes a stable probe surface 50-90 deg from the hold.
   // M21fp (owner 2026-12-10: "with LB the turn may be more than 90 deg; after it gravity straight under the player and the
   // camera level"): the M21fo 90 deg cap is removed; with LB any stable probe surface is taken.
-  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load() && !airSteepTransfer(n, b, c, ms)) { stop("steep_lb_not_held", n); return; } } else if (!wgiLbDown.load()) { stableSince = 0; return; } }
+  if (c < 0.6428f) { if (landing) { if (!wgiLbDown.load() && !airSteepTransfer(n, b, c, ms)) { stop("steep_lb_not_held", n); return; } } else if (!wrapWantedBig()) { stableSince = 0; return; } }
   // M21cw (log 20261209-092918 00:31:56-32:18): a shallow surface tilted 23 deg down from the face (n 0,-0.391,0.920) was
   // `slope_kept` and the hero looped fall/landing on it. The owner spec follows every shallow change, so any normal is a
   // target; one within ~45 deg of world up (n.y >= 0.7) is ordinary ground: world up, and the hold ends after the blend.
@@ -4002,7 +4010,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // fired 0.4 s later (armed source=walk, dir.y 0.710) and started the world-up try M21gd avoids: no top, no wall, WS
     // cancelled, street fall. With LB held the walk-off waits within 2 m of such a corner for 1.5 s after its last hold.
     { const float* sp=mvA ? mvA : p; static bool sfWas=false; static std::atomic<unsigned> sfwLogs{0};
-      const bool sf=wgiLbDown.load()&&gfL.pinned&&geSideFarMs.load()&&ngMs-geSideFarMs.load()<1500&&std::hypot(sp[0]-geSideFarP[0].load(),sp[1]-geSideFarP[1].load(),sp[2]-geSideFarP[2].load())<2.f;
+      const bool sf=wrapWanted()&&gfL.pinned&&geSideFarMs.load()&&ngMs-geSideFarMs.load()<1500&&std::hypot(sp[0]-geSideFarP[0].load(),sp[1]-geSideFarP[1].load(),sp[2]-geSideFarP[2].load())<2.f;
       if(sf&&!sfWas&&sfwLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=walkoff_wait reason=top_side_far");
       sfWas=sf;if(sf)nearGroundWait=true; } }
   // M21ia
@@ -4049,7 +4057,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   // M21kn: the game entered its fall while pinned with no ground under the hero: start the face fall now, carrying the
   // last in-plane game step (at most 12 m/s) instead of waiting ~0.7 s for the locomotion-down limit and the window.
-  if(walkoffEvent==0&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&ws::drive::wsFaceWalkoff.load()&&qpcSec(now)>=gfL.fallIgnoreUntil){
+  if(walkoffEvent==0&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&!geTransfer.load()&&!gePivot.on.load()&&ws::drive::wsFaceWalkoff.load()&&qpcSec(now)>=gfL.fallIgnoreUntil){
     const std::uint64_t ngMs=gfNoGroundFallMs.load(),tm=GetTickCount64();
     if(ngMs&&tm-ngMs<250&&gHeroClassStateRva.load()==0xB44E0B0){ gfNoGroundFallMs.store(0);
       float tv[3]{}; const float* st=gfL.walkFrame.gameStep; const bool okStep=gfL.walkFrame.gameValid&&dt>=0.005f&&dt<=0.1f&&std::isfinite(st[0]+st[1]+st[2]);
@@ -4120,7 +4128,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // (carry) did not leave the plane by 0.08 m; 0.42 s later a second release re-armed the wrap from the hero's new point,
     // 2 m past the real edge (pivot k z 122.30, front face z 119.27): no wall (h 3.425), cancel like B, street fall. A
     // re-arm within 1 s with LB, not yet requested, keeps the first release point (the edge is there).
-    float keepP[3]{}; const bool keepRel=gfWrap.armed&&!gfWrap.requested&&wgiLbDown.load()&&qpcSec(now)-gfWrap.t<1.0&&std::isfinite(gfWrap.p[0]+gfWrap.p[1]+gfWrap.p[2]);
+    float keepP[3]{}; const bool keepRel=gfWrap.armed&&!gfWrap.requested&&wrapWanted()&&qpcSec(now)-gfWrap.t<1.0&&std::isfinite(gfWrap.p[0]+gfWrap.p[1]+gfWrap.p[2]);
     if(keepRel)for(int i=0;i<3;++i)keepP[i]=gfWrap.p[i];
     gfWrap={};gfWrap.armed=true;gfWrap.t=qpcSec(now);gfWrap.delay=gfL.walkoff.detector.delay;for(int i=0;i<3;++i)gfWrap.p[i]=(mvA ? mvA : p)[i];
     if(keepRel){ static unsigned keepLogs=0; if(keepLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f",keepP[0],keepP[1],keepP[2],gfWrap.p[0],gfWrap.p[1],gfWrap.p[2]);
@@ -4135,14 +4143,14 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // M21fr (run 20261211-001527 15:20:45.194, VERIFIED-RUNTIME): on the cornice underside the last walk was the slope's
       // (dir 0,0.936,0.351, 1.21 s old): the LB wrap went off along it, ended as world-up ground and the hero dropped to the
       // street. The walk direction counts only if it was taken on the current face (stored normal within ~8 deg).
-      const bool lbWalk=wgiLbDown.load()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f&&gfEdgeN[0].load()*n0[0]+gfEdgeN[1].load()*n0[1]+gfEdgeN[2].load()*n0[2]>0.99f;
+      const bool lbWalk=wrapWanted()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f&&gfEdgeN[0].load()*n0[0]+gfEdgeN[1].load()*n0[1]+gfEdgeN[2].load()*n0[2]>0.99f;
       if(lbWalk){for(int i=0;i<3;++i)gfWrap.dir[i]=gfLastWalk.dir[i];gfWrap.speed=gfLastWalk.speed;}
       // M21fq (run 20261210-235829 15:03:03.912, VERIFIED-RUNTIME): after the LB re-pin onto the cornice underside (n 0,-1,0)
       // W walked the hero 4.3 m out to the cornice front edge, but the walk model gave no direction there (walk_age 6.79 s)
       // and the release armed with speed 0, so the LB ledge wrap never ran. With LB and no usable direction the travel of
       // the last 6 written positions (pinned ticks) is used.
       const char* armSrc=lbWalk ? "walk":"carry";
-      if(!lbWalk&&wgiLbDown.load()&&!(gfWrap.speed>1.f)){ const unsigned tk=gfTickNo.load(); const unsigned a1=(tk-1)&7,a0=(tk-7)&7;
+      if(!lbWalk&&wrapWanted()&&!(gfWrap.speed>1.f)){ const unsigned tk=gfTickNo.load(); const unsigned a1=(tk-1)&7,a0=(tk-7)&7;
         if(gfRestOk[a1]&&gfRestOk[a0]){ float d[3]; for(int i=0;i<3;++i){d[i]=gfRestRing[a1][i]-gfRestRing[a0][i];}
           const float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];
           for(int i=0;i<3;++i){d[i]-=dn*n0[i];}
@@ -4154,7 +4162,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     for(int i=0;i<3;++i){gfL.vg[i]=gfL.walkoff.carry[i];gfL.dash[i]=0;}
     // M21e (log 20261126-170335 07:43:59.4): the carried 13.7 m/s took the hero 4.7 m past the edge before the wrap.
     // With LB held the in-plane carry stops at the release; only the normal part stays.
-    if(wgiLbDown.load()&&ws::drive::wsEdgeWrap.load(std::memory_order_relaxed)&&ws::drive::wsGroundEntry.load(std::memory_order_relaxed)){float vn=gfL.vg[0]*n0[0]+gfL.vg[1]*n0[1]+gfL.vg[2]*n0[2];for(int i=0;i<3;++i)gfL.vg[i]=vn*n0[i];gfWrap.stopped=true;}
+    if(wrapWanted()&&ws::drive::wsEdgeWrap.load(std::memory_order_relaxed)&&ws::drive::wsGroundEntry.load(std::memory_order_relaxed)){float vn=gfL.vg[0]*n0[0]+gfL.vg[1]*n0[1]+gfL.vg[2]*n0[2];for(int i=0;i<3;++i)gfL.vg[i]=vn*n0[i];gfWrap.stopped=true;}
     gfL.takeoffHistory.freeze(gfL.airMapping,gfL.walk,qpcSec(now),"none",wgiLx.load(),wgiLy.load(),n0,gfL.vg);
     gfL.zipSeen=gfZipReq.load();gfLastReleaseMs.store(double(GetTickCount64()));gfWalkoffActive.store(true);airFacingBegin(gfL.walkoff.carry,n0);
   }else if(walkoffEvent==2){
@@ -4364,7 +4372,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if(since>1.0||!(gfWrap.speed>1.f)||!std::isfinite(gfWrap.speed))gfWrap.armed=false;
       // M21j: with LB held a walk-off that already left the plane by 0.08 m after 0.05 s is the edge (false releases
       // stayed within 0.02 m and ended by contact in 9-40 ms); no 0.2 s probe wait, so the hero does not fly out first.
-      else if((gfL.probe.clean&&dist<-0.3f)||(wgiLbDown.load()&&since>=0.05&&dist<-0.08f)){
+      else if((gfL.probe.clean&&dist<-0.3f)||(wrapWanted()&&since>=0.05&&dist<-0.08f)){
         gfWrap.armed=false;
         if(!wgiLbDown.load())why="lb_not_held";
         if(why){if(gfWrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=skipped reason=%s since_s=%.3f plane_d=%.3f dir=%.3f,%.3f,%.3f",why,since,dist,gfWrap.dir[0],gfWrap.dir[1],gfWrap.dir[2]);}
@@ -5168,7 +5176,7 @@ void rayFrame(const float* p) {
   static ws::rays::Ray edge; static float edgeN[3]{}, edgeV[3]{}; static std::uint64_t edgeNext = 0;
   if (edge.pending) { const int r = rayQ.collect(edge, h); if (r == 1 && std::fabs(h.n[0] * edgeN[0] + h.n[1] * edgeN[1] + h.n[2] * edgeN[2]) < 0.35f && h.n[0] * edgeV[0] + h.n[1] * edgeV[1] + h.n[2] * edgeV[2] > 0.2f && h.distance > 0.05f) {
       std::memcpy(rayEdge.n, h.n, 12); std::memcpy(rayEdge.p, h.p, 12); rayEdge.ms.store(ms, std::memory_order_release); } }
-  if (!edge.pending && sp > 1.f && sp < 20.f && wgiLbDown.load() && !gePivot.on.load() && ms >= edgeNext) { const float reach = std::fmin(1.8f, std::fmax(0.8f, 0.25f * sp)); float a[3], b[3], off = 0.f; for (int i = 0; i < 3; ++i) off += (p[i] - gfP0[i].load()) * n[i];
+  if (!edge.pending && sp > 1.f && sp < 20.f && wrapWanted() && !gePivot.on.load() && ms >= edgeNext) { const float reach = std::fmin(1.8f, std::fmax(0.8f, 0.25f * sp)); float a[3], b[3], off = 0.f; for (int i = 0; i < 3; ++i) off += (p[i] - gfP0[i].load()) * n[i];
     if (std::fabs(off) < 0.8f) { for (int i = 0; i < 3; ++i) { edgeN[i] = n[i]; edgeV[i] = v[i] / sp; a[i] = p[i] - (off + 0.25f) * n[i] + reach * edgeV[i]; b[i] = a[i] - (reach + 0.5f) * edgeV[i]; } rayQ.submit(edge, a, b, 12); edgeNext = ms + 50; } }
   // M21ik: two rays down, 0.3 m and 2 m behind the obstacle's front: its height, and how deep it is behind it
   static ws::rays::Ray vTop, vFar; static float vHit[3]{}, vDir[3]{}, vN[3]{}, vDrop = 10.f; static bool vTopHit = false, vDone = true; static ws::rays::Hit vTopH;
@@ -5176,7 +5184,7 @@ void rayFrame(const float* p) {
   if (vFar.pending) { const int r = rayQ.collect(vFar, h); if (r != -1) { vDrop = 10.f; if (r == 1) { vDrop = 0.f; for (int i = 0; i < 3; ++i) vDrop += (p[i] - h.p[i]) * n[i]; } } }
   if (!vTop.pending && !vFar.pending) {
     if (!vDone) { vDone = true; ws::vault::Step st; if (vTopHit && ws::vault::top(vHit, vDir, vN, p, vTopH.p, vTopH.n, st)) { st.drop = vDrop; std::lock_guard<std::mutex> lk(vaultSeen.mu); const bool fresh = ms - vaultSeen.ms > 500;
-        vaultSeen.s = st; vaultSeen.ms = ms; if (fresh && vaultLogs.fetch_add(1) < 200) msm2::writeLog("WS_FACE_VAULT event=seen height=%.2f ahead=%.2f drop=%.2f speed=%.2f edge=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", st.height, ws::vault::ahead(st, p), st.drop, sp, st.edge[0], st.edge[1], st.edge[2], st.dir[0], st.dir[1], st.dir[2], st.n[0], st.n[1], st.n[2]); } }
+        vaultSeen.s = st; vaultSeen.ms = ms; gVaultSeenMs.store(ms); if (fresh && vaultLogs.fetch_add(1) < 200) msm2::writeLog("WS_FACE_VAULT event=seen height=%.2f ahead=%.2f drop=%.2f speed=%.2f edge=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", st.height, ws::vault::ahead(st, p), st.drop, sp, st.edge[0], st.edge[1], st.edge[2], st.dir[0], st.dir[1], st.dir[2], st.n[0], st.n[1], st.n[2]); } }
     if (vaultNew && sp > 3.f && sp < 20.f && !wgiLbDown.load() && nativeMoveNow.load(std::memory_order_relaxed) == 0 && ws::settings::faceParkour.load(std::memory_order_relaxed)) { const float w[3] = {v[0] / sp, v[1] / sp, v[2] / sp};
       if (ws::vault::front(rayObs.n, n, w, vDir)) { float a[3], b[3], c[3], d[3], f = 0; for (int i = 0; i < 3; ++i) { vHit[i] = rayObs.p[i]; vN[i] = n[i]; f += (vHit[i] - p[i]) * n[i]; }
         for (int i = 0; i < 3; ++i) { const float base = vHit[i] - f * n[i]; a[i] = base + 0.3f * vDir[i] + ws::vault::kTopLift * n[i]; b[i] = base + 0.3f * vDir[i] - 0.1f * n[i]; c[i] = base + 2.f * vDir[i] + ws::vault::kTopLift * n[i]; d[i] = base + 2.f * vDir[i] - 8.f * n[i]; }
@@ -6154,7 +6162,7 @@ constexpr std::uintptr_t kLedgeStateRva = 0xB45E2B0;
 // wrap and the re-pin window refused the fall 0.08 s later, so the hero ran 2.2 m out into the air, the wrap found no wall and WS was cancelled.
 // Pinned, LB held, no transfer waiting and no ground within 1.5 m (flag 2) is a real edge: both refusals let it through to the wrap.
 bool pinnedEdgeNow() {
-  if (!wgiLbDown.load() || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || geTransfer.load() || gbAddr <= 0x5F4) return false;
+  if (!wrapWanted() || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || geTransfer.load() || gbAddr <= 0x5F4) return false;
   float gh = -1.f; std::uint8_t gfl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
   return gfl == 2 && (!std::isfinite(gh) || gh >= 1.5f);
 }
@@ -6203,7 +6211,7 @@ bool ledgeWrap(std::uintptr_t requested) {
   // M21am (log 20261208-021527 02:17:48.144): walking up to the top edge with the right mouse held, the game's first edge
   // reaction was its fall 0xB44E0B0 (then 1.2 s of fall/landing flicker at the edge); the fall request also starts the wrap.
   bool edgeState = rr == kLedgeStateRva || rr == 0xB454950 || rr == 0xB45D6B0 || rr == 0xB44E0B0;
-  if (!edgeState || !wgiLbDown.load() || !ws::drive::wsEdgeWrap.load(std::memory_order_relaxed) || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) return false;
+  if (!edgeState || !(wgiLbDown.load() || (rr == 0xB44E0B0 && wrapAuto())) || !ws::drive::wsEdgeWrap.load(std::memory_order_relaxed) || !ws::drive::wsGroundEntry.load(std::memory_order_relaxed)) return false;
   auto ms = GetTickCount64();
   if (rr == 0xB44E0B0 && groundWrapNoWall()) return false;   // M21hi
   if (ms < geVetoUntilMs.load() && ms - geLedgeWrapMs.load() < 1500) return true;   // wrap already running: keep refusing
@@ -6259,7 +6267,7 @@ bool ledgeWrap(std::uintptr_t requested) {
       static std::uint64_t nearSince = 0, nearLast = 0; static std::atomic<unsigned> nhLogs{0};
       if (ms - nearLast > 200) { nearSince = ms; }
       nearLast = ms;
-      if (wgiLbDown.load() && ms - nearSince < 400) {
+      if (wrapWanted() && ms - nearSince < 400) {
         if (ms == nearSince && nhLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=near_fall_held ground_h=%.3f flag=%u max_ms=400", gh, unsigned(gfl));
         return true; }
       return false; } }
@@ -6290,7 +6298,7 @@ bool ledgeWrap(std::uintptr_t requested) {
         if (c >= 3) side = true; } }
     if (!side) { static std::atomic<unsigned> tfLogs{0}; if (tfLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_from_side dir=%.3f,%.3f,%.3f", d[0], d[1], d[2]);
       d[0] = 0.f; d[1] = 1.f; d[2] = 0.f; } }
-  if (d[1] < -0.7f && wgiLbDown.load() && hs >= 0.4f && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> ddLogs{0};
+  if (d[1] < -0.7f && wrapWanted() && hs >= 0.4f && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> ddLogs{0};
     for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
     if (ddLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_side dir=%.3f,%.3f,%.3f horizontal=%.3f", d[0], d[1], d[2], hs);
     d[1] = 0.f; d[0] /= hs; d[2] /= hs; }
@@ -6298,7 +6306,7 @@ bool ledgeWrap(std::uintptr_t requested) {
   // face n 0,0,1 the face ends at y ~8 over the 4 m deep underside of the panel (the base face sits at z 115.3), and the
   // walk-off fell along the face gravity. With LB held, straight-down travel now wraps onto the underside (n 0,-1,0,
   // the top-edge rule mirrored); M21cn checks the surface after it and M21dx/M21dy take the way back / face fall.
-  else if (d[1] < -0.7f && wgiLbDown.load() && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> duLogs{0};
+  else if (d[1] < -0.7f && wrapWanted() && ms - geDsBackMs.load() > 3000) { static std::atomic<unsigned> duLogs{0};
     for (int i = 0; i < 3; ++i) { geDsN[i].store(gfEdgeN[i].load()); geDsP[i].store(gfEdgeP[i].load()); } geDsMs.store(ms);
     if (duLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=downward_under dir=%.3f,%.3f,%.3f", d[0], d[1], d[2]);
     d[0] = 0; d[1] = -1; d[2] = 0; }
@@ -6534,7 +6542,7 @@ std::atomic<unsigned> faAutoJumpRefused{0};
 // too, and the 0.6 s also run from every face transfer (the inner corner has the same gap).
 bool wrapJumpRefuse(std::uintptr_t requested) {
   const std::uintptr_t rva = requested ? requested - wrRequestImage : 0; const std::uint64_t ms = GetTickCount64(), w = std::max<std::uint64_t>(geLedgeWrapMs.load(), geTransferMs.load());
-  if ((rva != 0xB44F0A0 && rva != 0xB44F4C0 && rva != 0xB453400) || killed.load() || !wgiLbDown.load() || !w || ms - w >= 600) return false;
+  if ((rva != 0xB44F0A0 && rva != 0xB44F4C0 && rva != 0xB453400) || killed.load() || !wrapWanted() || !w || ms - w >= 600) return false;
   const std::uint64_t kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
   if (rva != 0xB453400 && pinnedEdgeNow()) return false;   // M21hm: faceAutoJumpRefuse starts the wrap
@@ -6833,7 +6841,7 @@ bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t req
     const float wf = (pn[3] * gcyDir[0].load() + pn[4] * gcyDir[1].load() + pn[5] * gcyDir[2].load()) / nl;
     if (std::isfinite(wf) && wf < -0.7f) { gcyWallAhead.store(true);
       const float od = (pn[0] - geFromP[0].load()) * geFromN[0].load() + (pn[1] - geFromP[1].load()) * geFromN[1].load() + (pn[2] - geFromP[2].load()) * geFromN[2].load();
-      if (wgiLbDown.load() && std::isfinite(od) && std::fabs(od) >= 0.5f && std::isfinite(c) && std::fabs(c) < 0.5f) { early = false;
+      if (wrapWantedBig() && std::isfinite(od) && std::fabs(od) >= 0.5f && std::isfinite(c) && std::fabs(c) < 0.5f) { early = false;
         static std::atomic<unsigned> hdLogs{0}; if (hdLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WR_SAME_FACE decision=inner_corner n=%.3f,%.3f,%.3f old_plane_d=%.3f run_dot=%.2f", pn[3] / nl, pn[4] / nl, pn[5] / nl, od, wf); } } }
   bool horizontal = std::fabs(pn[4] / nl) < 0.3f && std::isfinite(pn[0] + pn[1] + pn[2]);
   const char* decision = same ? "refused" : early ? "refused_settling" : horizontal ? "transfer" : "game";
@@ -6845,7 +6853,7 @@ bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t req
   if (!horizontal) return allow;
   // M21cu (owner spec 2026-12-09): a concave corner steeper than 50 deg is a wrap only while LB is held; without LB the
   // game's WR onto the other face is refused and gravity and camera stay (the hero stands against it like a wall).
-  if (std::isfinite(c) && c < 0.6428f && !wgiLbDown.load()) { static std::atomic<unsigned> cuLogs{0};
+  if (std::isfinite(c) && c < 0.6428f && !wrapWantedBig()) { static std::atomic<unsigned> cuLogs{0};
     if (cuLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_REPIN event=concave_lb_not_held angle_deg=%.1f n=%.3f,%.3f,%.3f", std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, pn[3] / nl, pn[4] / nl, pn[5] / nl);
     wrVetoFired = true; return false; }
   if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(pn[i]); geN[i].store(pn[3 + i] / nl); } geVetoUntilMs.store(GetTickCount64() + 1500); geReqSeq.fetch_add(1); }

@@ -315,6 +315,11 @@ The roadmap is a reminder of the intended end-state, not permission to skip the 
 - Speed: steering MoveSpeedFast is NOT the travel speed (M6i). The real speed control is still UNKNOWN.
 - Camera auto-centering during WS: default OFF (owner), INI WALLSPRINT_CAMERA_AUTOCENTER now, ModSettings toggle later.
 
+## Owner decision 2026-12-14 (evening, supersedes the LB-only wrap rules of 2026-12-08 / 12-09)
+- The wrap only while LB is held is cancelled. During WS, a big face where the game's parkour does not start is always
+  wrapped onto automatically. Parkour on faces comes first (it decides "no parkour here"). Small objects stay excluded
+  from the no-LB air transfer. Face swing speed: a multiplier on face swings (owner choice 1).
+
 ## Owner requirements 2026-12-11 (night)
 - Step camera (M21hv, solution left to Claude): two surface changes in a short time turned the camera twice, hard to watch. The hero keeps turning with every surface;
   the camera only leans on a short one and follows fully after 0.6 s on it (`include/msm2/cam_step.hpp`, settings CAMERA_STEP_SMOOTH / CAMERA_STEP_HOLD_MS / CAMERA_TURN_DEG_PER_SEC).

@@ -142,6 +142,14 @@
   the hero hangs in the spread pose and the view jerks in that span; the fall pose starts after it. Change: such an
   entry starts the face fall at once with the last in-plane game step (<= 12 m/s), log
   \`WS_FACE_FALL event=release_now reason=game_fall_no_ground\`. Fall-ignore windows still apply.
+- M21kn runtime (\`d6d465b\`, log 20261214-2031xx): the lamp wall routes gave no no-ground fall entry (ground_h 44.6 and
+  0.56 there), so \`release_now\` was not exercised. A side walk-off there swapped JumpLand / fall every 130 ms with
+  ground_h 0.56 (the known flicker). NOT VERIFIED.
+- M21ko (owner 2026-12-14 evening: the LB-only wrap is cancelled; during WS a face where no parkour starts is always wrapped
+  onto; parkour first): \`wrapWanted()\` / \`wrapWantedBig()\` replace "LB held" at 18 wrap decisions (AUTO_WRAP=1 default).
+  Convex edges: the walk-off (game fall request) wraps; the game's edge leap / sprint jump stays parkour (LB still turns it
+  into a wrap). Concave: blocked wrap, steep walk re-pin, the game's WR onto another face and the ground-entry early wrap,
+  but not within 1.5 s of a climbable face-vault step (<= 2.2 m). Air rules (M21km) unchanged. LB still blocks parkour.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
