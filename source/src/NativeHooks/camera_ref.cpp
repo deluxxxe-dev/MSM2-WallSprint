@@ -7794,6 +7794,12 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         geWrapHold.store(false); geVetoUntilMs.store(0); geLedgeWrapMs.store(0);
         msm2::writeLog("WS_FACE_EDGE_WRAP event=world_up_end blend_ms=%llu ground_h=%.3f flag=%u vy=%.2f", (unsigned long long)(now - gbBlendStart), wuGh, unsigned(wuFl), vOk ? vy : 99.f);
         gbEnd("wrap_world_up", now, true);
+      } else if (t >= 1.f && !geWrapHold.load() && gbN[1] > 0.99f) {
+        // M21le (log 20261215-065055 21:58:45.846-50.703 UTC, VERIFIED-RUNTIME): a zip in the face air went onto the street (face-air hit
+        // transfer, not a wrap, so no wuEnd): the WS hold stayed on the world-up floor, the hero hovered 0.6 m above it and the game
+        // flickered fall 0xB44E0B0 <-> 0xB459DD0 100 times in 4.6 s (the M21an symptom). Any hold on a world-up face ends after its blend.
+        msm2::writeLog("WS_FACE_EDGE_WRAP event=floor_world_up_end blend_ms=%llu vy=%.2f", (unsigned long long)(now - gbBlendStart), vOk ? vy : 99.f);
+        gbEnd("floor_world_up", now, true);
       } else if (t >= 1.f) {
         bool gePivotEndedNow = false;
         if (gePivot.on.exchange(false)) { gePivotEndedNow = gePivot.lift > 0.f; const float ra = gePivot.soAdd.exchange(0.f);   // M21ib: the hold plane moves with the corrected end point

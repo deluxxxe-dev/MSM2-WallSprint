@@ -311,6 +311,14 @@
 - M21ld-r1 (log 20261215-062510 21:30:49.344-.590 UTC): the entry climb (not yet pinned) went 0.22-0.55 m into three sign
   undersides (y 4.0, 5.1, 6.5) that stand out less than 1 m: confirm hit=0, no glide. The confirm ray now runs 0.7 m off
   the feet (0.3 m beyond the crossing ray, which is itself 0.4 m off, clear of the wall's own frames).
+- M21le (log 20261215-065055 21:58:45.416-50.703 UTC, VERIFIED-RUNTIME bug): a second Space in the face air (wall jump from
+  the south wall) started the zip pose 0xB45E2B0 -> 0xB45D6B0, which carried the hero onto the street at vy -14.8; the
+  face-air hit transfer (not a wrap) left the WS hold on the world-up floor: the hero hovered 0.6 m above it and the game
+  flickered fall <-> JumpLandIdle 100 times in 4.6 s until cancel_done. The world-up end (M21an/M21fy) needed geWrapHold;
+  now any hold on a world-up face ends after its blend (\`WS_FACE_EDGE_WRAP event=floor_world_up_end\`).
+- Air trick input (VERIFIED-STATIC): the PC key binding table (0x1479C00..) gives KEY_BINDING_TRICK_MODE default DIK 0x2D
+  (X) or code 0x12F; SWING is DIK 0x2A (LShift), JUMP 0x39. TrickData has fields TrickBase/Up/Down/Left/Right
+  (reflected names at 0x582DB08..). Holding X with W/LMB/Space in short face air gave no AirTrick2.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
