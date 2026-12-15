@@ -484,6 +484,13 @@
   (\`WS_FACE_EDGE_WRAP event=arm_skipped reason=swing_release\`); a walk speed over 20 m/s is no walk.
 - Not a pass-through (log 20261216-054706 20:53:11.398): walking down the east wall bevel at y 9.3 the hero reached the
   ledge top below (floor n 0,1,0); the under-floor guard lifted him onto it and WS ended like B, standing on the floor.
+- Runtime M21ma (log 20261216-073007 22:37:57.020, VERIFIED-RUNTIME): face jump + face swing + release: arm_skipped
+  reason=swing_release, the face fall landed back on the wall 0.7 s later (contact), no cancel.
+- M21mb (same log 22:37:03.322-11.5 UTC): a ground entry out of the game's wall crawl above the east wall ledge held the
+  hero 0.764 m off the wall (flag 2, game ground 0.764 = plane_d); the entry's fall-ignore and the land check pinned him
+  there and he hovered 0.76-0.82 m off the wall for 8 s (then walked down into the ledge top: under-floor cancel). With no
+  transfer, an airborne hero whose game ground matches the plane distance (0.15-1.5 m) glides onto the plane
+  (\`WS_GROUND_ENTRY event=air_entry_glide\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

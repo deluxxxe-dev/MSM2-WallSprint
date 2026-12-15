@@ -3898,6 +3898,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         else if (const auto icState = gHeroClassStateRva.load(); tms && nowMs - tms < 1000 && !gePivot.on.load() && !ggQpc.load() && gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.35f && std::isfinite(di) && std::fabs(di) < 3.0f && (icState == 0xB4519A0 || icState == 0xB4595E0)) {
           gfL.pinned = true; gfL.left = true; gfL.pinT = 0.f; gfL.vy = 0.f; for (float& c : gfL.vg) c = 0.f; gfL.pinPresses = wgiPresses.load(); gfL.fallGuard.resetMotion(); gfL.stop.landed(qpcSec(now));
           static std::atomic<unsigned> icLogs{0}; if (icLogs.fetch_add(1) < 60) msm2::writeLog("WS_GROUND_ENTRY event=walk_pin ground_h=%.3f plane_d=%.3f state=0x%llx", gh, di, (unsigned long long)icState); }
+        // M21mb (log 20261216-073007 22:37:03.322-11.5 UTC): a ground entry out of the game's wall crawl above a ledge top held
+        // the hero 0.764 m off the wall (game: airborne, its ground 0.764 m away along the face gravity, the same distance); the
+        // fall was ignored for the entry's 0.5 s, the land check pinned him there and he hovered 0.76-0.82 m off the wall for
+        // 8 s. With no transfer, a hero in the air whose game ground is the hold plane glides onto it.
+        if (!(tms && nowMs - tms < 1000) && !gePivot.on.load() && gpUntil.load() == 0 && !ggQpc.load() && gfl == 2 && std::isfinite(gh) && std::isfinite(di) && di > 0.15f && di < 1.5f && std::fabs(gh - di) < 0.15f) {
+          glideStart(p, n0i, di); ggCamQpc.store(ggQpc.load());
+          static std::atomic<unsigned> mbLogs{0}; if (mbLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=air_entry_glide ground_h=%.3f plane_d=%.3f", gh, di); }
         // M21ef (runs 20261209-232120 14:23:35.4 h 1.736 and 233447 14:37:01.579 h 1.515, VERIFIED-RUNTIME): an underside
         // wrap starts while the hero is still falling (vy -5.8), so the underside is 1.5-1.8 m away at the check; after the
         // way back the hero had risen to it (y 8.85 under the panel). For an underside target the limit is 3 m.
