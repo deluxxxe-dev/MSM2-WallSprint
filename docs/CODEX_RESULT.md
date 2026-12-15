@@ -411,6 +411,11 @@
   (standoff 0.54, not pinned yet) the game's edge leap started with no press; the hero fell through the plinth top and the
   under-floor guard cancelled WS. The first 0.7 s of a ground/air entry now refuse an automatic jump / edge leap with no
   jump press, pinned or not (\`reason=entry_auto_jump\`).
+- Runtime M21lq (log 20261216-032544, VERIFIED-RUNTIME): the south wall entry held (no entry leap); the A step vault
+  (18:31:05.741, rise 0.39) started in 2 ms. The D step request (18:31:41.236, rise 0.35, 10 m/s, ahead 2.15) was granted
+  and dropped by the game with no refusal logged; WS walked the hero onto the band slope instead.
+- M21lr: a granted face vault that has not started after 150 ms is requested again while the step is still due ahead
+  (was one request per 400 ms); the request log shows \`retry=\`.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

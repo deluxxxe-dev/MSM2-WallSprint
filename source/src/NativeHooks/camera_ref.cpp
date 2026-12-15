@@ -5649,7 +5649,11 @@ bool vaultRequest(std::uintptr_t mgr) {
   const auto ms = GetTickCount64(); static std::uint64_t tryMs = 0; ws::vault::Step s; float foot[3], sp;
   if (ms - gGlideBackMs.load(std::memory_order_relaxed) < 300) return false;   // M21li
   { std::lock_guard<std::mutex> lk(vaultSeen.mu); if (ms - vaultSeen.ms > 250) return false; s = vaultSeen.s; std::memcpy(foot, vaultSeen.foot, 12); sp = vaultSeen.speed; }
-  const float ah = ws::vault::ahead(s, foot), up = ws::vault::rise(s, foot); if (!ws::vault::due(ah, sp) || up < 0.3f || ms - tryMs < 50 || vaultArmMs.load() + 400 > ms) return false; tryMs = ms;
+  const float ah = ws::vault::ahead(s, foot), up = ws::vault::rise(s, foot); if (!ws::vault::due(ah, sp) || up < 0.3f || ms - tryMs < 50 || vaultArmMs.load() + 150 > ms) return false; tryMs = ms;
+  // M21lr (logs 20261215-183108 09:37:29.599 and 20261216-032544 18:31:41.236 UTC): granted step requests (rise 0.50 / 0.35, 8-10 m/s)
+  // were dropped by the game with no refusal; the hero ran over the step. A request not started after 150 ms is asked again
+  // while the step is still due ahead (was: one request per 400 ms).
+  const unsigned retry = vaultArmMs.load() != 0;
   auto& v = faceVault; v.state.store(0); v.s = s; v.ahead = ah; v.rise = up; ws::vault::level(s.dir, v.dirW); if (!msm2::readMemory(mgr + 0x710, v.hero, 12)) return false;
   alignas(16) unsigned char t[0x50]{}; float tn[3] = {-v.dirW[0], 0.f, -v.dirW[2]}, tp[3]; for (int i = 0; i < 3; ++i) tp[i] = v.hero[i] + ah * v.dirW[i] + (i == 1 ? up : 0.f);
   std::memcpy(t + 4, tn, 12); std::memcpy(t + 0x10, tp, 12); const unsigned none = 0xFFFFFFFFu; std::memcpy(t + 0x38, &none, 4);
@@ -5668,7 +5672,7 @@ bool vaultRequest(std::uintptr_t mgr) {
   VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c); const bool got = ok && (c.ret & 0xFF);
   if (!got) { v.state.store(0); vaultArmMs.store(0); } else { gVaultGrantSpeed.store(sp); gVaultGrantRise.store(up);
     if (over != 0) { for (int i = 0; i < 3; ++i) { vaultOverPlane.p[i] = foot[i]; vaultOverPlane.n[i] = s.n[i]; } vaultOverPlane.ms.store(ms, std::memory_order_release); } else vaultOverPlane.ms.store(0); }
-  if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u over=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), over, unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
+  if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request retry=%u ret=%u over=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", retry, unsigned(got), over, unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
   if (!ok) killed.store(true);
   return got;
 }
