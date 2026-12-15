@@ -3374,7 +3374,7 @@ std::atomic<std::uint64_t> gVaultSeenMs{0};
 std::atomic<std::uint64_t> gGlideBackMs{0};
 // M21li (same run 07:04:32.19-.60 UTC): in VaultDismount 0xB454C50 the hero sank 0.22 m into the wall (plane_d -0.56), then
 // the game pushed him 2.9 m along the wall (0.32 m in one frame). For a vault over a thin obstacle (ground behind it level
-// with the face) the hero stays on the face's plane where the vault began.
+// with the face) the hero stays on the face's plane where the vault began. M21lk: also for a low step (over=2), whose top is above it.
 struct VaultOverPlane { std::atomic<std::uint64_t> ms{0}; float p[3]{}, n[3]{}; } vaultOverPlane;
 // M21ko-r3 (log 20261214-212754 12:47:17.157-18.290 UTC, VERIFIED-RUNTIME): at a wall's top edge the game's auto traversal
 // took the hero onto the roof (n 0,1,0) and the auto wrap took him back down the wall, four times in 1.1 s, then no wall,
@@ -3676,6 +3676,10 @@ void repinStep() {
     stableSince = 0;
     return;
   }
+  // M21lk (run 20261215-163505 07:41:16.270-.584 UTC, VERIFIED-RUNTIME): a walk re-pin onto the 20 deg slope ran in the
+  // middle of a face VaultDismount; 250 ms later its hold started writing positions and the hero dropped 4.7 m along the
+  // wall in two frames. No re-pin while the game's own parkour runs; the landing arm is kept for afterwards.
+  if (flightKind == 1) { stableSince = 0; return; }
   if (landing && ms - arm > 1500) { stop("expired", nullptr); return; }
   if (!gfPinnedNow.load() || gfFaceAirNow.load() || gbAddr <= 0x5F4) return;
   // M21db: walking with the game's ground near but air flag 2 (M21da wait), the stable wait is one frame.
@@ -5641,7 +5645,7 @@ bool vaultRequest(std::uintptr_t mgr) {
   const bool thin = up < 1.1f && s.drop < 9.f && s.drop > -0.35f, low = up < 1.1f; const unsigned over = thin ? 1u : (low ? 2u : 0u); if (low) t[0x4B] = 1;
   VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c); const bool got = ok && (c.ret & 0xFF);
   if (!got) { v.state.store(0); vaultArmMs.store(0); } else { gVaultGrantSpeed.store(sp); gVaultGrantRise.store(up);
-    if (over == 1) { for (int i = 0; i < 3; ++i) { vaultOverPlane.p[i] = foot[i]; vaultOverPlane.n[i] = s.n[i]; } vaultOverPlane.ms.store(ms, std::memory_order_release); } else vaultOverPlane.ms.store(0); }
+    if (over != 0) { for (int i = 0; i < 3; ++i) { vaultOverPlane.p[i] = foot[i]; vaultOverPlane.n[i] = s.n[i]; } vaultOverPlane.ms.store(ms, std::memory_order_release); } else vaultOverPlane.ms.store(0); }
   if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u over=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), over, unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
   if (!ok) killed.store(true);
   return got;

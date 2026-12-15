@@ -358,6 +358,13 @@
   went 18.7 m off the wall in 0.11 s (native move moved=19.99), then VaultDismount and a fall.
 - M21lj: on a face (gfOn, normal y < 0.7) SprintMount / SprintMountToVault requests are refused unless they come within
   400 ms of the MOD's own vault request (\`WS_FACE_VAULT event=stale_refused\`), in the hold, veto, entry and air callbacks.
+- M21lj runtime (log 20261215-163505 07:41:15.801 UTC, VERIFIED-RUNTIME): FIRST low face step started. Sprint +x at
+  9.8 m/s, step rise 0.46 (top goes on, over=2, +0x4B set by M21lh): granted, SprintMountToVault 64 ms later, in the
+  stick's direction, then VaultDismount. No stale start this run. Fault: at 07:41:16.270, mid-dismount, a walk re-pin
+  moved the hold onto the 20 deg slope; its hold began writing positions at 16.524 and the hero dropped 4.7 m along the
+  wall in two frames (y 6.57 -> 1.86), landing far below the step.
+- M21lk: no walk/landing re-pin while native parkour (kind 1) runs (as for swing and wings); the vault plane hold
+  (M21li) also covers low steps (over=2).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
