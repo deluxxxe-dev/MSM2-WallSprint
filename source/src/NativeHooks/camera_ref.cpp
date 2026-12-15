@@ -3393,8 +3393,15 @@ struct VaultOverPlane { std::atomic<std::uint64_t> ms{0}; float p[3]{}, n[3]{}; 
 // auto traversal 0xB453400, parkour pivot 0xB450DC0) or within 0.4 s after one.
 bool parkourStateNow() {
   static std::atomic<std::uint64_t> lastMs{0}; const auto st = gHeroClassStateRva.load(std::memory_order_relaxed); const auto ms = GetTickCount64();
-  if (st == 0xB44F4C0 || st == 0xB453400 || st == 0xB450DC0) { lastMs.store(ms); return true; }
-  const auto l = lastMs.load(); return l && ms >= l && ms - l < 400;
+  // M21me (log 20261216-084433 23:51:43.300-44.283 UTC): an edge leap at the top of a band whose face drops 4.1 m behind went into
+  // the fall 0xB44E0B0; the auto edge wrap fired 0.42 s after the leap (just past the 0.4 s) onto a guessed world-up top: no
+  // top, back to the wall, no wall, cancel like B, a 22 m fall to the street. The fall that follows a traversal state belongs
+  // to it (on the ground it is the drop after the leap): no auto wrap until the game leaves that fall.
+  static std::atomic<bool> chain{false};
+  if (st == 0xB44F4C0 || st == 0xB453400 || st == 0xB450DC0) { lastMs.store(ms); chain.store(true); return true; }
+  const auto l = lastMs.load();
+  if (chain.load() && st == 0xB44E0B0 && l && ms >= l && ms - l < 3000) { lastMs.store(ms); return true; }
+  chain.store(false); return l && ms >= l && ms - l < 400;
 }
 bool wrapAuto() { return ws::settings::autoWrap.load(std::memory_order_relaxed) && gfOn.load(std::memory_order_relaxed) && gfN0[1].load(std::memory_order_relaxed) < 0.7f && nativeMoveNow.load(std::memory_order_relaxed) != 1 && !parkourStateNow(); }
 bool wrapWanted() { return wgiLbDown.load() || wrapAuto(); }

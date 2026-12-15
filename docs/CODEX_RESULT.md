@@ -508,6 +508,13 @@
   kbseq sends no repeats). No AirTrick2 in face air yet; the swing source at the wall top is unknown.
 - M21md: the M21ly vault-obstacle rule (no automatic blocked wrap at a vault-sized obstacle within 1.5 m of its edge) now
   keeps a sighting for 60 s instead of 5 s, so a hero blocked under the cornice stays blocked (jump or LB to go on).
+- Runtime (log 20261216-084433 23:51:41.221, VERIFIED-RUNTIME): east wall z 101.6 cornice (rise 0.97) step vault over=2 at
+  4.57 m/s started (0xB4536F0) and the hero sprinted on up the wall.
+- M21me (same log 23:51:43.300-44.283 UTC): at y 23.3 the band's top had its face 4.1 m deeper behind (vault sighting drop
+  4.10); the game's edge leap ran, its fall 0xB44E0B0 followed, and the auto edge wrap (armed from the carry) fired 0.42 s
+  after the leap, just past the M21ko-r4 0.4 s, onto a guessed world-up top: no top (h 19.99), back to the wall, no wall,
+  cancel like B, a 22 m fall. The fall right after a traversal state now counts as part of it: no auto wrap until the game
+  leaves that fall (LB still wraps).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
