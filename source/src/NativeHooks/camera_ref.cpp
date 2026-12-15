@@ -2546,6 +2546,7 @@ struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0
 // M21er-r1: time of the last game change WR 0xB467FD0 -> climb over the top 0xB4507C0.
 std::atomic<std::uint64_t> gWrTopVaultMs{0};
 std::atomic<float> geEntryY{-1e9f};   // M21la: hero y at the last ground/air entry
+std::atomic<std::uint64_t> geGroundEntryMs{0};   // M21lq: time of the last ground/air entry start
 std::atomic<std::uint64_t> geHoldStartMs{0};std::atomic<float> geRefN[3]{},geRefP[3]{};std::atomic<unsigned> geRefSeq{0},geRefLogs{0};std::atomic<bool> geTransfer{false};std::atomic<unsigned> geTransferRefused{0};constexpr float kSameFaceCos=0.9396926f,kSameFacePlane=0.6f;
 std::atomic<bool> stopEndReady{false};std::atomic<bool> stopHopRun{false};std::atomic<unsigned> stopDebounceLogs{0};
 StopDebounce stopDebounce;
@@ -6910,6 +6911,15 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
     if (ms - last.exchange(ms) > 1000) { since.store(ms);
       if (haLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb453400 reason=lb_auto_traversal max_ms=400"); }
     return ms - since.load() < 400; }
+  // M21lq (log 20261215-185459 10:00:17.446-18.153 UTC, VERIFIED-RUNTIME): 0.24 s into a ground entry onto the south wall low
+  // over its sloped plinth (standoff 0.54, not pinned yet) the game's edge leap 0xB44F4C0 started with no press, the hero
+  // fell through the plinth top and the under-floor guard ended WS like B. In the first 0.7 s of a ground/air entry an
+  // automatic jump or edge leap with no jump press is refused (pinned or not).
+  if (requested && (rva == 0xB44F0A0 || rva == 0xB44F4C0) && gfOn.load() && !killed.load() && !gfFaceAirNow.load()) {
+    const std::uint64_t ms = GetTickCount64(), ge = geGroundEntryMs.load(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
+    if (ge && ms >= ge && ms - ge < 700 && !(press && ms - press <= 300)) { static std::atomic<unsigned> enLogs{0};
+      if (enLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0x%llx reason=entry_auto_jump since_entry_ms=%llu pinned=%u", (unsigned long long)rva, (unsigned long long)(ms - ge), unsigned(gfPinnedNow.load()));
+      return true; } }
   if (!requested || (rva != 0xB44F0A0 && rva != 0xB44F4C0) || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
@@ -7821,7 +7831,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         else if (!gePivot.on.load()) { camFwdArm.store(true); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); }
         if (ws::drive::wsEntryNoJump.load() && gHeroStateRva.load() == 0xB454950) { geRtMaskUntilMs.store(GetTickCount64() + 1200);
           msm2::writeLog("WS_GROUND_ENTRY event=swing_end rt_mask_ms=1200"); }
-        if (!transfer) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed); if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[1])) geEntryY.store(hp[1]); }   // M21la
+        if (!transfer) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed); if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[1])) geEntryY.store(hp[1]); geGroundEntryMs.store(GetTickCount64()); }   // M21la
         msm2::writeLog("WS_GROUND_ENTRY event=start test=%u n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f source=%s standoff=%.3f vy=%.2f", gbTests, gbN[0], gbN[1], gbN[2], from[0], from[1], from[2], transfer ? "face_transfer" : "ground_or_air", gbPlaneStandoff, vOk ? vy : 0.f);
       } } }
   if (gbState == 4) {

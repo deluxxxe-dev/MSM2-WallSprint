@@ -404,6 +404,13 @@
 - M21lp (same log 10:01:04.011-06.211): at the 43.5 deg edge between that wall and its sloped top the walk re-pin went
   slope -> wall -> slope -> wall every 0.7 s and the hero stood still. A walk re-pin back onto the face the last walk
   re-pin left (within 3 s) now needs the probe stable for 1 s instead of 0.15 s.
+- Runtime M21lp (log 20261216-025524 18:14:14.865 / 18:14:58.584 UTC, VERIFIED-RUNTIME): step vaults (rise 0.40 / 0.47, over=2)
+  started in 1 / 52 ms both ways on the south wall and landed; no WS cancel in the run. After the first the hero ran along
+  the 20 deg band top into its end and the game's edge leap followed (spec B, kept).
+- M21lq (log 20261215-185459 10:00:17.446-18.153 UTC): 0.24 s into a ground entry low over the south wall's sloped plinth
+  (standoff 0.54, not pinned yet) the game's edge leap started with no press; the hero fell through the plinth top and the
+  under-floor guard cancelled WS. The first 0.7 s of a ground/air entry now refuse an automatic jump / edge leap with no
+  jump press, pinned or not (\`reason=entry_auto_jump\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
