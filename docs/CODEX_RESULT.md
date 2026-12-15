@@ -441,6 +441,12 @@
   end the game's edge leap was refused 6 times (20:05:35.272-.291, transfer_auto_jump, above_left_face 0.08-0.15 m), then
   the wall re-pin (standoff 0.45) glided the hero down in 200 ms, a 39 ms fall and a landing put him back on the wall run
   (20:05:36.478-.517). No under-floor cancel, no glide into the ledge above.
+- Thin vault re-run on the east wall x -126.4 (log 20261216-050735): the D leg ran +z into the inner corner with a narrow
+  board (n 0,0,-1, about 1.9 m wide, above the recessed entrance) and transferred onto it (20:14:42.899). At its side edge
+  the game's jump was allowed (real drop, ground_h 23); the jump landed on the board's plane past its end and the
+  fall_from_face_landing refusal held him in mid-air (fall/landing loop) until the contact-abort cancel 3.3 s later.
+- M21lw: after a face landing, the fall goes through when the game sees nothing under the feet (ground_h >= 1.5 m, air
+  flag 2), logged as \`WS_FACE_STATE_ALLOWED reason=landing_no_ground\`.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

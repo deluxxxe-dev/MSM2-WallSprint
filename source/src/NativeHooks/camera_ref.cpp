@@ -7001,6 +7001,13 @@ bool faceLandFallRefuse(std::uintptr_t requested) {
   // its landing for 16 s (3601 refusals) and movement keys had no effect. Only refuse while the hero is on the face plane.
   const float pd = gfPlaneDNow.load(std::memory_order_relaxed);
   if (!std::isfinite(pd) || std::fabs(pd) > 0.3f) return false;
+  // M21lw (log 20261216-050735 20:14:44.066-47.364 UTC): a face jump off the side of a narrow board landed on the board's
+  // plane past its end; the game saw a 23 m drop (air flag 2) and the refusal held him in a fall/landing loop in mid-air for
+  // 3.3 s until the contact-abort cancel. Nothing under the feet (ground_h >= 1.5 m, air flag 2): the fall goes through.
+  if (gbAddr > 0x5F4) { float gh = -1.f; std::uint8_t gfl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
+    if (gfl == 2 && std::isfinite(gh) && gh >= 1.5f) { static std::atomic<std::uint64_t> lastNg{0}; static std::atomic<unsigned> ngLogs{0}; const std::uint64_t t = GetTickCount64();
+      if (t - lastNg.exchange(t) > 500 && ngLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_ALLOWED rva=0xb44e0b0 reason=landing_no_ground ground_h=%.3f plane_d=%.3f", gh, pd);
+      return false; } }
   // M21df (runtime 20261209-141448 05:17:16-47, VERIFIED-RUNTIME): at the lower end of the post face (street level) the
   // refusal ran for 30 s (> 1000 refusals, plane_d -0.04..-0.30, ground_h 0.47-0.74, air flag 2): the game stayed in its
   // landing, x did not change at all and movement keys had no effect. When the refusals run without a > 0.5 s gap for
