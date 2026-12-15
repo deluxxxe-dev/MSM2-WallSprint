@@ -497,6 +497,17 @@
 - M21mc (log 20261216-050735 20:14:48.267-.431 UTC): after a cancel like B, while the hold was still restoring (face
   gravity off), the land hand-off kept turning the falling hero's fall into a landing (swaps every 16 ms for 0.16 s in
   mid-air). The hand-off now needs the face gravity on.
+- Open (log 20261216-081230 23:29:43-23:33:20 UTC, VERIFIED-RUNTIME): east wall cornice at y 7.8-8.5, z ~94 (vault sighting
+  height 0.95, edge -127.37,8.53). From standstill under it (sprint from rest: speed 4.96, no vault) the hero stays blocked;
+  once the sighting is > 5 s old (vaultObstacleNear) the automatic blocked wrap takes the 51.8 deg chamfer under the cornice
+  (n -0.619,-0.786,0). On it W gives sprint 0xB4519A0 but no travel: the hero moves 0.06 m out and back along the chamfer
+  normal every ~0.5 s for 6 s; A/S/D move (A along z, D back onto the wall, S down the wall). Cause not found yet
+  (HYPOTHESIS: the game steps up against the cornice face at the chamfer's top and the hold plane pulls him back).
+- Air trick in face air (same log 23:20:32, 23:34:28): sprinting up the east wall to its top gives the game's edge leap
+  0xB44F4C0 -> fall -> swing 0xB454950 within 70-85 ms, also with LShift released 2.3 s before (req=1 in the swing check;
+  kbseq sends no repeats). No AirTrick2 in face air yet; the swing source at the wall top is unknown.
+- Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
+  bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
