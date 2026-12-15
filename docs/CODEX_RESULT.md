@@ -372,6 +372,11 @@
   the hero 1 m back 37 ms later. A 1.07 m obstacle at the building corner with nothing behind (drop 10) was vaulted
   (08:14:05.305); the hero ended 2.5 m off the corner over empty air in a fall/contact-landing loop. Now: no glide while a
   MOD vault is pending (400 ms) or native parkour runs; no low-obstacle path (+0x4B) with no ground behind (drop >= 9).
+- M21ll runtime (log 20261215-173204 08:37:58.252 UTC, VERIFIED-RUNTIME): a fourth low step vault (rise 0.39) started at once
+  and ended cleanly. Open (older, not parkour): 0.7 s later the game's edge leap 0xB44F4C0 went up through the underside
+  of the ledge above (hn 0.52,-0.85,0.06), glide_back moved the hero 1.1 m down, the under-floor guard found him 0.31 m
+  under the band's floor and cancelled WS (08:37:59.596-08:38:00.286). Thin-obstacle vault with M21li/M21ll not yet
+  re-run (the route did not reach the obstacle at x -176 in three tries).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
