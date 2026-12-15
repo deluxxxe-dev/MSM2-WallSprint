@@ -5620,10 +5620,14 @@ bool vaultRequest(std::uintptr_t mgr) {
   // the game asks for SprintMountToVault 0xB4536F0 first when the height is < 1.1 m, target byte +0x4B != 0 and +0x48 == 0; otherwise
   // SprintMount 0xB453400. The meaning of +0x4B ("can vault over") is a HYPOTHESIS. A low thin obstacle (ground found 2 m behind its front
   // within 0.35 m of the feet) is marked so.
-  const bool over = up < 1.1f && s.drop < 9.f && s.drop > -0.35f; if (over) t[0x4B] = 1;
+  // M21lh (run 20261215-152931 06:35:13.020 UTC, sprint 9.1 m/s, step rise 0.56 drop -0.55: granted, no_start 406 ms later;
+  // owner 20261214-195600 11:06:19.372 rise 0.50: the same). Every SprintMount that started was 1.08-1.49 m high. Experiment:
+  // every obstacle under 1.1 m (also a step whose top goes on) asks for the low-obstacle path (+0x4B), which the game only
+  // takes under 1.1 m. over = 1 thin obstacle, 2 step.
+  const bool thin = up < 1.1f && s.drop < 9.f && s.drop > -0.35f, low = up < 1.1f; const unsigned over = thin ? 1u : (low ? 2u : 0u); if (low) t[0x4B] = 1;
   VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c); const bool got = ok && (c.ret & 0xFF);
   if (!got) { v.state.store(0); vaultArmMs.store(0); } else { gVaultGrantSpeed.store(sp); gVaultGrantRise.store(up); }
-  if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u over=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), unsigned(over), unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
+  if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u over=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), over, unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
   if (!ok) killed.store(true);
   return got;
 }
