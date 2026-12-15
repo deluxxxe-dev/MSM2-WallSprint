@@ -506,6 +506,8 @@
 - Air trick in face air (same log 23:20:32, 23:34:28): sprinting up the east wall to its top gives the game's edge leap
   0xB44F4C0 -> fall -> swing 0xB454950 within 70-85 ms, also with LShift released 2.3 s before (req=1 in the swing check;
   kbseq sends no repeats). No AirTrick2 in face air yet; the swing source at the wall top is unknown.
+- M21md: the M21ly vault-obstacle rule (no automatic blocked wrap at a vault-sized obstacle within 1.5 m of its edge) now
+  keeps a sighting for 60 s instead of 5 s, so a hero blocked under the cornice stays blocked (jump or LB to go on).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

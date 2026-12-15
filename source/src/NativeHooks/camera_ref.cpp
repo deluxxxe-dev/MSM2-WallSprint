@@ -5105,9 +5105,12 @@ ws::rays::Queries rayQ; std::atomic<bool> raysOn{false};
 struct RayObstacle { std::uint64_t ms{}; float dist{}, n[3]{}, p[3]{}; bool low{}, high{}; }; RayObstacle rayObs; std::atomic<unsigned> rayLogs{0}, rayFirst{0};
 // M21ik: the last obstacle the hero can climb on the face he runs on (written on the hero thread in rayFrame, read in the game's parkour request)
 struct VaultSeen { std::mutex mu; ws::vault::Step s; float foot[3]{}, speed{}, ah0{}; std::uint64_t ms{}; } vaultSeen; std::atomic<unsigned> vaultLogs{0};
-// M21ly: an obstacle of vault height (<= 2.2 m) was seen within 5 s with its front edge within 1.5 m of p.
+// M21ly: an obstacle of vault height (<= 2.2 m) was seen with its front edge within 1.5 m of p.
+// M21md (log 20261216-081230 23:29:43.375 UTC): blocked under the east wall cornice (height 0.95) for 60 s after its sighting,
+// the 5 s limit had passed and the automatic wrap took the 52 deg chamfer under it, where W gave no travel. A blocked hero
+// does not see the obstacle again, so the sighting counts for 60 s (still within 1.5 m of its edge); LB still wraps.
 bool vaultObstacleNear(const float* p, std::uint64_t ms) { std::lock_guard<std::mutex> lk(vaultSeen.mu);
-  return vaultSeen.ms && ms - vaultSeen.ms < 5000 && vaultSeen.s.height <= 2.2f && std::hypot(p[0] - vaultSeen.s.edge[0], p[1] - vaultSeen.s.edge[1], p[2] - vaultSeen.s.edge[2]) < 1.5f; }
+  return vaultSeen.ms && ms - vaultSeen.ms < 60000 && vaultSeen.s.height <= 2.2f && std::hypot(p[0] - vaultSeen.s.edge[0], p[1] - vaultSeen.s.edge[1], p[2] - vaultSeen.s.edge[2]) < 1.5f; }
 // M21ie (run 20261211-233734 14:41:39.7, VERIFIED-RUNTIME): the hero stood 0.9 m deep between two 45 deg walls after a wrap, the camera 4 m to the side: a wall in
 // the line, and the game pulled the camera from 4.2 m to 0.7 m in four frames (43 deg on the screen). The line from the camera to the hero's coming place is now
 // checked: at every turn onto a new face for the end of that turn, else every 150 ms for the place 0.35 s ahead. A blocked line turns the view (pitch first, yaw only
