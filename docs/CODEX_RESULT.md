@@ -365,6 +365,13 @@
   wall in two frames (y 6.57 -> 1.86), landing far below the step.
 - M21lk: no walk/landing re-pin while native parkour (kind 1) runs (as for swing and wings); the vault plane hold
   (M21li) also covers low steps (over=2).
+- M21lk runtime (log 20261215-165116 07:57:29.725 and -170028, VERIFIED-RUNTIME): low face steps (rise 0.37-0.46, over=2) started
+  three times in a row, both ways along the south wall (08:06:12.165 A: 1 ms; 08:06:39.690 D: 127 ms), in the stick's
+  direction, onto the step (0.4 m out) and off it, landing 0xB44FD00, no re-pin or jump during the move.
+- M21ll (run 20261215-170716): a granted thin vault (08:13:42.461, over=1) never started: the wall-cross guard glided
+  the hero 1 m back 37 ms later. A 1.07 m obstacle at the building corner with nothing behind (drop 10) was vaulted
+  (08:14:05.305); the hero ended 2.5 m off the corner over empty air in a fall/contact-landing loop. Now: no glide while a
+  MOD vault is pending (400 ms) or native parkour runs; no low-obstacle path (+0x4B) with no ground behind (drop >= 9).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

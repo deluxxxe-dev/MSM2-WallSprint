@@ -5191,6 +5191,7 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
 // hero's movement (last checked point -> now); a hit face that stands across the movement (cos < -0.7), is not parallel
 // to the held face (|cos| < 0.5) and that the hero is now 0.1-3 m behind is a crossing: once no pivot or transfer runs,
 // the restore glide (0.25 s) puts the hero back 0.35 m in front of it. WS stays on.
+extern std::atomic<std::uint64_t> vaultArmMs;   // M21ll
 void wallCrossGuard(const float* p, std::uint64_t ms) {
   // M21lb-r1 (log 20261215-042439 19:29:50.719-52.822 UTC, VERIFIED-RUNTIME): walking along the south street wall the guard glided the
   // hero back 0.6-0.7 m three times from small trim on the wall (n 0.90,0.33,0.27 / 1,0,0, hit 0.1 m off the wall). A crossing
@@ -5198,6 +5199,9 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
   // obstacle that stands out from the face (the alcove door) counts.
   static ws::rays::Ray r, cr; static float prev[3]{}, mv[3]{}, tgt[3]{}, hn[3]{}, cfrom[3]{}, cto[3]{}; static bool havePrev = false, pend = false, conf = false; static std::uint64_t pendMs = 0; static std::atomic<unsigned> logs{0};
   if (!gfOn.load() || killed.load() || gfFaceAirNow.load()) { r.pending = false; cr.pending = false; conf = false; havePrev = false; pend = false; return; }
+  // M21ll (run 20261215-170716 08:13:42.461-.498 UTC): 37 ms after a granted face vault the guard glided the hero 1 m back
+  // from the obstacle being vaulted; nothing started. No glide while a MOD vault is pending (400 ms) or the game's parkour runs.
+  { const std::uint64_t va = vaultArmMs.load(std::memory_order_relaxed); if ((va && ms >= va && ms - va < 400) || nativeMoveNow.load(std::memory_order_relaxed) == 1) { pend = false; havePrev = false; return; } }
   if (conf) { ws::rays::Hit h; const int k = cr.pending ? rayQ.collect(cr, h) : 0; if (k == -1) return; conf = false;
     // M21ld (log 20261215-055440 21:00:20.079/.330 UTC): climbing into a sign and a sloped glass canopy (0.42-0.45 m deep) the
     // confirm ray hit them with other normals (big=0) and the hero went through. Any confirm hit that faces the movement counts.
@@ -5642,7 +5646,9 @@ bool vaultRequest(std::uintptr_t mgr) {
   // owner 20261214-195600 11:06:19.372 rise 0.50: the same). Every SprintMount that started was 1.08-1.49 m high. Experiment:
   // every obstacle under 1.1 m (also a step whose top goes on) asks for the low-obstacle path (+0x4B), which the game only
   // takes under 1.1 m. over = 1 thin obstacle, 2 step.
-  const bool thin = up < 1.1f && s.drop < 9.f && s.drop > -0.35f, low = up < 1.1f; const unsigned over = thin ? 1u : (low ? 2u : 0u); if (low) t[0x4B] = 1;
+  // M21ll (same run 08:14:05.305): a 1.07 m obstacle at the building corner with nothing behind it (drop 10) was vaulted;
+  // the hero ended 2.5 m off the corner over empty air in a fall/contact loop. With no ground behind, no low-obstacle path.
+  const bool thin = up < 1.1f && s.drop < 9.f && s.drop > -0.35f, low = up < 1.1f && s.drop < 9.f; const unsigned over = thin ? 1u : (low ? 2u : 0u); if (low) t[0x4B] = 1;
   VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c); const bool got = ok && (c.ret & 0xFF);
   if (!got) { v.state.store(0); vaultArmMs.store(0); } else { gVaultGrantSpeed.store(sp); gVaultGrantRise.store(up);
     if (over != 0) { for (int i = 0; i < 3; ++i) { vaultOverPlane.p[i] = foot[i]; vaultOverPlane.n[i] = s.n[i]; } vaultOverPlane.ms.store(ms, std::memory_order_release); } else vaultOverPlane.ms.store(0); }
