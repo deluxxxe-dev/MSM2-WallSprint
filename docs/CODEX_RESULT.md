@@ -377,6 +377,12 @@
   of the ledge above (hn 0.52,-0.85,0.06), glide_back moved the hero 1.1 m down, the under-floor guard found him 0.31 m
   under the band's floor and cancelled WS (08:37:59.596-08:38:00.286). Thin-obstacle vault with M21li/M21ll not yet
   re-run (the route did not reach the obstacle at x -176 in three tries).
+- Air trick static (VERIFIED-STATIC): AirTrick2 0x12ECF90 reads the trick's data from the current animation node (state
+  +0x128 -> +0x50 controller, tag lookups) and copies eight ints from it to +0x2B4..+0x2D0, so +0x2CC is a property of
+  the playing trick animation: the trick kind is chosen by the animation graph before this, not by AirTrick2 code.
+  0x1135970 (HeroTransitionManager slot 257) only builds launch speeds. M21lm diagnostic: one line per trick
+  (\`WS_FACE_AIR_TRICK event=choice\`: +0x2CC, +0x354, stick world of the hero input update 0x113F553, view forward,
+  face normal) to compare one key at two camera angles.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
