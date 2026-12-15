@@ -4194,6 +4194,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     float keepP[3]{}; const bool keepRel=gfWrap.armed&&!gfWrap.requested&&wrapWanted()&&qpcSec(now)-gfWrap.t<1.0&&std::isfinite(gfWrap.p[0]+gfWrap.p[1]+gfWrap.p[2]);
     if(keepRel)for(int i=0;i<3;++i)keepP[i]=gfWrap.p[i];
     gfWrap={};gfWrap.armed=true;gfWrap.t=qpcSec(now);gfWrap.delay=gfL.walkoff.detector.delay;for(int i=0;i<3;++i)gfWrap.p[i]=(mvA ? mvA : p)[i];
+    // M21ma (log 20261216-054706 21:01:10.651-12.265 UTC): a face swing that carried the hero 27 m along the wall plane past
+    // the wall's end released into the swing jump; the walk-off armed the edge wrap with the swing's travel as "walk"
+    // (42 m/s), it fired when the fall crossed the plane where no wall was, then a top retry 5 m off and WS ended like B.
+    // The walk-off of a swing release is not a walk over an edge: no edge wrap from it.
+    { const std::uint64_t cs=gHeroClassStateRva.load(); if(cs==0xB45D6B0||cs==0xB454950){ gfWrap.armed=false; static unsigned swLogs=0;
+        if(swLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=arm_skipped reason=swing_release state=0x%llx",(unsigned long long)cs); } }
     if(keepRel){ static unsigned keepLogs=0; if(keepLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f",keepP[0],keepP[1],keepP[2],gfWrap.p[0],gfWrap.p[1],gfWrap.p[2]);
       for(int i=0;i<3;++i)gfWrap.p[i]=keepP[i]; }
     { float c[3]={gfL.walkoff.carry[0],gfL.walkoff.carry[1],gfL.walkoff.carry[2]};float cn=c[0]*n0[0]+c[1]*n0[1]+c[2]*n0[2];
@@ -4206,7 +4212,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // M21fr (run 20261211-001527 15:20:45.194, VERIFIED-RUNTIME): on the cornice underside the last walk was the slope's
       // (dir 0,0.936,0.351, 1.21 s old): the LB wrap went off along it, ended as world-up ground and the hero dropped to the
       // street. The walk direction counts only if it was taken on the current face (stored normal within ~8 deg).
-      const bool lbWalk=wrapWanted()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f&&gfEdgeN[0].load()*n0[0]+gfEdgeN[1].load()*n0[1]+gfEdgeN[2].load()*n0[2]>0.99f;
+      const bool lbWalk=wrapWanted()&&qpcSec(now)-gfLastWalk.t<1.5&&gfLastWalk.speed>1.f&&gfLastWalk.speed<20.f&&gfEdgeN[0].load()*n0[0]+gfEdgeN[1].load()*n0[1]+gfEdgeN[2].load()*n0[2]>0.99f;
       if(lbWalk){for(int i=0;i<3;++i)gfWrap.dir[i]=gfLastWalk.dir[i];gfWrap.speed=gfLastWalk.speed;}
       // M21fq (run 20261210-235829 15:03:03.912, VERIFIED-RUNTIME): after the LB re-pin onto the cornice underside (n 0,-1,0)
       // W walked the hero 4.3 m out to the cornice front edge, but the walk model gave no direction there (walk_age 6.79 s)

@@ -477,6 +477,13 @@
 - M21ly-r1 reverted (log 20261216-070005 22:07:40.899): the stored sighting's drop changes between sightings, and the board
   is itself a small face (about 1 m) whose wrap ended in a cancel before; staying blocked there, as on the ground at low
   speed, is kept. A low-speed approach (< 5 m/s) to a vault obstacle gives no game mount call and no vault.
+- M21ma (logs 20261216-054706 21:01:10.651-12.265 and 20261216-062810 21:35:56.210-57.266 UTC): a face swing that moved the
+  hero along the wall plane (27 m / 10 m) ended in the swing jump; the walk-off armed the edge wrap with the swing travel as
+  walk (42 / 8.3 m/s), it fired where the falling hero crossed the plane with no wall (world-up no top, back to face, then
+  transfer_no_wall) and WS ended like B. No edge wrap is armed from a swing / swing-jump release
+  (\`WS_FACE_EDGE_WRAP event=arm_skipped reason=swing_release\`); a walk speed over 20 m/s is no walk.
+- Not a pass-through (log 20261216-054706 20:53:11.398): walking down the east wall bevel at y 9.3 the hero reached the
+  ledge top below (floor n 0,1,0); the under-floor guard lifted him onto it and WS ended like B, standing on the floor.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
