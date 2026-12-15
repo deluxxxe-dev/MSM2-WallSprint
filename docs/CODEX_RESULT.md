@@ -433,6 +433,10 @@
   409 ms after the transfer onto the band slope) with no M21ls refusal logged.
 - M21lu: the M21ls drop test uses the hero's height over the face the transfer left (0..1.5 m = low ledge end, refused
   whatever ground_h says); both outcomes are logged (\`WS_FACE_STATE_ALLOWED/REFUSED reason=transfer_auto_jump\`).
+- Runtime M21lu (log 20261216-044106, VERIFIED-RUNTIME): both step vaults started (19:47:15.142 A in 13 ms, 19:47:35.508 D
+  in 142 ms). The band-end edge leap still came (19:47:16.373) but on the same-face request path (pinned=0), which never
+  ran the M21lq/M21ls/M21lu rules.
+- M21lv: the same-face path runs faceAutoJumpRefuse while no hold is pinned (only the entry/transfer rules act there).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

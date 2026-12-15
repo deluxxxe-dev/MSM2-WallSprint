@@ -7207,6 +7207,10 @@ bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t req
   if (crawlEntryRefuse(requested)) return false;
   if (staleMountRefuse(requested)) return false;   // M21lj
   if (entryJumpRefuse(requested)) return false;
+  // M21lv (log 20261216-044106 19:47:16.373 UTC): the band-end edge leap after a step vault came on this path (path=same_face,
+  // pinned=0, 392 ms after the transfer onto the band slope), so the M21lq/M21ls/M21lu entry and transfer rules never saw it.
+  // Only those rules act here: the rest of faceAutoJumpRefuse needs a pinned hold.
+  if (!gfPinnedNow.load() && faceAutoJumpRefuse(requested)) { wrVetoFired = true; return false; }
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested != wrRequestImage + kWrStateRva || !context) return allow;
   if (!wrCtxCaptured) wrCaptureContext(owner, context);
