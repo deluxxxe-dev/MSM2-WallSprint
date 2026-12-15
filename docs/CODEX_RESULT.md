@@ -456,6 +456,12 @@
 - M21lx: a vault sighting stays usable up to 700 ms (was 250) while the hero has closed in on its edge by 0.5 m.
 - M21ly: no automatic (no-LB) blocked wrap onto a contact within 1.5 m of a vault-sized edge seen in the last 5 s
   (\`WS_FACE_BLOCKED_WRAP event=skipped reason=vault_obstacle\`); LB still wraps.
+- Runtime M21lx/M21ly (log 20261216-054630, east wall, VERIFIED-RUNTIME): thin vaults (over=1, rise 0.91-1.07) ran both
+  ways over two obstacles (z 98.8/97.2 and z 82.8): A 20:53:45.502 (59 ms), A 20:54:14.741 (53 ms), D 20:54:55.682
+  (101 ms), D 20:54:57.827 (53 ms). A D leg started 2.5 m before the obstacle (5.6 m/s, no sprint, no game mount call)
+  had no vault; M21ly kept the hero blocked there (\`skipped reason=vault_obstacle\`) instead of the wrap and cancel.
+- Seen in the same run's entry (20:53:11.398): walking down the east wall at y 9.3 the hero crossed the floor of a ledge
+  at y 9.25 (0.85 m out from the wall) and the under-floor guard ended WS like B. Open.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
