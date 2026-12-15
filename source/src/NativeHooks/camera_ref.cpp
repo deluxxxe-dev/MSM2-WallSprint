@@ -2548,6 +2548,7 @@ std::atomic<std::uint64_t> gWrTopVaultMs{0};
 std::atomic<float> geEntryY{-1e9f};   // M21la: hero y at the last ground/air entry
 std::atomic<std::uint64_t> geGroundEntryMs{0};   // M21lq: time of the last ground/air entry start
 std::atomic<std::uint64_t> geTransferEntryMs{0};   // M21ls: time of the last face transfer entry start
+std::atomic<float> geTransferFromN[3]{}, geTransferFromP[3]{};   // M21lu: the face left by that transfer (normal, hero point)
 std::atomic<std::uint64_t> geHoldStartMs{0};std::atomic<float> geRefN[3]{},geRefP[3]{};std::atomic<unsigned> geRefSeq{0},geRefLogs{0};std::atomic<bool> geTransfer{false};std::atomic<unsigned> geTransferRefused{0};constexpr float kSameFaceCos=0.9396926f,kSameFacePlane=0.6f;
 std::atomic<bool> stopEndReady{false};std::atomic<bool> stopHopRun{false};std::atomic<unsigned> stopDebounceLogs{0};
 StopDebounce stopDebounce;
@@ -6939,9 +6940,14 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
     // ledge above / 0.66 m off the wall. In the first 0.7 s after a face transfer an automatic leap is refused unless the
     // game sees a real drop (ground_h >= 1.5 m) and LB is up, as for a pinned hold: a low ledge end is stepped off.
     const std::uint64_t tr = geTransferEntryMs.load(); float gh = -1.f; if (gbAddr > 0x5F4) msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4);
-    if (tr && ms >= tr && ms - tr < 700 && !(press && ms - press <= 300) && !(!wgiLbDown.load() && std::isfinite(gh) && gh >= 1.5f)) { static std::atomic<unsigned> trLogs{0};
-      if (trLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0x%llx reason=transfer_auto_jump since_transfer_ms=%llu ground_h=%.3f pinned=%u", (unsigned long long)rva, (unsigned long long)(ms - tr), gh, unsigned(gfPinnedNow.load()));
-      return true; } }
+    // M21lu (log 20261216-042439 19:30:47.741 UTC): the M21ls rule let the leap at the band end pass: the game's ground_h is
+    // taken along the band slope's own normal. The drop is now the hero's height over the face the transfer left (the
+    // wall under the 0.4 m band): 0..1.5 m is a low ledge end and is stepped off whatever ground_h says.
+    if (tr && ms >= tr && ms - tr < 700 && !(press && ms - press <= 300)) { static std::atomic<unsigned> trLogs{0}; float hp[3]{}, d = 1e9f; const auto htr = gfTransform.load(std::memory_order_relaxed);
+      if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) { d = 0.f; for (int i = 0; i < 3; ++i) d += (hp[i] - geTransferFromP[i].load()) * geTransferFromN[i].load(); }
+      const bool low = d > -0.3f && d < 1.5f, real = !wgiLbDown.load() && std::isfinite(gh) && gh >= 1.5f && !low;
+      if (trLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_%s rva=0x%llx reason=transfer_auto_jump since_transfer_ms=%llu ground_h=%.3f above_left_face=%.3f pinned=%u", real ? "ALLOWED" : "REFUSED", (unsigned long long)rva, (unsigned long long)(ms - tr), gh, d, unsigned(gfPinnedNow.load()));
+      if (!real) return true; } }
   if (!requested || (rva != 0xB44F0A0 && rva != 0xB44F4C0) || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
@@ -7853,7 +7859,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         else if (!gePivot.on.load()) { camFwdArm.store(true); camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); }
         if (ws::drive::wsEntryNoJump.load() && gHeroStateRva.load() == 0xB454950) { geRtMaskUntilMs.store(GetTickCount64() + 1200);
           msm2::writeLog("WS_GROUND_ENTRY event=swing_end rt_mask_ms=1200"); }
-        if (!transfer) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed); if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[1])) geEntryY.store(hp[1]); geGroundEntryMs.store(GetTickCount64()); } else geTransferEntryMs.store(GetTickCount64());   // M21la, M21lq, M21ls
+        if (!transfer) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed); if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[1])) geEntryY.store(hp[1]); geGroundEntryMs.store(GetTickCount64()); } else { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed); if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) { for (int i = 0; i < 3; ++i) { geTransferFromN[i].store(from[i]); geTransferFromP[i].store(hp[i]); } } geTransferEntryMs.store(GetTickCount64()); }   // M21la, M21lq, M21ls, M21lu
         msm2::writeLog("WS_GROUND_ENTRY event=start test=%u n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f source=%s standoff=%.3f vy=%.2f", gbTests, gbN[0], gbN[1], gbN[2], from[0], from[1], from[2], transfer ? "face_transfer" : "ground_or_air", gbPlaneStandoff, vOk ? vy : 0.f);
       } } }
   if (gbState == 4) {
