@@ -5219,7 +5219,12 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
     float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
     const bool held = hn[0] * gfN0[0].load() + hn[1] * gfN0[1].load() + hn[2] * gfN0[2].load() > 0.9f;   // re-pinned onto it: no glide
     if (!held && htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) { float b = 0.f; for (int i = 0; i < 3; ++i) b += (hp[i] - tgt[i]) * hn[i];
-      if (b + 0.35f < -0.05f) { for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i] - b * hn[i]; } rgQpc.store(qpcNow(), std::memory_order_release);
+      // M21lo (log 20261215-183108 09:36:49.208-.356 UTC): the vault rays had seen a 0.53 m step 2.8 m ahead; 150 ms later the body
+      // ray crossed its chamfer (0.76 m) and the glide took the hero back, so no vault was asked. Within 0.6 s of a seen step
+      // a crossing under 1.2 m is left to the vault (the glide check runs again on the next crossing).
+      const std::uint64_t vs = gVaultSeenMs.load(std::memory_order_relaxed);
+      if (b + 0.35f < -0.05f && vs && ms >= vs && ms - vs < 600 && -b < 1.2f) { if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=glide_skip_vault depth=%.3f seen_ms=%llu", -b, (unsigned long long)(ms - vs)); }
+      else if (b + 0.35f < -0.05f) { for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i] - b * hn[i]; } rgQpc.store(qpcNow(), std::memory_order_release);
         gGlideBackMs.store(GetTickCount64(), std::memory_order_relaxed);
         if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=glide_back depth=%.3f n=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f", -b, hn[0], hn[1], hn[2], hp[0], hp[1], hp[2], rgB[0], rgB[1], rgB[2]); } }
     pend = false; havePrev = false; return; }

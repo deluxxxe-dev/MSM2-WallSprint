@@ -393,6 +393,10 @@
   X with no swing gave no trick before; a pad run in face air is needed (log line \`event=choice\`).
 - M21ln: the under-floor guard no longer ends WS like B within 1.5 s of a wall-cross glide_back (the case in log
   20261215-173204 08:38:00.286: our own glide put the hero under the band's top). It still lifts him onto the floor.
+- M21lo (log 20261215-183108 09:36:49.208-.356 UTC): the vault rays saw a 0.53 m step 2.8 m ahead; 150 ms later the body
+  ray crossed its chamfer 0.76 m and the wall-cross glide took the hero back, so no vault was asked. Within 0.6 s of a
+  seen step a crossing under 1.2 m is now left to the vault (\`glide_skip_vault\`); later crossings glide as before.
+  Same run: a step request at 09:37:29.599 (rise 0.50) was granted but did not start (pinned=0 at the check).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
