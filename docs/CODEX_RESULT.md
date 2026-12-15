@@ -494,6 +494,9 @@
 - Runtime M21mb (log 20261216-074746 22:54:31.432, VERIFIED-RUNTIME): street entry from the air 0.393 m off the east wall:
   air_entry_glide 225 ms, landing pinned on the wall at 22:54:31.702, no cancel; the thin vault A after it still ran
   (22:55:06.621, 73 ms). The wall-crawl ledge entry itself did not recur in this run.
+- M21mc (log 20261216-050735 20:14:48.267-.431 UTC): after a cancel like B, while the hold was still restoring (face
+  gravity off), the land hand-off kept turning the falling hero's fall into a landing (swaps every 16 ms for 0.16 s in
+  mid-air). The hand-off now needs the face gravity on.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

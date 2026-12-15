@@ -5553,7 +5553,10 @@ std::uintptr_t lpDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, 
   // MOD's zip landing the game stayed in its zip air 0xB45D6B0 for 14-221 ms; in the slow cases (04:26:12.700 -> 12.921,
   // 47.992 -> 48.138) this predicate kept returning false while the state's vertical speed (j25c) was still positive, then
   // true by itself. The predicate runs in 0xB45D6B0 (43 calls in that log), so the hand-off covers it too.
-  if ((r & 0xFF) == 0 && am && gbHoldA.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)) {
+  // M21mc (log 20261216-050735 20:14:48.267-.431 UTC): after a cancel like B (face gravity already off, the hold restoring)
+  // the hand-off still turned the falling hero's every fall into a landing: fall/landing swaps every 16 ms for 0.16 s in
+  // mid-air. Only while the face gravity is on.
+  if ((r & 0xFF) == 0 && am && gbHoldA.load() && gfOn.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)) {
     auto fl = ffLandMs.load();
     // M21cl (log 20261209-044744 20:03:21.4-24.0, VERIFIED-RUNTIME): the hero held on the face plane past its real end had
     // the game's ground 6.8-7.1 m away (X+0x440, face-gravity height); the hand-off returned every fall to the landing
