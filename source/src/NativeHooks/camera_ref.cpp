@@ -3369,6 +3369,13 @@ struct NativeMove { int kind{}; double start{}, logT{}, t{}; float from[3]{}, la
 // only the walk-off (the game's fall request) wraps without LB, the game's own edge leap / sprint jump stays (parkour first).
 // Concave faces: not while a climbable step (the face vault, <= 2.2 m) was seen in the last 1.5 s: that is parkour's.
 std::atomic<std::uint64_t> gVaultSeenMs{0};
+// M21li (run 20261215-155736 07:04:31.463-.925 UTC): a glide_back moved the hero 0.57 m back against the stick, the vault
+// rays took that motion as the way and the vault ran 5.4 m the wrong way. No vault is seen or asked for 300 ms after one.
+std::atomic<std::uint64_t> gGlideBackMs{0};
+// M21li (same run 07:04:32.19-.60 UTC): in VaultDismount 0xB454C50 the hero sank 0.22 m into the wall (plane_d -0.56), then
+// the game pushed him 2.9 m along the wall (0.32 m in one frame). For a vault over a thin obstacle (ground behind it level
+// with the face) the hero stays on the face's plane where the vault began.
+struct VaultOverPlane { std::atomic<std::uint64_t> ms{0}; float p[3]{}, n[3]{}; } vaultOverPlane;
 // M21ko-r3 (log 20261214-212754 12:47:17.157-18.290 UTC, VERIFIED-RUNTIME): at a wall's top edge the game's auto traversal
 // took the hero onto the roof (n 0,1,0) and the auto wrap took him back down the wall, four times in 1.1 s, then no wall,
 // cancel. The owner asked for the auto wrap during WS on faces only: not from the vanilla ground, not from a world-up face.
@@ -4621,7 +4628,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       for (int i = 0; i < 3; ++i) { gfL.airHandoff[i] = gfL.vg[i]; }
       gfL.airHandoffOn = true; msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP_TIMEOUT action=face_fall v=%.2f,%.2f,%.2f", gfL.vg[0], gfL.vg[1], gfL.vg[2]); }
   } else
-  if (gfL.pinned && nmKind) { q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; gfL.vy = 0.f; for (float& c : gfL.vg) c = 0.f; }   // M21ia
+  if (gfL.pinned && nmKind) { q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; gfL.vy = 0.f; for (float& c : gfL.vg) c = 0.f;   // M21ia
+    const auto vo = vaultOverPlane.ms.load(std::memory_order_acquire); const auto vst = gHeroClassStateRva.load(std::memory_order_relaxed);
+    if (vo && nmKind == 1 && GetTickCount64() - vo < 3000 && (vst == 0xB4536F0 || vst == 0xB454C50)) {   // M21li
+      const float d = facePlaneDistance(q, vaultOverPlane.p, vaultOverPlane.n);
+      if (d < 0.f) { for (int i = 0; i < 3; ++i) q[i] -= d * vaultOverPlane.n[i]; static std::atomic<unsigned> voLogs{0};
+        if (voLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_VAULT event=over_plane_hold below=%.3f state=0x%llx q=%.3f,%.3f,%.3f", -d, (unsigned long long)vst, q[0], q[1], q[2]); } } }
   else if (gfL.pinned && !sbBlendQpc.load(std::memory_order_relaxed)) {
     q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
     // M13: ordinary downward walking has no speed budget; only a detected fall is undone.
@@ -5196,6 +5208,7 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
     const bool held = hn[0] * gfN0[0].load() + hn[1] * gfN0[1].load() + hn[2] * gfN0[2].load() > 0.9f;   // re-pinned onto it: no glide
     if (!held && htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) { float b = 0.f; for (int i = 0; i < 3; ++i) b += (hp[i] - tgt[i]) * hn[i];
       if (b + 0.35f < -0.05f) { for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i] - b * hn[i]; } rgQpc.store(qpcNow(), std::memory_order_release);
+        gGlideBackMs.store(GetTickCount64(), std::memory_order_relaxed);
         if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=glide_back depth=%.3f n=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f", -b, hn[0], hn[1], hn[2], hp[0], hp[1], hp[2], rgB[0], rgB[1], rgB[2]); } }
     pend = false; havePrev = false; return; }
   if (r.pending) { ws::rays::Hit h; const int k = rayQ.collect(r, h); if (k == -1) return;
@@ -5360,7 +5373,7 @@ void rayFrame(const float* p) {
   if (!vTop.pending && !vFar.pending) {
     if (!vDone) { vDone = true; ws::vault::Step st; if (vTopHit && ws::vault::top(vHit, vDir, vN, p, vTopH.p, vTopH.n, st)) { st.drop = vDrop; std::lock_guard<std::mutex> lk(vaultSeen.mu); const bool fresh = ms - vaultSeen.ms > 500;
         vaultSeen.s = st; vaultSeen.ms = ms; gVaultSeenMs.store(ms); if (fresh && vaultLogs.fetch_add(1) < 200) msm2::writeLog("WS_FACE_VAULT event=seen height=%.2f ahead=%.2f drop=%.2f speed=%.2f edge=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", st.height, ws::vault::ahead(st, p), st.drop, sp, st.edge[0], st.edge[1], st.edge[2], st.dir[0], st.dir[1], st.dir[2], st.n[0], st.n[1], st.n[2]); } }
-    if (vaultNew && sp > 3.f && sp < 20.f && !wgiLbDown.load() && nativeMoveNow.load(std::memory_order_relaxed) == 0 && ws::settings::faceParkour.load(std::memory_order_relaxed)) { const float w[3] = {v[0] / sp, v[1] / sp, v[2] / sp};
+    if (vaultNew && ms - gGlideBackMs.load(std::memory_order_relaxed) > 300 && sp > 3.f && sp < 20.f && !wgiLbDown.load() && nativeMoveNow.load(std::memory_order_relaxed) == 0 && ws::settings::faceParkour.load(std::memory_order_relaxed)) { const float w[3] = {v[0] / sp, v[1] / sp, v[2] / sp};
       const bool fr = ws::vault::front(rayObs.n, n, w, vDir); static std::atomic<unsigned> frLogs{0};
       if (!fr && frLogs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_VAULT event=not_front hn=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f way=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f speed=%.2f", rayObs.n[0], rayObs.n[1], rayObs.n[2], n[0], n[1], n[2], w[0], w[1], w[2], rayObs.p[0], rayObs.p[1], rayObs.p[2], sp);   // M21lg
       if (fr) { float a[3], b[3], c[3], d[3], f = 0; for (int i = 0; i < 3; ++i) { vHit[i] = rayObs.p[i]; vN[i] = n[i]; f += (vHit[i] - p[i]) * n[i]; }
@@ -5610,6 +5623,7 @@ struct VaultCall { std::uintptr_t mgr, target, ret; }; void vaultCallCb(void* c)
 bool vaultRequest(std::uintptr_t mgr) {
   if (!vaultLook || !ledgeFrameOrig || !ledgeFillOrig || !mountPickOrig || !mountReqOrig || killed.load() || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || wgiLbDown.load() || geTransfer.load() || gePivot.on.load() || nativeMoveNow.load() || !ws::settings::faceParkour.load()) return false;
   const auto ms = GetTickCount64(); static std::uint64_t tryMs = 0; ws::vault::Step s; float foot[3], sp;
+  if (ms - gGlideBackMs.load(std::memory_order_relaxed) < 300) return false;   // M21li
   { std::lock_guard<std::mutex> lk(vaultSeen.mu); if (ms - vaultSeen.ms > 250) return false; s = vaultSeen.s; std::memcpy(foot, vaultSeen.foot, 12); sp = vaultSeen.speed; }
   const float ah = ws::vault::ahead(s, foot), up = ws::vault::rise(s, foot); if (!ws::vault::due(ah, sp) || up < 0.3f || ms - tryMs < 50 || vaultArmMs.load() + 400 > ms) return false; tryMs = ms;
   auto& v = faceVault; v.state.store(0); v.s = s; v.ahead = ah; v.rise = up; ws::vault::level(s.dir, v.dirW); if (!msm2::readMemory(mgr + 0x710, v.hero, 12)) return false;
@@ -5620,13 +5634,14 @@ bool vaultRequest(std::uintptr_t mgr) {
   // the game asks for SprintMountToVault 0xB4536F0 first when the height is < 1.1 m, target byte +0x4B != 0 and +0x48 == 0; otherwise
   // SprintMount 0xB453400. The meaning of +0x4B ("can vault over") is a HYPOTHESIS. A low thin obstacle (ground found 2 m behind its front
   // within 0.35 m of the feet) is marked so.
-  // M21lh (run 20261215-152931 06:35:13.020 UTC, sprint 9.1 m/s, step rise 0.56 drop -0.55: granted, no_start 406 ms later;
+  // M21lh (run 20261215-152923 06:35:13.020 UTC, sprint 9.1 m/s, step rise 0.56 drop -0.55: granted, no_start 406 ms later;
   // owner 20261214-195600 11:06:19.372 rise 0.50: the same). Every SprintMount that started was 1.08-1.49 m high. Experiment:
   // every obstacle under 1.1 m (also a step whose top goes on) asks for the low-obstacle path (+0x4B), which the game only
   // takes under 1.1 m. over = 1 thin obstacle, 2 step.
   const bool thin = up < 1.1f && s.drop < 9.f && s.drop > -0.35f, low = up < 1.1f; const unsigned over = thin ? 1u : (low ? 2u : 0u); if (low) t[0x4B] = 1;
   VaultCall c{mgr, reinterpret_cast<std::uintptr_t>(t), 0}; vaultArmMs.store(ms, std::memory_order_release); const bool ok = ws_guarded_call(vaultCallCb, &c); const bool got = ok && (c.ret & 0xFF);
-  if (!got) { v.state.store(0); vaultArmMs.store(0); } else { gVaultGrantSpeed.store(sp); gVaultGrantRise.store(up); }
+  if (!got) { v.state.store(0); vaultArmMs.store(0); } else { gVaultGrantSpeed.store(sp); gVaultGrantRise.store(up);
+    if (over == 1) { for (int i = 0; i < 3; ++i) { vaultOverPlane.p[i] = foot[i]; vaultOverPlane.n[i] = s.n[i]; } vaultOverPlane.ms.store(ms, std::memory_order_release); } else vaultOverPlane.ms.store(0); }
   if (vaultLogs.fetch_add(1) < 400) msm2::writeLog("WS_FACE_VAULT event=request ret=%u over=%u guarded=%u ahead=%.2f rise=%.2f drop=%.2f speed=%.2f state=0x%llx obj=0x%llx", unsigned(got), over, unsigned(ok), ah, up, s.drop, sp, (unsigned long long)gHeroClassStateRva.load(), (unsigned long long)v.state.load());
   if (!ok) killed.store(true);
   return got;

@@ -338,12 +338,20 @@
   before the feet: the low ray had hit its chamfer (n=0.41,0.41,-0.82, |hn.n|=0.82) and front() refused it.
 - M21lg: front() accepts a front leaning up to |hn.n| <= 0.82 (in-face part >= 0.55); refusals are logged
   (\`WS_FACE_VAULT event=not_front\`, <= 150). Unit cases added (bevel 0.6/0.8 accepted, 0.5/0.866 refused).
-- M21lg runtime (log 20261215-152931 06:35:13.020 UTC): with the chamfer accepted a sprint request (9.1 m/s, step
+- M21lg runtime (log 20261215-152923 06:35:13.020 UTC): with the chamfer accepted a sprint request (9.1 m/s, step
   rise 0.56, drop -0.55) was granted (ret=1) but nothing started (no_start 406 ms, still run 0xB4519A0). The owner's
   0.50 m grant (20261214-195600 11:06:19.372) did the same; every SprintMount that started was 1.08-1.49 m high.
   Most not_front refusals were ledge tops beside the path (hn mostly along the face's side axis), correctly refused.
 - M21lh (experiment): every obstacle under 1.1 m now sets target +0x4B (the game's low-obstacle path, only taken
   under 1.1 m), not only thin ones; the request log's over = 1 thin, 2 step.
+- M21lh runtime (log 20261215-155736 07:04:31.925 UTC, VERIFIED-RUNTIME): FIRST face vault over an obstacle. On the
+  south wall (n=+z) at 3.6 m/s a thin 0.47 m obstacle (drop 0.19, over=1, +0x4B set) was asked for and granted; 2 ms later
+  the game ran SprintMountToVault 0xB4536F0 -> VaultDismount 0xB454C50 -> landing 0xB44FD00 -> run. Two faults:
+  (1) it ran 5.4 m toward -x while D (+x) was held: a glide_back 0.46 s before had moved the hero 0.57 m back and the
+  vault rays took that as the way; (2) in VaultDismount the hero sank 0.22 m into the wall (plane_d -0.56) and the game
+  then moved him 2.9 m up along the wall (0.32 m in one frame, measured v 19-22 m/s), then a face transfer and a fall.
+- M21li: no vault seen or asked for 300 ms after a glide_back; during 0xB4536F0/0xB454C50 of a thin-obstacle vault
+  (over=1) the hero is kept on or above the face plane where the vault began (\`event=over_plane_hold\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
