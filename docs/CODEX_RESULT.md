@@ -474,6 +474,8 @@
   wall). So in face air the stick is already camera-relative in the face frame. A keyboard face jump peaks at 1.8 m and no
   trick fires in it; edge leaps at the wall top/side ended released (world air) or in a swing (Shift). The camera-angle
   case still needs a longer face air or the owner's pad log (event=choice).
+- M21ly-r1 (log 20261216-064255 21:50:27.261-30.0 UTC): M21ly counted the board at the east wall corner (1.07 m, drop 10,
+  nothing behind) as a vault obstacle and the hero stood blocked 3 s. Only steps with ground behind (drop < 9, M21ll) count.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
