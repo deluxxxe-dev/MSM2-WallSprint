@@ -416,6 +416,12 @@
   and dropped by the game with no refusal logged; WS walked the hero onto the band slope instead.
 - M21lr: a granted face vault that has not started after 150 ms is requested again while the step is still due ahead
   (was one request per 400 ms); the request log shows \`retry=\`.
+- M21lr runtime (logs 20261216-034206, -034914): not exercised; the A step vaults started at once (18:47:54.341,
+  18:55:17.858), the D legs ran onto the band slope lower (y 4.9-5.4) or through the busy facade with no step request.
+- M21ls (logs 20261216-025524 18:14:16.121, 20261216-032544 18:31:06.9 UTC): after a step vault the hero walked onto the
+  band top (0.4 m ledge, face transfer, not pinned yet) and at its end the game's edge leap threw him under the ledge above
+  or 0.66 m off the wall. In the first 0.7 s after a face transfer an automatic jump/edge leap with no press is refused
+  unless ground_h >= 1.5 m and LB is up (\`reason=transfer_auto_jump\`), as already for a pinned hold.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
