@@ -422,6 +422,12 @@
   band top (0.4 m ledge, face transfer, not pinned yet) and at its end the game's edge leap threw him under the ledge above
   or 0.66 m off the wall. In the first 0.7 s after a face transfer an automatic jump/edge leap with no press is refused
   unless ground_h >= 1.5 m and LB is up (\`reason=transfer_auto_jump\`), as already for a pinned hold.
+- Runtime M21ls (log 20261216-040654, VERIFIED-RUNTIME): M21lo glide_skip_vault ran (19:12:38.278) and the step request
+  (19:12:38.355, rise 0.52, ahead 1.06) was granted, but the walk re-pin put the hero onto the step's sloped top 333 ms
+  later and the vault never started. 1.6 s later, 12 ms into a re-pin back to the wall (no hold on), the game started that
+  dropped request (0xB4536F0) and at once its edge leap.
+- M21lt: the stale-mount refusal (M21lj) also covers a face transfer in progress and the 1 s after one; no walk re-pin
+  while a MOD vault request waits to start (400 ms).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

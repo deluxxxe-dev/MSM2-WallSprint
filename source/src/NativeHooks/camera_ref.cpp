@@ -3657,6 +3657,7 @@ bool airSteepTransfer(const float* n, const float* b, float c, std::uint64_t ms,
   airTransferMs.store(ms);   // M21km-r11
   return true;
 }
+extern std::atomic<std::uint64_t> vaultArmMs;   // M21lt
 void repinStep() {
   // M21cs (owner spec 2026-12-09): also while walking. Grounded (air flag 0/1) and pinned outside a landing window, a
   // stable probe normal 10-45 deg from the hold normal (shallow convex edge or shallow concave step) re-pins automatically;
@@ -3769,6 +3770,9 @@ void repinStep() {
       if (ms - farLogMs > 1000 && farLogs.fetch_add(1) < 20) { farLogMs = ms; msm2::writeLog("WS_FACE_REPIN event=probe_far mode=%s plane_dist=%.2f", landing ? "landing" : "walk", pd); }
       stableSince = 0; return; } }
   if (!stableSince || !(n[0] * lastN[0] + n[1] * lastN[1] + n[2] * lastN[2] >= 0.9995f)) { stableSince = ms; std::memcpy(lastN, n, sizeof lastN); return; }
+  // M21lt (log 20261216-040654 19:12:38.355-.688 UTC): a granted step vault (rise 0.52) did not start because the walk re-pin
+  // put the hero onto the step's sloped top 333 ms later. While a MOD vault request waits to start (400 ms) no walk re-pin.
+  { const std::uint64_t va = vaultArmMs.load(std::memory_order_relaxed); if (!landing && va && ms >= va && ms - va < 400) return; }
   // M21lp (log 20261215-185459 10:01:04.011-06.211 UTC, VERIFIED-RUNTIME): at the 43.5 deg edge between a wall (n 1,0,0) and
   // its sloped top the walk re-pin went slope -> wall -> slope -> wall every 0.7 s and the hero stood there. A walk re-pin
   // back onto the face the last walk re-pin left, within 3 s, now needs the probe stable for 1 s (was 0.15 s).
@@ -6868,7 +6872,12 @@ bool faceAirActionRefuse(std::uintptr_t requested);
 bool staleMountRefuse(std::uintptr_t requested) {
   if (!requested) return false;
   const std::uintptr_t r = requested - wrRequestImage;
-  if ((r != 0xB453400 && r != 0xB4536F0) || killed.load() || !gfOn.load() || gfN0[1].load() >= 0.7f || !ws::settings::faceParkour.load(std::memory_order_relaxed)) return false;
+  // M21lt (log 20261216-040654 19:12:39.937-.950 UTC, VERIFIED-RUNTIME): a dropped request (no_start 19:12:38.754) started 1.6 s
+  // later, 12 ms into a walk re-pin from the band slope back to the wall, when no hold was on; its 0xB44F4C0 followed 1 ms
+  // later. The refusal now also covers a face transfer in progress and the 1 s after one.
+  const std::uint64_t tr = geTransferEntryMs.load(std::memory_order_relaxed), now = GetTickCount64();
+  const bool moving = geTransfer.load() || (tr && now >= tr && now - tr < 1000);
+  if ((r != 0xB453400 && r != 0xB4536F0) || killed.load() || !(gfOn.load() || moving) || gfN0[1].load() >= 0.7f || !ws::settings::faceParkour.load(std::memory_order_relaxed)) return false;
   const std::uint64_t armed = vaultArmMs.load(std::memory_order_acquire), ms = GetTickCount64(); if (armed && ms >= armed && ms - armed < 400) return false;
   static std::atomic<unsigned> logs{0}; if (logs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_VAULT event=stale_refused rva=0x%llx armed_age_ms=%lld state=0x%llx", (unsigned long long)r, armed ? (long long)(ms - armed) : -1LL, (unsigned long long)gHeroClassStateRva.load());
   return true; }
