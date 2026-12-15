@@ -468,6 +468,12 @@
 - Seen (same log 21:01:08.7-12.3, open, Part E swing): an edge leap at a wall top with Shift still held turned into a face
   swing; after the swing jump an edge wrap was requested at speed 42 m/s, the top retry entered a roof with standoff
   -5.0 m and WS ended like B (transfer_no_wall); the hero landed on the street.
+- Air trick (item 10 / option A) static+runtime (log 20261216-062810 21:35:02.949 UTC, east wall n -1,0,0, face jump with W
+  held, face_air=1): the stick-to-world call of AirTrick2 (ret 0x12EE031) and 8 other callers turned W (screen up) into
+  0.000,1.000,0.006 (world up = up along the wall, in the face plane); only ret 0x113F6A7 and 0xF5FAC3 gave 1,0,0 (into the
+  wall). So in face air the stick is already camera-relative in the face frame. A keyboard face jump peaks at 1.8 m and no
+  trick fires in it; edge leaps at the wall top/side ended released (world air) or in a swing (Shift). The camera-angle
+  case still needs a longer face air or the owner's pad log (event=choice).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
