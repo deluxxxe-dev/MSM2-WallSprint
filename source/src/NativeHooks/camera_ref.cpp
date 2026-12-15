@@ -7113,6 +7113,10 @@ bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t request
 bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "entry");
   if (staleMountRefuse(requested)) return false;   // M21lj
+  // M21lz (log 20261216-054630 20:57:53.717-.726 UTC): 9 ms after a slope-to-wall transfer started the game's jump 0xB44F0A0
+  // came on this path (no hold yet) and ran 1 s of air; the M21lq/M21ls entry and transfer rules were only on the hold and
+  // same-face paths.
+  if (!gfPinnedNow.load() && faceAutoJumpRefuse(requested)) return false;
   if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
   if (crawlEntryRefuse(requested)) return false;
   // M21eq (run 20261210-033658 18:40:26.616, VERIFIED-RUNTIME): a sprint from a ledge into a wall 0.5 m away went loco ->

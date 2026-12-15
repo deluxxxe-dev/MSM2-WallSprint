@@ -462,6 +462,12 @@
   had no vault; M21ly kept the hero blocked there (\`skipped reason=vault_obstacle\`) instead of the wrap and cancel.
 - Seen in the same run's entry (20:53:11.398): walking down the east wall at y 9.3 the hero crossed the floor of a ledge
   at y 9.25 (0.85 m out from the wall) and the under-floor guard ended WS like B. Open.
+- M21lz (log 20261216-054630 20:57:53.717-.726 UTC): 9 ms after a slope-to-wall transfer the game's jump came on the
+  entry request path (no hold yet) and ran 1 s of air. The entry callback now also runs faceAutoJumpRefuse while no hold
+  is pinned.
+- Seen (same log 21:01:08.7-12.3, open, Part E swing): an edge leap at a wall top with Shift still held turned into a face
+  swing; after the swing jump an edge wrap was requested at speed 42 m/s, the top retry entered a roof with standoff
+  -5.0 m and WS ended like B (transfer_no_wall); the hero landed on the street.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
