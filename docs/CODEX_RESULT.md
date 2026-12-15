@@ -383,6 +383,14 @@
   0x1135970 (HeroTransitionManager slot 257) only builds launch speeds. M21lm diagnostic: one line per trick
   (\`WS_FACE_AIR_TRICK event=choice\`: +0x2CC, +0x354, stick world of the hero input update 0x113F553, view forward,
   face normal) to compare one key at two camera angles.
+- M21lm runtime (logs 20261215-180350 09:05:58.533, 20261215-180738 09:13:15.576, 20261215-181354 09:19:59.091 UTC,
+  VERIFIED-RUNTIME, keyboard): swing release + A + X gave the same trick (+0x2CC 0x7F589933, +0x354 56) on the street
+  (view +z, stick world 0.914,0,-0.407) and twice after a face swing from the south wall with the camera turned about
+  180 deg (view -0.917,0.36,-0.17 / 0.984,-0.03,-0.18; stick world -0.365,-0.931,0 / -0.092,0.061,-0.994). The trick
+  kind followed the key, not the camera or the stick world direction (M21lf: D gave 0x1E03919C). In both face runs the
+  trick started in world air (face_air=0: the face swing release fell with world down, reason
+  world_down_window_acceleration), so the owner's case (trick in face-gravity air, pad) is not reproduced yet. Keyboard
+  X with no swing gave no trick before; a pad run in face air is needed (log line \`event=choice\`).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
