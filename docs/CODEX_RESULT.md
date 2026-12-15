@@ -391,6 +391,8 @@
   trick started in world air (face_air=0: the face swing release fell with world down, reason
   world_down_window_acceleration), so the owner's case (trick in face-gravity air, pad) is not reproduced yet. Keyboard
   X with no swing gave no trick before; a pad run in face air is needed (log line \`event=choice\`).
+- M21ln: the under-floor guard no longer ends WS like B within 1.5 s of a wall-cross glide_back (the case in log
+  20261215-173204 08:38:00.286: our own glide put the hero under the band's top). It still lifts him onto the floor.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

@@ -5176,8 +5176,12 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
   if (r.pending) { ws::rays::Hit h; const int k = rayQ.collect(r, h); if (k == -1) return;
     if (k == 1 && h.n[1] > 0.7f && from[1] - to[1] > 0.f) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
       if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2]) && h.p[1] - hp[1] >= 0.15f && h.p[1] - hp[1] < 6.f) {
-        for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = h.p[i]; } rgB[1] = h.p[1] + 0.03f; rgQpc.store(qpcNow(), std::memory_order_release); cancelAt = ms;
-        if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=lift depth=%.3f floor=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f walkoff=%u face_air=%u", h.p[1] - hp[1], h.p[0], h.p[1], h.p[2], h.n[0], h.n[1], h.n[2], from[0], from[1], from[2], hp[0], hp[1], hp[2], unsigned(gfWalkoffActive.load()), unsigned(gfFaceAirNow.load()));
+        // M21ln (log 20261215-173204 08:37:59.596-08:38:00.286 UTC, VERIFIED-RUNTIME): 0.4 s after the wall-cross guard had glided
+        // the hero 1 m down from a ledge underside (n 0.52,-0.85,0.06) this guard found him 0.31 m under the band's top and
+        // ended WS like B. Under the floor because of our own glide is not a fall through it: lift onto it, keep WS.
+        const std::uint64_t gb = gGlideBackMs.load(std::memory_order_relaxed); const bool ours = gb && ms >= gb && ms - gb < 1500;
+        for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = h.p[i]; } rgB[1] = h.p[1] + 0.03f; rgQpc.store(qpcNow(), std::memory_order_release); if (!ours) cancelAt = ms;
+        if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=lift after_glide=%u depth=%.3f floor=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f walkoff=%u face_air=%u", unsigned(ours), h.p[1] - hp[1], h.p[0], h.p[1], h.p[2], h.n[0], h.n[1], h.n[2], from[0], from[1], from[2], hp[0], hp[1], hp[2], unsigned(gfWalkoffActive.load()), unsigned(gfFaceAirNow.load()));
         return; } } }
   if (!havePrev) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; havePrev = true; return; }
   if (prev[1] - p[1] < 0.05f) { if (p[1] > prev[1]) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; } return; }
