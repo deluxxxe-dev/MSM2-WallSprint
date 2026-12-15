@@ -802,7 +802,7 @@ std::atomic<std::uint64_t> wgiBPresses{0};
 // M21d (owner 2026-11-26): only a short B press (released within 0.3 s) cancels the face; B held is the edge-wrap modifier.
 std::atomic<std::uint64_t> wgiBTaps{0},wgiBDownMs{0};std::atomic<bool> wgiBDown{false};
 // M21e (owner 2026-11-26): LB (WGI LeftShoulder 0x400) replaces B as the edge-wrap button.
-std::atomic<bool> wgiLbDown{false};bool wrapWanted();bool wrapWantedBig();bool wrapAuto();constexpr std::uint64_t kBTapMs=300;
+std::atomic<bool> wgiLbDown{false};bool wrapWanted();bool wrapWantedBig();bool wrapAuto();bool vaultObstacleNear(const float* p,std::uint64_t ms);constexpr std::uint64_t kBTapMs=300;
 // M21l: game-only A press (the MOD's own A reading happens before it) and the hero machine's current state.
 std::atomic<float> gfPlaneDNow{0.f};  // M21bz: plane distance of the applied hero position (WS_GRAVITY_FORCE_SAMPLE plane_d)
 std::atomic<std::uint64_t> gcInjectUntilMs{0};std::atomic<std::uintptr_t> gHeroStateRva{0},gDetourStateRva{0},gHeroClassStateRva{0};std::atomic<std::uint64_t> gHeroStateMs{0};
@@ -2954,6 +2954,11 @@ void blockedScanStep(const float* p){
   const std::uint64_t tms=geTransferMs.load(),hs=geHoldStartMs.load();const bool settling=(tms&&ms-tms<1000)||(hs&&ms-hs<1000);
   if(contact&&!wrapped&&!settling){
     if(!wrapWantedBig()){if(!lbLogged&&wrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_BLOCKED_WRAP event=lb_not_held n=%.3f,%.3f,%.3f angle_deg=%.1f",cn[0],cn[1],cn[2],std::acos(std::fmax(-1.f,std::fmin(1.f,c)))*57.2958f);lbLogged=true;}
+    else if(!wgiLbDown.load()&&vaultObstacleNear(cp,ms)){static std::uint64_t voMs=0;static std::atomic<unsigned> voLogs{0};
+      // M21ly (log 20261216-052620 20:33:30.958 UTC): blocked 1.6 s at the 1 m thin obstacle with no vault, the automatic
+      // wrap took its 1 m side face; the hero ran off it, jumped and WS was cancelled. A vault-sized obstacle seen there is
+      // not a face to wrap onto without LB.
+      if(ms-voMs>1000&&voLogs.fetch_add(1)<40){voMs=ms;msm2::writeLog("WS_FACE_BLOCKED_WRAP event=skipped reason=vault_obstacle n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f",cn[0],cn[1],cn[2],cp[0],cp[1],cp[2]);}}
     else{const bool top=cn[1]>=0.7f;const float worldUp[3]={0.f,1.f,0.f};const float* tn=top ? worldUp:cn;
       if(!geTransfer.exchange(true)){for(int i=0;i<3;++i){geP[i].store(cp[i]);geN[i].store(tn[i]);}
         if(top){geWrapHold.store(true);geLedgeWrapMs.store(ms);}
@@ -5086,7 +5091,10 @@ void camGroundPointAfter(const float* hp) noexcept {
 ws::rays::Queries rayQ; std::atomic<bool> raysOn{false};
 struct RayObstacle { std::uint64_t ms{}; float dist{}, n[3]{}, p[3]{}; bool low{}, high{}; }; RayObstacle rayObs; std::atomic<unsigned> rayLogs{0}, rayFirst{0};
 // M21ik: the last obstacle the hero can climb on the face he runs on (written on the hero thread in rayFrame, read in the game's parkour request)
-struct VaultSeen { std::mutex mu; ws::vault::Step s; float foot[3]{}, speed{}; std::uint64_t ms{}; } vaultSeen; std::atomic<unsigned> vaultLogs{0};
+struct VaultSeen { std::mutex mu; ws::vault::Step s; float foot[3]{}, speed{}, ah0{}; std::uint64_t ms{}; } vaultSeen; std::atomic<unsigned> vaultLogs{0};
+// M21ly: an obstacle of vault height (<= 2.2 m) was seen within 5 s with its front edge within 1.5 m of p.
+bool vaultObstacleNear(const float* p, std::uint64_t ms) { std::lock_guard<std::mutex> lk(vaultSeen.mu);
+  return vaultSeen.ms && ms - vaultSeen.ms < 5000 && vaultSeen.s.height <= 2.2f && std::hypot(p[0] - vaultSeen.s.edge[0], p[1] - vaultSeen.s.edge[1], p[2] - vaultSeen.s.edge[2]) < 1.5f; }
 // M21ie (run 20261211-233734 14:41:39.7, VERIFIED-RUNTIME): the hero stood 0.9 m deep between two 45 deg walls after a wrap, the camera 4 m to the side: a wall in
 // the line, and the game pulled the camera from 4.2 m to 0.7 m in four frames (43 deg on the screen). The line from the camera to the hero's coming place is now
 // checked: at every turn onto a new face for the end of that turn, else every 150 ms for the place 0.35 s ahead. A blocked line turns the view (pitch first, yaw only
@@ -5402,7 +5410,7 @@ void rayFrame(const float* p) {
   if (vFar.pending) { const int r = rayQ.collect(vFar, h); if (r != -1) { vDrop = 10.f; if (r == 1) { vDrop = 0.f; for (int i = 0; i < 3; ++i) vDrop += (p[i] - h.p[i]) * n[i]; } } }
   if (!vTop.pending && !vFar.pending) {
     if (!vDone) { vDone = true; ws::vault::Step st; if (vTopHit && ws::vault::top(vHit, vDir, vN, p, vTopH.p, vTopH.n, st)) { st.drop = vDrop; std::lock_guard<std::mutex> lk(vaultSeen.mu); const bool fresh = ms - vaultSeen.ms > 500;
-        vaultSeen.s = st; vaultSeen.ms = ms; gVaultSeenMs.store(ms); if (fresh && vaultLogs.fetch_add(1) < 200) msm2::writeLog("WS_FACE_VAULT event=seen height=%.2f ahead=%.2f drop=%.2f speed=%.2f edge=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", st.height, ws::vault::ahead(st, p), st.drop, sp, st.edge[0], st.edge[1], st.edge[2], st.dir[0], st.dir[1], st.dir[2], st.n[0], st.n[1], st.n[2]); } }
+        vaultSeen.s = st; vaultSeen.ms = ms; vaultSeen.ah0 = ws::vault::ahead(st, p); gVaultSeenMs.store(ms); if (fresh && vaultLogs.fetch_add(1) < 200) msm2::writeLog("WS_FACE_VAULT event=seen height=%.2f ahead=%.2f drop=%.2f speed=%.2f edge=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", st.height, ws::vault::ahead(st, p), st.drop, sp, st.edge[0], st.edge[1], st.edge[2], st.dir[0], st.dir[1], st.dir[2], st.n[0], st.n[1], st.n[2]); } }
     if (vaultNew && ms - gGlideBackMs.load(std::memory_order_relaxed) > 300 && sp > 3.f && sp < 20.f && !wgiLbDown.load() && nativeMoveNow.load(std::memory_order_relaxed) == 0 && ws::settings::faceParkour.load(std::memory_order_relaxed)) { const float w[3] = {v[0] / sp, v[1] / sp, v[2] / sp};
       const bool fr = ws::vault::front(rayObs.n, n, w, vDir); static std::atomic<unsigned> frLogs{0};
       if (!fr && frLogs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_VAULT event=not_front hn=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f way=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f speed=%.2f", rayObs.n[0], rayObs.n[1], rayObs.n[2], n[0], n[1], n[2], w[0], w[1], w[2], rayObs.p[0], rayObs.p[1], rayObs.p[2], sp);   // M21lg
@@ -5654,7 +5662,12 @@ bool vaultRequest(std::uintptr_t mgr) {
   if (!vaultLook || !ledgeFrameOrig || !ledgeFillOrig || !mountPickOrig || !mountReqOrig || killed.load() || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || wgiLbDown.load() || geTransfer.load() || gePivot.on.load() || nativeMoveNow.load() || !ws::settings::faceParkour.load()) return false;
   const auto ms = GetTickCount64(); static std::uint64_t tryMs = 0; ws::vault::Step s; float foot[3], sp;
   if (ms - gGlideBackMs.load(std::memory_order_relaxed) < 300) return false;   // M21li
-  { std::lock_guard<std::mutex> lk(vaultSeen.mu); if (ms - vaultSeen.ms > 250) return false; s = vaultSeen.s; std::memcpy(foot, vaultSeen.foot, 12); sp = vaultSeen.speed; }
+  // M21lx (log 20261216-052620 20:33:29.101-.578 UTC): running back at the thin obstacle the step was seen at 3.15 m, then
+  // every front hit was on its chamfered corner (not_front) so the sighting was 250 ms old when it came due and the hero ran
+  // into the obstacle with no request. A sighting stays usable for 700 ms while the hero has closed in on that edge since.
+  { std::lock_guard<std::mutex> lk(vaultSeen.mu); const std::uint64_t age = ms - vaultSeen.ms;
+    if (age > 700 || (age > 250 && !(ws::vault::ahead(vaultSeen.s, vaultSeen.foot) < vaultSeen.ah0 - 0.5f))) return false;
+    s = vaultSeen.s; std::memcpy(foot, vaultSeen.foot, 12); sp = vaultSeen.speed; }
   const float ah = ws::vault::ahead(s, foot), up = ws::vault::rise(s, foot); if (!ws::vault::due(ah, sp) || up < 0.3f || ms - tryMs < 50 || vaultArmMs.load() + 150 > ms) return false; tryMs = ms;
   // M21lr (logs 20261215-183108 09:37:29.599 and 20261216-032544 18:31:41.236 UTC): granted step requests (rise 0.50 / 0.35, 8-10 m/s)
   // were dropped by the game with no refusal; the hero ran over the step. A request not started after 150 ms is asked again

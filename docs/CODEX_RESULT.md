@@ -447,6 +447,15 @@
   fall_from_face_landing refusal held him in mid-air (fall/landing loop) until the contact-abort cancel 3.3 s later.
 - M21lw: after a face landing, the fall goes through when the game sees nothing under the feet (ground_h >= 1.5 m, air
   flag 2), logged as \`WS_FACE_STATE_ALLOWED reason=landing_no_ground\`.
+- Runtime M21lw (log 20261216-052620, east wall x -126.4, VERIFIED-RUNTIME): THIN VAULT (over=1) ran: request 20:33:18.759
+  (10 m/s, rise 0.88, drop 0.19) was dropped, the M21lr retry at 18.908 (retry=1) started SprintMountToVault 14 ms later,
+  4.66 m over the obstacle. M21lr retry VERIFIED.
+- Same run, way back (D): the step was seen at 3.15 m (20:33:29.101), every later front hit was on its chamfered corner
+  (not_front, in-face direction 57 deg off the run), so no request; blocked 1.6 s, then the automatic blocked wrap
+  (vault sighting > 1.5 s old) took the obstacle's 1 m side face, the hero ran off it, jumped and was cancelled.
+- M21lx: a vault sighting stays usable up to 700 ms (was 250) while the hero has closed in on its edge by 0.5 m.
+- M21ly: no automatic (no-LB) blocked wrap onto a contact within 1.5 m of a vault-sized edge seen in the last 5 s
+  (\`WS_FACE_BLOCKED_WRAP event=skipped reason=vault_obstacle\`); LB still wraps.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
