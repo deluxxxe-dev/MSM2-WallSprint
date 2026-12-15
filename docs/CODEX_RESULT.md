@@ -352,6 +352,12 @@
   then moved him 2.9 m up along the wall (0.32 m in one frame, measured v 19-22 m/s), then a face transfer and a fall.
 - M21li: no vault seen or asked for 300 ms after a glide_back; during 0xB4536F0/0xB454C50 of a thin-obstacle vault
   (over=1) the hero is kept on or above the face plane where the vault began (\`event=over_plane_hold\`).
+- M21li run (log 20261215-161707 07:23:57.380-59.717 UTC, VERIFIED-RUNTIME): a step request (rise 0.35, over=2, 10.2 m/s)
+  was granted but nothing started (no_start 406 ms). 1.6 s later, 16 m on, the game started that queued SprintMountToVault
+  0xB4536F0; no longer marked as the MOD's (arm cleared), it ran without the face frame toward the old target: the hero
+  went 18.7 m off the wall in 0.11 s (native move moved=19.99), then VaultDismount and a fall.
+- M21lj: on a face (gfOn, normal y < 0.7) SprintMount / SprintMountToVault requests are refused unless they come within
+  400 ms of the MOD's own vault request (\`WS_FACE_VAULT event=stale_refused\`), in the hold, veto, entry and air callbacks.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

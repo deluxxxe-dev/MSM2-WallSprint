@@ -6822,6 +6822,17 @@ bool entryJumpRefuse(std::uintptr_t requested) {
   return true;
 }
 bool faceAirActionRefuse(std::uintptr_t requested);
+// M21lj (run 20261215-161707 07:23:57.380-59.717 UTC, VERIFIED-RUNTIME): a face vault request was granted (ret=1), nothing
+// started (no_start after 406 ms), and 1.6 s later, 16 m on, the game started that queued SprintMountToVault: not marked as
+// ours any more, it ran without the face frame toward the old target and carried the hero 18.7 m off the wall in 0.11 s.
+// On a face SprintMount / SprintMountToVault start only within 400 ms of the MOD's own request.
+bool staleMountRefuse(std::uintptr_t requested) {
+  if (!requested) return false;
+  const std::uintptr_t r = requested - wrRequestImage;
+  if ((r != 0xB453400 && r != 0xB4536F0) || killed.load() || !gfOn.load() || gfN0[1].load() >= 0.7f || !ws::settings::faceParkour.load(std::memory_order_relaxed)) return false;
+  const std::uint64_t armed = vaultArmMs.load(std::memory_order_acquire), ms = GetTickCount64(); if (armed && ms >= armed && ms - armed < 400) return false;
+  static std::atomic<unsigned> logs{0}; if (logs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_VAULT event=stale_refused rva=0x%llx armed_age_ms=%lld state=0x%llx", (unsigned long long)r, armed ? (long long)(ms - armed) : -1LL, (unsigned long long)gHeroClassStateRva.load());
+  return true; }
 void faceReqLog(std::uintptr_t requested, bool allow, const char* path) {
   // M21bv diagnostic (owner item: ground-equivalent sprint; log 13:03:53.852, VERIFIED-RUNTIME): a Shift sprint on the face
   // (9.4 m/s) turned into the jump state 0xB44F0A0 after ~1 s without a jump press. Every state request seen here while the
@@ -6991,6 +7002,7 @@ bool overhangFallRefuse(std::uintptr_t requested) {
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
   faceReqLog(requested, allow, "hold");
   if (crawlEntryRefuse(requested)) return false;
+  if (staleMountRefuse(requested)) return false;   // M21lj
   if (overhangFallRefuse(requested)) return false;
   if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
@@ -6998,6 +7010,7 @@ bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, st
 bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "veto");
   if (crawlEntryRefuse(requested)) return false;
+  if (staleMountRefuse(requested)) return false;   // M21lj
   if (overhangFallRefuse(requested)) return false;
   if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
@@ -7008,6 +7021,7 @@ bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t request
 // vetoing WR while the entry is in progress. Every other request returns the game's own decision.
 bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "entry");
+  if (staleMountRefuse(requested)) return false;   // M21lj
   if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) return false;
   if (crawlEntryRefuse(requested)) return false;
   // M21eq (run 20261210-033658 18:40:26.616, VERIFIED-RUNTIME): a sprint from a ledge into a wall 0.5 m away went loco ->
@@ -7120,6 +7134,7 @@ bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t req
     return false;
   }
   if (crawlEntryRefuse(requested)) return false;
+  if (staleMountRefuse(requested)) return false;   // M21lj
   if (entryJumpRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
   if (requested != wrRequestImage + kWrStateRva || !context) return allow;
