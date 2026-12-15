@@ -328,6 +328,10 @@
   (W and S runs ended on ledges first). Slot 41 also runs outside AirTrick2 (14 dumps for 2 tricks). Between the A and D
   tricks +0x2CC differed (0x7F589933 / 0x1E03919C; HYPOTHESIS: the chosen trick's anim hash). M21lf-r1 dumps only in
   0xB44C120, +0x100..+0x4FF.
+- Face vault requests by speed (all logs up to 20261215-073159, 273 request lines): every granted request (ret=1, 14)
+  came at 8.2-12.4 m/s (sprint) except two slow owner cases (3.14 and 0.71 m/s); the walk-speed requests of the
+  2026-12-15 keyboard runs (W only, 3-5.7 m/s) were all refused (ret=0) by the game's mount request. OBSERVED-CORRELATION:
+  like on the ground, the game's parkour wants a sprint. Face vault tests must hold Shift (sprint).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
