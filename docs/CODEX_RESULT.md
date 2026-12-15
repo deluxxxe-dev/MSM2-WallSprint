@@ -397,6 +397,13 @@
   ray crossed its chamfer 0.76 m and the wall-cross glide took the hero back, so no vault was asked. Within 0.6 s of a
   seen step a crossing under 1.2 m is now left to the vault (\`glide_skip_vault\`); later crossings glide as before.
   Same run: a step request at 09:37:29.599 (rise 0.50) was granted but did not start (pinned=0 at the check).
+- Runtime M21lo (log 20261215-185459 10:01:03.004-03.854 UTC, VERIFIED-RUNTIME): on a west-facing wall (n 1,0,0) a 0.57 m
+  step vault (over=2, 9.3 m/s) started in 108 ms and ended on the sloped top (dismount 0.38 s, 2.1 m). The harness entry on
+  the south wall failed twice (game edge leap at entry, then under-floor cancel at 10:00:18.153 / transfer_no_wall at
+  09:52:56): not caused by M21ln/lo (no glide or vault there), open.
+- M21lp (same log 10:01:04.011-06.211): at the 43.5 deg edge between that wall and its sloped top the walk re-pin went
+  slope -> wall -> slope -> wall every 0.7 s and the hero stood still. A walk re-pin back onto the face the last walk
+  re-pin left (within 3 s) now needs the probe stable for 1 s instead of 0.15 s.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick
