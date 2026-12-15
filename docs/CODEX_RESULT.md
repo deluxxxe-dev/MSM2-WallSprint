@@ -332,6 +332,12 @@
   came at 8.2-12.4 m/s (sprint) except two slow owner cases (3.14 and 0.71 m/s); the walk-speed requests of the
   2026-12-15 keyboard runs (W only, 3-5.7 m/s) were all refused (ret=0) by the game's mount request. OBSERVED-CORRELATION:
   like on the ground, the game's parkour wants a sprint. Face vault tests must hold Shift (sprint).
+- Sprint face runs (2026-12-15, log 20261215-151310 and the run before it): up the south wall at 10.4 m/s the game
+  started its own Jump 0xB44F0A0 at a 1.63 m overhang (no MOD request; like the ground's jump onto an obstacle), then
+  the hero went onto the overhang's underside. Along the wall (A + Shift, 10 m/s) a 1.42 m post was seen only 0.03 m
+  before the feet: the low ray had hit its chamfer (n=0.41,0.41,-0.82, |hn.n|=0.82) and front() refused it.
+- M21lg: front() accepts a front leaning up to |hn.n| <= 0.82 (in-face part >= 0.55); refusals are logged
+  (\`WS_FACE_VAULT event=not_front\`, <= 150). Unit cases added (bevel 0.6/0.8 accepted, 0.5/0.866 refused).
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
   the 0.37 m dip at a jump-hit transfer, the sprint branch on the pad.
 ## 2026-12-14 M21kl: swing jump height, swing-into-corner freeze, charge jump, air trick stick

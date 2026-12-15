@@ -5361,7 +5361,9 @@ void rayFrame(const float* p) {
     if (!vDone) { vDone = true; ws::vault::Step st; if (vTopHit && ws::vault::top(vHit, vDir, vN, p, vTopH.p, vTopH.n, st)) { st.drop = vDrop; std::lock_guard<std::mutex> lk(vaultSeen.mu); const bool fresh = ms - vaultSeen.ms > 500;
         vaultSeen.s = st; vaultSeen.ms = ms; gVaultSeenMs.store(ms); if (fresh && vaultLogs.fetch_add(1) < 200) msm2::writeLog("WS_FACE_VAULT event=seen height=%.2f ahead=%.2f drop=%.2f speed=%.2f edge=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", st.height, ws::vault::ahead(st, p), st.drop, sp, st.edge[0], st.edge[1], st.edge[2], st.dir[0], st.dir[1], st.dir[2], st.n[0], st.n[1], st.n[2]); } }
     if (vaultNew && sp > 3.f && sp < 20.f && !wgiLbDown.load() && nativeMoveNow.load(std::memory_order_relaxed) == 0 && ws::settings::faceParkour.load(std::memory_order_relaxed)) { const float w[3] = {v[0] / sp, v[1] / sp, v[2] / sp};
-      if (ws::vault::front(rayObs.n, n, w, vDir)) { float a[3], b[3], c[3], d[3], f = 0; for (int i = 0; i < 3; ++i) { vHit[i] = rayObs.p[i]; vN[i] = n[i]; f += (vHit[i] - p[i]) * n[i]; }
+      const bool fr = ws::vault::front(rayObs.n, n, w, vDir); static std::atomic<unsigned> frLogs{0};
+      if (!fr && frLogs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_VAULT event=not_front hn=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f way=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f speed=%.2f", rayObs.n[0], rayObs.n[1], rayObs.n[2], n[0], n[1], n[2], w[0], w[1], w[2], rayObs.p[0], rayObs.p[1], rayObs.p[2], sp);   // M21lg
+      if (fr) { float a[3], b[3], c[3], d[3], f = 0; for (int i = 0; i < 3; ++i) { vHit[i] = rayObs.p[i]; vN[i] = n[i]; f += (vHit[i] - p[i]) * n[i]; }
         for (int i = 0; i < 3; ++i) { const float base = vHit[i] - f * n[i]; a[i] = base + 0.3f * vDir[i] + ws::vault::kTopLift * n[i]; b[i] = base + 0.3f * vDir[i] - 0.1f * n[i]; c[i] = base + 2.f * vDir[i] + ws::vault::kTopLift * n[i]; d[i] = base + 2.f * vDir[i] - 8.f * n[i]; }
         if (rayQ.submit(vTop, a, b, 13)) { vTopHit = false; vDrop = 10.f; vDone = false; rayQ.submit(vFar, c, d, 14); } } }
     vaultNew = false; }

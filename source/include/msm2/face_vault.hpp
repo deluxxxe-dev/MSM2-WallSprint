@@ -6,9 +6,13 @@ constexpr float kTopLift = 2.6f, kMinHeight = 0.35f, kMaxHeight = 2.2f;
 inline float dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 struct Step { float edge[3]{}, n[3]{}, dir[3]{}, height{}, drop{}; };
 // hit = the point of the low forward ray on the front of the obstacle, hn its normal, way = the travel direction. dir = straight into the front, in the face's plane.
+// M21lg (run 20261215-151310 06:18:54.341 UTC, sprint 10 m/s along the south wall): the obstacle's chamfered front
+// (n=0.41,0.41,-0.82 on face n=+z, |hn.n|=0.82) was refused, so the obstacle was seen only 0.03 m before the feet.
+// A front may now lean up to about 55 deg out of the face (|hn.n| <= 0.82, in-face part >= 0.55).
+constexpr float kFrontMaxLean = 0.82f;
 inline bool front(const float* hn, const float* n, const float* way, float* dir) {
-  if (std::fabs(dot(hn, n)) > 0.5f) return false;
-  const float c = dot(hn, n); float l = 0; for (int i = 0; i < 3; ++i) { dir[i] = -(hn[i] - c * n[i]); l += dir[i] * dir[i]; } l = std::sqrt(l); if (!(l > 0.5f)) return false;
+  if (std::fabs(dot(hn, n)) > kFrontMaxLean) return false;
+  const float c = dot(hn, n); float l = 0; for (int i = 0; i < 3; ++i) { dir[i] = -(hn[i] - c * n[i]); l += dir[i] * dir[i]; } l = std::sqrt(l); if (!(l > 0.55f)) return false;
   for (int i = 0; i < 3; ++i) dir[i] /= l;
   return dot(dir, way) > 0.7f;
 }

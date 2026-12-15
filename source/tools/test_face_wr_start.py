@@ -1009,7 +1009,7 @@ assert 'vaultRequest(mgr) ? (r | 1) : r' in code and 'vaultArmMs.store(ms, std::
 unit=root/'build/face_vault_tests.cpp'
 unit.write_text('#include <cassert>\n#include "msm2/face_vault.hpp"\n'+r"""using namespace ws::vault;
 int main(){ float n[3]={0,0,1},hn[3]={0,-1,0},way[3]={0.1f,0.99f,0},dir[3]; assert(front(hn,n,way,dir)&&dir[1]>0.99f);
-float side[3]={1,0,0}; assert(!front(hn,n,side,dir)); float flat[3]={0,0,1}; assert(!front(flat,n,way,dir)); assert(front(hn,n,way,dir));
+float side[3]={1,0,0}; assert(!front(hn,n,side,dir)); float flat[3]={0,0,1}; assert(!front(flat,n,way,dir)); assert(front(hn,n,way,dir)); float bevel[3]={0,-0.6f,0.8f}; assert(front(bevel,n,way,dir)&&dir[1]>0.99f); float steep[3]={0,-0.5f,0.866f}; assert(!front(steep,n,way,dir));
 float foot[3]={5,10,2},hit[3]={5,12,2.35f},tp[3]={5,12.3f,3.1f},tn[3]={0,0,1}; Step s; assert(top(hit,dir,n,foot,tp,tn,s)); assert(std::fabs(s.height-1.1f)<1e-4f&&std::fabs(s.edge[2]-3.1f)<1e-4f&&std::fabs(s.edge[1]-12)<1e-4f);
 assert(std::fabs(ahead(s,foot)-2)<1e-4f&&std::fabs(rise(s,foot)-1.1f)<1e-4f); float tall[3]={5,12.3f,4.5f}; assert(!top(hit,dir,n,foot,tall,tn,s)); float low[3]={5,12.3f,2.1f}; assert(!top(hit,dir,n,foot,low,tn,s)); assert(!top(hit,dir,n,foot,tp,way,s));
 assert(due(2.1f,9.5f)&&!due(2.3f,9.5f)&&!due(0.3f,9.5f)&&due(1.1f,3)&&!due(1.4f,3)); float o[3],v[3]={0,1,0}; level(v,o); assert(o[0]==1&&o[1]==0); float g[3]={0.6f,0.8f,0}; level(g,o); assert(std::fabs(o[0]-1)<1e-5f); }""")
