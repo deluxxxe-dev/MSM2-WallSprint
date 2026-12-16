@@ -639,6 +639,12 @@
   put the hero on the street; no cancel like B.
 - Harness note: kbseq.ps1 aborts keys unless the game is the foreground window (`fg.log`); a route started from the wrong cwd
   (kit path missing) sent no Enter and left the save menu; the next run's W moved the selection to manual 3 (no save changed).
+- M21mo (logs 20261215-195400 10:57:30.799-31.379, 20261215-184726 09:53:38.570, 20261216-062810 21:40:51.201 UTC,
+  VERIFIED-RUNTIME): of the transfer_no_wall ends with the hero > 0.6 m off the new plane, the pivot cases (plane_d -0.63..-1.11)
+  were top wraps with no roof: `world_up_no_top action=back_to_face` started the way back, but the top pivot went on and ended
+  0.4 m over the edge and 0.5 m behind the old face, so the hold on the old face began behind its plane, no ground, cancel like B.
+  The way back now ends the pivot (`pivot_end reason=no_top_back`) and glides the hero in 0.25 s to 0.1 m off the old face,
+  0.3 m below the edge (`event=no_top_glide`). tools/test_face_wr_start.py pin: three pivot ends.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

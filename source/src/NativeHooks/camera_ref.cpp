@@ -8078,6 +8078,18 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
       } else if (wuNoTop) {
         for (int i = 0; i < 3; ++i) { geNoTopP[i].store(gfEdgeP[i].load()); geP[i].store(gfEdgeP[i].load()); geN[i].store(wuBackN[i]); }
         geNoTopMs.store(GetTickCount64());
+        // M21mo (logs 20261215-195400 10:57:30.799-31.379, 20261215-184726 09:53:38.570, 20261216-062810 21:40:51.201 UTC,
+        // VERIFIED-RUNTIME): the top pivot of the failed top wrap went on after back_to_face and ended 0.4 m over the edge and
+        // 0.5 m behind the old face (no roof there); the hold on the old face started 0.63-1.11 m behind its plane, the game
+        // found no ground and WS ended like B. The pivot now stops here and the hero glides (0.25 s) to 0.1 m off the old face,
+        // 0.3 m below the edge.
+        if (gePivot.on.load()) { float up[3]; for (int i = 0; i < 3; ++i) up[i] = gePivot.to[i];
+          const float ul = std::hypot(up[0], up[1], up[2]); float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
+          if (gePivot.on.exchange(false)) msm2::writeLog("WS_FACE_EDGE_WRAP event=pivot_end reason=no_top_back edits=%u", gePivot.edits.load());
+          if (ul > 0.5f && htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2])) {
+            for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = gfEdgeP[i].load() + 0.1f * wuBackN[i] - 0.3f * up[i] / ul; }
+            rgWalkGlide.store(false); rgQpc.store(qpcNow(), std::memory_order_release);
+            msm2::writeLog("WS_FACE_EDGE_WRAP event=no_top_glide from=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f", hp[0], hp[1], hp[2], rgB[0], rgB[1], rgB[2]); } }
         // M21gc (run 20261211-073756 22:44:16.211-18.6, VERIFIED-RUNTIME): the way back started with the world fall of the
         // no-top blend (vy -10.2) and the hero slid 4.5 m down the face before a landing re-pin. The face fall after a
         // no-top transfer starts with no carried speed (as after a lifted pivot, M21ft-r3).

@@ -349,7 +349,7 @@ assert 'if (ws::drive::wsWrapPivot.load(std::memory_order_relaxed) && !gePivot.o
 assert 'if(tr&&pos&&gePivot.on.load(std::memory_order_acquire)&&tr==gfTransform.load(std::memory_order_relaxed)&&!killed.load()){' in code
 assert 'Bn[i]=gePivot.k[i]+(1.f-sm)*gePivot.back*gePivot.to[i]-sm*gePivot.lift*gePivot.from[i]+a*gePivot.e[i]+(gePivot.so0*(1.f-sm)+gePivot.so*sm+rayAdd)*up[i]/ul;' in code
 assert 'if (gePivot.on.load()) { gbPlaneStandoff = 0.f; gePivot.qpc0.store(qpcNow()); }' in code
-assert code.count('gePivot.on.exchange(false)')==2
+assert code.count('gePivot.on.exchange(false)')==3   # M21mo: the no-top way back also ends the pivot
 assert ini.getint('WallSprint','WALLSPRINT_WS_WRAP_PIVOT')==1
 print('M21ap PASS')
 # M21aq: LB wrap from the vanilla ground (roof edge -> wall below).
