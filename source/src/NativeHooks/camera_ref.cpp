@@ -7090,9 +7090,23 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
       const bool low = d > -0.3f && d < 1.5f, real = !wgiLbDown.load() && std::isfinite(gh) && gh >= 1.5f && !low;
       if (trLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_%s rva=0x%llx reason=transfer_auto_jump since_transfer_ms=%llu ground_h=%.3f above_left_face=%.3f pinned=%u", real ? "ALLOWED" : "REFUSED", (unsigned long long)rva, (unsigned long long)(ms - tr), gh, d, unsigned(gfPinnedNow.load()));
       if (!real) return true; } }
+  // M21mr (logs 20261216-211459 12:18:10.606-12.097, 20261210-123258 03:35:50.391-03:36:39.001, 20261209-044744 20:02:28-48 UTC,
+  // VERIFIED-RUNTIME): on the street 0xB450DC0 is the game's take-off (~0.22 s, then its leap 0xB44F4C0 or jump 0xB44F0A0).
+  // Held on a face it was entered (a) from the run at a low obstacle: its leap was refused here (no press) and the hero stood
+  // 1.5 s until the stuck-state cancel like B; (b) from the landing 0xB44FD00 with no press (the repeated auto jump of M21bx):
+  // its jump was refused for 0.2-48 s with the hero frozen. Now (a) the take-off's own leap passes like on the ground (parkour
+  // first), and (b) the take-off is not entered from the landing without a jump press.
+  if (requested && rva == 0xB450DC0 && gfOn.load() && gfPinnedNow.load() && !gfFaceAirNow.load() && !killed.load() && gHeroClassStateRva.load() == 0xB44FD00) {
+    const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
+    if (!(press && ms - press <= 300)) { static std::atomic<unsigned> toLogs{0}; static std::atomic<std::uint64_t> toMs{0};
+      if (ms - toMs.exchange(ms) > 500 && toLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb450dc0 reason=landing_auto_takeoff press_age_ms=%lld", press ? (long long)(ms - press) : -1LL);
+      return true; } }
   if (!requested || (rva != 0xB44F0A0 && rva != 0xB44F4C0) || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || killed.load()) return false;
   const std::uint64_t ms = GetTickCount64(), kb = kbJumpMs.load(), pad = xgPress.load(), press = kb > pad ? kb : pad;
   if (press && ms - press <= 300) return false;
+  if (rva == 0xB44F4C0 && gHeroClassStateRva.load() == 0xB450DC0) { static std::atomic<unsigned> tlLogs{0};   // M21mr (a)
+    if (tlLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_PARKOUR event=takeoff_leap_allowed press_age_ms=%lld stick=%.2f,%.2f", press ? (long long)(ms - press) : -1LL, wgiLx.load(), wgiLy.load());
+    return false; }
   // M21co (owner item R5 charge jump; log 20261209-060932 21:11:44.5-46.2, VERIFIED-RUNTIME): Shift+Space held 1.2 s on the
   // face put the game in 0xB4596D0 (on the street the same input is the 40 m charge jump); at the release its jump requests
   // came 1.4-1.7 s after the press and were refused here as auto jumps (101 refusals, no jump). A jump requested from that

@@ -665,6 +665,16 @@
   hand-off had no air start (only 0xB44F0A0 set it) and did not cover 0xB44F4C0, and game_fall_ended set no face landing
   time. Now the edge leap entry while pinned starts the air time, the hand-off covers 0xB44F4C0 and game_fall_ended sets
   the landing time. NOT yet exercised.
+- M21mr (logs 20261216-211459 12:18:10.606-12.097, 20261210-123258 03:35:50-03:36:39, 20261209-044744 20:02:28-48 UTC,
+  VERIFIED-RUNTIME): 0xB450DC0 is the game's take-off (on the street ~0.22 s, then its leap 0xB44F4C0 or jump 0xB44F0A0).
+  Held on a face (a) from the run at a low obstacle the leap was refused as an auto jump and the hero stood still until the
+  stuck-state cancel like B; (b) from the landing 0xB44FD00 with no press (the repeated auto jump of M21bx) the jump was
+  refused for 0.2-48 s with the hero frozen. Now (a) the take-off's leap passes (`WS_FACE_PARKOUR event=takeoff_leap_allowed`)
+  and (b) the take-off is refused from the landing without a jump press (`reason=landing_auto_takeoff`). NOT yet exercised.
+- Open (log 20261216-211459 12:19:56.902-58.270): a jump 0.08 s after a ground-entry transfer onto a wall near an outer
+  corner started before the hold was pinned (face_state=other, no face jump); an air trick followed, the face fall released
+  and the edge wrap found no wall (transfer_no_wall -> half retry -> cancel like B). Of 13 such early jumps in the c48 logs
+  all ended in a face transfer within 3 s; only this one lost WS. Not changed.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
