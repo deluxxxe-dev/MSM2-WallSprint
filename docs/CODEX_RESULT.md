@@ -699,6 +699,12 @@
 - Runtime M21mt (log 20261217-030347 18:08:21.927-25.2 UTC, VERIFIED-RUNTIME): the same chain (hang refused, WR, 0xB4666B0
   after 0.12 s) recurred; the old-path WS ended `wr_top_vault` (held 0 ms), the game went on 0xB4666B0 -> WR -> 0xB465AB0 ->
   0xB463C10 and the hero climbed to y 11.27 under world gravity; no stuck cancel in the whole 4-round run (was 19 in 3 min).
+- M21mu (log 20261216-211459 12:33:07.657-.914 and 12:19:56.563-58.270 UTC, VERIFIED-RUNTIME): a jump pressed 51-80 ms into a
+  face transfer (walk re-pin / blocked wrap) started before the hold (face_state=other); at the 250 ms wall check the game's
+  ground was 1.91 m away (the jump height over the new face, flag 2) and the transfer ended like B (`transfer_no_wall`). Of
+  the 5 no-wall cancels since 12-16 20:00 local, 2 are this. Now a jump/trick state (0xB44F0A0/0xB44C120) from a press in
+  the last 0.6 s with the wall within 6 m counts as wall seen (`transfer_jumped_off`); the hold starts and the face gravity
+  brings the hero back. NOT yet exercised; the hold's handling of that in-flight jump is unverified.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

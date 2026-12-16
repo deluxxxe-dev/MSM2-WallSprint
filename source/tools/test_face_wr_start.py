@@ -740,7 +740,7 @@ assert '((debounceEvent&2)||jumpEnd||forceHold) && gWrTopVaultMs.load() && GetTi
 print('M21er PASS')
 assert 'bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSinceMs, bool needPin = true) {' in code and 'if (faceWayBack(hp, tms, 8000)) {' in code and 'faceWayBack(hp,ms,3000)' in code and 'WS_FACE_FALL event=no_ground_way_back' in code
 print('M21es PASS')
-assert 'const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax);' in code
+assert 'const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax) || jumpedOff;' in code   # M21mu
 print('M21et PASS')
 assert 'if (br == 0xB467FD0 && (nr == 0xB4507C0 || nr == 0xB4666B0)) gWrTopVaultMs.store(GetTickCount64());' in code
 print('M21er-r1 PASS')

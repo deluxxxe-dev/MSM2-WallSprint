@@ -3935,7 +3935,15 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // M21et (run 20261210-115429 02:56:25.026, VERIFIED-RUNTIME): 330 ms after a walk re-pin onto the post chamfer the
         // check read h -0.059 flag 1 (the feet 6 cm into the surface: a wall right there) and cancelled like B as "no wall".
         // A slightly negative height is a wall at the feet.
-        const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax);
+        // M21mu (log 20261216-211459 12:33:07.657-.914 and 12:19:56.563-58.270 UTC, VERIFIED-RUNTIME): a jump pressed 51-80 ms
+        // into a face transfer took the hero up before the hold started; at the 250 ms check his game ground was 1.91 m away
+        // (the jump height over the new face, flag 2) and the transfer ended like B as `no wall`. In a jump/trick state
+        // started by a press within 0.6 s, a wall within 6 m along the new gravity is the jumped-off face.
+        const std::uint64_t jpKb = kbJumpMs.load(), jpPad = xgPress.load(), jpPress = jpKb > jpPad ? jpKb : jpPad; const auto jpSt = gHeroClassStateRva.load();
+        const bool jumpedOff = jpPress && nowMs - jpPress < 600 && (jpSt == 0xB44F0A0 || jpSt == 0xB44C120) && gfl == 2 && std::isfinite(gh) && gh >= wallMax && gh < 6.f;
+        if (jumpedOff && tms && nowMs - tms < 1000) { static std::atomic<unsigned> joLogs{0};
+          if (joLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_jumped_off ground_h=%.3f press_age_ms=%llu state=0x%llx", gh, (unsigned long long)(nowMs - jpPress), (unsigned long long)jpSt); }
+        const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax) || jumpedOff;
         // M21do (log 20261209-152046 06:23:58.411-59.490, VERIFIED-RUNTIME): walking up-right (dir 0.715,0.699,0) the edge type
         // was guessed from the walk direction (top only above 0.7): side wrap -> no wall (h 17.888) -> cancel; the hero then
         // landed on the top 1.1 s later (y 34.30), so it was a top edge. A side ledge wrap whose walk direction rose more
