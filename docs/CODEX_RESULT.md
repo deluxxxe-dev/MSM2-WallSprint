@@ -547,6 +547,11 @@
 - Air trick attempt (log 20261216-111005 02:18:02.105-06.468 UTC): sprint up the setback wall, edge leap, swing 3.7 s up the
   face (40.7 m), released at y 80: landed on the same face 0.21 s later; X+A came after the landing. Face-air trick still
   unreproduced with the keyboard (no long face air without a swing taking over).
+- M21mh (logs 20261216-103511 01:42:26.6-41.3 and 20261216-070930 22:18:04.25-08.5 UTC, VERIFIED-RUNTIME): 0xB455650 is
+  HeroStateWallRunRangedEntry (VERIFIED-STATIC name list above). A WR request from it became a ground entry; the game never
+  left that state (its way out is the WR, then refused as the same face): stuck cancel after 2-9 s, re-entry, again (9 times
+  at the board, also before M21mb). From 0xB455650 the game's WR is now kept (`WS_GROUND_ENTRY event=refused
+  reason=ranged_entry`), like the M21ej hang state.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

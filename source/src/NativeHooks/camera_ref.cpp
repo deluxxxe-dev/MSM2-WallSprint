@@ -7217,6 +7217,14 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
   if (gHeroClassStateRva.load() == 0xB4662B0) { static std::atomic<unsigned> hangLogs{0};
     if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=hang_state state=0xb4662b0");
     return allow; }
+  // M21mh (logs 20261216-103511 01:42:26.6-41.3, 20261216-070930 22:18:04.25-08.5 UTC, VERIFIED-RUNTIME): a WR request from
+  // HeroStateWallRunRangedEntry 0xB455650 (the hero jumping at a wall from range) became a ground entry; the game never left
+  // that state (its way out is the WR, refused from then on as the same face), W moved nothing, stuck cancel after 2-9 s,
+  // re-entry, the same again (9 times at the board). From that state the game's WR is kept: the game finishes its entry
+  // onto the wall, and the next WR request from the wall states becomes the entry.
+  if (gHeroClassStateRva.load() == 0xB455650) { static std::atomic<unsigned> reLogs{0};
+    if (reLogs.fetch_add(1) < 20) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=ranged_entry state=0xb455650");
+    return allow; }
   // M21n: the M21m deferral is removed: 0xB454950 is the web swing (RT held), not a sprint jump; the swing entry now ends
   // the swing by giving the game RT = 0 for a moment (below).
   float pn[6]; if (!msm2::readMemory(context + 0x2C, pn, sizeof pn)) return allow;
