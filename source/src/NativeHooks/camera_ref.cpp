@@ -5362,9 +5362,11 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
 // face fall along a gravity within 60 deg of level that has gone 60 m along it with no game ground at all (9999999, flag 2)
 // now ends like B (world gravity). HYPOTHESIS for the owner: the must-have keeps the gravity in the air; this caps only
 // the fall that finds nothing ahead.
+// M21ne-r1 (log 20261217-065813 22:09:41.505-55.765 UTC, VERIFIED-RUNTIME): a swing release under a downward-facing face fell
+// up 411 m into the sky for 14 s (y 459, until an air dodge). Every gravity except one within 30 deg of world down counts.
 void endlessFallGuard(const float* p, std::uint64_t) {
   static bool on = false, done = false; static float start[3]{}; static std::atomic<unsigned> logs{0};
-  if (!gfOn.load() || killed.load() || !gfWalkoffActive.load() || std::fabs(gfN0[1].load()) > 0.866f || gbAddr <= 0x5F4) { on = false; done = false; return; }
+  if (!gfOn.load() || killed.load() || !gfWalkoffActive.load() || gfN0[1].load() > 0.866f || gbAddr <= 0x5F4) { on = false; done = false; return; }
   if (!on) { on = true; done = false; for (int i = 0; i < 3; ++i) start[i] = p[i]; return; }
   if (done) return;
   const float n[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()}; const float along = -((p[0] - start[0]) * n[0] + (p[1] - start[1]) * n[1] + (p[2] - start[2]) * n[2]);

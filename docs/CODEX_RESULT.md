@@ -790,6 +790,13 @@
   (walk-off, 2.3 km out over the water, x -1066 -> -3722, y -3.2). A face fall along a gravity within 60 deg of level that
   has gone 60 m along it with no game ground at all (9999999, flag 2) now ends like B (`endless_fall`). Owner review: the
   must-have keeps the gravity in the air; this caps only a fall that finds nothing ahead. NOT yet exercised.
+- Runtime M21ne (log 20261217-065813, 4+5 rounds, VERIFIED-RUNTIME): 22 face transfers. M21ne fired once (22:06:08.641,
+  along 60.2 m, n 0.999,0,-0.035), no flight over 80 m along a level gravity. M21nd `face_fall_kept` twice (22:05:56.805
+  h 38.8, 22:07:31.721 h 5.4). Ends: designed under-floor (22:02:03), perch 0xB440A50 after an allowed take-off leap
+  (22:02:35, M21el rule; open: perch under face gravity is part of the parkour work), M21ne, and -> M21ne-r1.
+- M21ne-r1: 22:09:41.505-55.765 a swing release under a downward-facing face fell up 411 m into the sky for 14 s (y 459)
+  until an air dodge ended it. The M21ne cap now covers every gravity except one within 30 deg of world down. NOT yet
+  exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
