@@ -525,6 +525,12 @@
   reason=vault_obstacle` every second; but 99 s after the sighting (00:54:29.672) the 60 s had run out and the wrap took the
   chamfer. M21md-r1: while the blocked contact stays within 1.5 m of the sighted edge, the sighting is kept alive;
   M21md-r2: idle time has no contact, so the limit is 10 min (the edge distance identifies the obstacle).
+- Runtime M21md-r2 (log 20261216-101430 01:23:13-37 UTC, VERIFIED-RUNTIME): blocked under the cornice, 75 s idle, then W:
+  `skipped reason=vault_obstacle`, no wrap; Space+W then jumped over it (y 7.65 -> 13.5) onto the face above.
+- M21mf (logs 20261216-093419 00:42:09.904-12.268 and 20261216-101430 01:23:56.837-01:24:04.159 UTC): 0xB440FA0 is the game's
+  ledge hang/shimmy, not a climb-up: once stuck 1.9 s (stuck cancel), once 7.3 s sideways along the band (z 93 -> 57) into
+  its perch 0xB440A50 (cancel like B). On a non-world-up face, pinned in loco/landing, it is now refused
+  (`WS_FACE_STATE_REFUSED rva=0xb440fa0 reason=ledge_hang_on_face`): the hero stays blocked at the band as at a ground step.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

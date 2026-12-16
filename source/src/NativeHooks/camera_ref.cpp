@@ -7123,10 +7123,24 @@ bool overhangFallRefuse(std::uintptr_t requested) {
   if (++refused == 1 || refused % 100 == 0) { if (logs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_OVERHANG event=fall_refused n=%u ny=%.3f ground_h=%.3f flag=%u state=0x%llx", refused, gfN0[1].load(), gh, unsigned(fl), (unsigned long long)gHeroClassStateRva.load()); }
   return true;
 }
+// M21mf (logs 20261216-093419 00:42:09.904-12.268 and 20261216-101430 01:23:56.837-01:24:04.159 UTC, VERIFIED-RUNTIME): running
+// up the east wall into the band at y 22-23 (1.4 m out) the game entered 0xB440FA0, a ledge hang/shimmy: once stuck 1.9 s
+// (stuck cancel), once 7.3 s moving sideways along the band (z 93 -> 57) until its perch 0xB440A50 (cancel like B). On the
+// ground no such hang exists in front of a step; on a face pinned in the game's loco/landing it is refused, so the hero stays
+// blocked at the band (vault at speed, jump, or LB wrap go on as on the ground). World-up faces keep the game's own rule.
+bool ledgeHangRefuse(std::uintptr_t requested) {
+  if (requested != wrRequestImage + 0xB440FA0 || killed.load() || !gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || !(gfN0[1].load() < 0.7f)) return false;
+  const std::uintptr_t st = gHeroClassStateRva.load();
+  if (!(st == 0xB4519A0 || st == 0xB4595E0 || st == 0xB459DD0 || st == 0xB44FD00)) return false;
+  static std::uint64_t logMs = 0; static std::atomic<unsigned> logs{0}; const std::uint64_t ms = GetTickCount64();
+  if (ms - logMs > 1000 && logs.fetch_add(1) < 60) { logMs = ms; msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb440fa0 reason=ledge_hang_on_face state=0x%llx n=%.3f,%.3f,%.3f", (unsigned long long)st, gfN0[0].load(), gfN0[1].load(), gfN0[2].load()); }
+  return true;
+}
 bool wrHoldCallback(std::uintptr_t, std::uintptr_t, std::uintptr_t requested, std::uintptr_t, bool allow) {
   faceReqLog(requested, allow, "hold");
   if (crawlEntryRefuse(requested)) return false;
   if (staleMountRefuse(requested)) return false;   // M21lj
+  if (ledgeHangRefuse(requested)) return false;   // M21mf
   if (overhangFallRefuse(requested)) return false;
   if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested) || wrapSettleRefuse(requested) || ledgeWrap(requested) || faceAirActionRefuse(requested) || holdRefuse(requested)) return false;
   return allow;
@@ -7135,6 +7149,7 @@ bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t request
   faceReqLog(requested, allow, "veto");
   if (crawlEntryRefuse(requested)) return false;
   if (staleMountRefuse(requested)) return false;   // M21lj
+  if (ledgeHangRefuse(requested)) return false;   // M21mf
   if (overhangFallRefuse(requested)) return false;
   if (wrapJumpRefuse(requested) || entryJumpRefuse(requested) || faceAutoJumpRefuse(requested) || faceLandFallRefuse(requested)) return false;
   if (wrapSettleRefuse(requested) || ledgeWrap(requested) || holdRefuse(requested)) { wrVetoFired = true; return false; }
@@ -7146,6 +7161,7 @@ bool wrVetoCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t request
 bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t requested, std::uintptr_t context, bool allow) {
   faceReqLog(requested, allow, "entry");
   if (staleMountRefuse(requested)) return false;   // M21lj
+  if (ledgeHangRefuse(requested)) return false;   // M21mf
   // M21lz (log 20261216-054630 20:57:53.717-.726 UTC): 9 ms after a slope-to-wall transfer started the game's jump 0xB44F0A0
   // came on this path (no hold yet) and ran 1 s of air; the M21lq/M21ls entry and transfer rules were only on the hold and
   // same-face paths.
@@ -7263,6 +7279,7 @@ bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t req
   }
   if (crawlEntryRefuse(requested)) return false;
   if (staleMountRefuse(requested)) return false;   // M21lj
+  if (ledgeHangRefuse(requested)) return false;   // M21mf
   if (entryJumpRefuse(requested)) return false;
   // M21lv (log 20261216-044106 19:47:16.373 UTC): the band-end edge leap after a step vault came on this path (path=same_face,
   // pinned=0, 392 ms after the transfer onto the band slope), so the M21lq/M21ls/M21lu entry and transfer rules never saw it.
