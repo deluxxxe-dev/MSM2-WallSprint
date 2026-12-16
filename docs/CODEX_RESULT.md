@@ -645,6 +645,18 @@
   0.4 m over the edge and 0.5 m behind the old face, so the hold on the old face began behind its plane, no ground, cancel like B.
   The way back now ends the pivot (`pivot_end reason=no_top_back`) and glides the hero in 0.25 s to 0.1 m off the old face,
   0.3 m below the edge (`event=no_top_glide`). tools/test_face_wr_start.py pin: three pivot ends.
+- Runtime M21mo (log 20261216-203959, south wall x -151..-163, keyboard): no top wrap without a roof came up (NOT VERIFIED).
+  Same run (VERIFIED-RUNTIME, by owner rules): walking up the south wall onto the sloped canopy undersides (n 0,-0.39,0.92 ->
+  0,-0.76,0.65 -> 0,-0.46,0.89) and an automatic blocked wrap onto a flat underside (n 0,-1,0, y 9.0), the 9.7 m/s run reached
+  its end and the game's edge leap was allowed (spec B); with nothing above, the face fall went up for 40 s to y 750 (M21kj:
+  keep the face gravity until another face or B); B (Alt) ended it. Owner question kept: limit for a fall into the open sky?
+- Fall start lag (owner item 7) in the 12-16 logs: 9 pinned game falls, release after 0.01-1.06 s (median 0.18), 3 over
+  0.5 s: 20261216-061823 21:24:34.687 (0.87 s), -105252 01:59:43.555 (0.98 s), -203959 11:43:38.946 (1.06 s).
+- M21mp: the M21kn no-ground mark needed ground_h 9999999; the first two had the ground 21 m / 36 m away (flag 2). Now any
+  ground >= 1.5 m with flag 2 marks it (a fall with ground near clears the mark), and the mark is used while the game stays in
+  that fall (1.5 s, was 250 ms) so a fall inside the 0.5 s fall-ignore of a new hold starts when the window ends. The third
+  (after a face jump that landed with no wall, mark set at 11:43:38.946) did not release and the reason is not in the log:
+  new `WS_FACE_FALL event=release_held` lists the conditions once per mark after 300 ms.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

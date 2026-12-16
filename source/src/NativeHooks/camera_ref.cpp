@@ -4146,13 +4146,21 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   // M21kn: the game entered its fall while pinned with no ground under the hero: start the face fall now, carrying the
   // last in-plane game step (at most 12 m/s) instead of waiting ~0.7 s for the locomotion-down limit and the window.
+  // M21mp diagnostic (log 20261216-203959 11:43:38.946-40.001 UTC): after a face jump that landed with no wall the game fell with
+  // no ground (mark set) but no release_now came for 1.06 s. Log once per mark which condition held it back.
+  { const std::uint64_t ngd=gfNoGroundFallMs.load(),tmd=GetTickCount64(); static std::uint64_t loggedMark=0;
+    if(ngd&&ngd!=loggedMark&&tmd-ngd>=300&&gHeroClassStateRva.load()==0xB44E0B0){ loggedMark=ngd; static std::atomic<unsigned> hbLogs{0};
+      if(hbLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=release_held since_ms=%llu walkoff_event=%d walkoff_active=%u pinned=%u face_air=%u stop_hop=%u blend=%u transfer=%u pivot=%u fall_ignore_left=%.3f",
+        (unsigned long long)(tmd-ngd),walkoffEvent,unsigned(gfL.walkoff.active),unsigned(gfL.pinned),unsigned(gfL.faceAir),unsigned(gfL.stopHop),unsigned(sbBlendQpc.load()!=0),unsigned(geTransfer.load()),unsigned(gePivot.on.load()),gfL.fallIgnoreUntil-qpcSec(now)); } }
   if(walkoffEvent==0&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&!geTransfer.load()&&!gePivot.on.load()&&ws::drive::wsFaceWalkoff.load()&&(qpcSec(now)>=gfL.fallIgnoreUntil||(geWalkedOffTr.load()&&geWalkedOffTr.load()==geTransferMs.load()))){
     // M21kn-r1 (log 20261214-235445 15:02:50.260-.962 UTC, VERIFIED-RUNTIME): after a walk re-pin onto the lamp chamfer the
     // hero walked off its side at once (transfer_no_wall action=walk_off_face_fall); the game fell with no ground at .427
     // but the 0.5 s fall-ignore of the new hold hid it until the flag was stale, and the face fall began 0.53 s later. A
     // walk-off the MOD itself saw for this transfer does not wait for the fall-ignore.
     const std::uint64_t ngMs=gfNoGroundFallMs.load(),tm=GetTickCount64();
-    if(ngMs&&tm-ngMs<250&&gHeroClassStateRva.load()==0xB44E0B0){ gfNoGroundFallMs.store(0);
+    // M21mp: the mark stays while the game is still in that fall (up to 1.5 s), so a fall that begins inside the 0.5 s
+    // fall-ignore of a new hold (21:24:34.687, 156 ms after the hold start) starts when the fall-ignore ends, not 0.4 s later.
+    if(ngMs&&tm-ngMs<1500&&gHeroClassStateRva.load()==0xB44E0B0){ gfNoGroundFallMs.store(0);
       float tv[3]{}; const float* st=gfL.walkFrame.gameStep; const bool okStep=gfL.walkFrame.gameValid&&dt>=0.005f&&dt<=0.1f&&std::isfinite(st[0]+st[1]+st[2]);
       if(okStep){const float sn=st[0]*u[0]+st[1]*u[1]+st[2]*u[2];for(int i=0;i<3;++i){tv[i]=(st[i]-sn*u[i])/dt;}}
       const float tl=std::hypot(tv[0],tv[1],tv[2]),k=tl>12.f ? 12.f/tl : 1.f;
@@ -7545,7 +7553,10 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
       if (nr == 0xB44E0B0 && gfPinnedNow.load() && !gfFaceAirNow.load()) { static std::atomic<unsigned> fpLogs{0};
         { float gh = -1.f; std::uint8_t gfl = 0xFF;
           if (gbAddr > 0x5F4) { msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1); }
-          if (gh > 1.0e5f && gfl == 2) gfNoGroundFallMs.store(GetTickCount64());
+          // M21mp (logs 20261216-061823 21:24:34.687, 20261216-105252 01:59:43.555 UTC, VERIFIED-RUNTIME): falls with the ground 21 m /
+          // 36 m away (not 9999999) were not taken (face fall 0.87 / 0.98 s late). Any ground >= 1.5 m away (as M21lw) counts; a fall
+          // entry with ground near clears an older mark.
+          if (std::isfinite(gh) && gh >= 1.5f && gfl == 2) gfNoGroundFallMs.store(GetTickCount64()); else gfNoGroundFallMs.store(0);
           if (fpLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_PINNED_FALL from=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u stick=%.2f,%.2f walkoff=%u", (unsigned long long)br, gfPlaneDNow.load(), gh, unsigned(gfl), wgiLx.load(), wgiLy.load(), unsigned(gfWalkoffActive.load())); } }
       // M21cc (log 20261209 16:20:47-50, VERIFIED-RUNTIME): a side-edge walk-off without LB fell 72 m along the face gravity
       // (owner spec) and landed on a curved billboard of another building; there, not pinned, the game swapped its fall
