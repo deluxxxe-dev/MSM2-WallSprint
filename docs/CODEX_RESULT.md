@@ -607,6 +607,13 @@
   corner, then a face fall along +z at y 10.9 over the street: z 133 -> 1858 m in ~60 s (out of the map), never landing.
   By owner rule M21kj (keep face gravity until another face or B, however far) this is intended; M21gx (3 s without game
   ground) cannot fire because the street is 10 m below. Left unchanged; to ask the owner whether a limit is wanted.
+- M21ml (log 20261216-054706 20:53:11.108-.666 UTC, VERIFIED-RUNTIME bug; the same ledge top y 9.25 also at 20261216
+  00:33:05 and 04:01:32): standing pinned on the east wall (up -1,0,0) the hero walked down into a ledge that stands 0.85 m
+  out (0.6 m below the feet); the under-floor guard found the feet 0.18 m under its top and ended WS like B. 11 of the 15
+  under-floor lifts in the c48 logs since 12-14 were such pinned walks (walkoff=0 face_air=0). On the face that top is a
+  wall in the way. A pinned walk (no face air, no walk-off fall) now stops on it: the glide puts the feet 0.35 m above it
+  and WS stays on (`WS_FACE_UNDER_FLOOR event=lift walk=1`); a step seen by the vault rays within 0.6 s and under 1.2 m
+  deep is left to the vault (`event=skip_vault`). Face air and walk-off falls keep the old lift + cancel like B.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

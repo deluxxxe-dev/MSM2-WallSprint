@@ -5239,9 +5239,19 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
         // M21ln (log 20261215-173204 08:37:59.596-08:38:00.286 UTC, VERIFIED-RUNTIME): 0.4 s after the wall-cross guard had glided
         // the hero 1 m down from a ledge underside (n 0.52,-0.85,0.06) this guard found him 0.31 m under the band's top and
         // ended WS like B. Under the floor because of our own glide is not a fall through it: lift onto it, keep WS.
-        const std::uint64_t gb = gGlideBackMs.load(std::memory_order_relaxed); const bool ours = gb && ms >= gb && ms - gb < 1500;
-        for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = h.p[i]; } rgB[1] = h.p[1] + 0.03f; rgQpc.store(qpcNow(), std::memory_order_release); if (!ours) cancelAt = ms;
-        if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=lift after_glide=%u depth=%.3f floor=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f walkoff=%u face_air=%u", unsigned(ours), h.p[1] - hp[1], h.p[0], h.p[1], h.p[2], h.n[0], h.n[1], h.n[2], from[0], from[1], from[2], hp[0], hp[1], hp[2], unsigned(gfWalkoffActive.load()), unsigned(gfFaceAirNow.load()));
+        const std::uint64_t gb = gGlideBackMs.load(std::memory_order_relaxed); const bool afterGlide = gb && ms >= gb && ms - gb < 1500;
+        // M21ml (log 20261216-054706 20:53:11.108-.666 UTC, VERIFIED-RUNTIME): standing pinned on the east wall (up -1,0,0) the hero
+        // walked down into a ledge that stands 0.85 m out of the wall (top y 9.25, 0.6 m below the feet); 0.3 s later this guard
+        // found the feet 0.18 m under its top and ended WS like B. On the face that top is a wall in the way (as a waist-high
+        // wall on the street), not a fall through a floor. A pinned walk (no face air, no walk-off fall) now stops on it: the
+        // glide puts the feet 0.35 m in front of it (above it) and WS stays on. A step seen by the vault rays within 0.6 s and
+        // under 1.2 m deep is left to the vault (as M21lo).
+        const bool walk = gfPinnedNow.load() && !gfFaceAirNow.load() && !gfWalkoffActive.load();
+        const std::uint64_t vs = gVaultSeenMs.load(std::memory_order_relaxed);
+        if (walk && vs && ms >= vs && ms - vs < 600 && h.p[1] - hp[1] < 1.2f) { if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=skip_vault depth=%.3f seen_ms=%llu", h.p[1] - hp[1], (unsigned long long)(ms - vs)); return; }
+        const bool ours = afterGlide || walk;
+        for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = h.p[i]; } rgB[1] = h.p[1] + (walk ? 0.35f : 0.03f); if (walk) gGlideBackMs.store(ms, std::memory_order_relaxed); rgQpc.store(qpcNow(), std::memory_order_release); if (!ours) cancelAt = ms;
+        if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=lift walk=%u after_glide=%u depth=%.3f floor=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f walkoff=%u face_air=%u", unsigned(walk), unsigned(afterGlide), h.p[1] - hp[1], h.p[0], h.p[1], h.p[2], h.n[0], h.n[1], h.n[2], from[0], from[1], from[2], hp[0], hp[1], hp[2], unsigned(gfWalkoffActive.load()), unsigned(gfFaceAirNow.load()));
         return; } } }
   if (!havePrev) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; havePrev = true; return; }
   if (prev[1] - p[1] < 0.05f) { if (p[1] > prev[1]) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; } return; }
