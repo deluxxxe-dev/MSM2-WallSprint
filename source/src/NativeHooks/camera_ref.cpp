@@ -3268,14 +3268,14 @@ void fallWrapKick(){
           if(rgLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=restore_ground dist=%.3f try=%u p=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f",dist,rgTries,hp[0],hp[1],hp[2],rgB[0],rgB[1],rgB[2]); } } }
     if(!fallNow||sp>=0.5f||gfl!=2||!std::isfinite(gh)||gh<=0.75f)stillSince=0;
     else if(!stillSince)stillSince=ms;
+    else if(ms-stillSince>=1500){stillSince=0;wgiBTaps.fetch_add(1);static std::atomic<unsigned> sfLogs{0};
+      if(sfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=stuck_fall action=cancel_like_b ground_h=%.3f speed=%.3f",gh,sp);}
     // M21mv (log 20261217-033029 18:37:07.455-09.700 UTC, VERIFIED-RUNTIME): a face jump landed past the wall end (no wall, M21fi);
     // the game was already in its fall when the hold pinned the hero, so the M21kn mark (set only at the change into the fall
     // while pinned) never came: he stood 2.2 s with the game ground 7.24 m away, then the stuck-fall cancel like B. A pinned,
     // still fall with that ground for 0.3 s now sets the mark and the face fall starts (face gravity kept).
     if(stillSince&&ms-stillSince>=300&&!gfNoGroundFallMs.load()){ gfNoGroundFallMs.store(GetTickCount64()); static std::atomic<unsigned> sfmLogs{0};
-      if(sfmLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=still_fall_mark ground_h=%.3f still_ms=%llu",gh,(unsigned long long)(ms-stillSince)); }
-    else if(ms-stillSince>=1500){stillSince=0;wgiBTaps.fetch_add(1);static std::atomic<unsigned> sfLogs{0};
-      if(sfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=stuck_fall action=cancel_like_b ground_h=%.3f speed=%.3f",gh,sp);} }
+      if(sfmLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=still_fall_mark ground_h=%.3f still_ms=%llu",gh,(unsigned long long)(ms-stillSince)); } }
   if(gHeroClassStateRva.load()!=0xB44E0B0||!gfPinnedNow.load()||gfFaceAirNow.load()||!wrapWanted()||gbAddr<=0x5F4||!wrRequestImage||killed.load())return;
   const std::uint64_t ms=GetTickCount64(); if(ms-geLedgeWrapMs.load()<1500||ms-kickMs<1500)return;
   float gh=-1.f; std::uint8_t gfl=0xFF; msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);

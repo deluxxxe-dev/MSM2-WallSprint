@@ -717,6 +717,10 @@
   pinned, so no face jump started and he flew 12 m on the game's jump (then trick, walk-armed wrap, no wall, cancel). The
   change now stays pending for 400 ms while the game is in the jump and starts the face jump once pinned
   (`WS_FACE_JUMP_START event=pending_jump`). NOT yet exercised (both).
+- M21mv-r1 (log 20261217-035418, REGRESSION, VERIFIED-RUNTIME): the M21mv block was inserted between the `stillSince`
+  if/else-if branches, so the stuck-fall cancel became the else of the new mark check and fired whenever no still fall was
+  timed (19 false `stuck_fall action=cancel_like_b ground_h=-1 speed=99`, 6 WS losses). The block now follows the chain;
+  tools/test_face_wr_start.py pins the chain. Same run: M21mw `pending_jump age_ms=110` fired once.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

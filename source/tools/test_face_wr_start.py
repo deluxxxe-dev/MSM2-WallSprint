@@ -1311,3 +1311,6 @@ start = code.split('if(walkoffEvent==1){\n    gfL.probe.begin(qpcSec(now),p0,n0,
 assert 'if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=true;}' in start   # M21ki-r4/r6
 assert 'else gfL.probe.haveLastSide=false;' in start and '(!sideProbed && gfL.probe.sideHitRemembered(up,actual,desired))' in code   # M21ki-r7/r8
 print('M21ki PASS')
+# M21mv-r1: the stuck-fall cancel must stay in the stillSince if/else chain (an insertion broke it: cancels every tick).
+assert "else if(!stillSince)stillSince=ms;\n    else if(ms-stillSince>=1500){stillSince=0;wgiBTaps.fetch_add(1);" in code
+print('M21mv-r1 PASS')
