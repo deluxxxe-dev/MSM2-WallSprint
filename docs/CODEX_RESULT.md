@@ -523,7 +523,8 @@
   face gravity 144 m over the roofs for 5.7 s and landed on another building's face.
 - Runtime M21md (log 20261216-094522 00:52:52-58 UTC, VERIFIED-RUNTIME): blocked under the cornice, `skipped
   reason=vault_obstacle` every second; but 99 s after the sighting (00:54:29.672) the 60 s had run out and the wrap took the
-  chamfer. M21md-r1: while the blocked contact stays within 1.5 m of the sighted edge, the sighting is kept alive.
+  chamfer. M21md-r1: while the blocked contact stays within 1.5 m of the sighted edge, the sighting is kept alive;
+  M21md-r2: idle time has no contact, so the limit is 10 min (the edge distance identifies the obstacle).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

@@ -5118,9 +5118,11 @@ struct VaultSeen { std::mutex mu; ws::vault::Step s; float foot[3]{}, speed{}, a
 // does not see the obstacle again, so the sighting counts for 60 s (still within 1.5 m of its edge); LB still wraps.
 // M21md-r1 (log 20261216-094522 00:54:29.672 UTC): blocked 99 s under it, the 60 s had passed and the wrap took the chamfer.
 // While the blocked hero's contact stays near that edge, the sighting is kept alive (keepMs, not the vault request's age).
+// M21md-r2: an idle hero has no contact (the push makes it), so idle time still ran the 60 s out; the edge distance tells the
+// same obstacle, the limit is now 10 min.
 bool vaultObstacleNear(const float* p, std::uint64_t ms) { std::lock_guard<std::mutex> lk(vaultSeen.mu);
   const std::uint64_t last = std::max(vaultSeen.ms, vaultSeen.keepMs);
-  const bool isNear = vaultSeen.ms && ms >= last && ms - last < 60000 && vaultSeen.s.height <= 2.2f && std::hypot(p[0] - vaultSeen.s.edge[0], p[1] - vaultSeen.s.edge[1], p[2] - vaultSeen.s.edge[2]) < 1.5f;
+  const bool isNear = vaultSeen.ms && ms >= last && ms - last < 600000 && vaultSeen.s.height <= 2.2f && std::hypot(p[0] - vaultSeen.s.edge[0], p[1] - vaultSeen.s.edge[1], p[2] - vaultSeen.s.edge[2]) < 1.5f;
   if (isNear) vaultSeen.keepMs = ms;
   return isNear; }
 // M21ie (run 20261211-233734 14:41:39.7, VERIFIED-RUNTIME): the hero stood 0.9 m deep between two 45 deg walls after a wrap, the camera 4 m to the side: a wall in
