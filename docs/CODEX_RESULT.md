@@ -562,6 +562,17 @@
   at rsp+0x7C is under a constant) overwrites +0x778. In face air call 1 gives a direction in the face plane (A: 0.184,-0.930,
   -0.318) and call 2 a world-horizontal one (A: 0.500,0,-0.866). M21mi diagnostic: the choice line also logs call 2's output
   (`sw2`) and the raw stick, to see which one the trick follows.
+- M21mi runtime (log 20261216-121708 03:28-03:32 UTC, VERIFIED-RUNTIME, keyboard; harness scratchpad runtrick.sh: Shift+D
+  sideways run on the face, Space, X + key 250 ms later): face-air tricks (face_air=1 or face fall, gf=1) with A and D all gave
+  0x7F589933 (5 of 5 since 03:05); neutral stick gave 0xAA91C7F9. Street (gf=0) by hero-relative stick (sw vs hero Forward/Up
+  from the log): forward -> 0xAA91C7F9, back -> 0x2978633B, one side -> 0x7F589933, other side (D, M21lf) -> 0x1E03919C. So in
+  face gravity the choice is broken for every non-zero stick, not mapped wrong; changing the stick alone cannot fix it.
+- Static (VERIFIED-STATIC): anim tag 59 = kAirTrickDirection (tag name list .data 0xA0A3CE0; enum None/Up/Down/Left/Right). Only
+  six code sites set it, all with constants (vtable +0x50 / +0x58 of the anim controller at state +0x128 -> +0x60, value 2):
+  0x11A9631, 0x11A9C72, 0x11C7AF5, 0x11C7BF6, 0x131D90E, 0x131D9E7. The hero input update 0x113F440 handles the trick button
+  (hash 0xF73D4998) and refers to AirTrick2 at 0x11400B3 but picks no direction there. M21mj diagnostic: the controller's
+  slots +0x50/+0x58 are swapped at the first AirTrick2 tick and every change of a tag value on the hero controller in the air
+  is logged (`WS_FACE_AIR_TRICK event=tag_set|tag_clr`), to compare the tags at a street trick and a face trick.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

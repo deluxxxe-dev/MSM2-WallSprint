@@ -6137,9 +6137,42 @@ void frameHooks(std::uintptr_t image, const HookSpec* h, unsigned n, const char*
 // (LShift), release, X (KEY_BINDING_TRICK_MODE, DIK 0x2D) + direction gives HeroStateAirTrick2 0xB44C120. Its slot 41 0x12ED670
 // (state rcx, dt xmm1) reads +0x270..+0x284. Read-only: after the original runs, the 3rd tick of each trick logs +0x200..+0x2FF
 // with the stick, to find the field that holds the chosen trick direction (compare W/A/S/D runs).
+// M21mj diagnostic (owner item 10 / A: in face-gravity air every stick direction gave the same trick 0x7F589933, on the street
+// the trick follows the stick relative to the hero). The hero animation controller (hero state +0x128 -> +0x60) sets anim
+// tags through its vtable slots +0x50 (id, value, blend) and +0x58 (id, value); tag 59 is kAirTrickDirection (VERIFIED-STATIC
+// tag name list at .data 0xA0A3CE0). The two slots are swapped in the controller's vtable at the first AirTrick2 tick; every
+// change of a tag's value on the hero controller in the air is logged (read-only, the originals run unchanged).
+using TagSetFn = std::uintptr_t (*)(std::uintptr_t, std::uint32_t, std::int32_t, float);
+using TagClrFn = std::uintptr_t (*)(std::uintptr_t, std::uint32_t, std::int32_t);
+TagSetFn tagSetOrig{}; TagClrFn tagClrOrig{}; std::atomic<std::uintptr_t> tagHeroCtrl{0};
+bool tagAirNow() { const auto s = gHeroClassStateRva.load(std::memory_order_relaxed);
+  return s == 0xB44F0A0 || s == 0xB44E0B0 || s == 0xB45D6B0 || s == 0xB44C120 || s == 0xB454950 || s == 0xB44F4C0; }
+void tagLog(const char* op, std::uintptr_t c, std::uint32_t id, std::int32_t v, float b) {
+  static std::int32_t last[2][256]; static bool init = false; static std::atomic<unsigned> logs{0};
+  if (!init) { for (auto& r : last) for (auto& x : r) x = 0x7FFFFFFF; init = true; }
+  if (c != tagHeroCtrl.load(std::memory_order_relaxed) || !tagAirNow()) return;
+  const int k = op[0] == 's' ? 0 : 1; if (id < 256) { if (last[k][id] == v) return; last[k][id] = v; }
+  if (logs.fetch_add(1) < 800) msm2::writeLog("WS_FACE_AIR_TRICK event=tag_%s id=%u v=%d b=%.3f state=0x%llx gf=%u fa=%u stick=%.2f,%.2f sw=%.2f,%.2f,%.2f sw2=%.2f,%.2f,%.2f", op, id, v, b,
+    (unsigned long long)gHeroClassStateRva.load(), unsigned(gfOn.load()), unsigned(gfFaceAirNow.load()), wgiLx.load(), wgiLy.load(), atStickWorld[0].load(), atStickWorld[1].load(), atStickWorld[2].load(),
+    atStickWorld2[0].load(), atStickWorld2[1].load(), atStickWorld2[2].load()); }
+std::uintptr_t tagSetDetour(std::uintptr_t c, std::uint32_t id, std::int32_t v, float b) { tagLog("set", c, id, v, b); return tagSetOrig(c, id, v, b); }
+std::uintptr_t tagClrDetour(std::uintptr_t c, std::uint32_t id, std::int32_t v) { tagLog("clr", c, id, v, 0.f); return tagClrOrig(c, id, v); }
+void tagHookOnce(std::uintptr_t st) {
+  static std::atomic<bool> tried{false}; if (tried.exchange(true)) return;
+  std::uintptr_t a = 0, c = 0, vt = 0, f[2]{}; const std::uintptr_t img = blendImage;
+  if (!msm2::readMemory(st + 0x128, &a, 8) || !a || !msm2::readMemory(a + 0x60, &c, 8) || !c || !msm2::readMemory(c, &vt, 8) || !vt || !msm2::readMemory(vt + 0x50, f, 16)) {
+    msm2::writeLog("WS_FACE_AIR_TRICK event=tag_hook ok=0 reason=read"); return; }
+  const bool inImage = img && f[0] > img && f[0] < img + 0x6000000 && f[1] > img && f[1] < img + 0x6000000;
+  DWORD old = 0; auto* slot = reinterpret_cast<std::uintptr_t*>(vt + 0x50);
+  if (!inImage || !VirtualProtect(slot, 16, PAGE_READWRITE, &old)) { msm2::writeLog("WS_FACE_AIR_TRICK event=tag_hook ok=0 reason=%s", inImage ? "protect" : "not_image"); return; }
+  tagSetOrig = reinterpret_cast<TagSetFn>(f[0]); tagClrOrig = reinterpret_cast<TagClrFn>(f[1]); tagHeroCtrl.store(c);
+  InterlockedExchange64(reinterpret_cast<volatile LONG64*>(slot), static_cast<LONG64>(reinterpret_cast<std::uintptr_t>(&tagSetDetour)));
+  InterlockedExchange64(reinterpret_cast<volatile LONG64*>(slot + 1), static_cast<LONG64>(reinterpret_cast<std::uintptr_t>(&tagClrDetour)));
+  VirtualProtect(slot, 16, old, &old);
+  msm2::writeLog("WS_FACE_AIR_TRICK event=tag_hook ok=1 vt=0x%llx set=0x%llx clr=0x%llx", (unsigned long long)(vt - img), (unsigned long long)(f[0] - img), (unsigned long long)(f[1] - img)); }
 SwTickFn atTickOrig{};
 std::uintptr_t atTickDetour(std::uintptr_t st, float dt) {
-  const auto r = atTickOrig(st, dt); static std::uintptr_t last = 0; static std::uint64_t lastMs = 0; static unsigned ticks = 0; static std::atomic<unsigned> logs{0};
+  const auto r = atTickOrig(st, dt); tagHookOnce(st); static std::uintptr_t last = 0; static std::uint64_t lastMs = 0; static unsigned ticks = 0; static std::atomic<unsigned> logs{0};
   const std::uint64_t ms = GetTickCount64(); if (st != last || ms - lastMs > 200) ticks = 0; last = st; lastMs = ms;
   // M21lf-r1 (log 20261215-073159 22:35:17.995/31.961 UTC): slot 41 also runs outside AirTrick2 (14 dumps, 2 tricks). Only in
   // 0xB44C120 now, +0x100..+0x4FF in four lines; A vs D differed at +0x2CC (0x7F589933 / 0x1E03919C, maybe the trick's anim hash).
