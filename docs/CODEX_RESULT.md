@@ -599,6 +599,14 @@
   via WGI, keyboard X via GetAsyncKeyState) until 600 ms after it, call 1's output is rebuilt from the stick in that camera
   frame (y 0, same length), so a key or stick direction picks the same trick as on the ground at any camera angle. Log
   `WS_FACE_AIR_TRICK event=remap` once per press.
+- M21mk runtime (log 20261216-131728 04:24:14-04:26:35 UTC, VERIFIED-RUNTIME, keyboard, all gf=1 face gravity): W ->
+  0xAA91C7F9 (view 0.17,0.99,0 = camera pitched up the wall), S -> 0x2978633B twice, A -> 0x7F589933 twice, D -> 0x1E03919C
+  (view -0.98..-0.99,-0.01..-0.09,0.10..0.20). Each key now gives its own ground trick in face-gravity air (before: every key
+  0x7F589933). `event=remap` logged once per press. Not checked: pad (owner), more camera angles per key.
+- Owner decision needed (same log 04:25:45.639-04:26:47 UTC): a sideways face jump off a wall (n 0,0,-1) past the building
+  corner, then a face fall along +z at y 10.9 over the street: z 133 -> 1858 m in ~60 s (out of the map), never landing.
+  By owner rule M21kj (keep face gravity until another face or B, however far) this is intended; M21gx (3 s without game
+  ground) cannot fire because the street is 10 m below. Left unchanged; to ask the owner whether a limit is wanted.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
