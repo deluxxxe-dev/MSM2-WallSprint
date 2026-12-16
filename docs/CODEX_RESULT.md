@@ -521,6 +521,9 @@
   WS_FACE_STUCK_STATE cancel like B; the game then perched 0xB440A50. Ledge climb-up on a face does not finish (parity item).
 - Not a bug (owner rule M21kj): a face swing released above the wall top (log 20261216-091107 00:24:35.981) flew on with the
   face gravity 144 m over the roofs for 5.7 s and landed on another building's face.
+- Runtime M21md (log 20261216-094522 00:52:52-58 UTC, VERIFIED-RUNTIME): blocked under the cornice, `skipped
+  reason=vault_obstacle` every second; but 99 s after the sighting (00:54:29.672) the 60 s had run out and the wrap took the
+  chamfer. M21md-r1: while the blocked contact stays within 1.5 m of the sighted edge, the sighting is kept alive.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
