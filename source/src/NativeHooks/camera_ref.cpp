@@ -3789,8 +3789,13 @@ void repinStep() {
   // M21lp (log 20261215-185459 10:01:04.011-06.211 UTC, VERIFIED-RUNTIME): at the 43.5 deg edge between a wall (n 1,0,0) and
   // its sloped top the walk re-pin went slope -> wall -> slope -> wall every 0.7 s and the hero stood there. A walk re-pin
   // back onto the face the last walk re-pin left, within 3 s, now needs the probe stable for 1 s (was 0.15 s).
-  static float backN[3]{}; static std::uint64_t backMs = 0;
+  static float backN[3]{}, backP[3]{}; static std::uint64_t backMs = 0;
   const bool back = !landing && backMs && ms - backMs < 3000 && n[0] * backN[0] + n[1] * backN[1] + n[2] * backN[2] >= 0.995f;
+  // M21mg (log 20261216-105252 01:59:36.562-43.573 UTC, VERIFIED-RUNTIME): standing still on the crease between a wall
+  // (n 0,0,-1) and a 15 deg overhang (n 0,-0.266,-0.964) the walk re-pin went back and forth at the same point every 1.57 s
+  // (5 transfers), then the hero stepped onto a third face and was cancelled. Going back to the face just left now also
+  // needs the hero 0.5 m away from where he left it.
+  if (back && std::hypot(b[0] - backP[0], b[1] - backP[1], b[2] - backP[2]) < 0.5f) { stableSince = 0; return; }
   if (ms - stableSince < (nearAir ? 1u : landing && gfN0[1].load() < -0.2f ? 60u : back ? 1000u : 150u)) return;
   const float c = n[0] * gfN0[0].load() + n[1] * gfN0[1].load() + n[2] * gfN0[2].load();
   // M21gv: a hold normal 0.5-10 deg off the wall under the feet is levelled to the probe normal, at any time in the hold.
@@ -3817,7 +3822,7 @@ void repinStep() {
     if (top) { geWrapHold.store(true); geLedgeWrapMs.store(ms); }
     geVetoUntilMs.store(ms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(ms + 600); }
   if (landing) { gfRepinArmMs.store(0); }
-  if (!landing) { for (int i = 0; i < 3; ++i) backN[i] = gfN0[i].load(); backMs = ms; }   // M21lp
+  if (!landing) { for (int i = 0; i < 3; ++i) { backN[i] = gfN0[i].load(); backP[i] = b[i]; } backMs = ms; }   // M21lp, M21mg
   stableSince = 0;
   if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_REPIN event=request mode=%s kind=%s n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f angle_deg=%.1f since_land_ms=%llu",
     landing ? "landing" : "walk", top ? "world_up" : std::fabs(n[1]) < 0.3f ? "wall" : "slope", n[0], n[1], n[2], b[0], b[1], b[2], std::acos(std::fmax(-1.f, std::fmin(1.f, c))) * 57.2958f, landing ? (unsigned long long)(ms - arm) : 0ULL);
