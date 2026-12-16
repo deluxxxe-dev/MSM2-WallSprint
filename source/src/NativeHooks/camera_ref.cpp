@@ -2564,6 +2564,8 @@ std::atomic<std::uint64_t> gWrTopVaultMs{0};
 std::atomic<std::uint64_t> gSwingEndMs{0};
 // M21na: time and point of the last face-fall contact landing.
 std::atomic<std::uint64_t> gfLastLandMs{0}; float gfLastLandP[3]{};
+// M21nb: the last steep (> 50 deg) landing-probe majority (>= 7 of 9): time, normal, probe point.
+std::atomic<std::uint64_t> gSteepMajMs{0}; float gSteepMajN[3]{}, gSteepMajP[3]{};
 // M21mw-r2: start time of the current WS hold (every GRAVITY_TEST start, also transfers).
 std::atomic<std::uint64_t> gHoldAnyStartMs{0};
 std::atomic<float> geEntryY{-1e9f};   // M21la: hero y at the last ground/air entry
@@ -3811,6 +3813,7 @@ void repinStep() {
         msm2::writeLog("WS_FACE_REPIN event=groups best=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f capsule=%.3f,%.3f,%.3f groups=%s",
           hm[0], hm[1], hm[2], b[0], b[1], b[2], lc[0], lc[1], lc[2], buf); } }
     n = nMaj;
+    if (steepMaj && bestC >= 7 && n[1] < 0.7f) { for (int i = 0; i < 3; ++i) { gSteepMajN[i] = n[i]; gSteepMajP[i] = b[i]; } gSteepMajMs.store(ms); }   // M21nb
     diag(corner ? "corner_support" : "majority", n, float(corner ? secondC : bestC)); }
   // M21cz (log 20261209-100555 01:42:48.61): after a 123 m face fall the landing re-pin took a probe hit 33 m from the hero
   // (standoff 33.05), the transfer found no wall and WS was cancelled. The probe hit must be near the capsule's
@@ -7696,6 +7699,17 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
             const std::uint64_t trMs = geTransferMs.load(); float fn[3]; for (int i = 0; i < 3; ++i) fn[i] = geFromN[i].load();
             if (faceWayBack(hp, tms, 8000)) {
               if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=hang_way_back n=%.3f,%.3f,%.3f since_transfer_ms=%llu ms=%llu moved_m=%.2f", fn[0], fn[1], fn[2], (unsigned long long)(tms - trMs), (unsigned long long)(tms - winStart), moved); }
+            // M21nb (log 20261217-053430 20:46:41.741-47.300 UTC, VERIFIED-RUNTIME): a face fall along +z slid along a side face
+            // (n 0.937,0,-0.349, 69 deg) into the inside corner with it; at the landing the probe saw that face 8 of 9, but the
+            // landing settle moved the hero and the probe turned mixed (3 of 9) before the 150 ms stability, so no transfer:
+            // 95 JumpLandIdle/Fall swaps in 5.5 s (ground 0, flag 1), then the hang cancel like B. A hang within 3 s and
+            // 1.5 m of such a steep majority now transfers to that face once (the air steep transfer's target), instead.
+            else if (static std::uint64_t smUsed = 0; gSteepMajMs.load() && tms - gSteepMajMs.load() < 3000 && smUsed != gSteepMajMs.load() &&
+                     std::hypot(hp[0] - gSteepMajP[0], hp[1] - gSteepMajP[1], hp[2] - gSteepMajP[2]) < 1.5f && !geTransfer.load() && !gePivot.on.load()) {
+              smUsed = gSteepMajMs.load();
+              if (!geTransfer.exchange(true)) { for (int i = 0; i < 3; ++i) { geP[i].store(gSteepMajP[i]); geN[i].store(gSteepMajN[i]); }
+                geVetoUntilMs.store(tms + 1500); geReqSeq.fetch_add(1); gfRepinBlendUntilMs.store(tms + 600); }
+              if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=hang_steep_transfer n=%.3f,%.3f,%.3f point=%.3f,%.3f,%.3f since_probe_ms=%llu moved_m=%.2f", gSteepMajN[0], gSteepMajN[1], gSteepMajN[2], gSteepMajP[0], gSteepMajP[1], gSteepMajP[2], (unsigned long long)(tms - gSteepMajMs.load()), moved); }
             else { wgiBTaps.fetch_add(1);
             if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_FACE_LAND_STUCK event=hang_cancel_like_b swaps=8 ms=%llu moved_m=%.2f pinned=%u", (unsigned long long)(tms - winStart), moved, unsigned(gfPinnedNow.load())); } } }
         else if (!active) winSwaps = 0; } }

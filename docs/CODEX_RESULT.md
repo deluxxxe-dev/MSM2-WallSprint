@@ -758,6 +758,15 @@
   stuck cancel like B. A second face-fall landing within 1.5 s and 0.5 m of the last one, with game air and its ground
   1.5-500 m away, is now a graze (as M21hb-r1): the face fall goes on past the object (`thin_contact_pass`). No ground at
   all (9999999) keeps the hang cancel. NOT yet exercised.
+- Runtime M21na (log 20261217-053430, 4+5 rounds, VERIFIED-RUNTIME): 21 face transfers, 5 WS ends; M21na not exercised.
+  Three ends are the designed M21kr under-floor end after a face jump with the stick toward a floor right below the hero
+  (20:38:08.712, 20:42:26.023, 20:49:12.882); the M21mz hold left him on the floor each time. 1 -> M21nb.
+- M21nb: a face fall along +z slid along a side face (n 0.937,0,-0.349, 69 deg off) into the inside corner with it; at the
+  landing the probe saw that face 8 of 9, but the landing settle moved the hero and the probe turned mixed (3 of 9) before
+  its 150 ms stability, so no transfer: 95 JumpLandIdle/Fall swaps in 5.5 s (ground 0, flag 1), then the hang cancel like
+  B (inside-corner family, as M21ki run 2). A hang within 3 s and 1.5 m of a steep (> 50 deg) landing-probe majority of
+  >= 7 of 9 now transfers once to that face (`hang_steep_transfer`; the air steep transfer's target) instead. NOT yet
+  exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
