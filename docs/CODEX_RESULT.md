@@ -805,6 +805,14 @@
   3.6 m away; the walk frame was invalid after the re-pin (speed read 99), so the M21mv still-fall mark never came and
   the stuck cancel ended WS like B. Without a valid walk frame the still check now uses the hero's own travel over the
   last check (<= 0.2 s). NOT yet exercised.
+- Runtime M21nf (log 20261217-075115, 4+5 rounds, VERIFIED-RUNTIME): 23 face transfers. M21nc VERIFIED: 23:06:30.866
+  `under_world` (hero y -2.2 under the street y 1.0 after a face jump at a wall foot) -> glide, cancel like B, hero
+  stood on the street (y 1.00). M21nf not triggered. Ends: perch 0xB440A50 (23:02:07) and wall hang 0xB4662B0 from
+  SprintMount (23:05:34), both designed vanilla-state ends (M21el; parkour work open); under_world; and -> M21na-r1.
+- M21na-r1: at street level with a level face gravity the hero lay against the street / a street obstacle; M21na passes
+  did not move him and pass/landing cycles shook him 3.5-5 s until the hang or abort-repeat cancel (22:56:40.825-44.365;
+  21:14:49.751-54.588 in log 060146). The third pass episode within 1.5 s and 0.5 m now ends WS like B at once
+  (`thin_pass_stuck`). NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

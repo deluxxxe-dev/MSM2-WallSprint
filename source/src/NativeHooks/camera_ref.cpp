@@ -3610,6 +3610,14 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
       msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);
       if(gfl==2&&std::isfinite(gh)&&gh>1.5f&&gh<500.f){ static std::atomic<unsigned> tcLogs{0}; static std::uint64_t tcLast=0;
         if(um-tcLast>300&&tcLogs.fetch_add(1)<40){ tcLast=um; msm2::writeLog("WS_FACE_FALL event=thin_contact_pass ground_h=%.3f push_u=%.4f since_land_ms=%llu plane_d=%.3f",gh,along,(unsigned long long)(um-lm),distance); }
+        // M21na-r1 (logs 20261217-060146 21:14:49.751-54.588 and 20261217-075115 22:56:41.175-44.365 UTC, VERIFIED-RUNTIME): at
+        // street level with a level face gravity the hero lay against the street / a street obstacle; the passes did not move
+        // him (< 0.5 m) and the pass/landing cycles shook him 3.5-5 s until the hang or abort-repeat cancel. The third pass
+        // episode within 1.5 s and 0.5 m now ends WS like B at once (he is already lying on what stopped him).
+        { static std::uint64_t epMs=0, firstMs=0; static unsigned eps=0; static float epP[3]{};
+          if(um-epMs>200){ if(!eps||um-firstMs>1500||std::hypot(actual[0]-epP[0],actual[1]-epP[1],actual[2]-epP[2])>=0.5f){ eps=0; firstMs=um; for(int i=0;i<3;++i)epP[i]=actual[i]; }
+            epMs=um; if(++eps>=3){ eps=0; wgiBTaps.fetch_add(1); static std::atomic<unsigned> tsLogs{0};
+              if(tsLogs.fetch_add(1)<20) msm2::writeLog("WS_FACE_FALL event=thin_pass_stuck action=cancel_like_b ground_h=%.3f p=%.3f,%.3f,%.3f",gh,actual[0],actual[1],actual[2]); } } }
         return false; } } }
   { static std::atomic<unsigned> carryLogs{0}; const float planar=gfFallPlanar.load();
     if(!wgiLbDown.load()&&gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f){
