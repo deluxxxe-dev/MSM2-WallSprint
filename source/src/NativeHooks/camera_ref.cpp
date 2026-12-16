@@ -4273,7 +4273,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.takeoffHistory.freeze(gfL.airMapping,gfL.walk,qpcSec(now),"none",wgiLx.load(),wgiLy.load(),n0,gfL.vg);
     gfL.zipSeen=gfZipReq.load();gfLastReleaseMs.store(double(GetTickCount64()));gfWalkoffActive.store(true);airFacingBegin(gfL.walkoff.carry,n0);
   }else if(walkoffEvent==2){
-    airFacingStep();airFacingEnd("game_fall_ended");
+    airFacingStep();airFacingEnd("game_fall_ended");ffLandMs.store(GetTickCount64());   // M21mq
     gfL.pinned=true;gfL.vy=0;gfL.pinPresses=wgiPresses.load();gfL.follow={};gfL.walkFrame={};gfL.fallGuard.resetMotion();gfL.reapproach={};
     for(int i=0;i<3;++i){p[i]=mvA ? mvA[i] : p[i];p0[i]=p[i];n0[i]=u[i];gfP0[i].store(p0[i]);gfN0[i].store(n0[i]);gfL.vg[i]=gfL.dash[i]=0;}
     gfWalkoffActive.store(false);gfPlaneFromWall.store(false);gfStandoff.store(-1.f);gfLogPlane("game_fall_ended");
@@ -5607,7 +5607,12 @@ std::uintptr_t lpDetour(std::uintptr_t s, std::uintptr_t a2, std::uintptr_t a3, 
   // M21mc (log 20261216-050735 20:14:48.267-.431 UTC): after a cancel like B (face gravity already off, the hold restoring)
   // the hand-off still turned the falling hero's every fall into a landing: fall/landing swaps every 16 ms for 0.16 s in
   // mid-air. Only while the face gravity is on.
-  if ((r & 0xFF) == 0 && am && gbHoldA.load() && gfOn.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0)) {
+  // M21mq (log 20261216-205436 11:59:19.955-31.083 UTC, VERIFIED-RUNTIME): Shift+D, Space, X on the wall: run 0xB4519A0 ->
+  // 0xB453400 -> edge leap 0xB44F4C0 (no 0xB44F0A0, so no air start); the MOD released the face fall at 21.591 and landed it
+  // (game_fall_ended, which set no face landing time) at 21.803; the game stayed in 0xB44F4C0 with state+0x25C down to -55 m/s,
+  // ground 0.14 m, the hero held still on the face for 9.3 s until the stuck-state cancel. The edge leap now starts the air
+  // time, is covered by the hand-off, and the game_fall_ended landing sets the face landing time.
+  if ((r & 0xFF) == 0 && am && gbHoldA.load() && gfOn.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0 || lpState == 0xB44F4C0)) {
     auto fl = ffLandMs.load();
     // M21cl (log 20261209-044744 20:03:21.4-24.0, VERIFIED-RUNTIME): the hero held on the face plane past its real end had
     // the game's ground 6.8-7.1 m away (X+0x440, face-gravity height); the hand-off returned every fall to the landing
@@ -7516,7 +7521,7 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
     std::uintptr_t now70 = *reinterpret_cast<const std::uintptr_t*>(machine + 0x70);
     // M21u: state of the hero-class machine (the source of WS_FACE_STATE_CHANGE); the owner-filtered gHeroStateRva did not
     // show the air state at the face-jump landing in log 20261128-225853 (no WS_FACE_JUMP_HOLD event in 23 jumps).
-    if (now70 != before) { std::uintptr_t nr = wrRequestRva(now70), br = wrRequestRva(before); gHeroClassStateRva.store(nr); if (nr == 0xB44F4C0 && gfPinnedNow.load()) edgeLeapMs.store(GetTickCount64());   // M21km
+    if (now70 != before) { std::uintptr_t nr = wrRequestRva(now70), br = wrRequestRva(before); gHeroClassStateRva.store(nr); if (nr == 0xB44F4C0 && gfPinnedNow.load()) { edgeLeapMs.store(GetTickCount64()); lc::airMs.store(GetTickCount64()); }   // M21km; M21mq air start for the landing hand-off
       if (br == 0xB467FD0 && nr == 0xB4507C0) gWrTopVaultMs.store(GetTickCount64());
       if (nr == 0xB44F0A0) { gJumpEntryTick.store(gfTickNo.load()); lcAirStart(machine); } else if (br == 0xB44F0A0) lcAirEnd(nr); 
       // M21ao (owner 2026-12-08 R1, log 20261208-072039): with the keyboard the dodge never reached the MOD (pad B only), so the

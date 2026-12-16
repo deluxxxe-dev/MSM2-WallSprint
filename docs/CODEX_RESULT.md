@@ -657,6 +657,14 @@
   that fall (1.5 s, was 250 ms) so a fall inside the 0.5 s fall-ignore of a new hold starts when the window ends. The third
   (after a face jump that landed with no wall, mark set at 11:43:38.946) did not release and the reason is not in the log:
   new `WS_FACE_FALL event=release_held` lists the conditions once per mark after 300 ms.
+- Runtime M21mp (log 20261216-205436, east wall walk-off, keyboard): a pinned fall from idle with no ground released at
+  203 ms (`release_now since_ms=203`), VERIFIED-RUNTIME; no far-ground or late case came up (release_held not seen).
+- M21mq (same log 11:59:19.955-31.083, VERIFIED-RUNTIME): Shift+D, Space, X on the wall went run -> 0xB453400 -> edge leap
+  0xB44F4C0. The MOD's face fall released at 21.591 and landed (game_fall_ended) at 21.803, but the game stayed in
+  0xB44F4C0 falling at -55 m/s (ground 0.14 m) and the hero stood still 9.3 s until the stuck-state cancel like B. The landing
+  hand-off had no air start (only 0xB44F0A0 set it) and did not cover 0xB44F4C0, and game_fall_ended set no face landing
+  time. Now the edge leap entry while pinned starts the air time, the hand-off covers 0xB44F4C0 and game_fall_ended sets
+  the landing time. NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
