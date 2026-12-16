@@ -2529,11 +2529,18 @@ bool groundedOnEdgeFace() noexcept { return geGroundedN[0].load()*gfEdgeN[0].loa
 // hung for 3 s and WS was cancelled like B. A pinned hero that stands still in the fall for 0.3 s with no ground now
 // glides back in 0.25 s to the last place the game saw him grounded on this face (0.2-2 m away), at most twice per 10 s.
 std::atomic<std::int64_t> rgQpc{0}; float rgA[3]{}, rgB[3]{};
+// M21mm (log 20261216-121708 03:28:26.066-.334 UTC, VERIFIED-RUNTIME): running up the east wall (up -1,0,0) the wall-cross guard
+// glided the hero 1 m back from a sill 29 ms before a face jump (W+Space) took off; the glide wrote the position for its 0.25 s
+// over the jump arc, so the hero stayed on the wall (plane_d 0.04 at 0.25 s against 1.57 m in the next jump). A wall-cross /
+// pinned-walk glide (rgWalkGlide) now ends when the face air starts; the arc's own hit check takes over from there.
+std::atomic<bool> rgWalkGlide{false};
 void restoreGroundClamp(float* b) noexcept {
   const auto q0 = rgQpc.load(std::memory_order_acquire); if (!q0) return;
+  if (rgWalkGlide.load(std::memory_order_relaxed) && gfFaceAirNow.load(std::memory_order_relaxed)) { rgQpc.store(0); rgWalkGlide.store(false);
+    static std::atomic<unsigned> al{0}; if (al.fetch_add(1) < 40) msm2::writeLog("WS_FACE_WALL_CROSS event=glide_end reason=face_air t=%.3f", qpcSec(qpcNow() - q0)); return; }
   const float t = float(qpcSec(qpcNow() - q0) / 0.25), x = std::fmin(1.f, std::fmax(0.f, t)), s = x * x * (3.f - 2.f * x);
   for (int i = 0; i < 3; ++i) b[i] = rgA[i] + (rgB[i] - rgA[i]) * s;
-  if (t >= 1.f) rgQpc.store(0);
+  if (t >= 1.f) { rgQpc.store(0); rgWalkGlide.store(false); }
 }
 std::atomic<std::uint64_t> geSettleUntilMs{0}, geSettleStartMs{0}; std::atomic<unsigned> geSettleRefusals{0}, geSettleShiftLogs{0}; std::atomic<float> geSettleShift{0.f};
 struct EdgeWrap { bool armed{},requested{},stopped{}; double t{}; float p[3]{},delay{},dir[3]{},speed{}; } gfWrap; std::atomic<bool> geWrapHold{false},geForceHold{false};std::atomic<std::uint64_t> geWsExitMs{0};std::atomic<float> geFromN[3]{},geFromP[3]{},geToP[3]{};std::atomic<std::uint64_t> geTransferMs{0}; std::atomic<unsigned> gfWrapLogs{0};
@@ -3221,7 +3228,7 @@ void rimStepBack() {
     const float d = std::hypot(hp[0] - t.p[0], hp[1] - t.p[1], hp[2] - t.p[2]);
     if (d > 1.f) break;
     if (d < 0.3f || t.n[0] * gfN0[0].load() + t.n[1] * gfN0[1].load() + t.n[2] * gfN0[2].load() < 0.99f) continue;
-    ++tries; since = 0; for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = t.p[i]; } rgQpc.store(qpcNow(), std::memory_order_release);
+    ++tries; since = 0; for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = t.p[i]; } rgWalkGlide.store(false); rgQpc.store(qpcNow(), std::memory_order_release);
     if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_FALL event=rim_step_back dist=%.3f try=%u ground_h=%.3f p=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f", d, tries, gh, hp[0], hp[1], hp[2], t.p[0], t.p[1], t.p[2]);
     return; }
 }
@@ -3257,7 +3264,7 @@ void fallWrapKick(){
         if(ms-rgWin>10000){rgWin=ms;rgTries=0;}
         const float dn=geGroundedN[0].load()*gfN0[0].load()+geGroundedN[1].load()*gfN0[1].load()+geGroundedN[2].load()*gfN0[2].load();
         const float dist=std::hypot(hp[0]-geGroundedP[0].load(),hp[1]-geGroundedP[1].load(),hp[2]-geGroundedP[2].load());
-        if(dn>0.99f&&dist>0.2f&&dist<2.f&&rgTries<2){ ++rgTries; for(int i=0;i<3;++i){rgA[i]=hp[i];rgB[i]=geGroundedP[i].load();} rgQpc.store(qpcNow(),std::memory_order_release); stillSince=0;
+        if(dn>0.99f&&dist>0.2f&&dist<2.f&&rgTries<2){ ++rgTries; for(int i=0;i<3;++i){rgA[i]=hp[i];rgB[i]=geGroundedP[i].load();} rgWalkGlide.store(false); rgQpc.store(qpcNow(),std::memory_order_release); stillSince=0;
           if(rgLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=restore_ground dist=%.3f try=%u p=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f",dist,rgTries,hp[0],hp[1],hp[2],rgB[0],rgB[1],rgB[2]); } } }
     if(!fallNow||sp>=0.5f||gfl!=2||!std::isfinite(gh)||gh<=0.75f)stillSince=0;
     else if(!stillSince)stillSince=ms;
@@ -5250,7 +5257,7 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
         const std::uint64_t vs = gVaultSeenMs.load(std::memory_order_relaxed);
         if (walk && vs && ms >= vs && ms - vs < 600 && h.p[1] - hp[1] < 1.2f) { if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=skip_vault depth=%.3f seen_ms=%llu", h.p[1] - hp[1], (unsigned long long)(ms - vs)); return; }
         const bool ours = afterGlide || walk;
-        for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = h.p[i]; } rgB[1] = h.p[1] + (walk ? 0.35f : 0.03f); if (walk) gGlideBackMs.store(ms, std::memory_order_relaxed); rgQpc.store(qpcNow(), std::memory_order_release); if (!ours) cancelAt = ms;
+        for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = h.p[i]; } rgB[1] = h.p[1] + (walk ? 0.35f : 0.03f); rgWalkGlide.store(walk); if (walk) gGlideBackMs.store(ms, std::memory_order_relaxed); rgQpc.store(qpcNow(), std::memory_order_release); if (!ours) cancelAt = ms;
         if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=lift walk=%u after_glide=%u depth=%.3f floor=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f from=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f walkoff=%u face_air=%u", unsigned(walk), unsigned(afterGlide), h.p[1] - hp[1], h.p[0], h.p[1], h.p[2], h.n[0], h.n[1], h.n[2], from[0], from[1], from[2], hp[0], hp[1], hp[2], unsigned(gfWalkoffActive.load()), unsigned(gfFaceAirNow.load()));
         return; } } }
   if (!havePrev) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; havePrev = true; return; }
@@ -5294,7 +5301,7 @@ void wallCrossGuard(const float* p, std::uint64_t ms) {
       // a crossing under 1.2 m is left to the vault (the glide check runs again on the next crossing).
       const std::uint64_t vs = gVaultSeenMs.load(std::memory_order_relaxed);
       if (b + 0.35f < -0.05f && vs && ms >= vs && ms - vs < 600 && -b < 1.2f) { if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=glide_skip_vault depth=%.3f seen_ms=%llu", -b, (unsigned long long)(ms - vs)); }
-      else if (b + 0.35f < -0.05f) { for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i] - b * hn[i]; } rgQpc.store(qpcNow(), std::memory_order_release);
+      else if (b + 0.35f < -0.05f) { for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i] - b * hn[i]; } rgWalkGlide.store(true); rgQpc.store(qpcNow(), std::memory_order_release);
         gGlideBackMs.store(GetTickCount64(), std::memory_order_relaxed);
         if (logs.fetch_add(1) < 150) msm2::writeLog("WS_FACE_WALL_CROSS event=glide_back depth=%.3f n=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f", -b, hn[0], hn[1], hn[2], hp[0], hp[1], hp[2], rgB[0], rgB[1], rgB[2]); } }
     pend = false; havePrev = false; return; }

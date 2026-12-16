@@ -619,6 +619,11 @@
   logged `lift walk=1`; WS stayed on and the walk went on (vault request 1.5 s later). Before M21ml both ended WS like B.
   The y 9.25 ledge itself was not walked into this run (the camera made W/S run along z). A walk vault (4 m/s, no sprint)
   was asked three times and refused by the game (no sprint, the M21mi mount rule).
+- M21mm (log 20261216-121708 03:28:26.066-.334 UTC, VERIFIED-RUNTIME bug): running up the east wall the wall-cross guard glided
+  the hero 1 m back from a sill 29 ms before a face jump took off; the 0.25 s glide wrote the position over the jump arc, so
+  the jump stayed on the wall (plane_d 0.04 at 0.25 s; the next jump reached 1.57 m). This was the "jump hugs the wall" case
+  of the keyboard trick tests. A wall-cross or pinned-walk glide now ends when the face air starts
+  (`WS_FACE_WALL_CROSS event=glide_end reason=face_air`); other restore glides are unchanged.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
