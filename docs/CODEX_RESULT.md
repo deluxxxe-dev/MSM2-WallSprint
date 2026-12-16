@@ -588,6 +588,17 @@
   all at the east wall cornice z ~94 (rise 0.97, drop -0.81): granted at 9.6-9.8 m/s 2.1 m ahead, then the hero stops 1.0 m
   before the edge (3.8 -> 0.06 m/s in 0.3 s) and the vault never starts. The same step at z 101.6 starts (log 084509).
   HYPOTHESIS: the 52 deg chamfer under that cornice stops the hero before the game's start distance. Open, low priority.
+- Air trick rule (VERIFIED-RUNTIME fit of 13 tricks, logs 20261215-180350/-180738/-181354/-213342, 20261216-114723/-121708 and
+  the 03:49-04:02 log): the game picks the trick by the hero input direction of call 1 (ret 0x113F553, `sw`) in the camera's
+  world-horizontal frame (forward = view with y dropped, right = forward x world up): forward 0xAA91C7F9, back 0x2978633B,
+  -right 0x7F589933, +right 0x1E03919C (street 12:38:45/12:40:18 forward/back, 09:05:58 and 04:01:44 -right). In face-gravity
+  air `sw` lies in the wall plane (camera-relative, mostly world-vertical): its dot with the camera forward was 0.00 in all
+  six face tricks and its right part small and negative, so every stick gave 0x7F589933. `sw2` (call 2) does not fit
+  (03:30:52 and 03:31:59 would be back). The chooser code itself is not located (HYPOTHESIS that it reads input +0x760/+0x76C).
+- M21mk (owner item 10, option A "screen up = up"): in face-gravity air (face jump or face fall), from a trick press (pad X
+  via WGI, keyboard X via GetAsyncKeyState) until 600 ms after it, call 1's output is rebuilt from the stick in that camera
+  frame (y 0, same length), so a key or stick direction picks the same trick as on the ground at any camera angle. Log
+  `WS_FACE_AIR_TRICK event=remap` once per press.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

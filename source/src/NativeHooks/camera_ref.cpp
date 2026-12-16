@@ -872,6 +872,7 @@ extern std::atomic<bool> gfOn; extern std::atomic<unsigned> gfGen;
 std::atomic<bool> gfPinnedNow{false},gfFaceMaskLatched{false};
 std::atomic<std::uint64_t> gfFaceMaskUntil{0};
 void faceFacingPress(float sx,float sy);
+std::atomic<bool> gPadXDown{false}; std::atomic<std::uint64_t> gPadXPressMs{0};   // M21mk: pad X (trick) for the face trick remap
 bool shouldNeutralFaceStick(bool hold,bool ws,bool killedNow,bool air,bool latched,std::uint64_t now,std::uint64_t until); bool airTrickStick(bool xDown,std::uint64_t xPressMs,std::uint64_t now,std::uintptr_t classState);
 enum : int { kChIdle, kChHold, kChGive, kChSwallow };
 std::atomic<int> chState{kChIdle}; std::atomic<std::uint64_t> chStart{0}, chGiveUntil{0}; unsigned chLogs{};
@@ -1135,7 +1136,7 @@ HRESULT STDMETHODCALLTYPE wgiReadDetour(void* self, WgiReading* r) {
     // turned sideways for up/down input); the takeoff walking velocity is kept by the force instead.
     // M10z-r17: raw stick kept for our air control; during a face jump the game gets a neutral stick.
     auto maskNow=GetTickCount64();
-    { static std::uint64_t xPressMs = 0; static bool prevX = false; const bool xDown = (r->buttons & 0x10u) != 0; if (xDown && !prevX) xPressMs = maskNow; prevX = xDown;
+    { static std::uint64_t xPressMs = 0; static bool prevX = false; const bool xDown = (r->buttons & 0x10u) != 0; if (xDown && !prevX) xPressMs = maskNow; prevX = xDown; gPadXDown.store(xDown, std::memory_order_relaxed); gPadXPressMs.store(xPressMs, std::memory_order_relaxed);
       if(shouldNeutralFaceStick(gfOn.load(),wsActiveNow(maskNow),killed.load(),gfFaceAirNow.load(),gfFaceMaskLatched.load(),maskNow,gfFaceMaskUntil.load())) {
         if (airTrickStick(xDown, xPressMs, maskNow, gHeroClassStateRva.load(std::memory_order_relaxed))) { static std::uint64_t loggedPress = ~0ull; static std::atomic<unsigned> atLogs{0};
           if (loggedPress != xPressMs && atLogs.fetch_add(1) < 200) { loggedPress = xPressMs; msm2::writeLog("WS_FACE_AIR_TRICK event=stick_passed x=%u press_age_ms=%lld state=0x%llx stick=%.2f,%.2f", unsigned(xDown), xPressMs ? (long long)(maskNow - xPressMs) : -1LL, (unsigned long long)gHeroClassStateRva.load(std::memory_order_relaxed), r->lx, r->ly); } }
@@ -6092,6 +6093,23 @@ float* swStickDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::
   float* r = swStickOrig(a, b, c, d, e, f, g, h, i, j, k, l, o); float v[3];
   if (r && reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x113F553) for (int t = 0; t < 3; ++t) atStickWorld[t].store(r[t], std::memory_order_relaxed);   // M21lm
   if (r && reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x113F6A7) for (int t = 0; t < 3; ++t) atStickWorld2[t].store(r[t], std::memory_order_relaxed);   // M21mi
+  // M21mk (owner item 10 / A "screen up = up"; logs 20261215-213342, 20261216-114723, 20261216-121708, VERIFIED-RUNTIME fit of
+  // 13 tricks): the game picks the air trick by the hero input direction of call 1 (ret 0x113F553) in the camera's
+  // world-horizontal frame (forward = view without y, right = forward x world up): forward 0xAA91C7F9, back 0x2978633B,
+  // -right 0x7F589933, +right 0x1E03919C. In face-gravity air that direction lies in the wall plane (mostly world-vertical),
+  // so its horizontal part is tiny and every stick gave 0x7F589933. From the trick press until 600 ms after it (pad X or
+  // keyboard X) the direction is rebuilt from the stick in that camera frame, so a key picks the same trick as on the ground.
+  if (r && reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x113F553 && gfOn.load(std::memory_order_relaxed) && (gfFaceAirNow.load(std::memory_order_relaxed) || gfWalkoffActive.load(std::memory_order_relaxed))) {
+    const std::uint64_t ms = GetTickCount64(); static std::uint64_t kbPress = 0; static bool kbPrev = false; const bool kb = (GetAsyncKeyState('X') & 0x8000) != 0;
+    if (kb && !kbPrev) { kbPress = ms; }
+    kbPrev = kb; const std::uint64_t pp = gPadXPressMs.load(std::memory_order_relaxed);
+    const bool window = kb || gPadXDown.load(std::memory_order_relaxed) || (kbPress && ms - kbPress < 600) || (pp && ms >= pp && ms - pp < 600);
+    float cv[3]{}; const float mag = std::sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+    if (window && mag > 1e-3f && camClearImage && msm2::readMemory(camClearImage + 0xC2F0FA0 - 0x18, cv, sizeof cv)) { const float h = std::hypot(cv[0], cv[2]);
+      if (std::isfinite(h) && h > 0.05f) { const float fx = cv[0] / h, fz = cv[2] / h, lx = wgiLx.load(std::memory_order_relaxed), ly = wgiLy.load(std::memory_order_relaxed);
+        float o[3] = {ly * fx - lx * fz, 0.f, ly * fz + lx * fx}; const float ol = std::hypot(o[0], o[2]);
+        if (ol > 1e-3f) { static std::atomic<unsigned> rmLogs{0}; static std::uint64_t rmLast = ~0ull; const std::uint64_t key = kbPress ^ (pp << 1); if (key != rmLast && rmLogs.fetch_add(1) < 200 && ((rmLast = key), true)) msm2::writeLog("WS_FACE_AIR_TRICK event=remap stick=%.2f,%.2f game=%.3f,%.3f,%.3f out=%.3f,%.3f,%.3f view=%.3f,%.3f,%.3f", lx, ly, r[0], r[1], r[2], o[0] * mag / ol, 0.f, o[2] * mag / ol, cv[0], cv[1], cv[2]);
+          r[0] = o[0] * mag / ol; r[1] = 0.f; r[2] = o[2] * mag / ol; for (int t = 0; t < 3; ++t) atStickWorld[t].store(r[t], std::memory_order_relaxed); } } } }
   // M21ky diagnostic (owner 2026-12-15: air trick by screen direction): in the face air, which callers turn the stick into a
   // world direction (return address, class state, stick, result). Up to 120 lines, one per caller and state change.
   if (r && (gfFaceAirNow.load(std::memory_order_relaxed) || gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB44C120)) {
