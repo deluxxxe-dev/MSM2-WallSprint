@@ -633,6 +633,12 @@
   sloped face (cornice top n 0,0.41,-0.91 / slope underside 0,-0.39,0.92) onto the side wall had no pivot (the side pivot needed
   a vertical old face, the level pivot |n.y| > 0.95); the hero fell 0.82-0.88 m off the side wall in the 250 ms blend, no ground,
   cancel like B. The side pivot now also runs from a slope (|n.y| < 0.95) onto a vertical face (|d.y| < 0.3).
+- Runtime M21mn (log 20261216-145423 11:25-11:27 UTC, keyboard): the route ended on the north part of the east wall at y 3-8, no
+  ledge wrap off a slope came up (NOT VERIFIED). Same run, M21ml again (VERIFIED-RUNTIME): walking down the wall foot into the
+  plinth top (y 3.5, n 0,1,0) gave two `lift walk=1` 0.5 s apart, then the automatic blocked wrap (world_up, 203 ms blocked)
+  put the hero on the street; no cancel like B.
+- Harness note: kbseq.ps1 aborts keys unless the game is the foreground window (`fg.log`); a route started from the wrong cwd
+  (kit path missing) sent no Enter and left the save menu; the next run's W moved the selection to manual 3 (no save changed).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
