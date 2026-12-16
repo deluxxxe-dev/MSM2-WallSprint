@@ -614,6 +614,11 @@
   wall in the way. A pinned walk (no face air, no walk-off fall) now stops on it: the glide puts the feet 0.35 m above it
   and WS stays on (`WS_FACE_UNDER_FLOOR event=lift walk=1`); a step seen by the vault rays within 0.6 s and under 1.2 m
   deep is left to the vault (`event=skip_vault`). Face air and walk-off falls keep the old lift + cancel like B.
+- Runtime M21ml (log 20261216-135534, east wall x -127.2, keyboard, VERIFIED-RUNTIME): two pinned-walk floor crossings on the
+  wall's sloped trim (05:08:38.442 y 16.7 n 0.29,0.85,-0.44 depth 0.23; 05:09:28.903 y 12.5 n 0.39,0.77,-0.51 depth 0.15)
+  logged `lift walk=1`; WS stayed on and the walk went on (vault request 1.5 s later). Before M21ml both ended WS like B.
+  The y 9.25 ledge itself was not walked into this run (the camera made W/S run along z). A walk vault (4 m/s, no sprint)
+  was asked three times and refused by the game (no sprint, the M21mi mount rule).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
