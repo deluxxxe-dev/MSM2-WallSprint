@@ -578,6 +578,16 @@
   start (04:01:44.801 AirTrick2, A, world air, 0x7F589933). So the trick choice is not made through this controller's tags
   (tag 59 kAirTrickDirection is only set to a constant elsewhere). Next for item 10: find the graph input the trick node
   reads (state +0x128 -> +0x50 graph controller, see M21lm static), or the code that builds it from input +0x760/+0x778.
+- Mount request acceptance (VERIFIED-STATIC, slot 96 0x1115320): refused at once when the target's +0x44 is 0, the input
+  flag byte +0x802 has no 0x40 and the 5th argument is 0 (WS passes 0,0,0); with no actor it also refuses a target more
+  than 2.25 m above the hero in world Y (0x5332B18), and takes SprintMountToVault only under 1.1 m (0x53119BC, M21kx).
+  Runtime fits bit 0x40 = sprint held (HYPOTHESIS): every face request with W only was refused (ret=0, e.g. log
+  20261216-111005 02:17:12.137-.441 UTC, 3.6 -> 0 m/s), with Shift held requests were granted even at 0.0-0.3 m/s (log
+  20261216-054706 20:56:42.394/.554). So no face vault without sprint is the game's own rule (as on the street).
+- Granted but not started (logs 050735 20:14:02, 070043 22:06:51, 082138 23:27:52, 054706 20:56:42 UTC, VERIFIED-RUNTIME):
+  all at the east wall cornice z ~94 (rise 0.97, drop -0.81): granted at 9.6-9.8 m/s 2.1 m ahead, then the hero stops 1.0 m
+  before the edge (3.8 -> 0.06 m/s in 0.3 s) and the vault never starts. The same step at z 101.6 starts (log 084509).
+  HYPOTHESIS: the 52 deg chamfer under that cornice stops the hero before the game's start distance. Open, low priority.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
