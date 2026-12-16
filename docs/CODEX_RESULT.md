@@ -749,6 +749,15 @@
   cancel stopped the stores halfway (feet 0.16 m under the street) and the game's fall took him through the world (y -29,
   then the game's teleport). A glide that precedes an under-floor cancel now keeps writing its end point (feet 0.03 m on
   the floor) until the stores stop; the cancel fires at 270 ms (was up to 600). NOT yet exercised.
+- Runtime M21mz (log 20261217-051340, 4 rounds, VERIFIED-RUNTIME): M21mz held: an under-floor cancel after a face jump
+  down a wall into a sloped roof (20:19:07.688-08.093) left the hero 0.8 m above it, the game landed (JumpLand), no fall
+  through. M21my `arm_skipped reason=swing_release state=0xb44e0b0` fired (20:20:46.244). Under-floor cancels after a face
+  jump that goes into the floor below stay as designed (M21kr). Loss 20:17:29.804-34.953 -> M21na.
+- M21na: after a 42 m face fall the hero landed on a thin object (game push 0.43-0.67 m) whose top the game's ground probe
+  along the face gravity misses (ground 6.3 m, flag 2): 20+ pinned/fall/contact cycles in 5 s (visible jitter) until the
+  stuck cancel like B. A second face-fall landing within 1.5 s and 0.5 m of the last one, with game air and its ground
+  1.5-500 m away, is now a graze (as M21hb-r1): the face fall goes on past the object (`thin_contact_pass`). No ground at
+  all (9999999) keeps the hang cancel. NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

@@ -268,7 +268,7 @@ assert "writeMemory" not in lp and "auto r = lpOrig(s, a2, a3, a4);" in lp and "
 # M21af-r8 landing hand-off: only false->true, only in the face hold, in the jump state, after the MOD's face landing of this air; F8 first.
 assert lp.index("killed.load") < lp.index("r = (r & ~std::uintptr_t(0xFF)) | 1u;")
 assert "(r & 0xFF) == 0 && am && gbHoldA.load() && gfOn.load() && !gfWalkoffActive.load() && (lpState == 0xB44F0A0 || lpState == 0xB44E0B0 || lpState == 0xB45D6B0 || lpState == 0xB44F4C0)" in lp and "if (fl >= am)" in lp
-assert "ffLandMs.store(GetTickCount64());\n  gfRepinArmMs.store(GetTickCount64());\n  msm2::writeLog(\"WS_FACE_FALL event=land" in code
+assert "ffLandMs.store(GetTickCount64());\n  gfLastLandMs.store(GetTickCount64()); for(int i=0;i<3;++i)gfLastLandP[i]=out[i];   // M21na\n  gfRepinArmMs.store(GetTickCount64());\n  msm2::writeLog(\"WS_FACE_FALL event=land" in code
 print("PASS: M21af-r8 landing hand-off (face hold + jump state + MOD face landing this air; no memory write; F8)")
 assert "fe->BeginAddress == kLandPredRva" in code and "!std::strcmp(hash, kLandPredSha)" in code
 print("PASS: M21af-r6 log-only hook on the jump state's landing method (exact-build guard, original always called, capped)")

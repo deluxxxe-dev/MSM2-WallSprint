@@ -2562,6 +2562,8 @@ struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0
 std::atomic<std::uint64_t> gWrTopVaultMs{0};
 // M21my: time of the last MOD face-swing end (swing release), for the edge-wrap arm.
 std::atomic<std::uint64_t> gSwingEndMs{0};
+// M21na: time and point of the last face-fall contact landing.
+std::atomic<std::uint64_t> gfLastLandMs{0}; float gfLastLandP[3]{};
 // M21mw-r2: start time of the current WS hold (every GRAVITY_TEST start, also transfers).
 std::atomic<std::uint64_t> gHoldAnyStartMs{0};
 std::atomic<float> geEntryY{-1e9f};   // M21la: hero y at the last ground/air entry
@@ -3587,6 +3589,18 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
     else if(gfL.walkoff.elapsed<0.35f||gePivot.on.load()||geTransfer.load()){ if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 up=%.3f,%.3f,%.3f game_push_u=%.4f action=fall_on",up[0],up[1],up[2],along); }
     else { const std::uint64_t um=GetTickCount64(); if(um-upCancelMs>=500){ upCancelMs=um; wgiBTaps.fetch_add(1); if(upLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=down_face_push lb=1 t=%.3f action=cancel_like_b",gfL.walkoff.elapsed); } }
     return false; }
+  // M21na (logs 20261217-051340 20:17:29.804-34.953 and 20261217-041238 19:17:05.348-08.561 UTC, VERIFIED-RUNTIME): after a face
+  // fall the hero landed on a thin object (game push 0.43-0.67 m) whose top the game's ground probe along the face gravity
+  // misses (ground 6.3 m, flag 2): pinned -> game fall -> release -> contact again in 0.05 s, 20+ cycles (visible jitter) until
+  // the stuck / hang cancel like B. A second landing within 1.5 s and 0.5 m of the last one, while the game says air and its
+  // ground along the face gravity is 1.5-500 m away, is a graze like M21hb-r1: the face fall goes on past the object.
+  // With no ground at all (9999999, the 041238 case) the hang cancel stays: an endless face fall is not wanted there.
+  if(up[1]>=-0.2f&&gbAddr>0x5F4){ const std::uint64_t lm=gfLastLandMs.load(), um=GetTickCount64();
+    if(lm&&um-lm<1500&&std::hypot(actual[0]-gfLastLandP[0],actual[1]-gfLastLandP[1],actual[2]-gfLastLandP[2])<0.5f){ float gh=-1.f; std::uint8_t gfl=0xFF;
+      msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);
+      if(gfl==2&&std::isfinite(gh)&&gh>1.5f&&gh<500.f){ static std::atomic<unsigned> tcLogs{0}; static std::uint64_t tcLast=0;
+        if(um-tcLast>300&&tcLogs.fetch_add(1)<40){ tcLast=um; msm2::writeLog("WS_FACE_FALL event=thin_contact_pass ground_h=%.3f push_u=%.4f since_land_ms=%llu plane_d=%.3f",gh,along,(unsigned long long)(um-lm),distance); }
+        return false; } } }
   { static std::atomic<unsigned> carryLogs{0}; const float planar=gfFallPlanar.load();
     if(!wgiLbDown.load()&&gfL.walkoff.elapsed<0.35&&std::isfinite(planar)&&planar>2.f){
       if(carryLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=contact_carried t=%.3f v_plane=%.3f plane_d=%.4f game_push_u=%.4f",gfL.walkoff.elapsed,planar,distance,along);
@@ -3632,6 +3646,7 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
   gfFaceLandingTime.store(qpcSec(now));
   if(contact!=1)gfL.refly.landed(qpcSec(now),out);   // M21ki; M21ki-r2: every face fall, not only flights
   ffLandMs.store(GetTickCount64());
+  gfLastLandMs.store(GetTickCount64()); for(int i=0;i<3;++i)gfLastLandP[i]=out[i];   // M21na
   gfRepinArmMs.store(GetTickCount64());
   msm2::writeLog("WS_FACE_FALL event=land reason=%s t=%.3f v_u=0 v_plane=0 plane_d=0 original_plane_d=%.4f game_push_u=%.4f probe_used_m=%.4f",contact==1 ? "contact_abort":"contact",qpcSec(now)-gfL.probe.start,distance,along,gfL.probe.used);
   gfLogPlane(contact==1 ? "contact_abort_original_plane":"contact_before_penetration");return true;
