@@ -797,6 +797,14 @@
 - M21ne-r1: 22:09:41.505-55.765 a swing release under a downward-facing face fell up 411 m into the sky for 14 s (y 459)
   until an air dodge ended it. The M21ne cap now covers every gravity except one within 30 deg of world down. NOT yet
   exercised.
+- Runtime M21ne-r1 (log 20261217-072412, 4+5 rounds, VERIFIED-RUNTIME): 29 face transfers; M21ne-r1 fired for an upward
+  fall (22:37:47.700, n 0,-1,0, 60.3 m) and M21ne for a level one (22:35:33.962). M21nd face_fall_kept 2x. Other ends:
+  22:28:45.683 a no-wall chain (face_fall_kept, half retry, way back) ending with no ground at all (cancel kept);
+  designed under-floor (22:30:47); and -> M21nf.
+- M21nf: 22:36:00.897-04.092 after face_fall_kept the hero stood pinned 3.2 s with the game in its fall and its ground
+  3.6 m away; the walk frame was invalid after the re-pin (speed read 99), so the M21mv still-fall mark never came and
+  the stuck cancel ended WS like B. Without a valid walk frame the still check now uses the hero's own travel over the
+  last check (<= 0.2 s). NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

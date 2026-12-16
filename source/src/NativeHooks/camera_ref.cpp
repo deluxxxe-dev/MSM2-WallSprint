@@ -3260,6 +3260,14 @@ void fallWrapKick(){
   { static std::uint64_t stillSince=0; const std::uint64_t ms=GetTickCount64();
     const bool fallNow=gHeroClassStateRva.load()==0xB44E0B0&&gfPinnedNow.load()&&!gfFaceAirNow.load()&&gbAddr>0x5F4&&!killed.load();
     float sp=99.f; if(gfL.walkFrame.gameValid&&gfL.frameDt>0.f){const float* g=gfL.walkFrame.gameStep; sp=std::hypot(g[0],g[1],g[2])/gfL.frameDt;}
+    // M21nf (log 20261217-072412 22:36:00.897-04.092 UTC, VERIFIED-RUNTIME): after a face_fall_kept transfer the hero stood pinned
+    // (no motion for 3.2 s) with the game in its fall and its ground 3.6 m away, but the walk frame was not valid after the
+    // re-pin (sp 99), so the M21mv still-fall mark never came and the stuck cancel ended WS like B. Without a valid walk frame
+    // the speed is the hero's own travel over the last check (<= 0.2 s).
+    { static float spP[3]{}; static std::uint64_t spMs=0; const std::uintptr_t str=gfTransform.load(); float sq[3];
+      if(str&&msm2::readMemory(str+0x30,sq,12)&&std::isfinite(sq[0]+sq[1]+sq[2])){
+        if(!(gfL.walkFrame.gameValid&&gfL.frameDt>0.f)&&spMs&&ms>spMs&&ms-spMs<=200) sp=std::hypot(sq[0]-spP[0],sq[1]-spP[1],sq[2]-spP[2])*1000.f/float(ms-spMs);
+        for(int i=0;i<3;++i){spP[i]=sq[i];} spMs=ms; } }
     float gh=-1.f; std::uint8_t gfl=0xFF; if(fallNow){msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);}
     // M21es (run 20261210-113808 02:42:05.706-09.776, VERIFIED-RUNTIME): 0.7 s after a walk re-pin onto the post chamfer
     // (n 0,-0.391,0.920, 23 deg) the game went into its fall with no ground (ground_h 9999999, flag 2); the hero stayed in
