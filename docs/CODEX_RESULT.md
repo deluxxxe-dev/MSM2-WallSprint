@@ -531,6 +531,11 @@
   ledge hang/shimmy, not a climb-up: once stuck 1.9 s (stuck cancel), once 7.3 s sideways along the band (z 93 -> 57) into
   its perch 0xB440A50 (cancel like B). On a non-world-up face, pinned in loco/landing, it is now refused
   (`WS_FACE_STATE_REFUSED rva=0xb440fa0 reason=ledge_hang_on_face`): the hero stays blocked at the band as at a ground step.
+- M21mb-r1 (log 20261216-103511 01:42:26.902-41.3 UTC, VERIFIED-RUNTIME regression): an air entry from the game's wall crawl
+  0xB455650 at the recessed board (x -127.2, z 112.9, y 15.1) glided onto the plane (WALL_LANDED), but the game never left
+  0xB455650: W moved nothing, stuck cancel after 9 s, automatic re-entry, stuck again every ~3.5 s (a loop). The glide now
+  runs only in the game's fall / jump / swing jump (0xB44E0B0, 0xB44F0A0, 0xB45D6B0). Still open: an entry in 0xB455650
+  0.4-0.8 m off the face (the M21mb case at 22:37:03, which went on to hover) has no fix yet.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

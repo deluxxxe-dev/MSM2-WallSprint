@@ -3909,7 +3909,10 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         // the hero 0.764 m off the wall (game: airborne, its ground 0.764 m away along the face gravity, the same distance); the
         // fall was ignored for the entry's 0.5 s, the land check pinned him there and he hovered 0.76-0.82 m off the wall for
         // 8 s. With no transfer, a hero in the air whose game ground is the hold plane glides onto it.
-        if (!(tms && nowMs - tms < 1000) && !gePivot.on.load() && gpUntil.load() == 0 && !ggQpc.load() && gfl == 2 && std::isfinite(gh) && std::isfinite(di) && di > 0.15f && di < 1.5f && std::fabs(gh - di) < 0.15f) {
+        // M21mb-r1 (log 20261216-103511 01:42:26.902-36.046 UTC): entered from the game's wall crawl 0xB455650 the glide put the hero
+        // on the plane, but the game never left that state (no fall, no landing of its own): W moved nothing for 9 s, stuck
+        // cancel, re-entry, the same again every 3.5 s. Only a hero in the game's fall / jump / swing jump glides.
+        if (const auto mbSt = gHeroClassStateRva.load(); (mbSt == 0xB44E0B0 || mbSt == 0xB44F0A0 || mbSt == 0xB45D6B0) && !(tms && nowMs - tms < 1000) && !gePivot.on.load() && gpUntil.load() == 0 && !ggQpc.load() && gfl == 2 && std::isfinite(gh) && std::isfinite(di) && di > 0.15f && di < 1.5f && std::fabs(gh - di) < 0.15f) {
           glideStart(p, n0i, di); ggCamQpc.store(ggQpc.load());
           static std::atomic<unsigned> mbLogs{0}; if (mbLogs.fetch_add(1) < 40) msm2::writeLog("WS_GROUND_ENTRY event=air_entry_glide ground_h=%.3f plane_d=%.3f", gh, di); }
         // M21ef (runs 20261209-232120 14:23:35.4 h 1.736 and 233447 14:37:01.579 h 1.515, VERIFIED-RUNTIME): an underside
