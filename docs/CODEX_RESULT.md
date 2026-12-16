@@ -573,6 +573,11 @@
   (hash 0xF73D4998) and refers to AirTrick2 at 0x11400B3 but picks no direction there. M21mj diagnostic: the controller's
   slots +0x50/+0x58 are swapped at the first AirTrick2 tick and every change of a tag value on the hero controller in the air
   is logged (`WS_FACE_AIR_TRICK event=tag_set|tag_clr`), to compare the tags at a street trick and a face trick.
+- M21mj runtime (log of 2026-12-16 03:49-04:02 UTC, VERIFIED-RUNTIME): the tag hook works (controller vtable 0x5424F58,
+  slots 0x33D86D0 / 0x33D8890). Tags 1, 3, 22, 28, 31, 43 change around swings and falls, but no tag changed at a trick
+  start (04:01:44.801 AirTrick2, A, world air, 0x7F589933). So the trick choice is not made through this controller's tags
+  (tag 59 kAirTrickDirection is only set to a constant elsewhere). Next for item 10: find the graph input the trick node
+  reads (state +0x128 -> +0x50 graph controller, see M21lm static), or the code that builds it from input +0x760/+0x778.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
