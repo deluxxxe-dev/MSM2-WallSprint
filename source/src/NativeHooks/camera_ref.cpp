@@ -2553,6 +2553,10 @@ struct GePivot { std::atomic<bool> on{false}; float k[3]{}, e[3]{}, from[3]{}, t
 struct GeGroundWalk { std::atomic<float> d[2]{}, p[3]{}; std::atomic<double> t{0}; } geGroundWalk; std::atomic<unsigned> geGroundWrapLogs{0};
 // M21er-r1: time of the last game change WR 0xB467FD0 -> climb over the top 0xB4507C0.
 std::atomic<std::uint64_t> gWrTopVaultMs{0};
+// M21my: time of the last MOD face-swing end (swing release), for the edge-wrap arm.
+std::atomic<std::uint64_t> gSwingEndMs{0};
+// M21mw-r2: start time of the current WS hold (every GRAVITY_TEST start, also transfers).
+std::atomic<std::uint64_t> gHoldAnyStartMs{0};
 std::atomic<float> geEntryY{-1e9f};   // M21la: hero y at the last ground/air entry
 std::atomic<std::uint64_t> geGroundEntryMs{0};   // M21lq: time of the last ground/air entry start
 std::atomic<std::uint64_t> geTransferEntryMs{0};   // M21ls: time of the last face transfer entry start
@@ -4250,7 +4254,11 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // the wall's end released into the swing jump; the walk-off armed the edge wrap with the swing's travel as "walk"
     // (42 m/s), it fired when the fall crossed the plane where no wall was, then a top retry 5 m off and WS ended like B.
     // The walk-off of a swing release is not a walk over an edge: no edge wrap from it.
-    { const std::uint64_t cs=gHeroClassStateRva.load(); if(cs==0xB45D6B0||cs==0xB454950){ gfWrap.armed=false; static unsigned swLogs=0;
+    // M21my (log 20261217-043103 19:38:13.788-15.331 UTC, VERIFIED-RUNTIME): the swing jump went into the game's fall 0.59 s
+    // later and a second walk-off armed the wrap with the swing's release speed as "walk" (18.3 m/s); it went to a side face
+    // with no wall, a half retry found none either and WS ended like B. A walk-off within 1.5 s of a face-swing end counts
+    // as the swing release too, and the walk model no longer records the swing states.
+    { const std::uint64_t cs=gHeroClassStateRva.load(); if(cs==0xB45D6B0||cs==0xB454950||(gSwingEndMs.load()&&GetTickCount64()-gSwingEndMs.load()<1500)){ gfWrap.armed=false; static unsigned swLogs=0;
         if(swLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=arm_skipped reason=swing_release state=0x%llx",(unsigned long long)cs); } }
     if(keepRel){ static unsigned keepLogs=0; if(keepLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f",keepP[0],keepP[1],keepP[2],gfWrap.p[0],gfWrap.p[1],gfWrap.p[2]);
       for(int i=0;i<3;++i)gfWrap.p[i]=keepP[i]; }
@@ -4559,6 +4567,9 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // face jump at the contact landing 235 ms later. Only a jump that begins on the face (no walk-off, no face air) waits.
   if (kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop) kbJumpPendMs = (gfL.walkoff.active || gfL.faceAir) ? 0 : GetTickCount64();
   if (kbCs != 0xB44F0A0) kbJumpPendMs = 0;
+  // M21mw-r2 (log 20261217-043103 19:39:08.226-.752 UTC): a jump off a face top 252 ms before an M21mu transfer onto a slope
+  // started a second (face) jump from the slope after the transfer. Only a jump that began in the current hold waits.
+  if (kbJumpPendMs && kbJumpPendMs + 30 < gHoldAnyStartMs.load()) kbJumpPendMs = 0;
   const bool kbJump = kbJumpPendMs && GetTickCount64() - kbJumpPendMs < 400 && !gfL.stopHop && (gfL.pinned || kbPrevCs != 0xB44F0A0); kbPrevCs = kbCs;
   if (kbJump && gfL.pinned && !gfL.faceAir) { if (GetTickCount64() - kbJumpPendMs > 20) { static std::atomic<unsigned> pjLogs{0};
       if (pjLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_JUMP_START event=pending_jump age_ms=%llu", (unsigned long long)(GetTickCount64() - kbJumpPendMs)); }
@@ -4826,7 +4837,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   gfWrites.fetch_add(1, std::memory_order_relaxed); gfFrames.fetch_add(1, std::memory_order_relaxed);
   gfDyGameSum.store(gfDyGameSum.load(std::memory_order_relaxed) + dyGame, std::memory_order_relaxed);
   gfPinnedNow.store(gfL.pinned,std::memory_order_relaxed);
-  { float mv=std::hypot(gfL.moveVel[0],gfL.moveVel[1],gfL.moveVel[2]);bool ok=gfL.pinned&&!gfL.faceAir&&gfL.moveDirT<0.3f&&mv>1.f&&std::isfinite(mv);
+  { float mv=std::hypot(gfL.moveVel[0],gfL.moveVel[1],gfL.moveVel[2]);bool ok=gfL.pinned&&!gfL.faceAir&&gfL.moveDirT<0.3f&&mv>1.f&&std::isfinite(mv)&&gHeroClassStateRva.load()!=0xB45D6B0&&gHeroClassStateRva.load()!=0xB454950;
     if(ok){float d[3]={gfL.moveDir[0],gfL.moveDir[1],gfL.moveDir[2]};float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];for(int i=0;i<3;++i)d[i]-=dn*n0[i];
       float l=std::hypot(d[0],d[1],d[2]);if(l>0.5f){for(int i=0;i<3;++i){gfEdgeP[i].store(q[i]);gfEdgeDir[i].store(d[i]/l);gfEdgeN[i].store(n0[i]);gfLastWalk.dir[i]=d[i]/l;}gfLastWalk.speed=mv;gfLastWalk.t=qpcSec(now);}else ok=false;}
     // M21hu (run 20261211-212624 12:53:33.515-34.419, VERIFIED-RUNTIME): the walk model measures against the face's up direction. A level
@@ -5907,7 +5918,7 @@ struct SwingWrite { std::uintptr_t a; const void* v; std::size_t n; }; void swin
 bool swingPut(std::uintptr_t a, const void* v, std::size_t n) { SwingWrite w{a, v, n}; return ws_guarded_call(swingWriteCb, &w); }
 bool swingHero(float* p) { const auto tr = gfTransform.load(std::memory_order_relaxed); return tr && msm2::readMemory(tr + 0x30, p, 12) && std::isfinite(p[0] + p[1] + p[2]); }
 bool swingMine(std::uintptr_t st) { return st && swingRun.on.load(std::memory_order_acquire) && st == swingRun.state.load(std::memory_order_relaxed) && !killed.load(std::memory_order_relaxed); }
-void swingEnd(const char* why) { auto& w = swingRun; if (!w.on.exchange(false)) return; w.state.store(0);
+void swingEnd(const char* why) { auto& w = swingRun; if (!w.on.exchange(false)) return; w.state.store(0); gSwingEndMs.store(GetTickCount64());
   static std::atomic<unsigned> endLogs{0}; float h[3]{}; swingHero(h); if (endLogs.fetch_add(1) < 300) msm2::writeLog("WS_FACE_SWING event=end reason=%s ticks=%u cuts=%u hero=%.2f,%.2f,%.2f moved=%.2f face_writes=%u face_lost=%u face_lost_max_deg=%.1f face_max_step_deg=%.1f", why, w.ticks, w.cuts, h[0], h[1], h[2], std::hypot(h[0] - w.from[0], h[1] - w.from[1], h[2] - w.from[2]), w.faceWrites, w.faceLost, w.faceLostDeg, w.faceMaxStep);
   w.haveFaced = false; w.faceWrites = w.faceLost = 0; w.faceMaxStep = w.apexPeak = w.faceLostDeg = 0; }
 // Turn the last world matrix about the hero. Remember the exact output of a
@@ -8203,7 +8214,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
         gfVy0.store(0.f);   // M21km-r5: the blend lock already brought a jump hit onto the face
         if (fhLock.qpc0.load()) { fhLock.holdStarted.store(true); msm2::writeLog("WS_FACE_AIR_HIT event=lock_hold_start edits=%u", fhLock.edits.load()); }
         gfContact.store(false); sbBlendQpc.store(0); airFacingHoldTransform.store(hero.transform);
-        gfEntryNoHop.store(true); geHoldStartMs.store(geWrapHold.exchange(false) ? 0 : GetTickCount64()); geSameFaceLogs.store(0);
+        gHoldAnyStartMs.store(GetTickCount64()); gfEntryNoHop.store(true); geHoldStartMs.store(geWrapHold.exchange(false) ? 0 : GetTickCount64()); geSameFaceLogs.store(0);
         gfContactGen.store(gfGen.fetch_add(1) + 1 + 0x80000000u); gfOn.store(ws::drive::wsGravityForce.load() && !sgLocked.load()); if (gfOn.load()) gfStartThread();
         gvHero.store(hero.hero); gfVyGame.store(0); gfVyGameQpc.store(0);
         msm2::writeLog("WS_GRAVITY_TEST start test=%u n=%.3f,%.3f,%.3f locked=0 source=ground_entry", gbTests, gbN[0], gbN[1], gbN[2]);
@@ -8252,7 +8263,7 @@ void m10GravityTest(const msm2::Snapshot& hero, const ws::diag::Motion& motion, 
     gfContactGen.store(gfGen.fetch_add(1) + 1 + 0x80000000u); gfOn.store(ws::drive::wsGravityForce.load() && !sgLocked.load()); if (gfOn.load()) gfStartThread();
     gvHero.store(hero.hero); gfVyGame.store(0); gfVyGameQpc.store(0);
     if (gfOn.load() && gvState.load() == 2) { unsigned i = gvNext.fetch_add(1); if (i < gvCandN.load()) { gvTestAddr.store(gvCand[i]); gvTestWrites.store(0); msm2::writeLog("WS_VELOCITY_TEST start idx=%u addr=0x%llx", i, (unsigned long long)gvCand[i]); } else gvState.store(3); }   // M10s: no force while locked (stand on the wall)
-    gbAPresses = wgiBTaps.load(); geHoldStartMs.store(GetTickCount64()); geSameFaceLogs.store(0);
+    gHoldAnyStartMs.store(GetTickCount64()); gbAPresses = wgiBTaps.load(); geHoldStartMs.store(GetTickCount64()); geSameFaceLogs.store(0);
     msm2::writeLog("WS_GRAVITY_TEST start test=%u n=%.3f,%.3f,%.3f locked=%u", gbTests, gbN[0], gbN[1], gbN[2], unsigned(sgLocked.load()));
   } else if (gbState >= 2) {
     bool velStop = !(gfOn.load() && gfFrames.load() > 0) && vOk && prevOk && now - gbStart >= 150 && prevVy < -3.f && vy > -0.7f;   // M10u: stores make the sampled speed jump

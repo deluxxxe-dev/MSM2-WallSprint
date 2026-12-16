@@ -731,6 +731,17 @@
   position travel armed the edge wrap (`source=ring`, 1.7 m/s, walk 67 s old), it fired to a side face with no wall and
   WS ended like B. The position travel now arms only while the stick is pushed (M21fq, its origin, walked with W).
   NOT yet exercised.
+- Runtime M21mx (log 20261217-043103, 4 rounds, VERIFIED-RUNTIME): 19 face transfers, 2 WS losses (was 3-6). M21mu
+  `transfer_jumped_off` fired (19:39:08.478, ground 3.41 m), M21mw `pending_jump` 4 times (156-312 ms). Losses:
+  (1) 19:38:13.788-15.331 -> M21my; (2) 19:39:08.226-10.346 -> M21mw-r2 (after the second jump a world-up re-pin found no
+  top, went back to the slope 1.1 m off its plane, no wall, cancel; follows from the double jump).
+- M21my: a face-swing jump went into the game's fall 0.59 s later; that second walk-off armed the edge wrap with the
+  swing's release speed recorded as "walk" (18.3 m/s), the wrap and a half retry found no wall and WS ended like B. A
+  walk-off within 1.5 s of a face-swing end now counts as the swing release (no arm, M21ma), and the walk model no longer
+  records in the swing states 0xB454950/0xB45D6B0.
+- M21mw-r2: a jump off a face top 252 ms before an M21mu transfer onto a slope stayed pending and started a second face jump
+  from the slope. A pending jump that began before the current hold (every GRAVITY_TEST start) is dropped.
+  NOT yet exercised (both).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
