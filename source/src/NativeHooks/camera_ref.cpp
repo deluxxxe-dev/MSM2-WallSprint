@@ -7316,8 +7316,8 @@ bool wrEntryCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t reques
   // M21ej (run 20261210-005038 15:53:02-25, VERIFIED-RUNTIME): a sprint into a wall went loco -> 0xB453400 -> 0xB4662B0
   // and the WR request from 0xB4662B0 became a ground entry; the game then stayed in 0xB4662B0 (vanilla wall hang pose,
   // every WR request refused as same face) and the stick moved nothing for 20 s+. From that state the game's WR is kept.
-  if (gHeroClassStateRva.load() == 0xB4662B0) { static std::atomic<unsigned> hangLogs{0};
-    if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=hang_state state=0xb4662b0");
+  if (gHeroClassStateRva.load() == 0xB4662B0 || gHeroClassStateRva.load() == 0xB4666B0) { static std::atomic<unsigned> hangLogs{0};   // M21mt: 0xB4666B0 too
+    if (hangLogs.fetch_add(1) < 20) msm2::writeLog("WS_GROUND_ENTRY event=refused reason=hang_state state=0x%llx", (unsigned long long)gHeroClassStateRva.load());
     return allow; }
   // M21mh (logs 20261216-103511 01:42:26.6-41.3, 20261216-070930 22:18:04.25-08.5 UTC, VERIFIED-RUNTIME): a WR request from
   // HeroStateWallRunRangedEntry 0xB455650 (the hero jumping at a wall from range) became a ground entry; the game never left
@@ -7536,7 +7536,12 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
     // M21u: state of the hero-class machine (the source of WS_FACE_STATE_CHANGE); the owner-filtered gHeroStateRva did not
     // show the air state at the face-jump landing in log 20261128-225853 (no WS_FACE_JUMP_HOLD event in 23 jumps).
     if (now70 != before) { std::uintptr_t nr = wrRequestRva(now70), br = wrRequestRva(before); gHeroClassStateRva.store(nr); if (nr == 0xB44F4C0 && gfPinnedNow.load()) { edgeLeapMs.store(GetTickCount64()); lc::airMs.store(GetTickCount64()); }   // M21km; M21mq air start for the landing hand-off
-      if (br == 0xB467FD0 && nr == 0xB4507C0) gWrTopVaultMs.store(GetTickCount64());
+      // M21mt (log 20261217-023647 17:45:21.918-17:48:39 UTC, VERIFIED-RUNTIME): an old-path WR from the hang 0xB4662B0 went
+      // to 0xB4666B0 after 0.12 s (vtable 0x1414DC0, code beside HeroStateWallRunAnimToVaultable / ...ScaledAnimToPoint:
+      // VERIFIED-STATIC neighbourhood, exact class UNKNOWN), the old-path hold started in it and the hero stood still at
+      // y 13.95; the stuck-state cancel ended WS, a ground entry restarted it at once in the same state: 19 cancels in 3 min.
+      // That change is a WR ending in the game's own move to a point, handled like the climb over the top (M21er).
+      if (br == 0xB467FD0 && (nr == 0xB4507C0 || nr == 0xB4666B0)) gWrTopVaultMs.store(GetTickCount64());
       if (nr == 0xB44F0A0) { gJumpEntryTick.store(gfTickNo.load()); lcAirStart(machine); } else if (br == 0xB44F0A0) lcAirEnd(nr); 
       // M21ao (owner 2026-12-08 R1, log 20261208-072039): with the keyboard the dodge never reached the MOD (pad B only), so the
       // face could not be cancelled. The hero class machine enters 0xB451430 at each dodge (HYPOTHESIS: HeroStateRoll, its

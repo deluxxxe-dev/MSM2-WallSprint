@@ -707,7 +707,7 @@ assert 'const bool fast=since&&tl>=0.05f&&tl<2.f&&dt>0&&tl*1000.f>=1.5f*float(dt
 print('M21eh PASS')
 assert 'const bool deflected=lastDirOk&&sameStick&&nd[0]*lastDir[0]+nd[1]*lastDir[1]+nd[2]*lastDir[2]<0.5f;' in code
 print('M21ei PASS')
-assert 'if (gHeroClassStateRva.load() == 0xB4662B0) { static std::atomic<unsigned> hangLogs{0};' in code
+assert 'if (gHeroClassStateRva.load() == 0xB4662B0 || gHeroClassStateRva.load() == 0xB4666B0) { static std::atomic<unsigned> hangLogs{0};' in code   # M21mt
 print('M21ej PASS')
 assert ':cok&&cn[1]>=0.7f ? cn[0]*downIn[0]+cn[1]*downIn[1]+cn[2]*downIn[2]:' in code
 print('M21ek PASS')
@@ -742,7 +742,7 @@ assert 'bool faceWayBack(const float* hp, std::uint64_t tms, std::uint64_t maxSi
 print('M21es PASS')
 assert 'const bool wallSeen = gfl == 0 || (std::isfinite(gh) && gh >= -0.5f && gh < wallMax);' in code
 print('M21et PASS')
-assert 'if (br == 0xB467FD0 && nr == 0xB4507C0) gWrTopVaultMs.store(GetTickCount64());' in code
+assert 'if (br == 0xB467FD0 && (nr == 0xB4507C0 || nr == 0xB4666B0)) gWrTopVaultMs.store(GetTickCount64());' in code
 print('M21er-r1 PASS')
 assert 'bool overhangFallRefuse(std::uintptr_t requested) {' in code and '!(gfN0[1].load() < -0.2f)' in code and 'WS_FACE_OVERHANG event=fall_refused' in code
 assert code.count('if (overhangFallRefuse(requested)) return false;') == 2

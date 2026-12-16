@@ -689,6 +689,13 @@
 - Open (same log 17:43:51.742-52.664): a swing off the east wall carried the hero 5 m from it; at street height a contact
   landing (0.225 s after the release, 1.33 m off the plane) pinned him on a thin object; the game fell at once, the ledge
   wrap pivoted to its side (n 0,0,-1), no wall, half retry no wall, cancel like B. Not changed (thin-object landing).
+- M21mt (log 20261217-023647 17:45:20.259-17:48:39 UTC, VERIFIED-RUNTIME): Shift+S into a low wall went SprintMount 0xB453400
+  -> hang 0xB4662B0 (ground entry refused, hang_state) -> vanilla WR 0xB467FD0 -> 0xB4666B0 after 0.12 s. 0xB4666B0 (to_vt
+  0x1414DC0) is new in the logs; its code sits beside HeroStateWallRunAnimToVaultable / HeroStateWallRunScaledAnimToPoint
+  (VERIFIED-STATIC neighbourhood, exact class UNKNOWN): a WR ending in the game's own move to a point. The old-path hold
+  started in it and the hero stood at y 13.95; the stuck-state cancel ended WS and a ground entry restarted it in the same
+  state at once: 19 cancels in 3 min, no movement. Now WR -> 0xB4666B0 is latched like the climb over the top (M21er: the
+  old-path WS ends with world gravity) and no ground entry starts in 0xB4666B0 (as 0xB4662B0). NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
