@@ -6085,11 +6085,13 @@ std::uintptr_t swStepDetour(std::uintptr_t st, float* out, float dt, std::uintpt
 std::uintptr_t swFaceDetour(std::uintptr_t st, float* out, float dt, std::uintptr_t flag) { const auto r = swFaceOrig(st, out, dt, flag); if (out && swingMine(st)) { float o[3]; ws::swing::real(swingRun.f, out, o); for (int i = 0; i < 3; ++i) out[i] = o[i]; } return r; }
 // M21lm diagnostic: last stick world direction of the hero input update (0x1450440 called from 0x113F553), for the trick dump.
 std::atomic<float> atStickWorld[3]{};
+std::atomic<float> atStickWorld2[3]{};   // M21mi: the second hero input caller 0x113F6A7
 float* swStickDetour(std::uintptr_t a, std::uintptr_t b, std::uintptr_t c, std::uintptr_t d, std::uintptr_t e, std::uintptr_t f, std::uintptr_t g, std::uintptr_t h, std::uintptr_t i, std::uintptr_t j, std::uintptr_t k, std::uintptr_t l, std::uintptr_t o) {
   const bool swing = reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x1335DBE; const std::uintptr_t st = swing ? swingRun.state.load(std::memory_order_relaxed) : 0; float cam[16]{}; bool turned = false;
   if (swing && c == st + 0x460 && swingMine(st)) { auto& w = swingRun; float m[16], q[16]; if (msm2::readMemory(st + 0x3D4, m, sizeof m) && msm2::readMemory(st + 0x414, q, sizeof q)) { ws::swing::gameMatrix(w.f, w.hero, m, m); ws::swing::gameMatrix(w.f, w.hero, q, cam); turned = swingPut(st + 0x3D4, m, sizeof m) && swingPut(st + 0x414, cam, sizeof cam); } }
   float* r = swStickOrig(a, b, c, d, e, f, g, h, i, j, k, l, o); float v[3];
   if (r && reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x113F553) for (int t = 0; t < 3; ++t) atStickWorld[t].store(r[t], std::memory_order_relaxed);   // M21lm
+  if (r && reinterpret_cast<std::uintptr_t>(__builtin_return_address(0)) - blendImage == 0x113F6A7) for (int t = 0; t < 3; ++t) atStickWorld2[t].store(r[t], std::memory_order_relaxed);   // M21mi
   // M21ky diagnostic (owner 2026-12-15: air trick by screen direction): in the face air, which callers turn the stick into a
   // world direction (return address, class state, stick, result). Up to 120 lines, one per caller and state change.
   if (r && (gfFaceAirNow.load(std::memory_order_relaxed) || gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB44C120)) {
@@ -6145,7 +6147,7 @@ std::uintptr_t atTickDetour(std::uintptr_t st, float dt) {
   // same key at two camera angles in the face air and on the ground.
   if (gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB44C120 && ticks == 2) { std::uint32_t h = 0, id = 0; float cv[9]{}; static std::atomic<unsigned> chLogs{0};
     msm2::readMemory(st + 0x2CC, &h, 4); msm2::readMemory(st + 0x354, &id, 4); if (camClearImage) msm2::readMemory(camClearImage + 0xC2F0FA0 - 0x18, cv, sizeof cv);
-    if (chLogs.fetch_add(1) < 120) msm2::writeLog("WS_FACE_AIR_TRICK event=choice h2cc=0x%08x id354=%u sw=%.3f,%.3f,%.3f view=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f face_air=%u gf=%u", h, id, atStickWorld[0].load(), atStickWorld[1].load(), atStickWorld[2].load(), cv[0], cv[1], cv[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), unsigned(gfFaceAirNow.load()), unsigned(gfOn.load())); }
+    if (chLogs.fetch_add(1) < 120) msm2::writeLog("WS_FACE_AIR_TRICK event=choice h2cc=0x%08x id354=%u sw=%.3f,%.3f,%.3f view=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f face_air=%u gf=%u sw2=%.3f,%.3f,%.3f stick=%.2f,%.2f", h, id, atStickWorld[0].load(), atStickWorld[1].load(), atStickWorld[2].load(), cv[0], cv[1], cv[2], gfN0[0].load(), gfN0[1].load(), gfN0[2].load(), unsigned(gfFaceAirNow.load()), unsigned(gfOn.load()), atStickWorld2[0].load(), atStickWorld2[1].load(), atStickWorld2[2].load(), wgiLx.load(), wgiLy.load()); }
   if (gHeroClassStateRva.load(std::memory_order_relaxed) == 0xB44C120 && ++ticks == 3 && logs.fetch_add(1) < 60) { std::uint32_t w[256]{}; if (msm2::readMemory(st + 0x100, w, sizeof w)) {
       for (int part = 0; part < 4; ++part) { char t[64 * 9 + 8]{}; int o = 0; for (int i = 0; i < 64; ++i) o += std::snprintf(t + o, sizeof t - o, "%08x%s", w[part * 64 + i], i == 63 ? "" : ",");
         msm2::writeLog("WS_FACE_AIR_TRICK event=state_dump part=%d stick=%.2f,%.2f face_air=%u gf=%u st=0x%llx off=0x%x w=%s", part, wgiLx.load(), wgiLy.load(), unsigned(gfFaceAirNow.load()), unsigned(gfOn.load()), (unsigned long long)st, 0x100 + part * 0x100, t); } } }

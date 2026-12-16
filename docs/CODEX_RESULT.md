@@ -552,6 +552,16 @@
   left that state (its way out is the WR, then refused as the same face): stuck cancel after 2-9 s, re-entry, again (9 times
   at the board, also before M21mb). From 0xB455650 the game's WR is now kept (`WS_GROUND_ENTRY event=refused
   reason=ranged_entry`), like the M21ej hang state.
+- Air trick runtime (log 20261216-111005, VERIFIED-RUNTIME, keyboard): correction to M21lm: the 180738 trick was in
+  face-gravity air (gf=1, gravity up 0,0,1, plane_d 0.48; the release label `world_down_window_acceleration` is the face fall
+  start, not world air). New: 03:05:43.124 a trick in a face jump (face_air=1, gf=1, n -0.866,0,-0.5) with A gave 0x7F589933,
+  as on the street with A (M21lf); 03:06:14.784 a trick in a face fall (gf=1, n 0,0,-1) with D also gave 0x7F589933 (street D:
+  0x1E03919C). So in face-gravity air the stick does not pick the trick as on the ground (owner item 10).
+- Air trick static (VERIFIED-STATIC): the hero input update calls stick-to-world 0x1450440 twice. Call 1 (ret 0x113F553) stores
+  the move direction at input+0x76C and copies it to +0x760 and +0x778; call 2 (ret 0x113F6A7, r8 = r9 = 0, only when a value
+  at rsp+0x7C is under a constant) overwrites +0x778. In face air call 1 gives a direction in the face plane (A: 0.184,-0.930,
+  -0.318) and call 2 a world-horizontal one (A: 0.500,0,-0.866). M21mi diagnostic: the choice line also logs call 2's output
+  (`sw2`) and the raw stick, to see which one the trick follows.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
