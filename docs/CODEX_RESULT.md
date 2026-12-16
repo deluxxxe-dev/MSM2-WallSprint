@@ -675,6 +675,13 @@
   corner started before the hold was pinned (face_state=other, no face jump); an air trick followed, the face fall released
   and the edge wrap found no wall (transfer_no_wall -> half retry -> cancel like B). Of 13 such early jumps in the c48 logs
   all ended in a face transfer within 3 s; only this one lost WS. Not changed.
+- Runtime M21mq/M21mr (log 20261217-021903, east/south wall, keyboard, 3 rounds of runs, jump+trick and swings): no
+  stuck-state cancel and no frozen edge leap (VERIFIED-RUNTIME for this run); the take-off case did not come up
+  (takeoff_leap_allowed / landing_auto_takeoff not logged), so M21mr itself is NOT exercised.
+- M21ms (same log 17:23:21.969-24.516 UTC, VERIFIED-RUNTIME): after a walk re-pin onto the post chamfer (n 0,-0.37,-0.93) the
+  game fell with its ground 0.86-1.19 m away (flag 2); M21mp's 1.5 m mark missed it, the hero stood still 2.5 s and the
+  stuck-fall cancel ended WS like B. The no-ground mark now starts at 0.75 m (the ground-near limit of the ledge rule and
+  the stuck fall). The only stuck-fall cancel in the c48 logs since M21mp. NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

@@ -7575,7 +7575,10 @@ std::uint64_t wrRequestDetour(std::uintptr_t machine, std::uintptr_t rdx, std::u
           // M21mp (logs 20261216-061823 21:24:34.687, 20261216-105252 01:59:43.555 UTC, VERIFIED-RUNTIME): falls with the ground 21 m /
           // 36 m away (not 9999999) were not taken (face fall 0.87 / 0.98 s late). Any ground >= 1.5 m away (as M21lw) counts; a fall
           // entry with ground near clears an older mark.
-          if (std::isfinite(gh) && gh >= 1.5f && gfl == 2) gfNoGroundFallMs.store(GetTickCount64()); else gfNoGroundFallMs.store(0);
+          // M21ms (log 20261217-021903 17:23:21.969-24.516 UTC, VERIFIED-RUNTIME): walking up the post chamfer (n 0,-0.37,-0.93) the
+          // game fell with its ground 0.86-1.19 m away (flag 2); under 1.5 m no release came, the hero stood still 2.5 s and the
+          // stuck-fall cancel ended WS like B. A drop past the ground-near limit (0.75 m, as the ledge rule and stuck fall) counts.
+          if (std::isfinite(gh) && gh >= 0.75f && gfl == 2) gfNoGroundFallMs.store(GetTickCount64()); else gfNoGroundFallMs.store(0);
           if (fpLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_PINNED_FALL from=0x%llx plane_d=%.3f ground_h=%.3f air_flag=%u stick=%.2f,%.2f walkoff=%u", (unsigned long long)br, gfPlaneDNow.load(), gh, unsigned(gfl), wgiLx.load(), wgiLy.load(), unsigned(gfWalkoffActive.load())); } }
       // M21cc (log 20261209 16:20:47-50, VERIFIED-RUNTIME): a side-edge walk-off without LB fell 72 m along the face gravity
       // (owner spec) and landed on a curved billboard of another building; there, not pinned, the game swapped its fall
