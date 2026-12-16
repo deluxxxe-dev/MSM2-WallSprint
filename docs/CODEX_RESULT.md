@@ -491,7 +491,7 @@
   there and he hovered 0.76-0.82 m off the wall for 8 s (then walked down into the ledge top: under-floor cancel). With no
   transfer, an airborne hero whose game ground matches the plane distance (0.15-1.5 m) glides onto the plane
   (\`WS_GROUND_ENTRY event=air_entry_glide\`).
-- Runtime M21mb (log 20261216-074746 22:54:31.432, VERIFIED-RUNTIME): street entry from the air 0.393 m off the east wall:
+- Runtime M21mb (log 20261216-074823 22:54:31.432, VERIFIED-RUNTIME): street entry from the air 0.393 m off the east wall:
   air_entry_glide 225 ms, landing pinned on the wall at 22:54:31.702, no cancel; the thin vault A after it still ran
   (22:55:06.621, 73 ms). The wall-crawl ledge entry itself did not recur in this run.
 - M21mc (log 20261216-050735 20:14:48.267-.431 UTC): after a cancel like B, while the hold was still restoring (face
@@ -508,13 +508,19 @@
   kbseq sends no repeats). No AirTrick2 in face air yet; the swing source at the wall top is unknown.
 - M21md: the M21ly vault-obstacle rule (no automatic blocked wrap at a vault-sized obstacle within 1.5 m of its edge) now
   keeps a sighting for 60 s instead of 5 s, so a hero blocked under the cornice stays blocked (jump or LB to go on).
-- Runtime (log 20261216-084433 23:51:41.221, VERIFIED-RUNTIME): east wall z 101.6 cornice (rise 0.97) step vault over=2 at
+- Runtime (log 20261216-084509 23:51:41.221, VERIFIED-RUNTIME): east wall z 101.6 cornice (rise 0.97) step vault over=2 at
   4.57 m/s started (0xB4536F0) and the hero sprinted on up the wall.
 - M21me (same log 23:51:43.300-44.283 UTC): at y 23.3 the band's top had its face 4.1 m deeper behind (vault sighting drop
   4.10); the game's edge leap ran, its fall 0xB44E0B0 followed, and the auto edge wrap (armed from the carry) fired 0.42 s
   after the leap, just past the M21ko-r4 0.4 s, onto a guessed world-up top: no top (h 19.99), back to the wall, no wall,
   cancel like B, a 22 m fall. The fall right after a traversal state now counts as part of it: no auto wrap until the game
   leaves that fall (LB still wraps).
+- Open (log 20261216-093419 00:42:09.904-12.268 UTC, VERIFIED-RUNTIME): running (not sprinting, 8 m/s) up the east wall into
+  the band at y 22-23 (sighting height 1.43): the game's ledge climb-up 0xB440FA0, 15 ms later its edge leap (face fall
+  0.26 s, contact 0.76 m past the plane), then 0xB440FA0 again: 1.24 m of travel, then no motion for 1.9 s with W held ->
+  WS_FACE_STUCK_STATE cancel like B; the game then perched 0xB440A50. Ledge climb-up on a face does not finish (parity item).
+- Not a bug (owner rule M21kj): a face swing released above the wall top (log 20261216-091107 00:24:35.981) flew on with the
+  face gravity 144 m over the roofs for 5.7 s and landed on another building's face.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
