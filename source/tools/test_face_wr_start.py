@@ -927,7 +927,7 @@ assert code.count('walkedJustNow()') == 3 and 'age < 0.5 && gfLastWalk.speed > 0
 print('M21hn PASS')
 assert 'gHeroClassStateRva.load() != 0xB4595E0 || gfMoveMag() > 0.1f' in code and 'WS_FACE_IDLE_ANCHOR event=held' in code and 'constexpr float kIdleMax = 0.1f' in code
 print('M21ho PASS')
-assert 'geWalkedOffTr.store(tms);' in code and code.count('geWalkedOffTr') == 5
+assert 'geWalkedOffTr.store(tms);' in code and code.count('geWalkedOffTr') == 6
 print('M21hp PASS')
 assert 'trailStep(current,n0); }' in code and 'event=rim_step_back' in code and 'ms - since < 600' in code and code.count('rimStepBack();') == 1
 print('M21hq PASS')

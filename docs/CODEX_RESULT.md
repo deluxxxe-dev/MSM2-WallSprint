@@ -767,6 +767,21 @@
   B (inside-corner family, as M21ki run 2). A hang within 3 s and 1.5 m of a steep (> 50 deg) landing-probe majority of
   >= 7 of 9 now transfers once to that face (`hang_steep_transfer`; the air steep transfer's target) instead. NOT yet
   exercised.
+- Runtime M21nb (log 20261217-060146, 4+5 rounds, VERIFIED-RUNTIME): 25 face transfers, 7 B-like ends: 3 designed
+  under-floor ends, 1 harness B guard (y > 70), 3 below. M21nb not exercised. M21na `thin_contact_pass` fired at
+  21:14:49.751-54.027 but the hero lay on a street obstacle with face gravity +x (mixed normals 3-4 of 9) and the game kept
+  pushing back; it ended by `contact_abort_repeat` as before (open: face fall at street level onto a mixed-normal obstacle).
+- M21nc: 21:05:06.357-08.696 at a wall foot the wall-cross glide back was cut by a face jump (stick down-right) that went
+  4.4 m down through the street; M21kr's crossing ray (from the wall/street junction) saw nothing. Pinned on the wall's plane
+  under the street with no game ground at all (9999999, no wall collision there), then an edge wrap found no wall, WS ended
+  like B and he fell under the city (y -14.8). New guard: held and pinned on a wall with no game ground at all for 0.3 s, a
+  ray from 4 m above the feet straight down that finds a floor 0.15-4 m above them glides him onto it (held end, M21mz)
+  and ends WS like B (`under_world`). NOT yet exercised.
+- M21nd: 21:12:19.459-.890 after a face jump the hero walked off the side edge of a wall (n -1,0,0); the auto edge wrap onto
+  the side (0,0,1) found no wall (something 3.3 m along its gravity) and every fallback declined (90 deg turn, stick
+  released): cancel like B. By owner must-have 2 a no-wall with a finite game ground (< 500 m) now keeps the hold and the
+  hero falls along that gravity (`face_fall_kept`, as walk_off_face_fall). No ground at all still cancels. NOT yet
+  exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

@@ -4044,6 +4044,13 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
             if (hjLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=walk_off_face_fall", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); }
           else if (faceWayBack(p, nowMs, 1500, false)) {
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=way_back n=%.3f,%.3f,%.3f", gh, unsigned(gfl), (unsigned long long)(nowMs - tms), geFromN[0].load(), geFromN[1].load(), geFromN[2].load()); }
+          // M21nd (log 20261217-060146 21:12:19.459-.890 UTC, VERIFIED-RUNTIME): after a face jump the hero walked off the side edge
+          // of a wall (n -1,0,0); the auto edge wrap onto the side (0,0,1) found no wall (something 3.3 m away along its gravity)
+          // and every fallback above declined (90 deg turn, stick released), so WS ended like B. Owner must-have 2: the changed
+          // gravity stays in the air until a new WS or B. With a finite game ground along the new gravity (< 500 m) the hold
+          // now goes on and the hero falls along it (as walk_off_face_fall, M21dy). No ground at all still cancels like B.
+          else if (gfl == 2 && std::isfinite(gh) && gh < 500.f) { static std::atomic<unsigned> kfLogs{0}; geWalkedOffTr.store(tms);
+            if (kfLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=face_fall_kept", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); }
           else { wgiBTaps.fetch_add(1);
             msm2::writeLog("WS_FACE_EDGE_WRAP event=transfer_no_wall h=%.3f flag=%u since_transfer_ms=%llu action=cancel_like_b", gh, unsigned(gfl), (unsigned long long)(nowMs - tms)); } } } }
       if (!gfL.launched && !jumped && di < 0.8f && gfL.hopArc.solve(di)) {
@@ -5306,12 +5313,13 @@ bool faceSmallRecent(const float* n, const float* p, std::uint64_t ms) {
 // gravity is a wall's (|n.y| < 0.3), a downward crossing of a floor (r1 below) glides the hero back onto it in 0.25 s (the
 // ground restore) and WS ends like B (world gravity, standing on it).
 void vaultNoStartCheck(std::uint64_t ms);
+std::uint64_t ufCancelAt = 0; void underFloorCancelAt(std::uint64_t ms) { ufCancelAt = ms; }
 void underFloorGuard(const float* p, std::uint64_t ms) {
   // M21kr-r1 (log 20261214-215642 13:08:09.9 and 13:08:55.7 UTC, VERIFIED-RUNTIME): the first rule (floor 0.25-1.0 m above
   // the feet, two rays) fired at a wall foot under an overhang (floor y 2.50 over feet y 2.30, n 0,1,0) and ended WS like B.
   // It now looks for a crossing instead: one game ray from the feet at the last check (+0.05 m up) to the feet now; an
   // up-facing hit (n.y > 0.7) that the feet are now 0.15 m or more below means the hero went down through that floor.
-  static ws::rays::Ray r; static std::uint64_t cancelAt = 0; static float prev[3]{}, from[3]{}, to[3]{}; static bool havePrev = false; static std::atomic<unsigned> logs{0};
+  static ws::rays::Ray r; std::uint64_t& cancelAt = ufCancelAt; static float prev[3]{}, from[3]{}, to[3]{}; static bool havePrev = false; static std::atomic<unsigned> logs{0};
   if (rgHoldEnd.load() && !gfOn.load()) { rgQpc.store(0); rgHoldEnd.store(false); }
   if (cancelAt) { if (!rgQpc.load() || ms - cancelAt >= 270) { cancelAt = 0; havePrev = false; if (gfOn.load() && !killed.load()) wgiBTaps.fetch_add(1);
       if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=cancel_like_b"); } return; }
@@ -5340,6 +5348,31 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
   if (prev[1] - p[1] < 0.05f) { if (p[1] > prev[1]) { for (int i = 0; i < 3; ++i) prev[i] = p[i]; } return; }
   for (int i = 0; i < 3; ++i) { from[i] = prev[i]; to[i] = p[i]; prev[i] = p[i]; } from[1] += 0.05f;
   if (!rayQ.submit(r, from, to, 42)) r.pending = false;
+}
+// M21nc (log 20261217-060146 21:05:06.357-08.696 UTC, VERIFIED-RUNTIME): at a wall foot (n -1,0,0) the wall-cross guard was
+// gliding the hero back up from a downward-facing lip when a face jump (stick down-right) took off; the jump went 4.4 m down
+// through the street and M21kr's crossing ray (started at the wall/street junction) saw nothing. He stood pinned on the
+// wall's plane below the street with the game's ground along the face gravity at 9999999 (no wall collision there at all),
+// then an edge wrap found no wall, WS ended like B and he fell under the city (y -14.8). While held on a wall with no game
+// ground at all for 0.3 s while pinned (no face air), a ray from 4 m above the feet straight down finds a floor 0.15-4 m above them: under the world
+// floor, glide onto it (held end, M21mz) and end WS like B standing there (as M21kr).
+void underWorldGuard(const float* p, std::uint64_t ms) {
+  static ws::rays::Ray r; static std::uint64_t noGroundSince = 0, lastTry = 0; static float at[3]{}; static std::atomic<unsigned> logs{0};
+  if (!gfOn.load() || killed.load() || std::fabs(gfN0[1].load()) > 0.3f || !gfPinnedNow.load() || gfFaceAirNow.load() || sbBlendQpc.load() || geTransfer.load() || gePivot.on.load() || rgQpc.load() || gbAddr <= 0x5F4) { r.pending = false; noGroundSince = 0; return; }
+  if (r.pending) { ws::rays::Hit h; const int k = rayQ.collect(r, h); if (k == -1) return;
+    float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
+    if (k == 1 && h.n[1] > 0.7f && htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2]) && h.p[1] - hp[1] >= 0.15f && h.p[1] - hp[1] < 4.f &&
+        std::hypot(hp[0] - at[0], hp[2] - at[2]) < 1.f) {
+      for (int i = 0; i < 3; ++i) { rgA[i] = hp[i]; rgB[i] = hp[i]; } rgB[1] = h.p[1] + 0.03f; rgWalkGlide.store(false); rgHoldEnd.store(true); rgQpc.store(qpcNow(), std::memory_order_release);
+      underFloorCancelAt(ms);
+      if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=under_world depth=%.3f floor=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f hero=%.3f,%.3f,%.3f", h.p[1] - hp[1], h.p[0], h.p[1], h.p[2], h.n[0], h.n[1], h.n[2], hp[0], hp[1], hp[2]); }
+    return; }
+  float gh = -1.f; std::uint8_t gfl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
+  if (!(gfl == 2 && std::isfinite(gh) && gh > 1000.f)) { noGroundSince = 0; return; }
+  if (!noGroundSince) noGroundSince = ms;
+  if (ms - noGroundSince < 300 || ms - lastTry < 300) return;
+  lastTry = ms; float from[3] = {p[0], p[1] + 4.f, p[2]}, to[3] = {p[0], p[1], p[2]}; for (int i = 0; i < 3; ++i) at[i] = p[i];
+  if (!rayQ.submit(r, from, to, 46)) r.pending = false;
 }
 // M21lb (log 20261215-024234 17:48:02.354-02.878 UTC, VERIFIED-RUNTIME): the wrap pivot and the M21gt carry round a street
 // alcove jamb wrote the hero 1.4 m along the jamb, through the alcove's glass door (z 113.5 -> 113.2, later 110.4); the
@@ -5512,6 +5545,7 @@ void rayFrame(const float* p) {
   mountProbe(p, ms);   // M21if
   faceAirHitRay(p, vel, ms);   // M21km-r2
   underFloorGuard(p, ms);   // M21kr
+  underWorldGuard(p, ms);   // M21nc
   wallCrossGuard(p, ms);   // M21lb
   vaultNoStartCheck(ms);   // M21kt
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
