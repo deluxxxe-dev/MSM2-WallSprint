@@ -4271,7 +4271,12 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       // and the release armed with speed 0, so the LB ledge wrap never ran. With LB and no usable direction the travel of
       // the last 6 written positions (pinned ticks) is used.
       const char* armSrc=lbWalk ? "walk":"carry";
-      if(!lbWalk&&wrapWanted()&&!(gfWrap.speed>1.f)){ const unsigned tk=gfTickNo.load(); const unsigned a1=(tk-1)&7,a0=(tk-7)&7;
+      // M21mx (log 20261217-041238 19:19:52.243-53.411 UTC, VERIFIED-RUNTIME): after a 64 m face fall the hero landed by contact
+      // and settled 0.2 m on an unsteady spot (contact/release cycles, stick neutral); the 6-tick travel armed the wrap
+      // ("ring", 1.7 m/s, walk 67 s old), it fired to a side face with no wall and WS ended like B. The position travel counts
+      // only while the stick is pushed (M21fq walked with W).
+      const bool ringStick=wgiLx.load()*wgiLx.load()+wgiLy.load()*wgiLy.load()>=0.09f;
+      if(!lbWalk&&wrapWanted()&&!(gfWrap.speed>1.f)&&ringStick){ const unsigned tk=gfTickNo.load(); const unsigned a1=(tk-1)&7,a0=(tk-7)&7;
         if(gfRestOk[a1]&&gfRestOk[a0]){ float d[3]; for(int i=0;i<3;++i){d[i]=gfRestRing[a1][i]-gfRestRing[a0][i];}
           const float dn=d[0]*n0[0]+d[1]*n0[1]+d[2]*n0[2];
           for(int i=0;i<3;++i){d[i]-=dn*n0[i];}
@@ -4550,7 +4555,9 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // the hero flew 12 m on the game's own jump, a trick followed, the walk-armed edge wrap found no wall, cancel like B. The
   // change into the jump now stays pending for 400 ms while the game is still in it and starts the face jump once pinned.
   static std::uint64_t kbJumpPendMs = 0;
-  if (kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop) kbJumpPendMs = GetTickCount64();
+  // M21mw-r1 (log 20261217-041238 19:17:49.304-.555 UTC): a jump that began 19 ms into a walk-off (released) started a second
+  // face jump at the contact landing 235 ms later. Only a jump that begins on the face (no walk-off, no face air) waits.
+  if (kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop) kbJumpPendMs = (gfL.walkoff.active || gfL.faceAir) ? 0 : GetTickCount64();
   if (kbCs != 0xB44F0A0) kbJumpPendMs = 0;
   const bool kbJump = kbJumpPendMs && GetTickCount64() - kbJumpPendMs < 400 && !gfL.stopHop && (gfL.pinned || kbPrevCs != 0xB44F0A0); kbPrevCs = kbCs;
   if (kbJump && gfL.pinned && !gfL.faceAir) { if (GetTickCount64() - kbJumpPendMs > 20) { static std::atomic<unsigned> pjLogs{0};

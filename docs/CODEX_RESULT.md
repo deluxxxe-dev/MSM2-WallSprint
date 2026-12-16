@@ -721,6 +721,16 @@
   if/else-if branches, so the stuck-fall cancel became the else of the new mark check and fired whenever no still fall was
   timed (19 false `stuck_fall action=cancel_like_b ground_h=-1 speed=99`, 6 WS losses). The block now follows the chain;
   tools/test_face_wr_start.py pins the chain. Same run: M21mw `pending_jump age_ms=110` fired once.
+- Runtime M21mv-r1 (log 20261217-041238, 4 rounds, VERIFIED-RUNTIME): no false stuck-fall cancel. M21mr take-off leap
+  passed again (19:17:13.381, WS kept). M21mw `pending_jump age_ms=235` fired once, but for a jump that began 19 ms into a
+  walk-off (19:17:49.304): it started a second face jump at the contact landing -> M21mw-r1: only a jump that begins on the
+  face (no walk-off, no face air) waits. WS losses: (1) 19:17:04.779-08.612 contact/release loop on an edge the game sees
+  as no ground (8 swaps in 0.48 s, hang cancel like B; thin-object family, open); (2) 19:17:21.523-22.066 a face jump into
+  a floor overhead, under-floor cancel like B (world gravity on a floor; acceptable); (3) 19:19:52.243-53.411 -> M21mx.
+- M21mx: after a 64 m face fall the contact landing settled 0.2 m on an unsteady spot with the stick neutral; the 6-tick
+  position travel armed the edge wrap (`source=ring`, 1.7 m/s, walk 67 s old), it fired to a side face with no wall and
+  WS ended like B. The position travel now arms only while the stick is pushed (M21fq, its origin, walked with W).
+  NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

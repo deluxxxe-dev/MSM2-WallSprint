@@ -278,7 +278,7 @@ assert "killed.load" in tp and "v->magic == kTestPadMagic && v->active == 1" in 
 assert "if (SUCCEEDED(hr) && r) testPadApply(r);\n  if (fromSelf(" in code
 print("PASS: test pad override only with the external mapping (magic+active), read-only view, F8 stops")
 # M21ag: the game's own jump start on the face (keyboard) starts the same face jump; the arc landing sets the hand-off time.
-assert "if (kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop) kbJumpPendMs = GetTickCount64();" in code and "kbPrevCs = kbCs;" in code   # M21mw
+assert "if (kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop) kbJumpPendMs = (gfL.walkoff.active || gfL.faceAir) ? 0 : GetTickCount64();" in code and "kbPrevCs = kbCs;" in code   # M21mw
 assert "(wgiPresses.load(std::memory_order_relaxed) != gfL.pinPresses || kbJump)) {" in code and "WS_FACE_JUMP_START trigger=%s" in code
 ag=code.split("gfFaceMaskLatched.store(false);gfFaceMaskUntil.store(GetTickCount64()+100);",1)[1].split("WS_GRAVITY_FORCE_FACE_JUMP_LANDED",1)[0]
 assert "if(!gfL.stopHop)ffLandMs.store(GetTickCount64());" in ag and "writeMemory" not in ag
