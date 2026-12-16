@@ -696,6 +696,9 @@
   started in it and the hero stood at y 13.95; the stuck-state cancel ended WS and a ground entry restarted it in the same
   state at once: 19 cancels in 3 min, no movement. Now WR -> 0xB4666B0 is latched like the climb over the top (M21er: the
   old-path WS ends with world gravity) and no ground entry starts in 0xB4666B0 (as 0xB4662B0). NOT yet exercised.
+- Runtime M21mt (log 20261217-030347 18:08:21.927-25.2 UTC, VERIFIED-RUNTIME): the same chain (hang refused, WR, 0xB4666B0
+  after 0.12 s) recurred; the old-path WS ended `wr_top_vault` (held 0 ms), the game went on 0xB4666B0 -> WR -> 0xB465AB0 ->
+  0xB463C10 and the hero climbed to y 11.27 under world gravity; no stuck cancel in the whole 4-round run (was 19 in 3 min).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
