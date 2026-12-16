@@ -742,6 +742,13 @@
 - M21mw-r2: a jump off a face top 252 ms before an M21mu transfer onto a slope stayed pending and started a second face jump
   from the slope. A pending jump that began before the current hold (every GRAVITY_TEST start) is dropped.
   NOT yet exercised (both).
+- Runtime M21my (log 20261217-045314, 4 rounds, other area, VERIFIED-RUNTIME): 9 face transfers, 1 WS loss, M21mw
+  pending_jump once. Loss -> M21mz.
+- M21mz: a face jump at a wall foot (stick down) went under the street; the under-floor glide (M21kr) put the hero back on
+  it, but its writes ended at 0.25 s while the face air still pushed down: a second crossing started a new glide, the B
+  cancel stopped the stores halfway (feet 0.16 m under the street) and the game's fall took him through the world (y -29,
+  then the game's teleport). A glide that precedes an under-floor cancel now keeps writing its end point (feet 0.03 m on
+  the floor) until the stores stop; the cancel fires at 270 ms (was up to 600). NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
