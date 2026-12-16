@@ -682,6 +682,13 @@
   game fell with its ground 0.86-1.19 m away (flag 2); M21mp's 1.5 m mark missed it, the hero stood still 2.5 s and the
   stuck-fall cancel ended WS like B. The no-ground mark now starts at 0.75 m (the ground-near limit of the ledge rule and
   the stuck fall). The only stuck-fall cancel in the c48 logs since M21mp. NOT yet exercised.
+- Runtime M21mr (log 20261217-023647 17:40:02.120-04.422 UTC, VERIFIED-RUNTIME): Shift+A at the foot of the east wall
+  (-127.5,1.4,109.2) went run -> take-off 0xB450DC0 -> `takeoff_leap_allowed` after 219 ms -> edge leap 0xB44F4C0: the hero
+  leapt 3 m along the wall, the face fall released, a swing followed and the contact landing put him back on the wall; WS
+  kept, no stuck state. (b) landing take-off did not come up. M21ms: no pinned fall with a 0.75-1.5 m drop came up.
+- Open (same log 17:43:51.742-52.664): a swing off the east wall carried the hero 5 m from it; at street height a contact
+  landing (0.225 s after the release, 1.33 m off the plane) pinned him on a thin object; the game fell at once, the ledge
+  wrap pivoted to its side (n 0,0,-1), no wall, half retry no wall, cancel like B. Not changed (thin-object landing).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
