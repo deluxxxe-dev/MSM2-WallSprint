@@ -541,6 +541,12 @@
   1.57 s (landing re-pin, then 4 walk re-pins); with W the (0,0,-1) side then had no wall under the feet (h 33.65,
   walk-off face fall 11.8 m), a 24 deg slope, a wall, no wall, cancel like B. The M21lp back re-pin (to the face just left
   within 3 s) now also needs the hero 0.5 m away from where he left it.
+- Runtime (log 20261216-111005 02:16:23-02:17:25.971 UTC, VERIFIED-RUNTIME, M21mg build): blocked under the cornice, Space+W
+  over it (walk re-pins chamfer -> wall, no ping-pong), then W up to the band: wrap onto its world-up top (02:17:24.769), the
+  hold ended there, and the run went on into the setback wall (new entry at 02:17:25.971). No 0xB440FA0 this time.
+- Air trick attempt (log 20261216-111005 02:18:02.105-06.468 UTC): sprint up the setback wall, edge leap, swing 3.7 s up the
+  face (40.7 m), released at y 80: landed on the same face 0.21 s later; X+A came after the landing. Face-air trick still
+  unreproduced with the keyboard (no long face air without a swing taking over).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
