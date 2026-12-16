@@ -3268,6 +3268,12 @@ void fallWrapKick(){
           if(rgLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=restore_ground dist=%.3f try=%u p=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f",dist,rgTries,hp[0],hp[1],hp[2],rgB[0],rgB[1],rgB[2]); } } }
     if(!fallNow||sp>=0.5f||gfl!=2||!std::isfinite(gh)||gh<=0.75f)stillSince=0;
     else if(!stillSince)stillSince=ms;
+    // M21mv (log 20261217-033029 18:37:07.455-09.700 UTC, VERIFIED-RUNTIME): a face jump landed past the wall end (no wall, M21fi);
+    // the game was already in its fall when the hold pinned the hero, so the M21kn mark (set only at the change into the fall
+    // while pinned) never came: he stood 2.2 s with the game ground 7.24 m away, then the stuck-fall cancel like B. A pinned,
+    // still fall with that ground for 0.3 s now sets the mark and the face fall starts (face gravity kept).
+    if(stillSince&&ms-stillSince>=300&&!gfNoGroundFallMs.load()){ gfNoGroundFallMs.store(GetTickCount64()); static std::atomic<unsigned> sfmLogs{0};
+      if(sfmLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=still_fall_mark ground_h=%.3f still_ms=%llu",gh,(unsigned long long)(ms-stillSince)); }
     else if(ms-stillSince>=1500){stillSince=0;wgiBTaps.fetch_add(1);static std::atomic<unsigned> sfLogs{0};
       if(sfLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=stuck_fall action=cancel_like_b ground_h=%.3f speed=%.3f",gh,sp);} }
   if(gHeroClassStateRva.load()!=0xB44E0B0||!gfPinnedNow.load()||gfFaceAirNow.load()||!wrapWanted()||gbAddr<=0x5F4||!wrRequestImage||killed.load())return;
@@ -4157,7 +4163,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // M21mp diagnostic (log 20261216-203959 11:43:38.946-40.001 UTC): after a face jump that landed with no wall the game fell with
   // no ground (mark set) but no release_now came for 1.06 s. Log once per mark which condition held it back.
   { const std::uint64_t ngd=gfNoGroundFallMs.load(),tmd=GetTickCount64(); static std::uint64_t loggedMark=0;
-    if(ngd&&ngd!=loggedMark&&tmd-ngd>=300&&gHeroClassStateRva.load()==0xB44E0B0){ loggedMark=ngd; static std::atomic<unsigned> hbLogs{0};
+    if(ngd&&ngd!=loggedMark&&tmd-ngd>=300&&gHeroClassStateRva.load()==0xB44E0B0&&!gfL.walkoff.active){ loggedMark=ngd; static std::atomic<unsigned> hbLogs{0};
       if(hbLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=release_held since_ms=%llu walkoff_event=%d walkoff_active=%u pinned=%u face_air=%u stop_hop=%u blend=%u transfer=%u pivot=%u fall_ignore_left=%.3f",
         (unsigned long long)(tmd-ngd),walkoffEvent,unsigned(gfL.walkoff.active),unsigned(gfL.pinned),unsigned(gfL.faceAir),unsigned(gfL.stopHop),unsigned(sbBlendQpc.load()!=0),unsigned(geTransfer.load()),unsigned(gePivot.on.load()),gfL.fallIgnoreUntil-qpcSec(now)); } }
   if(walkoffEvent==0&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&!geTransfer.load()&&!gePivot.on.load()&&ws::drive::wsFaceWalkoff.load()&&(qpcSec(now)>=gfL.fallIgnoreUntil||(geWalkedOffTr.load()&&geWalkedOffTr.load()==geTransferMs.load()))){
@@ -4539,7 +4545,17 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   // M21ak (log 20261208-014653 01:51:26.592): 14 ms after a sprint-jump landing at the top edge the game entered its jump
   // again; the landing hold (0.5 s after the game's air end) blocked this edge and the game's own jump moved the hero 7.4 m
   // in the world frame. A new entry (the class state left the jump in between) starts the face jump during the hold too.
-  const bool kbJump = kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop; kbPrevCs = kbCs;
+  // M21mw (log 20261217-033029 18:34:09.505-10.924 UTC, VERIFIED-RUNTIME): the game's jump came 74 ms after a ground-entry hold
+  // started, before the hold had pinned the hero; the change into the jump was seen only on that tick, so no face jump started:
+  // the hero flew 12 m on the game's own jump, a trick followed, the walk-armed edge wrap found no wall, cancel like B. The
+  // change into the jump now stays pending for 400 ms while the game is still in it and starts the face jump once pinned.
+  static std::uint64_t kbJumpPendMs = 0;
+  if (kbCs == 0xB44F0A0 && kbPrevCs != 0xB44F0A0 && !gfL.stopHop) kbJumpPendMs = GetTickCount64();
+  if (kbCs != 0xB44F0A0) kbJumpPendMs = 0;
+  const bool kbJump = kbJumpPendMs && GetTickCount64() - kbJumpPendMs < 400 && !gfL.stopHop && (gfL.pinned || kbPrevCs != 0xB44F0A0); kbPrevCs = kbCs;
+  if (kbJump && gfL.pinned && !gfL.faceAir) { if (GetTickCount64() - kbJumpPendMs > 20) { static std::atomic<unsigned> pjLogs{0};
+      if (pjLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_JUMP_START event=pending_jump age_ms=%llu", (unsigned long long)(GetTickCount64() - kbJumpPendMs)); }
+    kbJumpPendMs = 0; }
   // M21kl (owner 2026-12-14 "no charge jump from WS"; log 20261214-082823 23:31:43.906-.984, VERIFIED-RUNTIME): with the pad,
   // A with RT held on the face started the face jump at the press; the game entered IdleChargeJump 0xB4596D0 78 ms later and
   // was in the air 26 ms after that, so no charge could build. On the street the same input charges until A is let go. A

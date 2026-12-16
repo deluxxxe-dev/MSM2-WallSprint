@@ -705,6 +705,18 @@
   the 5 no-wall cancels since 12-16 20:00 local, 2 are this. Now a jump/trick state (0xB44F0A0/0xB44C120) from a press in
   the last 0.6 s with the wall within 6 m counts as wall seen (`transfer_jumped_off`); the hold starts and the face gravity
   brings the hero back. NOT yet exercised; the hold's handling of that in-flight jump is unverified.
+- Runtime (log 20261217-033029, 4 rounds): M21mo exercised once (18:33:59.004 `pivot_end reason=no_top_back`, `no_top_glide`;
+  the next face transfer kept WS). M21mu not triggered. 3 WS losses: (1) 18:34:09.505-10.924 jump 74 ms after a hold start
+  (not yet pinned) -> M21mw; (2) 18:36:13 idle walk-off pivot over a bottom edge, wall 1.52/1.85 m away (> 1.5 m wall
+  limit), half retry, cancel (open, geometry); (3) 18:37:07.455-09.700 -> M21mv.
+- M21mv: a face jump landed past the wall end (no wall, M21fi); the game was already in its fall when the hold pinned the
+  hero, so the M21kn mark (only at the change into the fall while pinned) never came; he stood 2.2 s (ground 7.24 m) until
+  the stuck-fall cancel like B. A pinned still fall (< 0.5 m/s, flag 2, ground > 0.75 m) for 0.3 s now sets the mark
+  (`still_fall_mark`) and the face fall starts. `release_held` no longer logs during an active walk-off.
+- M21mw: the change into the game's jump was read only on its first tick; 74 ms after a hold start the hero was not yet
+  pinned, so no face jump started and he flew 12 m on the game's jump (then trick, walk-armed wrap, no wall, cancel). The
+  change now stays pending for 400 ms while the game is in the jump and starts the face jump once pinned
+  (`WS_FACE_JUMP_START event=pending_jump`). NOT yet exercised (both).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
