@@ -624,6 +624,15 @@
   the jump stayed on the wall (plane_d 0.04 at 0.25 s; the next jump reached 1.57 m). This was the "jump hugs the wall" case
   of the keyboard trick tests. A wall-cross or pinned-walk glide now ends when the face air starts
   (`WS_FACE_WALL_CROSS event=glide_end reason=face_air`); other restore glides are unchanged.
+- M21mm runtime (log 20261216-143352, east wall, keyboard): up-runs with jumps after 0.15-0.75 s of run; no wall-cross glide
+  came within the 30 ms before a takeoff (glides came after landings), so `glide_end` was not exercised. NOT VERIFIED.
+- transfer_no_wall survey (c48 logs 12-14..12-16): 94 `cancel_like_b` ends. At the hold start the hero was on the new plane
+  (|plane_d| < 0.2) in 32 cases (real geometry gaps, e.g. 20261216-124827 04:00:01: a corner wrap at y 1.4 onto a recessed
+  entrance, ground 2.5-7.5 m), > 0.6 m off it in 23 cases (the hero left the face during the blend).
+- M21mn (logs 20261216-105252 01:59:46.076-.331, 20261216-135534 05:05:32.040-.579 UTC, VERIFIED-RUNTIME): a ledge wrap off a
+  sloped face (cornice top n 0,0.41,-0.91 / slope underside 0,-0.39,0.92) onto the side wall had no pivot (the side pivot needed
+  a vertical old face, the level pivot |n.y| > 0.95); the hero fell 0.82-0.88 m off the side wall in the 250 ms blend, no ground,
+  cancel like B. The side pivot now also runs from a slope (|n.y| < 0.95) onto a vertical face (|d.y| < 0.3).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

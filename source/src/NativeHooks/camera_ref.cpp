@@ -6870,7 +6870,12 @@ bool ledgeWrap(std::uintptr_t requested) {
     float p0[3] = {gfP0[0].load(), gfP0[1].load(), gfP0[2].load()};
     float so = (q[0] - p0[0]) * no[0] + (q[1] - p0[1]) * no[1] + (q[2] - p0[2]) * no[2]; so = std::fmin(0.6f, std::fmax(0.25f, std::isfinite(so) ? so : 0.37f));
     float e[3] = {no[1] * d[2] - no[2] * d[1], no[2] * d[0] - no[0] * d[2], no[0] * d[1] - no[1] * d[0]}; float el = std::hypot(e[0], e[1], e[2]);
-    if (el > 0.3f && std::fabs(no[1]) < 0.3f) {
+    // M21mn (logs 20261216-105252 01:59:46.076-.331, 20261216-135534 05:05:32.040-.579 UTC, VERIFIED-RUNTIME): a ledge wrap off a
+    // sloped face (cornice top n 0,0.41,-0.91 / underside 0,-0.39,0.92) onto the side wall had no pivot (side pivot: old face
+    // vertical; level pivot: |n.y| > 0.95); nothing held the hero during the 250 ms blend, he fell 0.82-0.88 m away from the
+    // side wall, the game found no ground and WS ended like B (transfer_no_wall, 94 such ends in the c48 logs since 12-14,
+    // other causes too). The side pivot now also runs from a slope (|n.y| < 0.95) onto a vertical face (|d.y| < 0.3).
+    if (el > 0.3f && (std::fabs(no[1]) < 0.3f || (std::fabs(no[1]) < 0.95f && std::fabs(d[1]) < 0.3f))) {
       // M21as (log 20261208-091949 00:22:06.18): with the hold plane at the face (hero 0.4 off it) the face force's
       // re-approach rule (> 0.3 m off the followed plane for 0.2 s) unpinned the walking hero 0.4 s after the wrap; the game
       // then played a fall + 0.86 s landing. The hold plane is now the hero's end point of the pivot (rest distance ~0).
