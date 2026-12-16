@@ -782,6 +782,14 @@
   released): cancel like B. By owner must-have 2 a no-wall with a finite game ground (< 500 m) now keeps the hold and the
   hero falls along that gravity (`face_fall_kept`, as walk_off_face_fall). No ground at all still cancels. NOT yet
   exercised.
+- Runtime M21nd (log 20261217-063209, 4+5 rounds, VERIFIED-RUNTIME): M21nd verified once: 21:38:49.496 `face_fall_kept`
+  (h 8.649) -> the hero fell 8.7 m along the new gravity and landed by contact on a face at 21:38:50.936, WS kept. Only 1
+  B-like end (21:42:25, no ground at all). But level face falls flew far -> M21ne.
+- M21ne: face falls along a level gravity flew the hero in straight lines at 30 m/s through the city: 21:36:42-55 (walk-off
+  after transfer_no_wall h 9999999, 385 m), 21:39:11-27 (swing release past a wall's end, 380 m), 21:40:52-21:42:25
+  (walk-off, 2.3 km out over the water, x -1066 -> -3722, y -3.2). A face fall along a gravity within 60 deg of level that
+  has gone 60 m along it with no game ground at all (9999999, flag 2) now ends like B (`endless_fall`). Owner review: the
+  must-have keeps the gravity in the air; this caps only a fall that finds nothing ahead. NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

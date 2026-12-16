@@ -5356,6 +5356,24 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
 // then an edge wrap found no wall, WS ended like B and he fell under the city (y -14.8). While held on a wall with no game
 // ground at all for 0.3 s while pinned (no face air), a ray from 4 m above the feet straight down finds a floor 0.15-4 m above them: under the world
 // floor, glide onto it (held end, M21mz) and end WS like B standing there (as M21kr).
+// M21ne (log 20261217-063209 21:36:42-55, 21:39:11-27, 21:40:52-21:42:25 UTC, VERIFIED-RUNTIME): face falls along a level
+// gravity (walk-offs and a swing release past a wall's end) flew the hero 400 m, 380 m and 2.3 km at 30 m/s in a straight
+// line through the city and out over the water (x -1066 -> -3722, y -3.2), the written positions passing the buildings. A
+// face fall along a gravity within 60 deg of level that has gone 60 m along it with no game ground at all (9999999, flag 2)
+// now ends like B (world gravity). HYPOTHESIS for the owner: the must-have keeps the gravity in the air; this caps only
+// the fall that finds nothing ahead.
+void endlessFallGuard(const float* p, std::uint64_t) {
+  static bool on = false, done = false; static float start[3]{}; static std::atomic<unsigned> logs{0};
+  if (!gfOn.load() || killed.load() || !gfWalkoffActive.load() || std::fabs(gfN0[1].load()) > 0.866f || gbAddr <= 0x5F4) { on = false; done = false; return; }
+  if (!on) { on = true; done = false; for (int i = 0; i < 3; ++i) start[i] = p[i]; return; }
+  if (done) return;
+  const float n[3] = {gfN0[0].load(), gfN0[1].load(), gfN0[2].load()}; const float along = -((p[0] - start[0]) * n[0] + (p[1] - start[1]) * n[1] + (p[2] - start[2]) * n[2]);
+  if (!(along > 60.f)) return;
+  float gh = -1.f; std::uint8_t gfl = 0xFF; msm2::readMemory(gbAddr - 0x5F4 + 0x440, &gh, 4); msm2::readMemory(gbAddr - 0x5F4 + 0x45C, &gfl, 1);
+  if (!(gfl == 2 && std::isfinite(gh) && gh > 1000.f)) return;
+  done = true; wgiBTaps.fetch_add(1);
+  if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_FALL event=endless_fall action=cancel_like_b along_m=%.1f n=%.3f,%.3f,%.3f p=%.3f,%.3f,%.3f", along, n[0], n[1], n[2], p[0], p[1], p[2]);
+}
 void underWorldGuard(const float* p, std::uint64_t ms) {
   static ws::rays::Ray r; static std::uint64_t noGroundSince = 0, lastTry = 0; static float at[3]{}; static std::atomic<unsigned> logs{0};
   if (!gfOn.load() || killed.load() || std::fabs(gfN0[1].load()) > 0.3f || !gfPinnedNow.load() || gfFaceAirNow.load() || sbBlendQpc.load() || geTransfer.load() || gePivot.on.load() || rgQpc.load() || gbAddr <= 0x5F4) { r.pending = false; noGroundSince = 0; return; }
@@ -5546,6 +5564,7 @@ void rayFrame(const float* p) {
   faceAirHitRay(p, vel, ms);   // M21km-r2
   underFloorGuard(p, ms);   // M21kr
   underWorldGuard(p, ms);   // M21nc
+  endlessFallGuard(p, ms);   // M21ne
   wallCrossGuard(p, ms);   // M21lb
   vaultNoStartCheck(ms);   // M21kt
   if (gfOn.load()) { for (int i = 0; i < 3; ++i) face[i] = gfN0[i].load(); } else if (!gePivot.on.load()) { face[0] = face[2] = 0.f; face[1] = 1.f; }
