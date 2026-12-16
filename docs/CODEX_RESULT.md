@@ -813,6 +813,15 @@
   did not move him and pass/landing cycles shook him 3.5-5 s until the hang or abort-repeat cancel (22:56:40.825-44.365;
   21:14:49.751-54.588 in log 060146). The third pass episode within 1.5 s and 0.5 m now ends WS like B at once
   (`thin_pass_stuck`). NOT yet exercised.
+- Runtime M21na-r1 (log 20261217-082247, 4+5 rounds, VERIFIED-RUNTIME): 29 face transfers. M21na-r1 VERIFIED
+  (23:30:31.833 `thin_pass_stuck` ended the cycle 1.2 s after it began, was 3.5-5 s). M21ne-r1 VERIFIED twice for upward
+  gravity (23:27:23.138, 23:32:53.898). Flights after load are now <= 104 m in the last three logs. Other ends: perch
+  (designed), no-ground no-wall cancel, designed under-floor.
+- M21ng: log 072412 22:37:43.317-47.701, held under an underside (gravity up) the hero jumped and swung off it; that motion
+  is downward and went 14 m through the street, then the upward gravity pulled him back up through it and 60 m into the
+  sky (the M21ne-r1 cap ended it). The M21kr under-floor guard now runs for every gravity except a floor-like one
+  (n.y > 0.3), so a ceiling hold is covered too. The M21nc under-world guard stays wall-only (under a ceiling the slab top
+  above would read as a floor). NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

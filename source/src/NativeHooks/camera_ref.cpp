@@ -5339,7 +5339,11 @@ void underFloorGuard(const float* p, std::uint64_t ms) {
   if (rgHoldEnd.load() && !gfOn.load()) { rgQpc.store(0); rgHoldEnd.store(false); }
   if (cancelAt) { if (!rgQpc.load() || ms - cancelAt >= 270) { cancelAt = 0; havePrev = false; if (gfOn.load() && !killed.load()) wgiBTaps.fetch_add(1);
       if (logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_UNDER_FLOOR event=cancel_like_b"); } return; }
-  if (!gfOn.load() || killed.load() || std::fabs(gfN0[1].load()) > 0.3f || sbBlendQpc.load() || geTransfer.load() || gePivot.on.load() || rgQpc.load() || nativeMoveNow.load() != 0) { r.pending = false; havePrev = false; return; }
+  // M21ng (log 20261217-072412 22:37:43.317-47.701 UTC, VERIFIED-RUNTIME): held under an underside (gravity up, n 0,-1,0) the
+  // hero jumped and swung off it; that motion is downward and went 14 m through the street (y 4.9 -> -11.3), then the upward
+  // gravity pulled him back up through it and 60 m into the sky. The guard now runs for every gravity except a floor-like
+  // one (n.y > 0.3, where a downward crossing is an ordinary landing), so a ceiling hold is covered too.
+  if (!gfOn.load() || killed.load() || gfN0[1].load() > 0.3f || sbBlendQpc.load() || geTransfer.load() || gePivot.on.load() || rgQpc.load() || nativeMoveNow.load() != 0) { r.pending = false; havePrev = false; return; }
   if (r.pending) { ws::rays::Hit h; const int k = rayQ.collect(r, h); if (k == -1) return;
     if (k == 1 && h.n[1] > 0.7f && from[1] - to[1] > 0.f) { float hp[3]; const auto htr = gfTransform.load(std::memory_order_relaxed);
       if (htr && msm2::readMemory(htr + 0x30, hp, 12) && std::isfinite(hp[0] + hp[1] + hp[2]) && h.p[1] - hp[1] >= 0.15f && h.p[1] - hp[1] < 6.f) {
