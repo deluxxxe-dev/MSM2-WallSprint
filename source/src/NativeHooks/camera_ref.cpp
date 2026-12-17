@@ -3300,7 +3300,10 @@ void fallWrapKick(){
     // the game was already in its fall when the hold pinned the hero, so the M21kn mark (set only at the change into the fall
     // while pinned) never came: he stood 2.2 s with the game ground 7.24 m away, then the stuck-fall cancel like B. A pinned,
     // still fall with that ground for 0.3 s now sets the mark and the face fall starts (face gravity kept).
-    if(stillSince&&ms-stillSince>=300&&!gfNoGroundFallMs.load()){ gfNoGroundFallMs.store(GetTickCount64()); static std::atomic<unsigned> sfmLogs{0};
+    // M21mv-r2 (log 20261217-100937 01:20:09.831-11.812 UTC, VERIFIED-RUNTIME): standing still at a street wall in the game's fall
+    // (face ground 9999999) the mark never came and the 1.5 s stuck-fall cancel fired: an older mark that was never used (it is
+    // used only within 1.5 s while the game is in its fall) stayed set and blocked every new one. A mark >= 1.5 s old is replaced.
+    if(stillSince&&ms-stillSince>=300&&(!gfNoGroundFallMs.load()||ms-gfNoGroundFallMs.load()>=1500)){ gfNoGroundFallMs.store(GetTickCount64()); static std::atomic<unsigned> sfmLogs{0};
       if(sfmLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=still_fall_mark ground_h=%.3f still_ms=%llu",gh,(unsigned long long)(ms-stillSince)); } }
   if(gHeroClassStateRva.load()!=0xB44E0B0||!gfPinnedNow.load()||gfFaceAirNow.load()||!wrapWanted()||gbAddr<=0x5F4||!wrRequestImage||killed.load())return;
   const std::uint64_t ms=GetTickCount64(); if(ms-geLedgeWrapMs.load()<1500||ms-kickMs<1500)return;

@@ -841,6 +841,13 @@
   18.01 -> 17.69 -> 17.47 m) and r1 cut it short. Only a pass episode whose face ground is not >= 0.1 m closer than the
   previous one counts; three in a row end WS like B (the street case would end at its sixth pass, ~1 s sooner than before).
   NOT yet exercised.
+- Runtime M21nf-r1/M21na-r2 (log 20261217-100937, rounds 6+7, VERIFIED-RUNTIME): 36 face transfers, 6 B ends: endless
+  fall cap (designed), under-floor 2x (designed), two land/release cycles against thin objects the game's face ground
+  misses (hang cancel 01:23:23, contact_abort_repeat 01:25:36; fail-safes kept), and -> M21mv-r2. No PINNED_FALL
+  stuck_cancel this run.
+- M21mv-r2: 01:20:09.831-11.812 standing still at a street wall in the game's fall (face ground 9999999) the mark never
+  came and the 1.5 s stuck-fall cancel fired: an older mark that was never used (it is used only within 1.5 s while the
+  game is in its fall) stayed set and blocked every new one. A mark >= 1.5 s old is now replaced. NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
