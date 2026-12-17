@@ -857,6 +857,10 @@
   still-fall mark nor a release came. After 1 s of such a stand with the game's face ground > 0.75 m (flag 2) the
   no-ground mark is now set once (`stuck_fall_mark`), so the face fall starts; a release_held log names any blocker. The
   3 s cancel stays for a stand that is still stuck. NOT yet exercised.
+- Runtime M21ni (log 20261217-111206, rounds 8+9, VERIFIED-RUNTIME): 32 face transfers, 4 B ends (was 10): hang cancel,
+  under-floor (designed), two no-ground-at-all transfer cancels (9999999, kept). M21ni VERIFIED: 02:31:33.748
+  stuck_fall_mark -> release_now -> 2.74 m face fall -> contact landing, hero stood (no stuck cancel). No PINNED_FALL
+  stuck_cancel and no endless fall this run.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
