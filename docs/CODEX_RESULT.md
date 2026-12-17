@@ -861,6 +861,8 @@
   under-floor (designed), two no-ground-at-all transfer cancels (9999999, kept). M21ni VERIFIED: 02:31:33.748
   stuck_fall_mark -> release_now -> 2.74 m face fall -> contact landing, hero stood (no stuck cancel). No PINNED_FALL
   stuck_cancel and no endless fall this run.
+- Runtime M21ni rounds 10+11 (same log 20261217-111206, VERIFIED-RUNTIME): 12 face transfers, 1 wrap_world_up, 0 forced B
+  ends. Work paused here by the owner (2026-12-17); build b34cc023 (docs cb630c54+) is installed.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
