@@ -2019,7 +2019,7 @@ struct FaceLocomotionDown {
     active=coasting=false;return false;
   }
 };
-struct FaceWalkoff {
+struct FaceWalkoff { bool farGround{};   // M21nh
   // M21kh: M21gx was an upward escape under an overhang. A vertical
   // wall sends the hero across a gap without gaining world height.
   static bool noGroundEscape(float normalY) {
@@ -2043,7 +2043,7 @@ struct FaceWalkoff {
       // M21jm (log 20261212-103005 01:35:54.409-.611, VERIFIED-RUNTIME): after a swing jump on a wall the hero flew 8.25 m/s up the face, 3.3 m off it;
       // with no world-down speed the quiet landing fired at 0.2 s and pinned him in the air (speed 0), so the next swing started at rest and hung.
       // A flight released from a swing or glide (flight) ends by touching the face (probe contact); the quiet landing waits 3 s for it.
-      if(quiet>=3&&elapsed>=(flight ? 3.f : 0.2f)&&originalDistance > -0.3f){active=false;flight=false;historyReset();return 2;}return 0;}
+      if(quiet>=3&&elapsed>=(flight ? 3.f : 0.2f)&&originalDistance > -0.3f&&!farGround){active=false;flight=false;historyReset();return 2;}return 0;}
     if(!eligible||!valid){historyReset();return 0;}
     if(now<0)now=detector.clock+dt;
     if(detector.push(now,-delta[1],dt)){
@@ -4208,6 +4208,11 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       if (nmRelease) gfL.walkoff.fromSwing = nm.kind == 2;
       nm.kind=0; }
     nativeMoveNow.store(nmKind,std::memory_order_relaxed); }
+  // M21nh (log 20261217-084806 23:59:22.584-26.481 UTC, VERIFIED-RUNTIME): at a window opening on a wall (face ground 14 m)
+  // each face fall was held at 0.1 m by the contact probe for its first 0.2 s, the game moved nothing world-down (the hero
+  // rested on the sill), and the quiet landing ended the fall at 0.2 s (`game_fall_ended`); seven cycles crept 0.7 m and
+  // the contact-abort repeat ended WS like B. The quiet landing now waits while the game's face ground is > 1.5 m away.
+  { float wgh=-1.f; std::uint8_t wfl=0; gfL.walkoff.farGround=gfL.walkoff.active&&gbAddr>0x5F4&&msm2::readMemory(gbAddr-0x5F4+0x440,&wgh,4)&&msm2::readMemory(gbAddr-0x5F4+0x45C,&wfl,1)&&wfl==2&&std::isfinite(wgh)&&wgh>1.5f; }
   int walkoffEvent=gfL.walkoff.step(!nearGroundWait&&!gfL.locoDown.active&&!stopBlocked&&ws::drive::wsFaceWalkoff.load()&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!gfL.stopPushFrame&&!sbBlendQpc.load()&&qpcSec(now)>=gfL.fallIgnoreUntil,
     gfL.walkFrame.gameValid,gfMoveMag(),gfL.walkFrame.gameStep,dt,u,facePlaneDistance(mvA ? mvA : p,p0,n0),qpcSec(now));
   // M21kn: the game entered its fall while pinned with no ground under the hero: start the face fall now, carrying the

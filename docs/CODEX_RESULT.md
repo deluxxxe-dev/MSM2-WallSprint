@@ -822,6 +822,13 @@
   sky (the M21ne-r1 cap ended it). The M21kr under-floor guard now runs for every gravity except a floor-like one
   (n.y > 0.3), so a ceiling hold is covered too. The M21nc under-world guard stays wall-only (under a ceiling the slab top
   above would read as a floor). NOT yet exercised.
+- Runtime M21ng (log 20261217-084806, 4+5 rounds, VERIFIED-RUNTIME): 15 face transfers; M21na-r1 thin_pass_stuck again
+  (23:57:56). Other ends: a wall-foot land/release cycle against a surface the game's face ground misses (23:56:34 hang
+  cancel after 1.5 s, kept as the fail-safe) and -> M21nh. Wall-walk lifts above awnings (M21kr walk) keep the hero on top.
+- M21nh: 23:59:22.584-26.481 at a window opening on a wall (face ground 14 m) each face fall was held at 0.1 m by the
+  contact probe for its first 0.2 s, the game moved nothing world-down (the hero rested on the sill) and the quiet
+  landing ended the fall at 0.2 s (`game_fall_ended`); seven cycles crept 0.7 m and contact_abort_repeat ended WS like B.
+  The quiet landing now waits while the game's face ground is > 1.5 m away (flag 2). NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
