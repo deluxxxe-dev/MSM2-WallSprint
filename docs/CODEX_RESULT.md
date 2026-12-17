@@ -829,6 +829,18 @@
   contact probe for its first 0.2 s, the game moved nothing world-down (the hero rested on the sill) and the quiet
   landing ended the fall at 0.2 s (`game_fall_ended`); seven cycles crept 0.7 m and contact_abort_repeat ended WS like B.
   The quiet landing now waits while the game's face ground is > 1.5 m away (flag 2). NOT yet exercised.
+- Runtime M21nh (log 20261217-092313, rounds 4-7, VERIFIED-RUNTIME): rounds 4+5 had 0 forced B ends (one 10.5-minute walk
+  across a wide wall). Rounds 6+7 (new area x -270..-390): 50 face transfers, 8 B ends: endless_fall cap 2x (designed),
+  under-floor (designed), no-ground no-wall cancel, contact_abort_repeat at street level (fail-safe kept), and -> M21nf-r1,
+  M21na-r2. M21nh not exercised.
+- M21nf-r1: 00:42:53.969-57.358 and 00:46:14: the same stand as M21nf (street, game in its fall, ground 24.8 m along the
+  face gravity, position unchanged 3 s) but with a valid walk frame: the game's own fall step is not zero while the hold
+  keeps the hero in place, so the still-fall mark never came (no release_held log) and the 3 s stuck cancel fired. The
+  still check now always uses the hero's own travel. NOT yet exercised.
+- M21na-r2: 00:55:03.397-.971 on a building top the M21na passes were taking the hero through a thin object (face ground
+  18.01 -> 17.69 -> 17.47 m) and r1 cut it short. Only a pass episode whose face ground is not >= 0.1 m closer than the
+  previous one counts; three in a row end WS like B (the street case would end at its sixth pass, ~1 s sooner than before).
+  NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

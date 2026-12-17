@@ -3264,9 +3264,12 @@ void fallWrapKick(){
     // (no motion for 3.2 s) with the game in its fall and its ground 3.6 m away, but the walk frame was not valid after the
     // re-pin (sp 99), so the M21mv still-fall mark never came and the stuck cancel ended WS like B. Without a valid walk frame
     // the speed is the hero's own travel over the last check (<= 0.2 s).
+    // M21nf-r1 (log 20261217-092313 00:42:53.969-57.358 and 00:46:14 UTC, VERIFIED-RUNTIME): the same stand (street, game in its
+    // fall, ground 24.8 m along the face gravity, position unchanged 3 s) with a valid walk frame: the game's own fall step is not
+    // zero while the hold keeps the hero in place, so the mark never came either. The hero's own travel is now always used.
     { static float spP[3]{}; static std::uint64_t spMs=0; const std::uintptr_t str=gfTransform.load(); float sq[3];
       if(str&&msm2::readMemory(str+0x30,sq,12)&&std::isfinite(sq[0]+sq[1]+sq[2])){
-        if(!(gfL.walkFrame.gameValid&&gfL.frameDt>0.f)&&spMs&&ms>spMs&&ms-spMs<=200) sp=std::hypot(sq[0]-spP[0],sq[1]-spP[1],sq[2]-spP[2])*1000.f/float(ms-spMs);
+        if(spMs&&ms>spMs&&ms-spMs<=200) sp=std::hypot(sq[0]-spP[0],sq[1]-spP[1],sq[2]-spP[2])*1000.f/float(ms-spMs);
         for(int i=0;i<3;++i){spP[i]=sq[i];} spMs=ms; } }
     float gh=-1.f; std::uint8_t gfl=0xFF; if(fallNow){msm2::readMemory(gbAddr-0x5F4+0x440,&gh,4); msm2::readMemory(gbAddr-0x5F4+0x45C,&gfl,1);}
     // M21es (run 20261210-113808 02:42:05.706-09.776, VERIFIED-RUNTIME): 0.7 s after a walk re-pin onto the post chamfer
@@ -3614,9 +3617,13 @@ bool faceFallContact(const float* actual,const float* desired,float* out,std::in
         // street level with a level face gravity the hero lay against the street / a street obstacle; the passes did not move
         // him (< 0.5 m) and the pass/landing cycles shook him 3.5-5 s until the hang or abort-repeat cancel. The third pass
         // episode within 1.5 s and 0.5 m now ends WS like B at once (he is already lying on what stopped him).
-        { static std::uint64_t epMs=0, firstMs=0; static unsigned eps=0; static float epP[3]{};
-          if(um-epMs>200){ if(!eps||um-firstMs>1500||std::hypot(actual[0]-epP[0],actual[1]-epP[1],actual[2]-epP[2])>=0.5f){ eps=0; firstMs=um; for(int i=0;i<3;++i)epP[i]=actual[i]; }
-            epMs=um; if(++eps>=3){ eps=0; wgiBTaps.fetch_add(1); static std::atomic<unsigned> tsLogs{0};
+        // M21na-r2 (log 20261217-092313 00:55:03.397-.971 UTC, VERIFIED-RUNTIME): on a building top the passes were taking the
+        // hero through a thin object (face ground 18.01 -> 17.69 -> 17.47 m, 0.34 m per pass) and r1 cut it short. Only a
+        // pass episode whose face ground is not >= 0.1 m closer than the previous one counts; three in a row (each within
+        // 1.5 s of the last) end WS like B. The street case had 2.80, 2.56, 2.37, then 2.48, 2.54, 2.61 (ends at the sixth).
+        { static std::uint64_t epMs=0; static unsigned eps=0; static float epGh=0.f;
+          if(um-epMs>200){ const bool progress=epMs&&um-epMs<=1500&&gh<=epGh-0.1f; if(!epMs||um-epMs>1500||progress)eps=0; else ++eps;
+            epMs=um; epGh=gh; if(eps>=3){ eps=0; epMs=0; wgiBTaps.fetch_add(1); static std::atomic<unsigned> tsLogs{0};
               if(tsLogs.fetch_add(1)<20) msm2::writeLog("WS_FACE_FALL event=thin_pass_stuck action=cancel_like_b ground_h=%.3f p=%.3f,%.3f,%.3f",gh,actual[0],actual[1],actual[2]); } } }
         return false; } } }
   { static std::atomic<unsigned> carryLogs{0}; const float planar=gfFallPlanar.load();
