@@ -848,6 +848,15 @@
 - M21mv-r2: 01:20:09.831-11.812 standing still at a street wall in the game's fall (face ground 9999999) the mark never
   came and the 1.5 s stuck-fall cancel fired: an older mark that was never used (it is used only within 1.5 s while the
   game is in its fall) stayed set and blocked every new one. A mark >= 1.5 s old is now replaced. NOT yet exercised.
+- Runtime M21mv-r2 (log 20261217-104025, rounds 8+9, VERIFIED-RUNTIME): 25 face transfers, 10 B ends. M21mv-r2 VERIFIED
+  (still_fall_mark 3x, was 0 in the previous log). Ends: endless_fall cap 3x (face jumps past a wall's side end, face
+  gravity kept: designed), under-floor/under-world 2x (designed), no-wall cancel, hang cancel, thin_pass_stuck at street
+  level, and -> M21ni (PINNED_FALL stuck_cancel 2x, 01:55:20 and 01:57:12).
+- M21ni: 01:57:09.370-12.389 a face fall skimming a flat roof (y 5.49) read the game's world-down step as a contact landing;
+  the hero then hung pinned in the game's fall 3 s with nothing along the face gravity (9999999, flag 2) and neither the
+  still-fall mark nor a release came. After 1 s of such a stand with the game's face ground > 0.75 m (flag 2) the
+  no-ground mark is now set once (`stuck_fall_mark`), so the face fall starts; a release_held log names any blocker. The
+  3 s cancel stays for a stand that is still stuck. NOT yet exercised.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

@@ -3340,9 +3340,18 @@ void landFallSettle(float* q,float* p0,const float* n,float dt,double now){
   // (FALL_UNDO speed_over_9, fall speed ~40, fall_blocked 1); the hero did not move and S/W/A/D moved it < 0.01 m. The
   // M21dd hang cancel only sees fall/landing swaps. A pinned hold whose game stays in its fall for 3 s with the hero moving
   // < 0.3 m is now cancelled like B (the owner's own way out of a stuck hold).
-  { static double fsSince=0; static float fsP[3]{}; static std::atomic<unsigned> fsLogs{0};
+  // M21ni (log 20261217-104025 01:57:09.370-12.389 UTC, VERIFIED-RUNTIME): a face fall skimming a flat roof (y 5.49) read the
+  // game's world-down step as a contact landing; the hero then hung pinned in the game's fall 3 s with nothing along the face
+  // gravity (9999999, flag 2) and neither the still-fall mark nor a release came. After 1 s of such a stand with the game's
+  // face ground > 0.75 m (flag 2) the no-ground mark is set once, so the face fall starts (the release_held log names a
+  // blocker); the cancel at 3 s stays for a stand that is still stuck.
+  { static double fsSince=0; static float fsP[3]{}; static bool fsMarked=false; static std::atomic<unsigned> fsLogs{0};
     if(gfPinnedNow.load()&&!gfFaceAirNow.load()&&!gfL.walkoff.active&&c==0xB44E0B0){
-      if(fsSince==0||std::hypot(q[0]-fsP[0],q[1]-fsP[1],q[2]-fsP[2])>=0.3f){fsSince=now;for(int i=0;i<3;++i)fsP[i]=q[i];}
+      if(fsSince==0||std::hypot(q[0]-fsP[0],q[1]-fsP[1],q[2]-fsP[2])>=0.3f){fsSince=now;fsMarked=false;for(int i=0;i<3;++i)fsP[i]=q[i];}
+      else if(now-fsSince>=1.0&&!fsMarked&&gbAddr>0x5F4){ fsMarked=true; float sgh=-1.f; std::uint8_t sfl=0;
+        if(msm2::readMemory(gbAddr-0x5F4+0x440,&sgh,4)&&msm2::readMemory(gbAddr-0x5F4+0x45C,&sfl,1)&&sfl==2&&std::isfinite(sgh)&&sgh>0.75f){
+          gfNoGroundFallMs.store(GetTickCount64()); static std::atomic<unsigned> smLogs{0};
+          if(smLogs.fetch_add(1)<40) msm2::writeLog("WS_FACE_PINNED_FALL event=stuck_fall_mark ms=1000 ground_h=%.3f n=%.3f,%.3f,%.3f",sgh,n[0],n[1],n[2]); } }
       else if(now-fsSince>=3.0){ fsSince=0; wgiBTaps.fetch_add(1);
         if(fsLogs.fetch_add(1)<20) msm2::writeLog("WS_FACE_PINNED_FALL event=stuck_cancel ms=3000 n=%.3f,%.3f,%.3f action=cancel_like_b",n[0],n[1],n[2]); } }
     else fsSince=0; }
