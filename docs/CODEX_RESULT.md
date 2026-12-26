@@ -904,6 +904,13 @@
     07:44:19.732, again in log 20261217-063209). The fall is refused there. Reproduced with Shift+W at the doors (x -144), W released on the wall.
   - Open: after one such entry S moved the hero UP the wall (07:44:20.6-23.6); two other entries at the same place were right. Camera pitch at the
     entry is the suspect (HYPOTHESIS). The `view=` field of WS_ZIP_CAM and WS_CAMERA_EXIT is stale, do not use it.
+- M21nx (dea7c4be) and M21nx-r1: a wall run that became a WS hold while the camera looked down turned the picture by 180 deg. The view now turns with the
+  reference when the screen up would end reversed (`WS_CAMERA_ENTRY event=up_turn flip=1`).
+  - In game, build dea7c4be, keyboard, log 20261226-170406 (VERIFIED-RUNTIME, view matrix): 2 of 2 wall-run entries at forward.y -0.43 gave flip=1 and an upright
+    picture (screen up 0,0.86,0.50 on n 0,0,1); 1 wall-run entry at +0.13 gave flip=0, upright. S walked down the wall in all 4 checked entries.
+  - The same build also ran the check on the way out of WS (08:09:40.764, flip=1 toward world up). M21nx-r1 leaves world up alone and compares the screen ups.
+    Compile and tests pass; NOT built into the DLL, NOT run in the game.
+  - M21nw: `fall_in_stop_hop` was not seen in this log (the case did not occur). Fall/landing changes of 0.10 s and 0.05 s (state `other`) remain at the hold start.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

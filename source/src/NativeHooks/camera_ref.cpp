@@ -464,11 +464,14 @@ void entryFlipCheck(const float* up, bool ok) noexcept {
   const float n[3]{up[0] / l, up[1] / l, up[2] / l}, u[3]{camUpValid ? camUp[0] : 0.f, camUpValid ? camUp[1] : 1.f, camUpValid ? camUp[2] : 0.f};
   const float d = u[0] * n[0] + u[1] * n[1] + u[2] * n[2];
   if (d > 0.995f) { decided = false; return; }
-  if (decided || d > 0.7071f || d < -0.7071f) return;
+  // M21nx-r1 (log 20261226-170406 08:09:40.764, VERIFIED-RUNTIME): the check also ran on the way out of WS (up back to the world up) and turned a view that was
+  // upright anyway. World up as the target is left alone, and the test is now the picture itself: the screen up before and after, both across the view.
+  if (decided || d > 0.7071f || d < -0.7071f || n[1] > 0.95f) return;
   decided = true; if (GetTickCount64() < camWrapTurnUntilMs.load(std::memory_order_relaxed)) return;   // already turns with the reference
   float f[3]; if (!msm2::readMemory(camClearImage + 0xC2F0FA0 - 0x18, f, sizeof f) || !std::isfinite(f[0] + f[1] + f[2])) return;
-  const float fn = f[0] * n[0] + f[1] * n[1] + f[2] * n[2]; float along = 0.f; for (int i = 0; i < 3; ++i) along += (f[i] - fn * n[i]) * (u[i] - d * n[i]);
-  const bool flip = along < 0.05f;
+  const float fn = f[0] * n[0] + f[1] * n[1] + f[2] * n[2], fu = f[0] * u[0] + f[1] * u[1] + f[2] * u[2];
+  const float along = (d - fu * fn) / std::sqrt(std::fmax(1e-4f, 1.f - fu * fu) * std::fmax(1e-4f, 1.f - fn * fn));   // cosine between the two screen ups
+  const bool flip = along < 0.f;
   if (flip) { camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true); }
   if (logs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_ENTRY event=up_turn flip=%u along=%.3f fwd=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f up=%.3f,%.3f,%.3f", unsigned(flip), along, f[0], f[1], f[2], u[0], u[1], u[2], n[0], n[1], n[2]);
 }
