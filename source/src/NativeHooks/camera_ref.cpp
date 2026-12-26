@@ -437,6 +437,9 @@ void wrapForward(std::uintptr_t rdx) noexcept {
   if (camFwdArm.exchange(false)) {
     float base[3]={v[0],v[1],v[2]}; const bool had=camFwdOn.load();
     if (had) rotateMinimal(camFwdFrom, camUp, camFwd0, base);   // chained wrap: start from the current override
+    // M21nx: a forward input along the up gives no direction; the forward row of the present reference (mover+0x228) does.
+    else { const float du = base[0] * camUp[0] + base[1] * camUp[1] + base[2] * camUp[2]; const auto mv = setRcx.load(std::memory_order_relaxed); float r2[3];
+      if (std::fabs(du) > 0.95f && mv > 0x10000 && mv < UINTPTR_MAX - 0x400 && msm2::readMemory(mv + 0x228, r2, sizeof r2) && std::isfinite(r2[0] + r2[1] + r2[2])) std::memcpy(base, r2, sizeof r2); }
     for(int i=0;i<3;++i){camFwd0[i]=base[i];camFwdFrom[i]=camUp[i];}
     camFwdOn.store(true); camFwdWrites.store(0);
     if (camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=arm base=%s fwd=%.3f,%.3f,%.3f block_up=%.3f,%.3f,%.3f block_right=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f",
@@ -448,6 +451,26 @@ void wrapForward(std::uintptr_t rdx) noexcept {
   unsigned w=camFwdWrites.fetch_add(1);
   if (w==30 && camFwdLogs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_WRAP_FWD event=writing block_fwd=%.3f,%.3f,%.3f new_fwd=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f", v[0], v[1], v[2], f[0], f[1], f[2], camUp[0], camUp[1], camUp[2]);
   std::memcpy(reinterpret_cast<void*>(rdx), f, 12);
+}
+// M21nx (2026-12-26 07:52:31 UTC, view matrix, VERIFIED-RUNTIME): with the camera looking down (forward.y -0.82) a wall run that became a WS hold turned the
+// picture upside down (screen up -0.47,-0.86,0.18 on a wall n 0,0,1), so S moved up the wall (log 20261226-163513 07:44:20.6). The preserve flags keep the
+// world view while the up turns 90 deg, and a view that looks down the wall is then upright only when turned by 180 deg. Ground entries and transfers turn the
+// view with the reference (M21bc, M21cf, M21fp); the wall-run start did not. When a turn of the up by more than 45 deg starts and the view would
+// end against the present screen up, it now turns with the reference too. A view level or up along the wall is kept as before.
+void entryFlipCheck(const float* up, bool ok) noexcept {
+  static bool decided = false; static std::atomic<unsigned> logs{0};
+  if (!ok || killed.load(std::memory_order_relaxed) || exitBlendStart.load(std::memory_order_relaxed) || !setYawLock.load(std::memory_order_relaxed) || !camClearImage) { decided = false; return; }
+  const float l = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]); if (!(l > 0.5f && l < 1.5f)) return;
+  const float n[3]{up[0] / l, up[1] / l, up[2] / l}, u[3]{camUpValid ? camUp[0] : 0.f, camUpValid ? camUp[1] : 1.f, camUpValid ? camUp[2] : 0.f};
+  const float d = u[0] * n[0] + u[1] * n[1] + u[2] * n[2];
+  if (d > 0.995f) { decided = false; return; }
+  if (decided || d > 0.7071f || d < -0.7071f) return;
+  decided = true; if (GetTickCount64() < camWrapTurnUntilMs.load(std::memory_order_relaxed)) return;   // already turns with the reference
+  float f[3]; if (!msm2::readMemory(camClearImage + 0xC2F0FA0 - 0x18, f, sizeof f) || !std::isfinite(f[0] + f[1] + f[2])) return;
+  const float fn = f[0] * n[0] + f[1] * n[1] + f[2] * n[2]; float along = 0.f; for (int i = 0; i < 3; ++i) along += (f[i] - fn * n[i]) * (u[i] - d * n[i]);
+  const bool flip = along < 0.05f;
+  if (flip) { camWrapTurnUntilMs.store(GetTickCount64() + 2000); camWrapTurnCalls.store(0); camFwdArm.store(true); }
+  if (logs.fetch_add(1) < 60) msm2::writeLog("WS_CAMERA_ENTRY event=up_turn flip=%u along=%.3f fwd=%.3f,%.3f,%.3f cam_up=%.3f,%.3f,%.3f up=%.3f,%.3f,%.3f", unsigned(flip), along, f[0], f[1], f[2], u[0], u[1], u[2], n[0], n[1], n[2]);
 }
 namespace { void zipCamDiag(std::uintptr_t rcx, std::uintptr_t r8, const float* r8In, bool r8Ok, std::uintptr_t r9, std::uintptr_t outR9) noexcept; void zipCentre(std::uintptr_t rcx) noexcept; bool camFaceAirNow() noexcept; }
 namespace {
@@ -471,6 +494,7 @@ void camClearStep(std::uintptr_t mover) noexcept {
 extern "C" std::uintptr_t ws_camset_record(std::uintptr_t rcx, std::uintptr_t rdx, std::uintptr_t r8, std::uintptr_t r9) noexcept {
   float r8In[3]{}; const bool r8Ok = r8 > 0x10000 && r8 < UINTPTR_MAX - 16 && msm2::readMemory(r8, r8In, sizeof r8In);   // M21dt diagnostic input
   if (kSetterYawLock) yawLock(rdx);
+  entryFlipCheck(r8In, r8Ok);   // M21nx
   exitBlend(r8);
   wrapForward(rdx);
   // M21ff (run 20261210-184343 09:45:10.094-10.863, VERIFIED-RUNTIME; VERIFIED-STATIC): gbAirCam (M10p, 'camera re-centring

@@ -1322,6 +1322,8 @@ assert 'if (s.slot) reinterpret_cast<Ignore>(im + kIgnoreRva)(req' in rays and '
 print('M21nv PASS')
 assert 'if (gfOn.load() && stopHopRun.load() && !gfWalkoffActive.load()) {' in code and 'reason=fall_in_stop_hop' in code
 print('M21nw PASS')
+assert '  entryFlipCheck(r8In, r8Ok);   // M21nx\n  exitBlend(r8);' in code and 'const bool flip = along < 0.05f;' in code
+print('M21nx PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)
