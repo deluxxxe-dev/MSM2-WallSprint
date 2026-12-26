@@ -2208,11 +2208,12 @@ struct FaceContactProbe {
     }
     sidePush=0.f;
   }
-  bool clean{};double start{},lastObserved{};float used{},plane[3]{},normal[3]{},before[3]{};
-  void begin(double now,const float* p,const float* n,const float* position){clean=false;sidePush=0.f;sideOnly=false;sideT0=-1;start=now;lastObserved=0;used=0;for(int i=0;i<3;++i){plane[i]=p[i];normal[i]=n[i];before[i]=position[i];}}
+  bool clean{};double wait{0.20};double start{},lastObserved{};   // wait: M21no
+  float used{},plane[3]{},normal[3]{},before[3]{};
+  void begin(double now,const float* p,const float* n,const float* position){clean=false;wait=0.20;sidePush=0.f;sideOnly=false;sideT0=-1;start=now;lastObserved=0;used=0;for(int i=0;i<3;++i){plane[i]=p[i];normal[i]=n[i];before[i]=position[i];}}
   int contact(float along,float distance)const{return std::isfinite(along)&&along>0.01f&&(clean||distance<0.f) ? (clean ? 2:1) : 0;}
   void observe(double now){if(std::isfinite(now)&&now>=start)lastObserved=now;}
-  bool advance(double now){if(!clean&&now>=start&&now-start>=0.20&&lastObserved>=start+0.20&&now-lastObserved<=0.1){clean=true;return true;}return false;}
+  bool advance(double now){if(!clean&&now>=start&&now-start>=wait&&lastObserved>=start+wait&&now-lastObserved<=0.1){clean=true;return true;}return false;}
   void limit(const float* position,float* desired,const float* up){
     for(int i=0;i<3;++i)before[i]=position[i];
     if(clean)return;
@@ -4311,6 +4312,9 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
   const bool jumpFlight=reflyStarted&&gfL.airHandoffJump&&!gfL.airHandoffOn;   // M21nj
   if(walkoffEvent==1){ gfL.airHandoffOn=false; gfL.airHandoffJump=false;
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
+    // M21no (30 logs of 2026-12-16/17, VERIFIED-RUNTIME): every face fall stood in this probe for 0.2 s; 398 falls had no contact in
+    // that time, and 124 of 141 contacts came within 0.1 s. With the game's face ground > 1.5 m away (flag 2) it lasts 0.1 s.
+    { float ph=-1.f; std::uint8_t pf=0; if(gbAddr>0x5F4&&msm2::readMemory(gbAddr-0x5F4+0x440,&ph,4)&&msm2::readMemory(gbAddr-0x5F4+0x45C,&pf,1)&&pf==2&&std::isfinite(ph)&&ph>1.5f)gfL.probe.wait=0.10; }
     { const float* lp=mvA ? mvA : p; const std::uint64_t lm=GetTickCount64(), el=edgeLeapMs.load();   // M21km
       for(int i=0;i<3;++i){airLeaveP[i].store(lp[i]);} airLeaveMs.store(lm); airLeaveRunOff.store(!gfL.walkoff.flight||(el&&lm-el<1500)); }
     // M21ki-r4 (log 20261214-045540 19:58:09.700-10.486 UTC, VERIFIED-RUNTIME): after

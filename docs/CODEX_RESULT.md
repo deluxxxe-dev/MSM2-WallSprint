@@ -863,6 +863,19 @@
   stuck_cancel and no endless fall this run.
 - Runtime M21ni rounds 10+11 (same log 20261217-111206, VERIFIED-RUNTIME): 12 face transfers, 1 wrap_world_up, 0 forced B
   ends. Work paused here by the owner (2026-12-17); build b34cc023 (docs cb630c54+) is installed.
+- 2026-12-26 (Claude Code), from the owner's pad play log 20261217-120254 (build b34cc023). Causes are VERIFIED-RUNTIME in logs; the
+  fixes compile and pass the source tests but are NOT yet confirmed in the game:
+  - M21nj (d4d38727): a face jump past the wall's edge stood about 1 s in empty air (hold for the game's air state 0.3 s + fall-ignore
+    0.5 s set again at game_air_end + contact probe 0.2 s). It now goes on as a face fall with the jump's velocity and arms no edge
+    wrap (5 of 5 such wraps in the last 40 logs found no wall).
+  - M21nk (d4d38727): the running stumble was the 400 ms limit of `near_fall_held` (22 of 24 cases at 0.40 s, ground 0.00-0.15 m).
+    A fall request while pinned on the ground is refused without a limit.
+  - M21nl (d4d38727): the stuck-state cancel (1.5 s) ended WS inside a long landing move; 4 s in landing states on the ground.
+    Landing length by impact speed (60 logs): up to ~12 m/s with stick 0.5 s, up to ~15 m/s without stick 1.9 s, 18-21 m/s 3.3 s.
+  - M21nm (eda36b04): a wall-run request naming the back side of the current face (cos -1, point on the plane) is refused.
+  - Open: slope ping-pong at a cornice (03:05:46-52).
+  - M21no: the contact probe at the start of a face fall lasts 0.1 s instead of 0.2 s when the face ground is > 1.5 m away (398 waits
+    without contact in 30 logs; 124 of 141 contacts came within 0.1 s).
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

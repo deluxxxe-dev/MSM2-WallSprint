@@ -1303,6 +1303,8 @@ assert 'if(ms-since<(landing ? 4000u : 1500u))return; }' in code
 print('M21nl PASS')
 assert 'if (std::isfinite(c + d) && c < -0.9f && std::fabs(d) < 0.5f) { wrVetoFired = true;' in code and code.index('refused_back_side') < code.index('event=concave_lb_not_held')
 print('M21nm PASS')
+assert 'pf==2&&std::isfinite(ph)&&ph>1.5f)gfL.probe.wait=0.10;' in code and 'now-start>=wait&&lastObserved>=start+wait' in code
+print('M21no PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)
