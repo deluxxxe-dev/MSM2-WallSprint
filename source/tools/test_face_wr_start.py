@@ -927,7 +927,7 @@ assert code.count('walkedJustNow()') == 3 and 'age < 0.5 && gfLastWalk.speed > 0
 print('M21hn PASS')
 assert 'gHeroClassStateRva.load() != 0xB4595E0 || gfMoveMag() > 0.1f' in code and 'WS_FACE_IDLE_ANCHOR event=held' in code and 'constexpr float kIdleMax = 0.1f' in code
 print('M21ho PASS')
-assert 'geWalkedOffTr.store(tms);' in code and code.count('geWalkedOffTr') == 6
+assert 'geWalkedOffTr.store(tms);' in code and code.count('geWalkedOffTr') == 7
 print('M21hp PASS')
 assert 'trailStep(current,n0); }' in code and 'event=rim_step_back' in code and 'ms - since < 600' in code and code.count('rimStepBack();') == 1
 print('M21hq PASS')
@@ -1293,8 +1293,8 @@ assert 'else if(gfL.airHandoffOn&&!gfL.walkoff.active&&!gfL.faceAir&&walkoffEven
 print('M21kj PASS')
 nj = code.split('if (noWallArc) {',1)[1].split('else if (dq < landAt',1)[0]
 assert 'gfL.airHandoffOn = true; gfL.airHandoffJump = true;' in nj and 'gfFaceLandingTime.store' not in nj and 'fallIgnoreUntil' not in nj
-assert '(!noWallArc && gfL.faceAirT > 0.1f && dq < landAt + 0.02f && vn <= 0.f)' in code and 'if(jumpFlight)gfWrap.armed=false;' in code
-assert 'if(!jumpFlight&&wrapWanted()&&' in code and 'if(walkoffEvent==1){ gfL.airHandoffOn=false; gfL.airHandoffJump=false;' in code
+assert '(!noWallArc && gfL.faceAirT > 0.1f && dq < landAt + 0.02f && vn <= 0.f)' in code and 'if(jumpFlight||nwRelease)gfWrap.armed=false;' in code
+assert 'if(!jumpFlight&&!nwRelease&&wrapWanted()&&' in code and 'if(walkoffEvent==1){ gfL.airHandoffOn=false; gfL.airHandoffJump=false;' in code
 print('M21nj PASS')
 nk = code.split('event=grounded_fall_refused',1)[0].rsplit('M21nk',1)[1]
 assert 'gfl == 0' in nk and 'std::fabs(gh) < 0.2f' in nk and 'gfPinnedNow.load()' in nk
@@ -1305,6 +1305,8 @@ assert 'if (std::isfinite(c + d) && c < -0.9f && std::fabs(d) < 0.5f) { wrVetoFi
 print('M21nm PASS')
 assert 'pf==2&&std::isfinite(ph)&&ph>1.5f)gfL.probe.wait=0.10;' in code and 'now-start>=wait&&lastObserved>=start+wait' in code
 print('M21no PASS')
+assert 'wst!=0xB44F0A0&&wst!=0xB44F4C0' in code and 'wf==2&&std::isfinite(wh)&&wh>0.75f){ nwDone=wt; nwRelease=true; }' in code
+print('M21np PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)

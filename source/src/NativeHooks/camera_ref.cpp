@@ -4247,6 +4247,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     if(ngd&&ngd!=loggedMark&&tmd-ngd>=300&&gHeroClassStateRva.load()==0xB44E0B0&&!gfL.walkoff.active){ loggedMark=ngd; static std::atomic<unsigned> hbLogs{0};
       if(hbLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=release_held since_ms=%llu walkoff_event=%d walkoff_active=%u pinned=%u face_air=%u stop_hop=%u blend=%u transfer=%u pivot=%u fall_ignore_left=%.3f",
         (unsigned long long)(tmd-ngd),walkoffEvent,unsigned(gfL.walkoff.active),unsigned(gfL.pinned),unsigned(gfL.faceAir),unsigned(gfL.stopHop),unsigned(sbBlendQpc.load()!=0),unsigned(geTransfer.load()),unsigned(gePivot.on.load()),gfL.fallIgnoreUntil-qpcSec(now)); } }
+  bool nwRelease=false;   // M21np
   if(walkoffEvent==0&&!gfL.airHandoffOn&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&!geTransfer.load()&&!gePivot.on.load()&&ws::drive::wsFaceWalkoff.load()&&(qpcSec(now)>=gfL.fallIgnoreUntil||(geWalkedOffTr.load()&&geWalkedOffTr.load()==geTransferMs.load()))){
     // M21kn-r1 (log 20261214-235445 15:02:50.260-.962 UTC, VERIFIED-RUNTIME): after a walk re-pin onto the lamp chamfer the
     // hero walked off its side at once (transfer_no_wall action=walk_off_face_fall); the game fell with no ground at .427
@@ -4255,14 +4256,20 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     const std::uint64_t ngMs=gfNoGroundFallMs.load(),tm=GetTickCount64();
     // M21mp: the mark stays while the game is still in that fall (up to 1.5 s), so a fall that begins inside the 0.5 s
     // fall-ignore of a new hold (21:24:34.687, 156 ms after the hold start) starts when the fall-ignore ends, not 0.4 s later.
-    if(ngMs&&tm-ngMs<1500&&gHeroClassStateRva.load()==0xB44E0B0){ gfNoGroundFallMs.store(0);
+    // M21np (25 logs of 2026-12-17/26, log 20261226-150501 06:22:29.149-30.370 UTC, VERIFIED-RUNTIME): after a transfer that found no
+    // wall (face_fall_kept, 17 cases) the hero stood in the air for 0.71 s (median, up to 4.3 s): this release also waited for the
+    // game's own fall. The MOD knows there is no wall, so the face fall starts at once unless the game is in a jump; the wrap
+    // that just failed is not armed again by it.
+    { static std::uint64_t nwDone=0; const std::uint64_t wt=geWalkedOffTr.load(); const auto wst=gHeroClassStateRva.load(); float wh=-1.f; std::uint8_t wf=0;
+      if(wt&&wt!=nwDone&&wt==geTransferMs.load()&&wst!=0xB44F0A0&&wst!=0xB44F4C0&&gbAddr>0x5F4&&msm2::readMemory(gbAddr-0x5F4+0x440,&wh,4)&&msm2::readMemory(gbAddr-0x5F4+0x45C,&wf,1)&&wf==2&&std::isfinite(wh)&&wh>0.75f){ nwDone=wt; nwRelease=true; } }
+    if(nwRelease||(ngMs&&tm-ngMs<1500&&gHeroClassStateRva.load()==0xB44E0B0)){ gfNoGroundFallMs.store(0);
       float tv[3]{}; const float* st=gfL.walkFrame.gameStep; const bool okStep=gfL.walkFrame.gameValid&&dt>=0.005f&&dt<=0.1f&&std::isfinite(st[0]+st[1]+st[2]);
       if(okStep){const float sn=st[0]*u[0]+st[1]*u[1]+st[2]*u[2];for(int i=0;i<3;++i){tv[i]=(st[i]-sn*u[i])/dt;}}
       const float tl=std::hypot(tv[0],tv[1],tv[2]),k=tl>12.f ? 12.f/tl : 1.f;
       gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=false;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;
       for(int i=0;i<3;++i){gfL.walkoff.carry[i]=tv[i]*k;} walkoffEvent=1;
       static std::atomic<unsigned> ngLogs{0};
-      if(ngLogs.fetch_add(1)<60)msm2::writeLog("WS_FACE_FALL event=release_now reason=game_fall_no_ground since_ms=%llu carry=%.2f step_ok=%u",(unsigned long long)(tm-ngMs),tl*k,unsigned(okStep)); } }
+      if(ngLogs.fetch_add(1)<60)msm2::writeLog("WS_FACE_FALL event=release_now reason=%s since_ms=%llu carry=%.2f step_ok=%u",nwRelease ? "transfer_no_wall":"game_fall_no_ground",(unsigned long long)(nwRelease ? tm-geTransferMs.load() : tm-ngMs),tl*k,unsigned(okStep)); } }
   // M21jq (log 20261213-021917 17:25:26.840-.867 UTC, VERIFIED-RUNTIME):
   // swing 2 took over 4.09 m above the face. Treating that as a landing moved
   // the plane to the hero for one frame. Keep the measured plane and hand off
@@ -4343,7 +4350,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
         if(swLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=arm_skipped reason=swing_release state=0x%llx",(unsigned long long)cs); } }
     // M21nj: a jump arc past the edge is not a walk over it: in the last 40 logs the wrap armed by such a release fired 5
     // times and found no wall each time (03:06:17 UTC: six transfers in a row, then world up).
-    if(jumpFlight)gfWrap.armed=false;
+    if(jumpFlight||nwRelease)gfWrap.armed=false;
     if(keepRel){ static unsigned keepLogs=0; if(keepLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f",keepP[0],keepP[1],keepP[2],gfWrap.p[0],gfWrap.p[1],gfWrap.p[2]);
       for(int i=0;i<3;++i)gfWrap.p[i]=keepP[i]; }
     { float c[3]={gfL.walkoff.carry[0],gfL.walkoff.carry[1],gfL.walkoff.carry[2]};float cn=c[0]*n0[0]+c[1]*n0[1]+c[2]*n0[2];
@@ -4380,7 +4387,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     for(int i=0;i<3;++i){gfL.vg[i]=gfL.walkoff.carry[i];gfL.dash[i]=0;}
     // M21e (log 20261126-170335 07:43:59.4): the carried 13.7 m/s took the hero 4.7 m past the edge before the wrap.
     // With LB held the in-plane carry stops at the release; only the normal part stays.
-    if(!jumpFlight&&wrapWanted()&&ws::drive::wsEdgeWrap.load(std::memory_order_relaxed)&&ws::drive::wsGroundEntry.load(std::memory_order_relaxed)){float vn=gfL.vg[0]*n0[0]+gfL.vg[1]*n0[1]+gfL.vg[2]*n0[2];for(int i=0;i<3;++i)gfL.vg[i]=vn*n0[i];gfWrap.stopped=true;}
+    if(!jumpFlight&&!nwRelease&&wrapWanted()&&ws::drive::wsEdgeWrap.load(std::memory_order_relaxed)&&ws::drive::wsGroundEntry.load(std::memory_order_relaxed)){float vn=gfL.vg[0]*n0[0]+gfL.vg[1]*n0[1]+gfL.vg[2]*n0[2];for(int i=0;i<3;++i)gfL.vg[i]=vn*n0[i];gfWrap.stopped=true;}
     gfL.takeoffHistory.freeze(gfL.airMapping,gfL.walk,qpcSec(now),"none",wgiLx.load(),wgiLy.load(),n0,gfL.vg);
     gfL.zipSeen=gfZipReq.load();gfLastReleaseMs.store(double(GetTickCount64()));gfWalkoffActive.store(true);airFacingBegin(gfL.walkoff.carry,n0);
   }else if(walkoffEvent==2){
