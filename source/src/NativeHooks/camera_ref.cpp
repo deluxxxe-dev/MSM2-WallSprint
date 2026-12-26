@@ -6858,6 +6858,30 @@ bool groundWrapNoWall() {
   if (seen.exchange(g) != g && logs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=ground_wrap_no_wall ground_h=%.3f since_ms=%llu action=face_fall", gh, (unsigned long long)(GetTickCount64() - g));
   return true;
 }
+// M21nq (six slope-top wraps in the logs of 2026-12-15/17, VERIFIED-RUNTIME): the normals seen past the top edge of a 20 deg slope were
+// taken as the next face without a distance check. After the turn the wall was 0.34-0.79 m away in the four good cases, 1.52 m and
+// 5.36 m in the two failed ones (no wall, way back, no wall again, log 20261217-120254 03:05:48.034-.572 UTC). Two game rays now look
+// first: a wall ray 0.7 m above the edge (0.3 m out to 1.3 m in) and a top ray 0.6 m behind the edge (1.0 m above to 0.8 m below).
+// 1 = wall close, 2 = flat top, 0 = neither, -1 = rays still out.
+int slopeTopCheck(const float* e, const float* m, std::uint64_t ms) {
+  static ws::rays::Ray r[2]; static float se[3]{}, sn[3]{}, dist[2]{-1.f, -1.f}; static std::uint64_t t0 = 0; static int verdict = -1; static bool hit[2]{};
+  if (!rayQ.enabled()) return 1;
+  if (!(t0 && ms - t0 < 600 && std::hypot(e[0] - se[0], e[1] - se[1], e[2] - se[2]) < 1.f && m[0] * sn[0] + m[1] * sn[1] + m[2] * sn[2] > 0.985f)) {
+    for (int i = 0; i < 3; ++i) { se[i] = e[i]; sn[i] = m[i]; } t0 = ms; verdict = -1; bool sent = true;
+    for (int k = 0; k < 2; ++k) { r[k].pending = false; hit[k] = false; dist[k] = -1.f; }
+    const float wf[3] = {e[0] + 0.3f * m[0], e[1] + 0.7f, e[2] + 0.3f * m[2]}, wt[3] = {e[0] - 1.3f * m[0], e[1] + 0.7f, e[2] - 1.3f * m[2]};
+    const float tf[3] = {e[0] - 0.6f * m[0], e[1] + 1.0f, e[2] - 0.6f * m[2]}, tt[3] = {e[0] - 0.6f * m[0], e[1] - 0.8f, e[2] - 0.6f * m[2]};
+    sent = rayQ.submit(r[0], wf, wt, 47); sent = rayQ.submit(r[1], tf, tt, 48) && sent;
+    if (!sent) { verdict = 1; return 1; }   // no rays: as before
+    return -1; }
+  if (verdict >= 0) return verdict;
+  for (int k = 0; k < 2; ++k) { if (!r[k].pending) continue; ws::rays::Hit h; const int c = rayQ.collect(r[k], h); if (c != 1) continue;
+    dist[k] = h.distance; hit[k] = k ? h.n[1] > 0.7f : h.n[0] * m[0] + h.n[1] * m[1] + h.n[2] * m[2] > 0.94f; }
+  if (!hit[0] && (r[0].pending || r[1].pending) && ms - t0 < 120) return -1;
+  verdict = hit[0] ? 1 : hit[1] ? 2 : 0;
+  static std::atomic<unsigned> stLogs{0};
+  if (stLogs.fetch_add(1) < 60) msm2::writeLog("WS_FACE_EDGE_WRAP event=slope_top_check verdict=%s wall_m=%.2f top_m=%.2f wait_ms=%llu e=%.3f,%.3f,%.3f n=%.3f,%.3f,%.3f", verdict == 1 ? "wall" : verdict == 2 ? "top" : "none", dist[0], dist[1], (unsigned long long)(ms - t0), e[0], e[1], e[2], m[0], m[1], m[2]);
+  return verdict; }
 bool ledgeWrap(std::uintptr_t requested) {
   // M21j (log 20261126-185442): with RT the game asked for its sprint jump 0xB454950 at the edge before the MOD walk-off
   // (09:58:31.851 jump -> 31.937 release); the jump, the air state and the ledge take-off all start the wrap with LB held.
@@ -6987,8 +7011,12 @@ bool ledgeWrap(std::uintptr_t requested) {
         if (m[0] * no0[0] + m[1] * no0[1] + m[2] * no0[2] > 0.966f || m[0] * d[0] + m[1] * d[1] + m[2] * d[2] <= 0.3f) continue;
         int c = 0; for (int j = 0; j < 9; ++j) { const float* o = pb + 3 + 3 * j; if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] >= 0.996f) ++c; }
         if (c > bestC) { bestC = c; best = k; } }
-    static std::atomic<unsigned> tnLogs{0};
-    if (best >= 0 && bestC >= 3) { const float* m = pb + 3 + 3 * best; const float ml = std::hypot(m[0], m[1], m[2]);
+    static std::atomic<unsigned> tnLogs{0}; int stv = 1;   // M21nq
+    if (best >= 0 && bestC >= 3) { const float* m = pb + 3 + 3 * best; const float e[3] = {gfEdgeP[0].load(), gfEdgeP[1].load(), gfEdgeP[2].load()};
+      if (std::fabs(m[1]) < 0.3f) { stv = slopeTopCheck(e, m, ms); if (stv < 0) return true; } }
+    if (stv == 2) { d[0] = 0.f; d[1] = 1.f; d[2] = 0.f; }
+    else if (stv == 0) why = "slope_top_no_wall";
+    else if (best >= 0 && bestC >= 3) { const float* m = pb + 3 + 3 * best; const float ml = std::hypot(m[0], m[1], m[2]);
       if (tnLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=top_nonvertical_probe n=%.3f,%.3f,%.3f count=%d old=%.3f,%.3f,%.3f", m[0] / ml, m[1] / ml, m[2] / ml, bestC, no0[0], no0[1], no0[2]);
       for (int i = 0; i < 3; ++i) d[i] = m[i] / ml; }
     else why = "top_nonvertical_no_probe"; }

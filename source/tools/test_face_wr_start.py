@@ -1307,6 +1307,8 @@ assert 'pf==2&&std::isfinite(ph)&&ph>1.5f)gfL.probe.wait=0.10;' in code and 'now
 print('M21no PASS')
 assert 'wst!=0xB44F0A0&&wst!=0xB44F4C0' in code and 'wf==2&&std::isfinite(wh)&&wh>0.75f){ nwDone=wt; nwRelease=true; }' in code
 print('M21np PASS')
+assert 'stv = slopeTopCheck(e, m, ms); if (stv < 0) return true;' in code and 'else if (stv == 0) why = "slope_top_no_wall";' in code and 'if (!sent) { verdict = 1; return 1; }' in code
+print('M21nq PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)
