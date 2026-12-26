@@ -8152,6 +8152,7 @@ bool gbFastPath2(std::uintptr_t hero, std::uintptr_t& g) { auto a = gbRead2(hero
   g = a + 0x5F4;
   return true; }
 void gbDiscover(const msm2::Snapshot& hero, std::uint64_t now) {
+  rayQ.setHero(hero.hero);   // M21nv
   if (gbHero.load() != hero.hero || gbTransform.load() != hero.transform) { gbHero.store(hero.hero); gbTransform.store(hero.transform); if (!gbActive) { gbFound.store(0); sgHeroByUp.store(0); sgHeroBlock.store(0); } }
   if (!gbActive && !gbFound.load() && !sgHeroByUp.load()) { std::uintptr_t g = 0; static std::uintptr_t missHero = 0; static std::uint64_t missSince = 0;
     if (gbFastPath(hero.hero, g)) { gbFound.store(g); sgHeroBlock.store(g); gbLastScan = 0;
