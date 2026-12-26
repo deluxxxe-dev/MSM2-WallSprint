@@ -876,6 +876,12 @@
   - Open: slope ping-pong at a cornice (03:05:46-52).
   - M21no: the contact probe at the start of a face fall lasts 0.1 s instead of 0.2 s when the face ground is > 1.5 m away (398 waits
     without contact in 30 logs; 124 of 141 contacts came within 0.1 s).
+- 2026-12-26 in-game check of build 483b9097 (keyboard, log 20261226-150501, VERIFIED-RUNTIME):
+  - M21nj: 2 of 2 jumps past an edge went on as a face fall 15-20 ms after the arc (before: about 1 s of standing). Wall case
+    06:26:47: in-plane 10.51 m/s kept, normal speed -11.1 -> -13.2 -> -18.3 m/s. Ceiling case 06:26:39: -11.8 -> -12.5 -> -20.6 m/s.
+  - M21nk: 06:24:01 fall refused on the ground, the run went on at about 10 m/s with no landing move (1 case).
+  - M21no: probe_clean at 0.103-0.111 s with far ground (5 cases), 0.200 s otherwise.
+  - M21nl and M21nm: not exercised yet. Pad check by the owner is open for all of them.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),
