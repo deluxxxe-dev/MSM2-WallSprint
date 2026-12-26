@@ -2920,7 +2920,7 @@ void faceAxesStoreCb(void* raw){auto& c=*static_cast<FaceAxesStore*>(raw);
 // on a slope-faced obstacle n -0.565,0.825,0.025; gone after the key release. With LB held, a blocked hero whose contact
 // normal is steeper than 50 deg to the face (and within 1.2 m) now transfers onto that surface like a concave wrap
 // (n.y >= 0.7 -> world up, as the re-pin); without LB nothing changes (it stands against it, owner spec).
-extern std::atomic<std::uint64_t> gfRepinBlendUntilMs;
+extern std::atomic<std::uint64_t> gfRepinBlendUntilMs; extern std::atomic<float> atStickWorld[3];
 void blockedScanStep(const float* p){
   static std::uint64_t since=0;static float p0[3]{};static bool wrapped=false,lbLogged=false;static std::atomic<unsigned> wrapLogs{0};
   const std::uint64_t ms=GetTickCount64();const float sx=wgiLx.load(),sy=wgiLy.load();
@@ -2972,9 +2972,17 @@ void blockedScanStep(const float* p){
   // a building side 70 deg off (n -0.939,0,0.344, `steep_lb_not_held`) and LB+A into it gave `not_facing_travel dir_ok=0
   // facing=1.00`: with no last travel direction, a non-floor contact was never taken. The contact normal is present only
   // while pushing into an obstacle (M21dh), so without a last direction a non-floor contact counts as faced.
-  const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&facing< -0.5f;
-  if(cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&!(facing< -0.5f)&&!wrapped){static std::uint64_t nfMs=0;static std::atomic<unsigned> nfLogs{0};
-    if(ms-nfMs>1000&&nfLogs.fetch_add(1)<40){nfMs=ms;msm2::writeLog("WS_FACE_BLOCKED_WRAP event=skipped reason=not_facing_travel n=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f dir_ok=%u facing=%.2f dist=%.2f",cn[0],cn[1],cn[2],lastDir[0],lastDir[1],lastDir[2],unsigned(lastDirOk),facing,cd);}}
+  // M21nt (45 logs of 2026-12-16..26, VERIFIED-RUNTIME): 7 of 20 spells of running in place were `not_facing_travel` with facing -0.49 to
+  // 0.05: the last travel was along the obstacle or older than the push. The stick's own world direction in the face's plane decides too.
+  // It also refuses: log 20261226-155857 07:03:15.891 UTC, pushing up at a door the hero touched the floor under him and WS ended on it.
+  float stick=0.f;{float st[3],sn=0.f,sl=0.f;for(int i=0;i<3;++i){st[i]=atStickWorld[i].load(std::memory_order_relaxed);sn+=st[i]*n0[i];}
+    for(int i=0;i<3;++i){st[i]-=sn*n0[i];sl+=st[i]*st[i];}sl=std::sqrt(sl);if(cok&&sl>0.05f&&std::isfinite(sl))stick=(cn[0]*st[0]+cn[1]*st[1]+cn[2]*st[2])/sl;}
+  // Same log 07:07:04.917-.957: standing over a ledge in a corner, pushing down (stick 0,-0.946,0.325), the contact changed between the ledge
+  // and the side wall; with no last travel the side wall (stick -0.33) was taken. With no last travel only the stick decides.
+  const bool faced=stick!=0.f&&!lastDirOk ? stick< -0.6f:(facing< -0.5f&&stick<0.5f)||stick< -0.6f;
+  const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&faced;
+  if(cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&!faced&&!wrapped){static std::uint64_t nfMs=0;static std::atomic<unsigned> nfLogs{0};
+    if(ms-nfMs>1000&&nfLogs.fetch_add(1)<40){nfMs=ms;msm2::writeLog("WS_FACE_BLOCKED_WRAP event=skipped reason=not_facing_travel n=%.3f,%.3f,%.3f dir=%.3f,%.3f,%.3f dir_ok=%u facing=%.2f stick=%.2f dist=%.2f",cn[0],cn[1],cn[2],lastDir[0],lastDir[1],lastDir[2],unsigned(lastDirOk),facing,stick,cd);}}
   const std::uint64_t tms=geTransferMs.load(),hs=geHoldStartMs.load();const bool settling=(tms&&ms-tms<1000)||(hs&&ms-hs<1000);
   if(contact&&!wrapped&&!settling){
     if(!wrapWantedBig()){if(!lbLogged&&wrapLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_BLOCKED_WRAP event=lb_not_held n=%.3f,%.3f,%.3f angle_deg=%.1f",cn[0],cn[1],cn[2],std::acos(std::fmax(-1.f,std::fmin(1.f,c)))*57.2958f);lbLogged=true;}
@@ -2998,7 +3006,9 @@ void blockedScanStep(const float* p){
 void stuckStateStep(const float* p){
   static std::uint64_t since=0;static float p0[3]{};static std::atomic<unsigned> logs{0};
   const std::uint64_t ms=GetTickCount64();const float sx=wgiLx.load(),sy=wgiLy.load();const std::uintptr_t st=gHeroClassStateRva.load();
-  if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||gfWalkoffActive.load()||killed.load()||sx*sx+sy*sy<0.25f||st==0xB4519A0){since=0;return;}
+  if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||gfWalkoffActive.load()||killed.load()||sx*sx+sy*sy<0.25f||st==0xB4519A0||st==0xB463C10||st==0xB463E40||st==0xB4633E0){since=0;return;}
+  // M21nu (log 20261226-155857 07:05:28.095 and 07:09:10.271 UTC, VERIFIED-RUNTIME): crawling on a face (0xB463C10, 0xB463E40, 0xB4633E0) into a
+  // ledge ended WS here after 1.5 s. The crawl moves with the stick like the run, so against an obstacle it is only blocked.
   if(!since){since=ms;std::memcpy(p0,p,sizeof p0);return;}
   if(std::hypot(p[0]-p0[0],p[1]-p0[1],p[2]-p0[2])>=0.1f){since=0;return;}
   // M21nl (owner log 20261217-120254 03:04:09.789-11.453 UTC, VERIFIED-RUNTIME): after a 14.4 m/s face fall the hero stood in the
@@ -5609,7 +5619,6 @@ void faceAirHitRay(const float* p, const float* vel, std::uint64_t ms) {
 // obstacle rays need more than 1 m/s, the vault rays 3 m/s and the request 0.5 m of room, so a hero stopped at an obstacle never got
 // over it. On the street the game mounts from a stand (same log 06:46:16.313-.326). Stopped in the run state for 150 ms with the
 // stick pushed into the contact at X+0x160: true, dir = straight into that contact in the face's plane.
-extern std::atomic<float> atStickWorld[3];
 bool blockedPush(const float* p, const float* n, float sp, std::uint64_t ms, float* dir) {
   static std::uint64_t since = 0; static std::atomic<unsigned> logs{0}; static std::uint64_t logMs = 0;
   if (sp >= 0.6f || gfMoveMag() < 0.5f || gHeroClassStateRva.load() != 0xB4519A0 || geTransfer.load() || gePivot.on.load() || nativeMoveNow.load() || wgiLbDown.load() || gbAddr <= 0x5F4) { since = 0; return false; }

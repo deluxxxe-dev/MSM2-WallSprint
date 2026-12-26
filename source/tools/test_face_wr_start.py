@@ -619,7 +619,7 @@ print('M21df PASS')
 assert 'airFacingStep();blockedScanStep(A);' in code and 'WS_FACE_BLOCKED_SCAN lb=%u' not in code  # dump removed in M21ev
 print('M21dg PASS')
 
-assert 'const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&facing< -0.5f;' in code and 'WS_FACE_BLOCKED_WRAP event=request' in code
+assert 'const bool contact=cok&&std::fabs(cl-1.f)<0.02f&&cd<1.2f&&c<0.6428f&&faced;' in code and 'WS_FACE_BLOCKED_WRAP event=request' in code
 assert 'if(!wrapWantedBig()){if(!lbLogged' in code
 print('M21dh PASS')
 
@@ -645,7 +645,7 @@ print('M21dn PASS')
 assert 'action=top_retry dir_y=%.3f' in code and 'ey > 0.3f && ey <= 0.7f && nowMs - topTryMs > 3000 && !geTransfer.load()' in code
 print('M21do PASS')
 
-assert 'c<0.6428f&&facing< -0.5f;' in code and 'reason=not_facing_travel' in code and 'std::memcpy(lastDir,nd,sizeof lastDir);lastDirOk=true;' in code
+assert 'c<0.6428f&&faced;' in code and 'reason=not_facing_travel' in code and 'std::memcpy(lastDir,nd,sizeof lastDir);lastDirOk=true;' in code
 print('M21dp PASS')
 
 assert 'event=settle_end reason=no_ground ground_h=%.3f refusals=%u lb=%u' in code and 'if (gfl == 2 && (!std::isfinite(gh) || gh > 0.75f) && geSettleUntilMs.exchange(0))' in code
@@ -1313,6 +1313,10 @@ assert 'ws::vault::dot(cn, vaultSeen.s.dir) > -0.4f) return false;' in code and 
 print('M21nr PASS')
 assert 'if (ms - since < 150) return false;' in code and '(sp > 3.f || push)' in code and 'ah0 > -0.2f && ah0 <= 1.2f' in code and 'const bool ok = a > 0.6f;' in code
 print('M21ns PASS')
+assert 'const bool faced=stick!=0.f&&!lastDirOk ? stick< -0.6f:(facing< -0.5f&&stick<0.5f)||stick< -0.6f;' in code
+print('M21nt PASS')
+assert '||st==0xB4519A0||st==0xB463C10||st==0xB463E40||st==0xB4633E0){since=0;return;}' in code
+print('M21nu PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)
