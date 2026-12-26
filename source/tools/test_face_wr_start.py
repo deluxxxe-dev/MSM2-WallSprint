@@ -1318,7 +1318,7 @@ print('M21nt PASS')
 assert '||st==0xB4519A0||st==0xB463C10||st==0xB463E40||st==0xB4633E0){since=0;return;}' in code
 print('M21nu PASS')
 rays=open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','include','msm2','surface_rays.hpp'),encoding='utf-8').read()
-assert 'if (s.slot) reinterpret_cast<Ignore>(im + kIgnoreRva)(req' in rays and 'return match ? byHandle : 0;' in rays and 'rayQ.setHero(hero.hero);' in code
+assert 'if (s.slot) reinterpret_cast<Ignore>(im + kIgnoreRva)(req' in rays and 'return match ? h : 0;' in rays and '(self && h.id == self)' in rays and 'rayQ.setHero(hero.hero);' in code
 print('M21nv PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code

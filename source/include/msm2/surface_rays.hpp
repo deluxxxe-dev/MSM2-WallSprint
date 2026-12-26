@@ -10,18 +10,18 @@ extern "C" bool ws_guarded_call(void (*callback)(void*), void* context);
 // VERIFIED-STATIC). submit() queues a ray, collect() reads the closest hit some frames later. Build-gated by the opening bytes of every function used.
 namespace ws::rays {
 constexpr std::uintptr_t kManagerRva = 0xA15F5D0, kSubmitRva = 0x2C04A70, kRequestRva = 0x2BD2260, kReleaseRva = 0x2BDAF10, kReadyRva = 0x2BF2E40, kResultRva = 0x2BF2D90, kSlotsRva = 0xC0B21A0;
-// M21nv: the game's "ignore an actor" (request, actor slot) and its actor table (192 bytes per slot: +0 object, +8 u16 generation; object +0x64 = handle:
-// index 20 bits, generation 11 bits). VERIFIED-STATIC 2026-12-26 (0x2BDAF40, 0x28AB5E0).
+// M21nv: the game's "ignore an actor" (request, actor slot) and its actor table (192 bytes per slot: +0 object, +8 u16 generation; object +0x64 = body id,
+// the id in a hit record). VERIFIED-STATIC 2026-12-26 (0x2BDAF40, 0x28AB5E0).
 constexpr std::uintptr_t kIgnoreRva = 0x2BDAF40, kActorsRva = 0xC2D3D90, kActorCountRva = 0xC2D3DAC;
 constexpr unsigned kFilter = 0xD;   // collision filter preset of the game's plain obstruction rays
 struct Hit { float distance{}, n[3]{}, p[3]{}; std::uint32_t id{}; };
-struct Ray { std::uint32_t handle{0xFFFF}; float from[3]{}, to[3]{}; int tag{}; std::uint64_t sentMs{}; bool pending{}; };
+struct Ray { std::uint32_t handle{0xFFFF}; float from[3]{}, to[3]{}; int tag{}; std::uint32_t self{}; std::uint64_t sentMs{}; bool pending{}; };
 inline bool unit(const float* v) { const float l = std::hypot(v[0], v[1], v[2]); return l > 0.95f && l < 1.05f; }
 // hits: 64 bytes each: +0 distance, +0xC surface normal, +0x18 position (world), +8 body id.
-inline bool closest(const unsigned char* hits, unsigned count, const float* from, const float* to, Hit& out) {
+inline bool closest(const unsigned char* hits, unsigned count, const float* from, const float* to, Hit& out, std::uint32_t self = 0) {
   float len = 0, best = 1e9f; for (int i = 0; i < 3; ++i) len += (to[i] - from[i]) * (to[i] - from[i]); len = std::sqrt(len); bool any = false;
   for (unsigned k = 0; k < count; ++k) { Hit h; const unsigned char* b = hits + 64 * k; std::memcpy(&h.distance, b, 4); std::memcpy(&h.id, b + 8, 4); std::memcpy(h.n, b + 0xC, 12); std::memcpy(h.p, b + 0x18, 12);
-    if (!std::isfinite(h.p[0] + h.p[1] + h.p[2]) || !unit(h.n)) continue;
+    if (!std::isfinite(h.p[0] + h.p[1] + h.p[2]) || !unit(h.n) || (self && h.id == self)) continue;
     const float d = std::hypot(h.p[0] - from[0], h.p[1] - from[1], h.p[2] - from[2]);
     if (d <= len + 0.05f && d < best) { best = d; out = h; out.distance = d; any = true; } }
   return any;
@@ -31,21 +31,20 @@ class Queries {
   using Submit = std::uint32_t* (*)(void*, std::uint32_t*, const void*, const float*, const float*, unsigned char, unsigned char, const char*);
   using Request = void* (*)(void*, unsigned); using Release = void (*)(void*); using Ready = bool (*)(const std::uint32_t*); using Result = const void* (*)(const std::uint32_t*);
   using Ignore = void (*)(void*, const void*);
-  std::atomic<std::uintptr_t> hero{0}; std::uintptr_t loggedHero{}; bool ignoreOk{};
+  std::atomic<std::uintptr_t> hero{0}; std::uintptr_t loggedHero{}; bool loggedMatch{}, ignoreOk{}; unsigned selfLogs{};
   struct SubmitCall { Queries* q; Ray* r; bool done; std::uintptr_t slot; };
-  // The hero's slot in the actor table, or 0 when the pointer does not match the table (then nothing is ignored).
-  std::uintptr_t heroSlot() {
-    const std::uintptr_t h = hero.load(std::memory_order_relaxed); if (!ignoreOk || !h) return 0;
-    std::uintptr_t base = 0, obj = 0, slot = 0; std::uint32_t count = 0, handle = 0; std::uint16_t gen = 0;
+  // The hero's slot in the actor table, or 0 when the pointer is not a used slot of that table (then nothing is ignored).
+  // r1 (log 20261226-162417 07:27:11.034/.078 UTC, VERIFIED-RUNTIME): the snapshot's hero pointer is the slot, and object+0x64 is the body id: 0x302f5b8, the
+  // same id as the ray's hit 0.11 m ahead. It is not an index of the actor table, so it does not check the slot.
+  std::uintptr_t heroSlot(std::uint32_t& body) {
+    body = 0; const std::uintptr_t h = hero.load(std::memory_order_relaxed); if (!ignoreOk || !h) return 0;
+    std::uintptr_t base = 0, obj = 0; std::uint32_t count = 0; std::uint16_t gen = 0;
     if (!msm2::readMemory(image + kActorsRva, &base, 8) || !msm2::readMemory(image + kActorCountRva, &count, 4) || !base || !count) return 0;
-    const bool isSlot = h >= base && (h - base) % 0xC0 == 0 && (h - base) / 0xC0 < count;
-    if (isSlot) { slot = h; if (!msm2::readMemory(slot, &obj, 8) || !obj) return 0; } else obj = h;
-    if (!msm2::readMemory(obj + 0x64, &handle, 4)) return 0;
-    const std::uintptr_t byHandle = base + 0xC0ull * (handle & 0xFFFFFu); std::uintptr_t back = 0;
-    const bool match = (handle & 0xFFFFFu) < count && (!isSlot || byHandle == slot) && msm2::readMemory(byHandle, &back, 8) && back == obj &&
-      msm2::readMemory(byHandle + 8, &gen, 2) && gen && gen == ((handle >> 20) & 0x7FFu);
-    if (loggedHero != h) { loggedHero = h; msm2::writeLog("WS_RAYS event=ignore_hero match=%u by=%s handle=0x%x gen=%u count=%u", unsigned(match), isSlot ? "slot" : "object", handle, unsigned(gen), count); }
-    return match ? byHandle : 0;
+    const bool match = h >= base && (h - base) % 0xC0 == 0 && (h - base) / 0xC0 < count && msm2::readMemory(h, &obj, 8) && obj &&
+      msm2::readMemory(h + 8, &gen, 2) && gen && msm2::readMemory(obj + 0x64, &body, 4) && body;
+    if (loggedHero != h || loggedMatch != match) { loggedHero = h; loggedMatch = match; if (selfLogs++ < 40) msm2::writeLog("WS_RAYS event=ignore_hero match=%u body=0x%x gen=%u count=%u", unsigned(match), body, unsigned(gen), count); }
+    if (!match) body = 0;
+    return match ? h : 0;
   }
   static void submitCb(void* c) { auto& s = *static_cast<SubmitCall*>(c); const std::uintptr_t im = s.q->image; void* m = *reinterpret_cast<void**>(im + kManagerRva); if (!m) return;
     alignas(16) unsigned char req[0x80]{}; reinterpret_cast<Request>(im + kRequestRva)(req, kFilter); req[0x14] &= 0xFE;
@@ -73,7 +72,7 @@ public:
   bool submit(Ray& r, const float* from, const float* to, int tag) {
     if (!ok || !std::isfinite(from[0] + from[1] + from[2] + to[0] + to[1] + to[2])) return false;
     r = Ray{}; for (int i = 0; i < 3; ++i) { r.from[i] = from[i]; r.to[i] = to[i]; } r.tag = tag;
-    SubmitCall s{this, &r, false, heroSlot()};
+    SubmitCall s{this, &r, false, heroSlot(r.self)};
     if (!ws_guarded_call(submitCb, &s)) { if (s.slot) { ignoreOk = false; msm2::writeLog("WS_RAYS event=ignore_hero_off reason=fault"); } return fault("submit"); }
     r.pending = s.done && (r.handle & 0xFFFF) != 0xFFFF; r.sentMs = GetTickCount64(); return r.pending;
   }
@@ -93,7 +92,8 @@ public:
     if (!n) return 0;
     if (!msm2::readMemory(set.hits, b, 64 * n)) return -2;
     if (raw) std::memcpy(raw, b, 64);
-    return closest(b, n, r.from, r.to, h) ? 1 : 0;
+    if (r.self) for (unsigned k = 0; k < n; ++k) { std::uint32_t id = 0; std::memcpy(&id, b + 64 * k + 8, 4); if (id == r.self && selfLogs < 40) { ++selfLogs; msm2::writeLog("WS_RAYS event=self_hit tag=%d hits=%u body=0x%x", r.tag, n, id); } }
+    return closest(b, n, r.from, r.to, h, r.self) ? 1 : 0;
   }
 };
 }
