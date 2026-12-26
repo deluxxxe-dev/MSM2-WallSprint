@@ -2825,7 +2825,7 @@ void stateReport(const char* reason){
       reason,row,j[0],j[1],j[2],j[3],w[0],w[1],w[2],w[3],nj[0],nj[1],nj[2],nj[3],nw[0],nw[1],nw[2],nw[3]);
   }
 }
-struct GfLocal { CameraFaceMap cameraMap{};bool cameraLiveUsed{};int cameraCandidate{-1};const char* cameraReason{"not_checked"};double cameraCheckTime{-1}; FaceAirFacing airFacing{};FaceWalkoff walkoff{};FlightRefly refly{};float airHandoff[3]{};bool airHandoffOn{};FaceLocomotionDown locoDown{};FaceContactProbe probe{};double fallIgnoreUntil{}; FaceTakeoffHistory takeoffHistory{}; FaceFacingProbe facing{}; unsigned stopTraceId{};StopTraceBudget stopTrace{};bool stopReleaseBlocked{};StopDeceleration stopDecel{};StopRotation stopRotation{};StopEpisode stopEpisode{};bool stopHop{};StopHopArc hopArc{};StopStandProbe standProbe{}; double stopHopTakeoff{}; HeroFrameClock frameClock{}; FaceAirMapping airMapping{}; FaceJumpTrace jumpTrace{}; FaceStopControl stop{}; FacePlaneFollow follow{}; FaceReapproach reapproach{}; FacePlaneHistory planeHistory{}; bool stopPushFrame{}; FaceFallGuard fallGuard{}; std::int64_t callLast{}; FaceWalkModel walk{}; FaceWalkFrame walkFrame{}; const char* airSource{"none"}; unsigned gen{~0u}; bool init{}; std::int64_t last{}; float pLast[3]{}, vy{}, vg[3]{}, vh[2]{}, t{}, pinT{}, pushT{}, faceJumpT{-1.f}, dash[3]{}, faceAirT{}, lastCorr[3]{}, frameDt{}, moveDir[3]{}, moveDirT{9.f}, moveVel[3]{}, airVel[3]{}; std::int64_t moveQpc{}; bool faceAir{}; unsigned holdLogs{}, dashSeen{}, zipSeen{}; bool left{}, model{}, launched{}, pinned{}; unsigned frames{}, pinPresses{}; std::int64_t stepQpc{}; float vyEma{}; bool landHold{}; float landP[3]{}; double landHoldStart{}, landAirEnd{}; float jumpRestD{}; bool airNoSteer{}; unsigned laFrames{},laWrites{},laFlagBlocked{},laHeightBlocked{}; float laMaxOld{},laLastH{},laLast43c{}; std::uint8_t laLastFlag{}; bool landCarryOn{}, lfsOn{}, zipUsedAir{}; float lfsMoved{}, lfsUndone{}, lfsH0{}; double lfsStart{}; unsigned lfsFrames{}; float landCarry[3]{}, landCarryAdded{}; double landCarryStart{}; unsigned landCarryFrames{}; std::uint64_t chargeWaitMs{}; } gfL;
+struct GfLocal { CameraFaceMap cameraMap{};bool cameraLiveUsed{};int cameraCandidate{-1};const char* cameraReason{"not_checked"};double cameraCheckTime{-1}; FaceAirFacing airFacing{};FaceWalkoff walkoff{};FlightRefly refly{};float airHandoff[3]{};bool airHandoffOn{},airHandoffJump{};FaceLocomotionDown locoDown{};FaceContactProbe probe{};double fallIgnoreUntil{}; FaceTakeoffHistory takeoffHistory{}; FaceFacingProbe facing{}; unsigned stopTraceId{};StopTraceBudget stopTrace{};bool stopReleaseBlocked{};StopDeceleration stopDecel{};StopRotation stopRotation{};StopEpisode stopEpisode{};bool stopHop{};StopHopArc hopArc{};StopStandProbe standProbe{}; double stopHopTakeoff{}; HeroFrameClock frameClock{}; FaceAirMapping airMapping{}; FaceJumpTrace jumpTrace{}; FaceStopControl stop{}; FacePlaneFollow follow{}; FaceReapproach reapproach{}; FacePlaneHistory planeHistory{}; bool stopPushFrame{}; FaceFallGuard fallGuard{}; std::int64_t callLast{}; FaceWalkModel walk{}; FaceWalkFrame walkFrame{}; const char* airSource{"none"}; unsigned gen{~0u}; bool init{}; std::int64_t last{}; float pLast[3]{}, vy{}, vg[3]{}, vh[2]{}, t{}, pinT{}, pushT{}, faceJumpT{-1.f}, dash[3]{}, faceAirT{}, lastCorr[3]{}, frameDt{}, moveDir[3]{}, moveDirT{9.f}, moveVel[3]{}, airVel[3]{}; std::int64_t moveQpc{}; bool faceAir{}; unsigned holdLogs{}, dashSeen{}, zipSeen{}; bool left{}, model{}, launched{}, pinned{}; unsigned frames{}, pinPresses{}; std::int64_t stepQpc{}; float vyEma{}; bool landHold{}; float landP[3]{}; double landHoldStart{}, landAirEnd{}; float jumpRestD{}; bool airNoSteer{}; unsigned laFrames{},laWrites{},laFlagBlocked{},laHeightBlocked{}; float laMaxOld{},laLastH{},laLast43c{}; std::uint8_t laLastFlag{}; bool landCarryOn{}, lfsOn{}, zipUsedAir{}; float lfsMoved{}, lfsUndone{}, lfsH0{}; double lfsStart{}; unsigned lfsFrames{}; float landCarry[3]{}, landCarryAdded{}; double landCarryStart{}; unsigned landCarryFrames{}; std::uint64_t chargeWaitMs{}; } gfL;
 void gfLogPlane(const char* event) {
   msm2::writeLog("WS_GRAVITY_FORCE_PLANE event=%s point=%.3f,%.3f,%.3f source=%s",
     event, gfP0[0].load(), gfP0[1].load(), gfP0[2].load(), gfPlaneFromWall.load() ? "wall_point_0x338" : "ws_position_minus_0.5n");
@@ -3000,7 +3000,11 @@ void stuckStateStep(const float* p){
   if(!gfOn.load()||!gfPinnedNow.load()||gfFaceAirNow.load()||gfWalkoffActive.load()||killed.load()||sx*sx+sy*sy<0.25f||st==0xB4519A0){since=0;return;}
   if(!since){since=ms;std::memcpy(p0,p,sizeof p0);return;}
   if(std::hypot(p[0]-p0[0],p[1]-p0[1],p[2]-p0[2])>=0.1f){since=0;return;}
-  if(ms-since<1500)return;
+  // M21nl (owner log 20261217-120254 03:04:09.789-11.453 UTC, VERIFIED-RUNTIME): after a 14.4 m/s face fall the hero stood in the
+  // game's landing 0xB459DD0 on real ground (0.000 m, flag 0) with the stick held and WS was ended here after 1.5 s. Landing
+  // moves of 1.9 s and 3.3 s (falls of 18-21 m/s) are normal in the logs, so on the ground the landings get 4 s.
+  { std::uint8_t lf=0xFF; const bool landing=(st==0xB459DD0||st==0xB44FD00)&&gbAddr>0x5F4&&msm2::readMemory(gbAddr-0x5F4+0x45C,&lf,1)&&lf==0;
+    if(ms-since<(landing ? 4000u : 1500u))return; }
   since=0;wgiBTaps.fetch_add(1);
   if(logs.fetch_add(1)<20)msm2::writeLog("WS_FACE_STUCK_STATE event=cancel_like_b state=0x%llx stick=%.2f,%.2f p=%.3f,%.3f,%.3f",(unsigned long long)st,sx,sy,p[0],p[1],p[2]);
 }
@@ -4242,7 +4246,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     if(ngd&&ngd!=loggedMark&&tmd-ngd>=300&&gHeroClassStateRva.load()==0xB44E0B0&&!gfL.walkoff.active){ loggedMark=ngd; static std::atomic<unsigned> hbLogs{0};
       if(hbLogs.fetch_add(1)<40)msm2::writeLog("WS_FACE_FALL event=release_held since_ms=%llu walkoff_event=%d walkoff_active=%u pinned=%u face_air=%u stop_hop=%u blend=%u transfer=%u pivot=%u fall_ignore_left=%.3f",
         (unsigned long long)(tmd-ngd),walkoffEvent,unsigned(gfL.walkoff.active),unsigned(gfL.pinned),unsigned(gfL.faceAir),unsigned(gfL.stopHop),unsigned(sbBlendQpc.load()!=0),unsigned(geTransfer.load()),unsigned(gePivot.on.load()),gfL.fallIgnoreUntil-qpcSec(now)); } }
-  if(walkoffEvent==0&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&!geTransfer.load()&&!gePivot.on.load()&&ws::drive::wsFaceWalkoff.load()&&(qpcSec(now)>=gfL.fallIgnoreUntil||(geWalkedOffTr.load()&&geWalkedOffTr.load()==geTransferMs.load()))){
+  if(walkoffEvent==0&&!gfL.airHandoffOn&&!gfL.walkoff.active&&gfL.pinned&&!gfL.faceAir&&!gfL.stopHop&&!sbBlendQpc.load()&&!geTransfer.load()&&!gePivot.on.load()&&ws::drive::wsFaceWalkoff.load()&&(qpcSec(now)>=gfL.fallIgnoreUntil||(geWalkedOffTr.load()&&geWalkedOffTr.load()==geTransferMs.load()))){
     // M21kn-r1 (log 20261214-235445 15:02:50.260-.962 UTC, VERIFIED-RUNTIME): after a walk re-pin onto the lamp chamfer the
     // hero walked off its side at once (transfer_no_wall action=walk_off_face_fall); the game fell with no ground at .427
     // but the 0.5 s fall-ignore of the new hold hid it until the flag was stale, and the face fall began 0.53 s later. A
@@ -4304,7 +4308,8 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     gfL.airHandoffOn=false;gfL.walkoff.historyReset();gfL.walkoff.active=true;gfL.walkoff.flight=true;gfL.walkoff.frames=0;gfL.walkoff.elapsed=0;
     for(int i=0;i<3;++i){gfL.walkoff.carry[i]=std::isfinite(gfL.airHandoff[i]) ? gfL.airHandoff[i] : 0.f;}
     walkoffEvent=1;reflyStarted=true;}
-  if(walkoffEvent==1){
+  const bool jumpFlight=reflyStarted&&gfL.airHandoffJump&&!gfL.airHandoffOn;   // M21nj
+  if(walkoffEvent==1){ gfL.airHandoffOn=false; gfL.airHandoffJump=false;
     gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);
     { const float* lp=mvA ? mvA : p; const std::uint64_t lm=GetTickCount64(), el=edgeLeapMs.load();   // M21km
       for(int i=0;i<3;++i){airLeaveP[i].store(lp[i]);} airLeaveMs.store(lm); airLeaveRunOff.store(!gfL.walkoff.flight||(el&&lm-el<1500)); }
@@ -4313,7 +4318,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // first push back 0.21-0.31 s later was another landing, 1 m further each time.
     // A refly already knows there is no support: the fall starts at once, and a push
     // from the side goes to the M21jx side slide.
-    if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=true;}   // M21ki-r6: and side contacts slide
+    if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=!jumpFlight;}   // M21ki-r6: and side contacts slide
     else gfL.probe.haveLastSide=false;   // M21ki-r7: a new flight forgets the side
     // M21gg (run 20261211-084008 23:45:07.359-08.373, VERIFIED-RUNTIME): on the cornice underside the first LB release
     // (carry) did not leave the plane by 0.08 m; 0.42 s later a second release re-armed the wrap from the hero's new point,
@@ -4332,6 +4337,9 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // as the swing release too, and the walk model no longer records the swing states.
     { const std::uint64_t cs=gHeroClassStateRva.load(); if(cs==0xB45D6B0||cs==0xB454950||(gSwingEndMs.load()&&GetTickCount64()-gSwingEndMs.load()<1500)){ gfWrap.armed=false; static unsigned swLogs=0;
         if(swLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=arm_skipped reason=swing_release state=0x%llx",(unsigned long long)cs); } }
+    // M21nj: a jump arc past the edge is not a walk over it: in the last 40 logs the wrap armed by such a release fired 5
+    // times and found no wall each time (03:06:17 UTC: six transfers in a row, then world up).
+    if(jumpFlight)gfWrap.armed=false;
     if(keepRel){ static unsigned keepLogs=0; if(keepLogs++<40)msm2::writeLog("WS_FACE_EDGE_WRAP event=rearm_keep_point p=%.3f,%.3f,%.3f now=%.3f,%.3f,%.3f",keepP[0],keepP[1],keepP[2],gfWrap.p[0],gfWrap.p[1],gfWrap.p[2]);
       for(int i=0;i<3;++i)gfWrap.p[i]=keepP[i]; }
     { float c[3]={gfL.walkoff.carry[0],gfL.walkoff.carry[1],gfL.walkoff.carry[2]};float cn=c[0]*n0[0]+c[1]*n0[1]+c[2]*n0[2];
@@ -4368,7 +4376,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     for(int i=0;i<3;++i){gfL.vg[i]=gfL.walkoff.carry[i];gfL.dash[i]=0;}
     // M21e (log 20261126-170335 07:43:59.4): the carried 13.7 m/s took the hero 4.7 m past the edge before the wrap.
     // With LB held the in-plane carry stops at the release; only the normal part stays.
-    if(wrapWanted()&&ws::drive::wsEdgeWrap.load(std::memory_order_relaxed)&&ws::drive::wsGroundEntry.load(std::memory_order_relaxed)){float vn=gfL.vg[0]*n0[0]+gfL.vg[1]*n0[1]+gfL.vg[2]*n0[2];for(int i=0;i<3;++i)gfL.vg[i]=vn*n0[i];gfWrap.stopped=true;}
+    if(!jumpFlight&&wrapWanted()&&ws::drive::wsEdgeWrap.load(std::memory_order_relaxed)&&ws::drive::wsGroundEntry.load(std::memory_order_relaxed)){float vn=gfL.vg[0]*n0[0]+gfL.vg[1]*n0[1]+gfL.vg[2]*n0[2];for(int i=0;i<3;++i)gfL.vg[i]=vn*n0[i];gfWrap.stopped=true;}
     gfL.takeoffHistory.freeze(gfL.airMapping,gfL.walk,qpcSec(now),"none",wgiLx.load(),wgiLy.load(),n0,gfL.vg);
     gfL.zipSeen=gfZipReq.load();gfLastReleaseMs.store(double(GetTickCount64()));gfWalkoffActive.store(true);airFacingBegin(gfL.walkoff.carry,n0);
   }else if(walkoffEvent==2){
@@ -4718,7 +4726,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // the hero stays in the face state (no unpin, no launch, no dash), only world-y drop undo and the wall bound remain.
     gfL.pinPresses = wgiPresses.load(std::memory_order_relaxed);
     gfL.zipUsedAir=false;faAirZipMs.store(0);
-    gfFaceJumps.fetch_add(1); gfL.faceJumpT = 0.f; gfL.faceAir = true; gfL.faceAirT = 0.f; gfFaceLandingTime.store(0);gfFaceTakeoffTime.store(qpcSec(now));
+    gfFaceJumps.fetch_add(1); gfL.faceJumpT = 0.f; gfL.faceAir = true; gfL.airHandoffOn = false; gfL.airHandoffJump = false; gfL.faceAirT = 0.f; gfFaceLandingTime.store(0);gfFaceTakeoffTime.store(qpcSec(now));
     msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP mode=arc_to_normal_own_air_control"); }
   if (gfL.faceJumpT >= 0.f) { gfL.faceJumpT += dt; if (gfL.faceJumpT > 1.6f) gfL.faceJumpT = -1.f;
     else if ((gfL.frames % 10) == 0 && gfFaceJumpLogs.fetch_add(1) < 400)
@@ -4766,9 +4774,26 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
     // M21z: the 0.25 m experiment (log 20261129-001745) did not help: the game's own position never moved toward the face
     // during the hold (air end 301 ms into ground locomotion, or still airborne at the 0.8 s cap). Back to the plane.
     float landAt = 0.f;
-    if (dq < landAt && !(ws::drive::wsFaceJumpHold.load() && !gfL.stopHop)) for (int i = 0; i < 3; ++i) q[i] -= dq * n0[i];
+    // M21nj (owner log 20261217-120254 03:04:03, 03:06:03, 03:06:16, 03:06:31 UTC, VERIFIED-RUNTIME): a face jump past the wall's
+    // edge was "landed" on the old plane in empty air and stood there ~1 s: the hold for the game's own air state (~0.3 s),
+    // the 0.5 s fall-ignore set again at game_air_end (it undid M21fi), then the 0.2 s contact probe. In the last 40 logs 41 of
+    // 44 such landings fell only 0.54-1.74 s later. The arc is no longer landed while the game's face ground is > 1 m away
+    // with flag 2: it goes on as a face fall with its own velocity, in the same tick order as the M21kj handover.
+    bool noWallArc = false; float nwH = -1.f;
+    if (!gfL.stopHop && gfL.faceAirT > 0.1f && dq < landAt + 0.02f && vn <= 0.f && gbAddr > 0x5F4) { std::uint8_t nwF = 0;
+      noWallArc = msm2::readMemory(gbAddr-0x5F4+0x440,&nwH,4) && msm2::readMemory(gbAddr-0x5F4+0x45C,&nwF,1) && nwF==2 && std::isfinite(nwH) && nwH>1.f; }
+    if (noWallArc) {
+      airFacingStep(); airFacingEnd("no_wall"); faceJumpTrace("no_wall",q,n0,qpcSec(now),true); gfL.faceAir = false;
+      const float an = gfL.airVel[0]*n0[0]+gfL.airVel[1]*n0[1]+gfL.airVel[2]*n0[2]; float hv[3];
+      for (int i = 0; i < 3; ++i) { hv[i] = gfL.vg[i] + gfL.airVel[i] - an*n0[i] + gfL.dash[i]; }
+      const float hs = std::hypot(hv[0],hv[1],hv[2]), hk = hs > 30.f ? 30.f/hs : 1.f;
+      for (int i = 0; i < 3; ++i) { gfL.airHandoff[i] = std::isfinite(hs) ? hv[i]*hk : 0.f; gfL.dash[i] = 0.f; }
+      gfL.airHandoffOn = true; gfL.airHandoffJump = true; const bool nwZip = gfL.zipUsedAir || faAirZipMs.load() != 0; gfL.zipUsedAir=false; faAirZipMs.store(0);
+      static std::atomic<unsigned> njLogs{0};
+      if (njLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_JUMP_LAND event=no_wall_flight ground_h=%.3f zip=%u v=%.2f,%.2f,%.2f air_s=%.2f",nwH,unsigned(nwZip),gfL.airHandoff[0],gfL.airHandoff[1],gfL.airHandoff[2],gfL.faceAirT); }
+    else if (dq < landAt && !(ws::drive::wsFaceJumpHold.load() && !gfL.stopHop)) for (int i = 0; i < 3; ++i) q[i] -= dq * n0[i];
     else if (dq < landAt) for (int i = 0; i < 3; ++i) q[i] += (landAt - dq) * n0[i];
-    if (gfL.stopHop ? gfL.faceAirT>=0.35f : (gfL.faceAirT > 0.1f && dq < landAt + 0.02f && vn <= 0.f)) {
+    if (gfL.stopHop ? gfL.faceAirT>=0.35f : (!noWallArc && gfL.faceAirT > 0.1f && dq < landAt + 0.02f && vn <= 0.f)) {
       airFacingStep(); const bool zipLanding = !gfL.stopHop && (gfL.zipUsedAir || faAirZipMs.load() != 0);
       if(gfL.stopHop){float landingD=facePlaneDistance(q,p0,n0);for(int i=0;i<3;++i)q[i]-=landingD*n0[i];} gfFaceLandingTime.store(qpcSec(now));gfL.fallIgnoreUntil=qpcSec(now)+0.5;gfL.faceAir = false; gfL.pinT = 0.f; gfL.fallGuard.resetMotion(); for (float& c : gfL.vg) c = 0.f; for (float& c : gfL.dash) c = 0.f;
       // M21fi (run 20261210-205208 11:54:01.8-03.1, VERIFIED-RUNTIME): an A zip from x -155.6 on the lamp wall carried the hero
@@ -4804,7 +4829,7 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
       faceJumpTrace("landing",q,n0,qpcSec(now),true); gfLogPlane("FACE_JUMP_LANDED"); msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP_LANDED t=%.2f", gfL.faceAirT); }
     // M21kj (owner rule 2026-12-14): after 6 s the face jump air no longer stops the hero in the air; it hands over to the
     // face fall (walk-off flight) with the jump's current velocity, which keeps the face gravity until a landing or B.
-    if (gfL.faceAirT > 6.f) { airFacingEnd("air_timeout"); faceJumpTrace("timeout",q,n0,qpcSec(now),true); gfL.faceAir = false;
+    if (gfL.faceAir && gfL.faceAirT > 6.f) { airFacingEnd("air_timeout"); faceJumpTrace("timeout",q,n0,qpcSec(now),true); gfL.faceAir = false;
       for (int i = 0; i < 3; ++i) { gfL.airHandoff[i] = gfL.vg[i]; }
       gfL.airHandoffOn = true; msm2::writeLog("WS_GRAVITY_FORCE_FACE_JUMP_TIMEOUT action=face_fall v=%.2f,%.2f,%.2f", gfL.vg[0], gfL.vg[1], gfL.vg[2]); }
   } else
@@ -4842,7 +4867,8 @@ void gfStep(const float* mvA = nullptr, float* mvB = nullptr) {
             msm2::readMemory(xa,&old,4); *reinterpret_cast<volatile float*>(xa)=0.f; gfL.laWrites++; if(std::fabs(old)>std::fabs(gfL.laMaxOld))gfL.laMaxOld=old; }
           gfL.laLastH=hgt; gfL.laLastFlag=fl; gfL.laLast43c=x43c; }
         static double lastG=0; if(tn-lastG>=0.1){lastG=tn;faceJumpGravityLog("hold",tn-gfL.landHoldStart);}}
-      else{if(!gfL.landAirEnd){gfL.landAirEnd=tn;gfL.fallIgnoreUntil=tn+0.5;
+      else{if(!gfL.landAirEnd){gfL.landAirEnd=tn;gfL.fallIgnoreUntil=gfL.laFrames&&gfL.laLastFlag==2&&std::isfinite(gfL.laLastH)&&gfL.laLastH>1.f ? tn : tn+0.5;   // M21nj: no ignore without a wall
+          
           msm2::writeLog("WS_FACE_JUMP_HOLD event=game_air_end air_after_landing_ms=%.0f state=0x%llx capped=%u assist_frames=%u writes=%u flag_blocked=%u height_blocked=%u max_old_438=%.4f last_height=%.4f last_flag=%u last_43c=%.4f",(tn-gfL.landHoldStart)*1000.0,(unsigned long long)gHeroClassStateRva.load(),unsigned(gameAir),
             gfL.laFrames,gfL.laWrites,gfL.laFlagBlocked,gfL.laHeightBlocked,gfL.laMaxOld,gfL.laLastH,unsigned(gfL.laLastFlag),gfL.laLast43c);
           gfL.laFrames=gfL.laWrites=gfL.laFlagBlocked=gfL.laHeightBlocked=0;gfL.laMaxOld=0;
@@ -6884,6 +6910,16 @@ bool ledgeWrap(std::uintptr_t requested) {
       static std::uint64_t nearSince = 0, nearLast = 0; static std::atomic<unsigned> nhLogs{0};
       if (ms - nearLast > 200) { nearSince = ms; }
       nearLast = ms;
+      // M21nk (24 cases in the logs of 2026-12-17, owner log 03:05:42.786 and 03:05:45.271 UTC, VERIFIED-RUNTIME): running over a
+      // small step the game asked for its fall and kept asking; 22 of 24 falls came exactly when the 400 ms ended although the
+      // ground was back at 0.00 m with flag 0: a stumble (fall, then 0.4-0.9 s of landing). While the hero is pinned in the
+      // run, idle or running landing with the ground under him the fall is refused without a limit (as M21ew on undersides),
+      // and a later step gets its own 400 ms.
+      { const std::uintptr_t gs = gHeroClassStateRva.load();
+        if (gfl == 0 && std::isfinite(gh) && std::fabs(gh) < 0.2f && gfPinnedNow.load() && !gfFaceAirNow.load() && !gfWalkoffActive.load() && (gs == 0xB4519A0 || gs == 0xB4595E0 || gs == 0xB44FD00)) {
+          static std::uint64_t grLast = 0, grFrom = 0; static std::atomic<unsigned> grLogs{0}; if (ms - grLast > 300) { grFrom = ms; } grLast = ms; nearSince = ms;
+          if ((ms == grFrom || (ms - grFrom) / 500 != (ms - grFrom + 15) / 500) && grLogs.fetch_add(1) < 80) msm2::writeLog("WS_FACE_EDGE_WRAP event=grounded_fall_refused ground_h=%.3f state=0x%llx for_ms=%llu", gh, (unsigned long long)gs, (unsigned long long)(ms - grFrom));
+          return true; } }
       if (wrapWanted() && ms - nearSince < 400) {
         if (ms == nearSince && nhLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_EDGE_WRAP event=near_fall_held ground_h=%.3f flag=%u max_ms=400", gh, unsigned(gfl));
         return true; }

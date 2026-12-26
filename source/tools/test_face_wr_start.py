@@ -1287,10 +1287,20 @@ print('M21kg PASS')
 escape = code.split('else if(!farLogged&&distance< -150.f)',1)[1].split('event=no_ground_continue',1)[0]
 assert 'event=far_continue' in escape and 'wgiBTaps' not in escape
 assert 'event=far_cancel' not in code and 'event=no_ground_cancel' not in code
-jt = code.split('if (gfL.faceAirT > 6.f) {',1)[1].split('\n  } else',1)[0]
+jt = code.split('if (gfL.faceAir && gfL.faceAirT > 6.f) {',1)[1].split('\n  } else',1)[0]
 assert 'gfL.airHandoffOn = true' in jt and 'gfFaceLandingTime.store' not in jt
 assert 'else if(gfL.airHandoffOn&&!gfL.walkoff.active&&!gfL.faceAir&&walkoffEvent==0){' in code
 print('M21kj PASS')
+nj = code.split('if (noWallArc) {',1)[1].split('else if (dq < landAt',1)[0]
+assert 'gfL.airHandoffOn = true; gfL.airHandoffJump = true;' in nj and 'gfFaceLandingTime.store' not in nj and 'fallIgnoreUntil' not in nj
+assert '(!noWallArc && gfL.faceAirT > 0.1f && dq < landAt + 0.02f && vn <= 0.f)' in code and 'if(jumpFlight)gfWrap.armed=false;' in code
+assert 'if(!jumpFlight&&wrapWanted()&&' in code and 'if(walkoffEvent==1){ gfL.airHandoffOn=false; gfL.airHandoffJump=false;' in code
+print('M21nj PASS')
+nk = code.split('event=grounded_fall_refused',1)[0].rsplit('M21nk',1)[1]
+assert 'gfl == 0' in nk and 'std::fabs(gh) < 0.2f' in nk and 'gfPinnedNow.load()' in nk
+print('M21nk PASS')
+assert 'if(ms-since<(landing ? 4000u : 1500u))return; }' in code
+print('M21nl PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)
@@ -1307,8 +1317,8 @@ probe = code.split('float b[30]; if (!msm2::readMemory(gbAddr - 0x5F4 + 0x1C0, b
 assert 'probeSideMajority(b, up0)' in probe and 'gfProbeSideMs.store(ms)' in probe and 'gfProbeStandMs.store(ms)' in probe
 assert 'sideOnly=sideAt&&sideMs-sideAt<100&&(!standAt||sideMs-standAt>250)' in refly
 assert 'carry[i]=0.f;walkoffEvent=1;reflyStarted=true;}' in refly
-start = code.split('if(walkoffEvent==1){\n    gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);',1)[1].split('float keepP[3]',1)[0]
-assert 'if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=true;}' in start   # M21ki-r4/r6
+start = code.split('if(walkoffEvent==1){ gfL.airHandoffOn=false; gfL.airHandoffJump=false;\n    gfL.probe.begin(qpcSec(now),p0,n0,mvA ? mvA : p);',1)[1].split('float keepP[3]',1)[0]
+assert 'if(reflyStarted){gfL.probe.clean=true;gfL.probe.sideOnly=!jumpFlight;}' in start   # M21ki-r4/r6
 assert 'else gfL.probe.haveLastSide=false;' in start and '(!sideProbed && gfL.probe.sideHitRemembered(up,actual,desired))' in code   # M21ki-r7/r8
 print('M21ki PASS')
 # M21mv-r1: the stuck-fall cancel must stay in the stillSince if/else chain (an insertion broke it: cancels every tick).
