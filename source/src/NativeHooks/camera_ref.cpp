@@ -7637,6 +7637,12 @@ bool wrSameFaceCallback(std::uintptr_t owner, std::uintptr_t, std::uintptr_t req
   // 1.5-20 deg is published and the worker turns the hold normal toward it (at most every 0.5 s).
   if (ws::drive::wsFaceRelevel.load(std::memory_order_relaxed) && same && c < 0.99966f && std::fabs(d) <= kSameFacePlane) { for (int i = 0; i < 3; ++i) { geRefN[i].store(pn[3 + i] / nl); geRefP[i].store(pn[i]); } geRefSeq.fetch_add(1); }
   if (same || early) { wrVetoFired = true; return false; }
+  // M21nm (owner log 20261217-120254 03:04:41.145-.425 UTC, VERIFIED-RUNTIME): 11 ms after a face jump the game's wall-run
+  // request named the face the hero stood on with its normal turned round (cos -1.000, plane_d -0.007). The transfer to that
+  // back side swallowed the jump, found no wall and left the hero in a gap. In the last 60 logs both such transfers with the
+  // point on the old plane found no wall and both with it 0.87 m / 2.84 m away were real parallel walls.
+  if (std::isfinite(c + d) && c < -0.9f && std::fabs(d) < 0.5f) { wrVetoFired = true; static std::atomic<unsigned> bsLogs{0}; static std::uint64_t bsMs = 0; const std::uint64_t bm = GetTickCount64();
+    if (bm - bsMs > 300 && bsLogs.fetch_add(1) < 40) { msm2::writeLog("WS_FACE_WR_SAME_FACE decision=refused_back_side cos=%.3f plane_d=%.3f n=%.3f,%.3f,%.3f", c, d, pn[3] / nl, pn[4] / nl, pn[5] / nl); } bsMs = bm; return false; }
   if (!horizontal) return allow;
   // M21cu (owner spec 2026-12-09): a concave corner steeper than 50 deg is a wrap only while LB is held; without LB the
   // game's WR onto the other face is refused and gravity and camera stay (the hero stands against it like a wall).
