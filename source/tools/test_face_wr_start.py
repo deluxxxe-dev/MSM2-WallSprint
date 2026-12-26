@@ -1320,6 +1320,8 @@ print('M21nu PASS')
 rays=open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'..','include','msm2','surface_rays.hpp'),encoding='utf-8').read()
 assert 'if (s.slot) reinterpret_cast<Ignore>(im + kIgnoreRva)(req' in rays and 'return match ? h : 0;' in rays and '(self && h.id == self)' in rays and 'rayQ.setHero(hero.hero);' in code
 print('M21nv PASS')
+assert 'if (gfOn.load() && stopHopRun.load() && !gfWalkoffActive.load()) {' in code and 'reason=fall_in_stop_hop' in code
+print('M21nw PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)

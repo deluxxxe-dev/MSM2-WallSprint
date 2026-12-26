@@ -882,6 +882,28 @@
   - M21nk: 06:24:01 fall refused on the ground, the run went on at about 10 m/s with no landing move (1 case).
   - M21no: probe_clean at 0.103-0.111 s with far ground (5 cases), 0.200 s otherwise.
   - M21nl and M21nm: not exercised yet. Pad check by the owner is open for all of them.
+- 2026-12-26 M21np-M21nv (static checks pass; the in-game state is given per item):
+  - M21np (643cbdcd): after a transfer that found no wall the face fall starts at once (17 old cases stood 0.71 s in the air). Not seen in the game yet.
+  - M21nq (04084409): at a slope's top edge a wall ray and a top ray decide between wall, flat top and nothing. Not fired in the game yet.
+  - M21nr, M21ns (afda213f): a floor or another contact is not the vault obstacle; a run stopped at an obstacle for 150 ms asks for a vault.
+    `blocked_push` seen (07:07:04.917). The game grants a mount from under 6 m/s seldom (40 of 128 downward or sideways requests without
+    sprint, 111 of 144 at 6 m/s and more), the same rule as on the street.
+  - M21nt (0d00ac67): the stick's world direction decides which blocking surface is faced. `atStickWorld` agrees with the key held (S on the
+    east wall: 0,-0.946,0.325).
+  - M21nu (0d00ac67): the crawl states 0xB463C10, 0xB463E40, 0xB4633E0 blocked by a ledge no longer end WS after 1.5 s (07:05:28.095, 07:09:10.271).
+  - M21nv (20589b96, c719cff1): THE RAYS HIT THE HERO'S OWN BODY (VERIFIED-RUNTIME). Log 20261226-162417: the id at hero object+0x64 is 0x302f5b8,
+    the ray hit 0.11 m ahead has id 0x302f5b8. In 45 older logs one id per run moved along with the hero (up to 951 m). Effects found:
+    642 wall-crossing glides back (median 0.74 m; 13 per held minute in the owner's log 20261217-120254), of 689 matched crossings 597 with a
+    slanted normal; 1539 face-air hits dropped as too close; obstacle rays start inside the legs, so real ledges were hidden.
+    Fix: the request ignores the hero's actor slot (0x2BDAF40) and results with the hero's body id are skipped.
+    Thresholds tuned before this fix (0.3 m minimum, two equal hits, confirm ray, `not_front`) need a new look.
+  - M21nv in-game check (c719cff1, keyboard, log 20261226-163513, VERIFIED-RUNTIME): `ignore_hero match=1 body=0x1046f38`, no `self_hit` line. A 0.97 m
+    cornice was seen 4.3 m ahead and vaulted (MountToVault, VaultDismount, landing, run; WS kept). In two exploration rounds 1 glide back, onto a
+    real wall (31 in three rounds of the same script before the fix); 4 of 4 vault requests started. A 23 m face fall landed on the wall across the street.
+  - M21nw: during the hop onto a wall (`stop_hop`, 0.34 s) the game changed between fall 0xB44E0B0 and landing 0xB459DD0 every frame (27 times at
+    07:44:19.732, again in log 20261217-063209). The fall is refused there. Reproduced with Shift+W at the doors (x -144), W released on the wall.
+  - Open: after one such entry S moved the hero UP the wall (07:44:20.6-23.6); two other entries at the same place were right. Camera pitch at the
+    entry is the suspect (HYPOTHESIS). The `view=` field of WS_ZIP_CAM and WS_CAMERA_EXIT is stale, do not use it.
 - Harness: scratchpad leaptrick2.sh (Shift up at a tall vault sighting, X + key at the leap); triggers read only the new log
   bytes now (tail -c), the old awk over the whole log fired 40+ ms late.
 - Still open in M21km: the corner swing case (swing into the wall beyond a corner; the corner route was not repeatable),

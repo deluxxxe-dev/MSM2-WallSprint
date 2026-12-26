@@ -7428,6 +7428,11 @@ bool faceAutoJumpRefuse(std::uintptr_t requested) {
 std::atomic<unsigned> faLandFallRefused{0};
 bool faceLandFallRefuse(std::uintptr_t requested) {
   if (!requested || requested - wrRequestImage != 0xB44E0B0 || gHeroClassStateRva.load() != 0xB459DD0 || killed.load()) return false;
+  // M21nw (log 20261226-163513 07:44:19.732-20.072 UTC and 20261217-063209 21:38:10.450, VERIFIED-RUNTIME): during the hop onto the wall (0.34 s, the
+  // MOD moves the hero on a smooth arc) the game changed between fall and landing every frame, 27 times. The hop ends in this landing anyway: no fall.
+  if (gfOn.load() && stopHopRun.load() && !gfWalkoffActive.load()) { static std::atomic<std::uint64_t> hopLast{0}; static std::atomic<unsigned> hopLogs{0}; const std::uint64_t t = GetTickCount64();
+    if (t - hopLast.exchange(t) > 500 && hopLogs.fetch_add(1) < 40) msm2::writeLog("WS_FACE_STATE_REFUSED rva=0xb44e0b0 reason=fall_in_stop_hop plane_d=%.3f", gfPlaneDNow.load(std::memory_order_relaxed));
+    return true; }
   if (!gfOn.load() || !gfPinnedNow.load() || gfFaceAirNow.load() || gfWalkoffActive.load() || stopHopRun.load()) return false;
   // M21bz (log 20261208-235703 15:00:17-33, VERIFIED-RUNTIME): at the top edge (plane_d -0.84) the refusal kept the game in
   // its landing for 16 s (3601 refusals) and movement keys had no effect. Only refuse while the hero is on the face plane.
