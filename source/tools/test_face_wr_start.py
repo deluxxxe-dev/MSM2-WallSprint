@@ -1309,6 +1309,10 @@ assert 'wst!=0xB44F0A0&&wst!=0xB44F4C0' in code and 'wf==2&&std::isfinite(wh)&&w
 print('M21np PASS')
 assert 'stv = slopeTopCheck(e, m, ms); if (stv < 0) return true;' in code and 'else if (stv == 0) why = "slope_top_no_wall";' in code and 'if (!sent) { verdict = 1; return 1; }' in code
 print('M21nq PASS')
+assert 'ws::vault::dot(cn, vaultSeen.s.dir) > -0.4f) return false;' in code and 'vaultObstacleNear(cp,ms,cn)' in code
+print('M21nr PASS')
+assert 'if (ms - since < 150) return false;' in code and '(sp > 3.f || push)' in code and 'ah0 > -0.2f && ah0 <= 1.2f' in code and 'const bool ok = a > 0.6f;' in code
+print('M21ns PASS')
 print('M21kh PASS')
 assert 'FlightRefly refly{};' in code
 land = code.split('gfFaceLandingTime.store(qpcSec(now));\n  if(contact!=1)gfL.refly.landed(qpcSec(now),out);',1)
